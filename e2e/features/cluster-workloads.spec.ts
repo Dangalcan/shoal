@@ -259,8 +259,12 @@ test.afterAll(async () => {
 });
 
 test('the new cluster becomes the current context', async () => {
+  // The sidebar reads the current context with a kubectl call of its own,
+  // started when the cluster list changes; on a busy machine that call
+  // alone has taken longer than the default 5 seconds.
   await expect(window.locator('.context-switcher__current')).toHaveText(
-    CONTEXT
+    CONTEXT,
+    { timeout: 30_000 }
   );
 });
 
