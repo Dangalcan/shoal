@@ -435,6 +435,13 @@ export interface MarketplaceEntry {
   featured?: boolean;
   changelog?: string;
   manifest?: PluginManifest;
+  /** The Shoal versions this version runs on (its manifest's engines). */
+  engines?: { shoal?: string };
+  /**
+   * Set by the app, not the catalog: why this Shoal cannot run the plugin
+   * (its engines.shoal excludes the running version). Installing is refused.
+   */
+  incompatible?: string;
 }
 
 export interface MarketplacePlugin {

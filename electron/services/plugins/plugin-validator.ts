@@ -120,7 +120,7 @@ export function validateManifest(manifest: PluginManifest): string | null {
  * runs a plugin that asks for >=0.10.0.
  */
 export function checkEngine(
-  manifest: PluginManifest,
+  manifest: Pick<PluginManifest, 'engines'>,
   appVersion: string
 ): string | null {
   const range = manifest.engines?.shoal;

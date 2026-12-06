@@ -23,7 +23,9 @@ All notable changes to Shoal are documented here. The format follows
   theme. `dark:` follows the app's theme toggle.
 - `engines.shoal` in `plugin.json`: a plugin can name the Shoal versions it
   runs on. An installed Shoal outside the range lists it with an error that
-  names both versions instead of loading it.
+  names both versions instead of loading it, the marketplace shows it as
+  needing a newer Shoal instead of installing it, and the update check
+  passes the app version so the backend offers only updates it can run.
 - New plugins from the template use the kit, a `styles.css` and
   `engines.shoal`. The plugin guide has a Styling and Theming section.
 

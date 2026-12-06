@@ -21,7 +21,7 @@ import {
 import { getErrorMessage } from '../../utils/error-utils';
 import { isProduction } from '../../utils/env-utils';
 import { pluginManager } from '../plugins/plugin-manager';
-import { assertValidPluginId } from '../plugins/plugin-validator';
+import { assertValidPluginId, checkEngine } from '../plugins/plugin-validator';
 import { pathService } from '../plugins/path-service';
 import { machineIdSync } from 'node-machine-id';
 import log from '../../logger';
@@ -34,6 +34,23 @@ export interface CheckoutSession {
 export interface CheckoutStatus {
   status: 'pending' | 'paid';
   licenseKey?: string;
+}
+
+/** The running Shoal version (electron is not loaded in some unit tests). */
+function appVersion(): string {
+  return app?.getVersion?.() ?? '0.0.0';
+}
+
+/**
+ * Marks a catalog entry this Shoal cannot run (its engines.shoal excludes the
+ * running version) so the UI can say so and the install is refused. Only in
+ * a packaged build, like the plugin loader: a development build keeps the
+ * last release's version and would flag every plugin made for the next one.
+ */
+export function withCompatibility(entry: MarketplaceEntry): MarketplaceEntry {
+  if (!isProduction()) return entry;
+  const problem = checkEngine(entry, appVersion());
+  return problem ? { ...entry, incompatible: problem } : entry;
 }
 
 export class MarketplaceService {
@@ -70,7 +87,7 @@ export class MarketplaceService {
         { data: MarketplaceEntry[] } | MarketplaceEntry[]
       >(url);
       const data = Array.isArray(json) ? json : json.data;
-      return { success: true, data };
+      return { success: true, data: data.map(withCompatibility) };
     } catch (error: unknown) {
       if (isProduction()) {
         log.error(
@@ -113,7 +130,7 @@ export class MarketplaceService {
       }
 
       const data = (await response.json()) as MarketplaceEntry;
-      return { success: true, data };
+      return { success: true, data: withCompatibility(data) };
     } catch (error: unknown) {
       if (isProduction()) {
         log.error(
@@ -154,7 +171,9 @@ export class MarketplaceService {
     try {
       const ids = installedPlugins.map((p) => p.id).join(',');
       const versions = installedPlugins.map((p) => p.version).join(',');
-      const url = `${this.BACKEND_URL}/plugins/check-updates?ids=${encodeURIComponent(ids)}&versions=${encodeURIComponent(versions)}`;
+      // appVersion: the backend leaves out updates this Shoal cannot run
+      // (their engines.shoal); older backends ignore it.
+      const url = `${this.BACKEND_URL}/plugins/check-updates?ids=${encodeURIComponent(ids)}&versions=${encodeURIComponent(versions)}&appVersion=${encodeURIComponent(appVersion())}`;
 
       const updates = await this.fetchJson<unknown[]>(url);
       return { success: true, data: updates };
@@ -207,6 +226,9 @@ export class MarketplaceService {
       }
 
       const plugin = detailsResult.data;
+      if (plugin.incompatible) {
+        throw new Error(plugin.incompatible);
+      }
       log.info(
         `[MarketplaceService] Installing ${plugin.name} v${plugin.version}...`
       );
