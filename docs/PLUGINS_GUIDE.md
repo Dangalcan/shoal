@@ -105,6 +105,7 @@ The `plugin.json` file defines the identity and capabilities of your plugin.
 - **data**: An array of file paths (relative to plugin root) to be automatically loaded into `context.storage` on activation. The storage key is `data/` plus the path without its extension, with a leading `data/` folder collapsed: `data/default-presets.json` is read with `context.storage.get('data/default-presets')`.
 - **configuration**: Defines a schema for settings. The UI is automatically generated with validation. Supported types: `string`, `number`, `boolean`, `select`, `array`.
 - **`secret: true` settings are encrypted at rest.** String properties flagged `secret` (like the `apiKey` above) are stored AES-256-GCM encrypted, both in memory snapshots and in `plugin-config.json`, with a key kept in the OS keystore through Electron `safeStorage` (a machine-bound key where there is none). The plugin still reads/writes them transparently via `settings.get`/`set`; the settings UI masks them.
+- **Reading the settings.** The renderer reads them with `window.k8sPlugin.settings.get()`. Your `index.js` reads them with `context.storage.get('settings')` (the `storage` permission is needed): the answer is what the user saved, secrets decrypted, laid over any object your plugin stored under that key itself. A setting the user never saved is absent, so keep a default in your code (`settings.refreshInterval || 30`). Saving the Settings dialog restarts an enabled plugin (as **Reload** does), so `activate` runs again with the new values.
 
 ---
 
@@ -229,6 +230,15 @@ describe('My Plugin', () => {
   });
 });
 ```
+
+Call `deactivate()` with no arguments in your tests, as Shoal does. Keep the
+tests out of the folder you publish: a signed plugin's `plugin.json.sig`
+covers every file in its folder, so a stray test file or coverage report
+there fails the signature check. The two plugins bundled with Shoal are
+tested from the Shoal repository instead: their `index.js` in
+`electron/__tests__/plugins/` (a fake context, `plugin-test-kit.ts`), their
+`renderer.js` in `src/test/plugins/` (`plugin-renderer-harness.ts` loads it
+with the globals the plugin frame provides).
 
 ## UI Renderer (Frontend Extensions)
 

@@ -331,6 +331,11 @@ export interface UIAPI {
 }
 
 export interface StorageAPI {
+  /**
+   * The value stored under `key`. `'settings'` answers with the settings the
+   * user saved in the plugin's Settings dialog, laid over what the plugin
+   * stored under that key (plugin-context.ts).
+   */
   get: <T = unknown>(key: string) => Promise<T | null>;
   set: <T = unknown>(key: string, value: T) => Promise<void>;
   delete: (key: string) => Promise<void>;
