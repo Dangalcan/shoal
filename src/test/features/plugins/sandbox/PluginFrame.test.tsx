@@ -100,7 +100,12 @@ describe('PluginFrame', () => {
   it('renders a sandboxed iframe pointing at the host document', () => {
     const { iframe } = renderFrame();
     expect(iframe).toBeInTheDocument();
-    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    // Exactly these tokens: an opaque origin (no allow-same-origin), no
+    // popups or top navigation; downloads after a click, clipboard writes.
+    expect(iframe.getAttribute('sandbox')).toBe(
+      'allow-scripts allow-downloads'
+    );
+    expect(iframe.getAttribute('allow')).toBe('clipboard-write');
     expect(iframe.getAttribute('src')).toBe('plugin-file:///host/index.html');
     expect(iframe.getAttribute('title')).toBe('plugin-p1');
   });

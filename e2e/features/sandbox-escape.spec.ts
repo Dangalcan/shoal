@@ -206,6 +206,42 @@ test('every escape attempt from the plugin frame is blocked', async () => {
   expect(window.url()).toContain('#/plugin/escape-probe');
 });
 
+test('a click lets the frame write the clipboard and save a file it builds', async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  const content = window.frameLocator('.plugin-page-container iframe');
+  // Electron asks where to save a download; the test answers for the user.
+  const saved = path.join(userDataDir, 'saved-by-plugin.txt');
+  await app.evaluate(({ session }, file) => {
+    session.defaultSession.once('will-download', (_event, item) => {
+      item.setSavePath(file);
+    });
+  }, saved);
+  const readClipboard = () =>
+    app.evaluate(({ clipboard }) => clipboard.readText());
+  const before = await readClipboard();
+
+  try {
+    await content.getByRole('button', { name: 'Copy' }).click();
+    await expect.poll(readClipboard).toBe('escape-probe: copied');
+
+    await content.getByRole('button', { name: 'Save' }).click();
+    await expect
+      .poll(() => fs.existsSync(saved) && fs.readFileSync(saved, 'utf8'))
+      .toBe('escape-probe: saved\n');
+  } finally {
+    await app.evaluate(
+      ({ clipboard }, text) => clipboard.writeText(text),
+      before
+    );
+  }
+
+  // Reading the clipboard stays blocked (the probe above), and nothing left
+  // the frame: still one window, still on the plugin page.
+  expect(app.windows()).toHaveLength(1);
+  expect(window.url()).toContain('#/plugin/escape-probe');
+});
+
 test('the frame cannot move to a host document of its own', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 

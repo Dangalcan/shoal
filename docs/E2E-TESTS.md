@@ -517,7 +517,10 @@ globals and call the bridge beyond its permissions (`k8sPlugin` and the
 legacy `window.electron` shim). It prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
-violations and the host window to be the only window. Two more tests ask the
+violations and the host window to be the only window. Then it clicks the
+page's Copy and Save buttons: the text reaches the system clipboard (restored
+afterwards) and the file, saved where a stubbed `will-download` handler
+points, holds what the plugin built. Two more tests ask the
 frame, from outside, to leave its document. Moving to a `plugin-host/index.html`
 in the plugin's own folder is refused by the main process, and the frame keeps
 its document. Navigating to an outside URL is refused by the host document's

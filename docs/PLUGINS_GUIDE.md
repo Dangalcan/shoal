@@ -432,6 +432,12 @@ permissions:
 
 Every call that reaches the main process returns a Promise; one outside the table is rejected. A page needs no permission to render; its sidebar item needs `ui`, through `context.ui.registerSidebarItem`.
 
+Two browser features work in the frame without the bridge, from a click: copying
+with `navigator.clipboard.writeText(text)` (the frame may write the clipboard,
+never read it), and saving a file the plugin builds with an `<a download>` link
+to a `blob:` URL, for which Shoal asks the user where to save it. The frame has
+no network access, so a download can only hold what the plugin already has.
+
 ## Publishing & Security
 
 ### Preparing for Release

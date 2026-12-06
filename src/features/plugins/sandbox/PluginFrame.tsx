@@ -2,10 +2,12 @@
  * PluginFrame
  *
  * Hosts a single plugin's UI inside a sandboxed <iframe>. The iframe runs with
- * an opaque origin (`sandbox="allow-scripts"` — no allow-same-origin), so it
- * cannot touch the host DOM, cookies, or `window.electron`. All capabilities
- * flow through a MessageChannel governed by PluginHostBridge and the plugin's
- * declared permissions.
+ * an opaque origin (no allow-same-origin), so it cannot touch the host DOM,
+ * cookies, or `window.electron`. All capabilities flow through a
+ * MessageChannel governed by PluginHostBridge and the plugin's declared
+ * permissions. Besides scripts, the frame may save a file it makes (after a
+ * click: the download asks where to save it) and write to the clipboard; it
+ * still cannot read the clipboard.
  *
  * Handshake:
  *   1. iframe loads the shipped host document (bootstrap.js sets up the SDK).
@@ -25,6 +27,22 @@ import { toFrameSafeUrl } from '../../../../electron/shared/plugin-file-url';
 
 /** postMessage tag used to hand the SDK port to the iframe. */
 export const PLUGIN_PORT_INIT = 'k8s-plugin-port-init';
+
+/**
+ * The frame's sandbox. Never allow-same-origin (the frame would share the
+ * app's origin), allow-popups or allow-top-navigation. allow-downloads lets a
+ * plugin save a file it builds (an export, a log) from a click; without it the
+ * download was dropped without a word.
+ */
+export const PLUGIN_FRAME_SANDBOX = 'allow-scripts allow-downloads';
+
+/**
+ * Permissions policy delegated to the frame: clipboard writes only, which the
+ * main process allows (main.ts); reading the clipboard stays refused. A
+ * cross-origin frame gets no clipboard access without it, so copy buttons
+ * did nothing.
+ */
+export const PLUGIN_FRAME_ALLOW = 'clipboard-write';
 
 /**
  * Snapshot the host document's stylesheets so the sandboxed iframe (which is a
@@ -208,7 +226,8 @@ export function PluginFrame({
       ref={iframeRef}
       title={`plugin-${pluginId}`}
       src={hostDocumentUrl}
-      sandbox="allow-scripts"
+      sandbox={PLUGIN_FRAME_SANDBOX}
+      allow={PLUGIN_FRAME_ALLOW}
       className={className}
       style={{
         width: '100%',

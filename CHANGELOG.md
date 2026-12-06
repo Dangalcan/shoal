@@ -7,6 +7,13 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Plugin pages can copy to the clipboard and save files they build. Their
+  sandboxed frame refused both, so copy buttons did nothing and exports were
+  dropped without a word. A save asks where to put the file, and a plugin
+  still cannot read the clipboard.
+
 ### Fixed
 
 - Plugin settings now reach the plugin's main-process code. The values saved

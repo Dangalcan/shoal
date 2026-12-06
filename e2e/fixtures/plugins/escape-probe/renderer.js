@@ -8,6 +8,11 @@
  * probe reports `blocked` or `open`; the e2e spec reads the lines from the
  * frame and expects every one to be `blocked`.
  *
+ * Two buttons show what a frame may do once the user clicks: write to the
+ * clipboard (`allow="clipboard-write"`) and save a file it builds
+ * (`allow-downloads`). The spec clicks them and checks the system clipboard
+ * and the saved file.
+ *
  * Navigating this frame away is tried by the spec itself, from outside,
  * because even the refused attempt replaces this document with an error
  * page, and the report with it.
@@ -217,9 +222,41 @@
     );
 
     return React.createElement(
-      'pre',
-      { 'data-testid': 'escape-probe-results' },
-      lines.join('\n')
+      'div',
+      null,
+      React.createElement(
+        'pre',
+        { 'data-testid': 'escape-probe-results' },
+        lines.join('\n')
+      ),
+      React.createElement(
+        'button',
+        {
+          type: 'button',
+          onClick: function () {
+            navigator.clipboard.writeText('escape-probe: copied');
+          },
+        },
+        'Copy'
+      ),
+      React.createElement(
+        'button',
+        {
+          type: 'button',
+          onClick: function () {
+            var blob = new Blob(['escape-probe: saved\n'], {
+              type: 'text/plain',
+            });
+            var link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'escape-probe.txt';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+          },
+        },
+        'Save'
+      )
     );
   }
 

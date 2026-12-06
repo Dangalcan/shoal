@@ -11,7 +11,7 @@ A hybrid plugin architecture that extends Shoal through sandboxed third-party ex
 Shoal uses a **hybrid plugin architecture**:
 
 - **Main Process plugins** (`index.js`): Node.js code running in the Electron main process. Executed inside a `vm` context with a built-in allowlist (`electron/services/plugins/plugin-sandbox.ts`: `path`, `util`, `url`, `events`, `stream`, `crypto`) and a permission-gated `PluginContext`. The `vm` context isolates modules and globals, it is not a security boundary (see `SECURITY.md`): trust comes from the plugin signature.
-- **Renderer plugins** (`renderer.js`): the plugin's UI, run inside an **isolated sandboxed iframe** (`sandbox="allow-scripts"`, opaque origin). The iframe has **no access** to `window.electron`, the host DOM, cookies, or other plugins. Its entire capability surface is `window.k8sPlugin`, a promise-based, permission-gated API delivered over a `MessageChannel` (see below).
+- **Renderer plugins** (`renderer.js`): the plugin's UI, run inside an **isolated sandboxed iframe** (`sandbox="allow-scripts allow-downloads"`, `allow="clipboard-write"`, opaque origin). The iframe has **no access** to `window.electron`, the host DOM, cookies, or other plugins. Its entire capability surface is `window.k8sPlugin`, a promise-based, permission-gated API delivered over a `MessageChannel` (see below).
 
 ### Monetization Model (planned for 1.0)
 
@@ -73,8 +73,12 @@ on reload, matching in-process behaviour).
 Plugin UI never runs in the host realm. Each plugin page is hosted by
 `src/features/plugins/sandbox/PluginFrame.tsx`, which:
 
-1. Creates a `sandbox="allow-scripts"` iframe pointing at the shipped host
-   document `public/plugin-host/index.html` (opaque origin — no host access).
+1. Creates a `sandbox="allow-scripts allow-downloads"` iframe pointing at the
+   shipped host document `public/plugin-host/index.html` (opaque origin — no
+   host access). `allow-downloads` lets a click save a file the plugin builds
+   (Electron asks where); `allow="clipboard-write"` delegates clipboard writes,
+   which the main process grants (`clipboard-sanitized-write`); reads stay
+   refused. Never `allow-same-origin`, popups or top navigation.
 2. Establishes a `MessageChannel` and transfers one port into the iframe.
 3. Runs a `PluginHostBridge` on its side that **enforces the permission gate**
    before routing any call to `window.electron`.
