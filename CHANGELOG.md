@@ -43,6 +43,9 @@ All notable changes to Shoal are documented here. The format follows
   coloured banners had no colour.
 - Design tokens the app already used (`--font-mono`, `--border-radius-*`,
   `--shadow-lg`, `--shadow-xl`, `--color-primary-subtle`) are now defined.
+- The Plugins page has the app's page header (its title rendered as body
+  text), the page background of the other pages, and plain cards, tabs and
+  state badges instead of glass, gradients and hover lifts.
 
 - Plugin settings now reach the plugin's main-process code. The values saved
   in a plugin's Settings dialog were kept apart from the storage its
