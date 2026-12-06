@@ -352,6 +352,20 @@ describe('PluginManager branches', () => {
       expect(mocks.loader.acquireModuleHandle).not.toHaveBeenCalled();
     });
 
+    it('refuses a plugin that failed to load, with a default reason when it lost its own', async () => {
+      // updatePluginState(id, state) without an error deletes plugin.error but
+      // keeps loadFailed, so the refusal needs a message of its own.
+      const entry = makeEntry('p1');
+      entry.plugin.loadFailed = true;
+      seedRegistry(entry);
+
+      await expect(manager.enablePlugin('p1')).rejects.toThrow(
+        'Plugin p1 could not be loaded'
+      );
+      expect(mocks.registry.enablePlugin).not.toHaveBeenCalled();
+      expect(mocks.loader.acquireModuleHandle).not.toHaveBeenCalled();
+    });
+
     it('marks a plugin without a directory as errored', async () => {
       const entry = makeEntry('p1');
       seedRegistry(entry);

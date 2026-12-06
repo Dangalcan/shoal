@@ -107,6 +107,7 @@ module.exports = {
     activeContext = context;
     localActivations += 1;
     await bump(context, 'activations');
+    await context.storage.set('seen-settings', await context.storage.get('settings'));
     context.events.onClusterConnected(() => {
       bump(context, 'connections').catch(() => {});
     });
@@ -231,6 +232,21 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('enabled');
     expect(pluginLoader['localHandles'].get(PLUGIN_ID)?.isRemote).toBe(false);
     expect(probe('activations')).toBe(1);
+  });
+
+  it('reads the settings saved in the Settings dialog from storage', async () => {
+    // plugin-config.json holds them; plugin storage never did, so every
+    // plugin ran with its defaults whatever the user chose.
+    writeConfig({
+      [PLUGIN_ID]: { enabled: false, settings: { refreshInterval: 42 } },
+    });
+    await manager.initialize();
+
+    await manager.enablePlugin(PLUGIN_ID);
+
+    expect(storageService.get(PLUGIN_ID, 'seen-settings')).toEqual({
+      refreshInterval: 42,
+    });
   });
 
   it('disable stops the interval that activate() started', async () => {

@@ -192,26 +192,32 @@ function generate(output = DEFAULT_OUTPUT, root = ROOT) {
   return { output, count: entries.length };
 }
 
+/** The command line: writes to `args[0]` or the default file. */
+function cli(args, log = console.log) {
+  const { output, count } = module.exports.generate(
+    args[0] ? path.resolve(args[0]) : DEFAULT_OUTPUT
+  );
+  log(`Wrote ${count} package notices to ${output}`);
+}
+
 module.exports = {
   BUNDLED_DEV_PACKAGES,
   BUNDLED_RENDERER_PACKAGES,
+  DEFAULT_OUTPUT,
   collectPackages,
   noticeText,
   render,
   generate,
+  cli,
 };
 
-// electron-builder `beforePack` hook.
+// electron-builder `beforePack` hook. It and cli() call generate() through
+// module.exports, so a test can stand in for the write into build/.
 module.exports.default = async function beforePack() {
-  const { output, count } = generate();
+  const { output, count } = module.exports.generate();
   console.log(
     `  • third-party notices  packages=${count} file=${path.relative(ROOT, output)}`
   );
 };
 
-if (require.main === module) {
-  const { output, count } = generate(
-    process.argv[2] ? path.resolve(process.argv[2]) : DEFAULT_OUTPUT
-  );
-  console.log(`Wrote ${count} package notices to ${output}`);
-}
+if (require.main === module) cli(process.argv.slice(2));

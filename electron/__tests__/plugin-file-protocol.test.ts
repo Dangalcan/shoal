@@ -302,6 +302,16 @@ describe('plugin frame policy', () => {
       ).toBe(false);
     });
 
+    it('refuses what is not a URL, or a dev server address that is not one', () => {
+      vi.stubEnv('VITE_DEV_SERVER_URL', 'http://localhost:5173/');
+      expect(isPluginHostDocument('not a url')).toBe(false);
+
+      vi.stubEnv('VITE_DEV_SERVER_URL', 'garbage');
+      expect(
+        isPluginHostDocument('http://localhost:5173/plugin-host/index.html')
+      ).toBe(false);
+    });
+
     it('never trusts the dev server in a packaged build', () => {
       vi.stubEnv('VITE_DEV_SERVER_URL', 'https://example.com/');
       const mockedApp = app as { isPackaged: boolean };

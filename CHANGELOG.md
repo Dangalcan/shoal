@@ -7,6 +7,25 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Plugin settings now reach the plugin's main-process code. The values saved
+  in a plugin's Settings dialog were kept apart from the storage its
+  `index.js` reads them from (`context.storage.get('settings')`), so the
+  plugin always ran with its defaults: Namespace Watcher's refresh interval
+  and alert threshold, Resource Monitor's refresh rate, thresholds and
+  excluded namespaces never changed. Saving the dialog also restarts an
+  enabled plugin, so the new values apply at once.
+- A plugin manifest must carry a whole semver version: the check looked
+  only at the start, so `1.0.0 extra` or `1.0.0/../x` passed.
+- Resource Monitor 1.1.2: its page no longer goes blank when the cluster
+  lists a pod that has no status yet, which happens for a moment after a pod
+  is created; such a pod shows as Unknown. The search box now matches the
+  pod's phase, as its placeholder says, besides its name and namespace.
+- Namespace Watcher 1.1.1: its page no longer starts a refresh timer when it
+  is closed before its settings have loaded; the timer kept asking the host
+  for namespaces after the page was gone.
+
 ## [0.9.3] - 2026-11-17
 
 A privacy release: Shoal no longer downloads a spelling dictionary from a

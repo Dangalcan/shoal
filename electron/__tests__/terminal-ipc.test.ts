@@ -8,6 +8,7 @@ import log from '../logger';
 import {
   resolveLocalShell,
   getTerminalCwd,
+  findExecutable,
 } from '../services/terminal/local-shells';
 import { loadNodePty } from '../services/terminal/node-pty-loader';
 import type { NodePty } from '../services/terminal/node-pty-loader';
@@ -234,6 +235,19 @@ describe('terminal-ipc: before the renderer attaches', () => {
     ]);
   });
 
+  it('reports the end once when an exit follows the failure to start', async () => {
+    const sessionId = await create();
+
+    child().emit('error', new Error('spawn kubectl ENOENT'));
+    child().emit('exit', 1);
+    await attach(sessionId);
+
+    const exited = vi
+      .mocked(mockEvent.sender.send)
+      .mock.calls.filter(([channel]) => channel === 'terminal:exited');
+    expect(exited).toEqual([['terminal:exited', { sessionId }]]);
+  });
+
   it('keeps the newest output when a shell says too much meanwhile', async () => {
     const sessionId = await create();
     const chunk = 'x'.repeat(600 * 1024);
@@ -422,6 +436,21 @@ describe('terminal-ipc: when the renderer goes away', () => {
       expect(child.kill).toHaveBeenCalled();
     }
   );
+
+  it('logs only the unload that ended something when two events follow', async () => {
+    const child = await startSession();
+
+    onEvent('render-process-gone')();
+    onEvent('destroyed')();
+
+    expect(child.kill).toHaveBeenCalledTimes(1);
+    const endedLogs = vi
+      .mocked(log.info)
+      .mock.calls.filter(([message]) => /ended \d+ session/.test(message));
+    expect(endedLogs).toEqual([
+      [expect.stringMatching(/Renderer gone: ended 1 session/)],
+    ]);
+  });
 
   it('keeps them on a change of route or a navigation in a frame', async () => {
     const child = await startSession();
@@ -686,6 +715,25 @@ describe('terminal-ipc', () => {
           rows: 40,
           cwd: '/tmp/shoal-terminal',
         })
+      );
+    });
+
+    it('hands node-pty the bare kubectl name when it is not found on PATH', async () => {
+      vi.mocked(findExecutable).mockReturnValueOnce(null);
+      const ptySpawn = installFakeNodePty(makeFakePty());
+
+      const result = await getHandler('terminal:create')(mockEvent, {
+        kind: 'pod-exec',
+        podName: 'web',
+        namespace: 'default',
+        contextName: 'kind-dev',
+      });
+
+      expect(result.success).toBe(true);
+      expect(ptySpawn).toHaveBeenCalledWith(
+        'kubectl',
+        expect.arrayContaining(['exec', '-it', 'web']),
+        expect.anything()
       );
     });
 

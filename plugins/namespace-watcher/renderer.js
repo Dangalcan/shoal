@@ -63,12 +63,6 @@
     return `${Math.floor(days / 30)}mo`;
   }
 
-  function phaseVariant(phase) {
-    if (phase === 'Active') return 'success';
-    if (phase === 'Terminating') return 'warning';
-    return 'default';
-  }
-
   function phaseIcon(phase) {
     if (phase === 'Active')
       return React.createElement(CheckCircle2, { size: 14, color: '#10b981' });
@@ -557,9 +551,13 @@
 
     // Load settings and set up auto-refresh
     useEffect(() => {
+      // The settings can arrive after the page is gone; a timer started then
+      // would never be cleared.
+      let cancelled = false;
       (async () => {
         try {
           const settings = (await window.k8sPlugin.settings.get()) ?? {};
+          if (cancelled) return;
           if (settings.showSystemNamespaces !== undefined) {
             setShowSystem(settings.showSystemNamespaces);
           }
@@ -570,6 +568,9 @@
           // settings optional
         }
       })();
+      return () => {
+        cancelled = true;
+      };
     }, [fetchData]);
 
     // Fetch resource counts once namespaces and context are known

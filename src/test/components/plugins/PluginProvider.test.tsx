@@ -627,6 +627,76 @@ describe('PluginProvider', () => {
         })
       );
     });
+
+    it('restarts an enabled plugin after saving, so its main-process code reads the new settings', async () => {
+      mockApi.setPluginSettings.mockResolvedValue({ success: true });
+      mockApi.reloadPlugin.mockResolvedValue({ success: true });
+
+      render(
+        <PluginProvider>
+          <PluginProviderTestConsumer
+            action="saveSettings"
+            pluginId="test-plugin"
+          />
+        </PluginProvider>
+      );
+      await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+      fireEvent.click(screen.getByText('Action'));
+
+      await waitFor(() =>
+        expect(mockApi.reloadPlugin).toHaveBeenCalledWith('test-plugin')
+      );
+      expect(
+        mockApi.setPluginSettings.mock.invocationCallOrder[0]
+      ).toBeLessThan(mockApi.reloadPlugin.mock.invocationCallOrder[0]!);
+    });
+
+    it('does not start a disabled plugin, or restart after a failed save', async () => {
+      mockApi.getPlugins.mockResolvedValue({
+        success: true,
+        data: [
+          {
+            manifest: { id: 'off', name: 'Off', version: '1.0.0' },
+            state: 'disabled',
+          },
+          {
+            manifest: { id: 'test-plugin', name: 'On', version: '1.0.0' },
+            state: 'enabled',
+          },
+        ],
+      });
+      mockApi.setPluginSettings
+        .mockResolvedValueOnce({ success: true })
+        .mockResolvedValueOnce({ success: false, error: 'disk full' });
+
+      const { unmount } = render(
+        <PluginProvider>
+          <PluginProviderTestConsumer action="saveSettings" pluginId="off" />
+        </PluginProvider>
+      );
+      await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+      fireEvent.click(screen.getByText('Action'));
+      await waitFor(() =>
+        expect(mockApi.setPluginSettings).toHaveBeenCalledTimes(1)
+      );
+      unmount();
+
+      render(
+        <PluginProvider>
+          <PluginProviderTestConsumer
+            action="saveSettings"
+            pluginId="test-plugin"
+          />
+        </PluginProvider>
+      );
+      await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+      fireEvent.click(screen.getByText('Action'));
+      await waitFor(() =>
+        expect(mockApi.setPluginSettings).toHaveBeenCalledTimes(2)
+      );
+
+      expect(mockApi.reloadPlugin).not.toHaveBeenCalled();
+    });
   });
 
   it('should generate plugin', async () => {

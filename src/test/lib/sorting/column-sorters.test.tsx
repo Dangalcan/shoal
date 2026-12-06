@@ -118,6 +118,24 @@ const COLUMNS: [
     status({ desiredNumberScheduled: 10 }),
     '10',
   ],
+  // A count the object leaves out shows, and sorts, as 0.
+  ['replicasets', 'desired', spec({}), '0', spec({ replicas: 1 }), '1'],
+  [
+    'replicationcontroller',
+    'desired',
+    spec({}),
+    '0',
+    spec({ replicas: 1 }),
+    '1',
+  ],
+  [
+    'daemonsets',
+    'desired',
+    status({}),
+    '0',
+    status({ desiredNumberScheduled: 1 }),
+    '1',
+  ],
   [
     'jobs',
     'completions',

@@ -26,6 +26,27 @@ const manifest = (permissions: string[]): PluginManifest => ({
   license: { type: 'free', spdx: 'MIT' },
 });
 
+describe('validateManifest version', () => {
+  const withVersion = (version: string) => ({
+    ...manifest([]),
+    version,
+  });
+
+  it.each(['1.0.0', '0.2.10', '2.0.0-beta.1'])('accepts %s', (version) => {
+    expect(validateManifest(withVersion(version))).toBeNull();
+  });
+
+  // The old check only looked at the start, so anything could follow x.y.z.
+  it.each(['1.0.0/../../evil', '1.0.0 extra', 'v1.0.0', '1.0', '01.0.0'])(
+    'rejects %s',
+    (version) => {
+      expect(validateManifest(withVersion(version))).toBe(
+        'Invalid version format (use semver: x.y.z)'
+      );
+    }
+  );
+});
+
 describe('validateManifest permissions', () => {
   it('accepts every permission of the shared list', () => {
     expect(validateManifest(manifest([...PLUGIN_PERMISSIONS]))).toBeNull();

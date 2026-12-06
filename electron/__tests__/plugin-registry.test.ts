@@ -132,6 +132,36 @@ describe('PluginRegistry', () => {
       expect(written['paid-plugin'].licenseInfo.licenseKey).toBe('enc:raw-key');
     });
 
+    it('encrypts the license key once however often it saves, and keeps it plain in memory', async () => {
+      // The save used to encrypt the registry's own config object: the key in
+      // memory became ciphertext and every later save wrapped it again, more
+      // than doubling it each time (a dev profile reached a 491 MB file).
+      const plugin = makePlugin('paid-plugin');
+      await registry.registerPlugin(plugin, {
+        enabled: true,
+        settings: {},
+        licenseInfo: { isActive: true, licenseKey: 'raw-key' } as any,
+      });
+
+      await registry.saveConfiguration();
+      await registry.enablePlugin('paid-plugin');
+      await registry.disablePlugin('paid-plugin');
+
+      const writes = vi
+        .mocked(fs.writeFile)
+        .mock.calls.map(
+          ([, json]) =>
+            JSON.parse(json as string)['paid-plugin'].licenseInfo.licenseKey
+        );
+      expect(writes.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(writes)).toEqual(new Set(['enc:raw-key']));
+      // The registry entry and the plugin (which shares licenseInfo) keep the
+      // plain key the license checks use.
+      const entry = registry.getPlugin('paid-plugin')!;
+      expect(entry.config.licenseInfo?.licenseKey).toBe('raw-key');
+      expect(entry.plugin.licenseInfo?.licenseKey).toBe('raw-key');
+    });
+
     it('should throw and propagate writeFile errors', async () => {
       vi.mocked(fs.writeFile).mockRejectedValueOnce(new Error('Disk full'));
       await expect(registry.saveConfiguration()).rejects.toThrow('Disk full');

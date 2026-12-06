@@ -95,6 +95,15 @@ describe('withoutSecretData', () => {
     expect(withoutSecretData(other)).toEqual(other);
   });
 
+  it('still redacts the typed items of a list that has no kind itself', () => {
+    const list = {
+      items: [{ kind: 'Secret', data: { a: 'b' } }, { data: { key: 'value' } }],
+    };
+    expect(withoutSecretData(list)).toEqual({
+      items: [{ kind: 'Secret' }, { data: { key: 'value' } }],
+    });
+  });
+
   it('copes with a Secret without annotations or metadata', () => {
     expect(withoutSecretData({ kind: 'Secret', data: { a: 'b' } })).toEqual({
       kind: 'Secret',
