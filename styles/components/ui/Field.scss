@@ -80,6 +80,25 @@
     }
   }
 
+  .ui-input {
+    &--mono {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 400;
+    }
+
+    &--invalid,
+    &--invalid:focus {
+      border-color: var(--color-error);
+      box-shadow: 0 0 0 3px var(--color-error-bg);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
   .ui-textarea {
     @include control-field();
     box-sizing: border-box;

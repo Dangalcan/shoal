@@ -10,6 +10,8 @@ interface SearchInputProps {
   ariaLabel?: string;
   /** Shows a clear button while there is text. */
   onClear?: () => void;
+  /** E.g. Enter to run the search somewhere else. */
+  onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   autoFocus?: boolean;
   className?: string;
 }
@@ -21,6 +23,7 @@ export function SearchInput({
   placeholder = 'Search…',
   ariaLabel,
   onClear,
+  onKeyDown,
   autoFocus,
   className,
 }: SearchInputProps) {
@@ -35,6 +38,7 @@ export function SearchInput({
         aria-label={ariaLabel ?? placeholder}
         autoFocus={autoFocus}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={onKeyDown}
       />
       {onClear && value && (
         <button
@@ -47,6 +51,56 @@ export function SearchInput({
         </button>
       )}
     </div>
+  );
+}
+
+interface TextInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  /** Accessible name; defaults to the placeholder. */
+  ariaLabel?: string;
+  type?: 'text' | 'number' | 'password' | 'url';
+  /** Monospace text (keys, names, ports). */
+  mono?: boolean;
+  /** Marks the value as wrong (red border, aria-invalid). */
+  invalid?: boolean;
+  disabled?: boolean;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
+  className?: string;
+}
+
+/** A single-line text field styled like the app's search box. */
+export function TextInput({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+  type = 'text',
+  mono,
+  invalid,
+  disabled,
+  onKeyDown,
+  className,
+}: TextInputProps) {
+  return (
+    <input
+      type={type}
+      className={cn(
+        'ui-field__control',
+        'ui-input',
+        mono && 'ui-input--mono',
+        invalid && 'ui-input--invalid',
+        className
+      )}
+      value={value}
+      placeholder={placeholder}
+      aria-label={ariaLabel ?? placeholder}
+      aria-invalid={invalid || undefined}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={onKeyDown}
+    />
   );
 }
 

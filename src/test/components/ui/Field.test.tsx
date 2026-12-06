@@ -2,7 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '../../utils';
-import { SearchInput, Select, TextArea } from '../../../components/ui/Field';
+import {
+  SearchInput,
+  Select,
+  TextArea,
+  TextInput,
+} from '../../../components/ui/Field';
 
 describe('SearchInput', () => {
   it('reports what is typed and names itself from the placeholder', () => {
@@ -100,5 +105,54 @@ describe('TextArea', () => {
     expect(() =>
       fireEvent.change(area, { target: { value: 'y' } })
     ).not.toThrow();
+  });
+});
+
+describe('TextInput', () => {
+  it('reports edits, names itself and passes keys on', () => {
+    const onChange = vi.fn();
+    const onKeyDown = vi.fn();
+    render(
+      <TextInput
+        value="web"
+        onChange={onChange}
+        onKeyDown={onKeyDown}
+        placeholder="Release name"
+      />
+    );
+    const input = screen.getByRole('textbox', { name: 'Release name' });
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(input, { target: { value: 'web-2' } });
+    expect(onChange).toHaveBeenCalledWith('web-2');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onKeyDown).toHaveBeenCalledOnce();
+  });
+
+  it('can be monospace, invalid, disabled and of another type', () => {
+    render(
+      <TextInput
+        value="8080"
+        onChange={vi.fn()}
+        type="number"
+        mono
+        invalid
+        disabled
+        ariaLabel="Port"
+      />
+    );
+    const input = screen.getByRole('spinbutton', { name: 'Port' });
+    expect(input).toHaveClass('ui-input--mono', 'ui-input--invalid');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toBeDisabled();
+  });
+});
+
+describe('SearchInput keys', () => {
+  it('passes key presses to onKeyDown', () => {
+    const onKeyDown = vi.fn();
+    render(<SearchInput value="" onChange={vi.fn()} onKeyDown={onKeyDown} />);
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+    expect(onKeyDown).toHaveBeenCalledOnce();
   });
 });

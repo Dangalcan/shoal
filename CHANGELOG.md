@@ -12,7 +12,7 @@ All notable changes to Shoal are documented here. The format follows
 - Plugins can be built to look like the rest of the app. The `K8sUI` kit a
   plugin gets in its frame now holds the building blocks of a native page:
   `Page`, `PageHeader`, `Toolbar`, `StatGrid` and `StatCard`, `Tabs`,
-  `SearchInput`, `Select`, `TextArea`, `EmptyState`, `ErrorState`,
+  `SearchInput`, `TextInput`, `Select`, `TextArea`, `EmptyState`, `ErrorState`,
   `LoadingState`, `Table` and `DataTable`, `Chip`, `ModalLayout` and
   `CodeBlock`, styled like the Dashboard and the cluster view in both themes.
   `Badge` gains the `neutral` and `purple` variants and `Card` a subtitle and
