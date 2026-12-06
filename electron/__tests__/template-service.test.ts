@@ -54,6 +54,9 @@ describe('TemplateService', () => {
       expect(manifest.main).toBe('index.js');
       expect(manifest.license.type).toBe('free');
       expect(manifest.license.spdx).toBe('MIT');
+      // The renderer uses the K8sUI page components of Shoal 0.10.
+      expect(manifest.engines).toEqual({ shoal: '>=0.10.0' });
+      expect(manifest.styles).toEqual(['styles.css']);
     });
 
     it('should register a sidebar item for the plugin route in activate()', async () => {
@@ -145,9 +148,28 @@ describe('TemplateService', () => {
       expect(manifest.renderer).toBe('renderer.js');
     });
 
-    it('should write exactly three files (plugin.json + index.js + renderer.js)', async () => {
+    it('should write exactly four files (plugin.json, index.js, renderer.js, styles.css)', async () => {
       await service.scaffoldPlugin('/output/my-plugin', options);
-      expect(fs.writeFile).toHaveBeenCalledTimes(3);
+      expect(fs.writeFile).toHaveBeenCalledTimes(4);
+      const styles = vi
+        .mocked(fs.writeFile)
+        .mock.calls.find((c) => (c[0] as string).endsWith('styles.css'));
+      expect(styles![1]).toContain('design tokens');
+    });
+
+    it('should show a notice instead of the page on a Shoal without the page kit', async () => {
+      await service.scaffoldPlugin('/output/my-plugin', options);
+      const renderer = vi
+        .mocked(fs.writeFile)
+        .mock.calls.find((c) => (c[0] as string).endsWith('renderer.js'))![1];
+      const root = { textContent: '' };
+      const ready = vi.fn();
+      vm.runInNewContext(renderer as string, {
+        window: { k8sPlugin: { ready }, React: {}, ReactDOM: {}, K8sUI: {} },
+        document: { getElementById: () => root },
+      });
+      expect(root.textContent).toBe('My Plugin needs Shoal 0.10 or later.');
+      expect(ready).toHaveBeenCalledOnce();
     });
 
     it('should keep hostile names out of the generated code', async () => {
@@ -157,11 +179,16 @@ describe('TemplateService', () => {
       };
       await service.scaffoldPlugin('/output/my-plugin', hostile);
 
-      for (const file of ['index.js', 'renderer.js']) {
+      for (const file of ['index.js', 'renderer.js', 'styles.css']) {
         const call = vi
           .mocked(fs.writeFile)
           .mock.calls.find((c) => (c[0] as string).endsWith(file));
         const source = call![1] as string;
+        if (file === 'styles.css') {
+          // Only inside the comment, which it cannot close.
+          expect(source.indexOf('*/')).toBe(source.lastIndexOf('*/'));
+          continue;
+        }
         // Still valid JavaScript, and the name only appears as a JSON literal.
         expect(() => new vm.Script(source)).not.toThrow();
         expect(source).toContain(JSON.stringify(hostile.name));

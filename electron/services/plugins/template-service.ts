@@ -43,6 +43,9 @@ export class TemplateService {
       author: options.author,
       main: 'index.js',
       renderer: 'renderer.js',
+      styles: ['styles.css'],
+      // The renderer uses the K8sUI page components Shoal 0.10 added.
+      engines: { shoal: '>=0.10.0' },
       permissions: ['ui', 'kubernetes'],
       license: {
         type: 'free',
@@ -119,8 +122,8 @@ module.exports = {
     //
     // The renderer runs inside an isolated iframe (opaque origin, no
     // window.electron). Its ONLY capability surface is `window.k8sPlugin`,
-    // a promise-based, permission-gated API. The plugin owns its rendering:
-    // mount into #root with any framework, or plain DOM as shown here.
+    // a promise-based, permission-gated API. It renders with the app's own
+    // React and K8sUI kit, so the page looks like Shoal's in both themes.
     const rendererJs = `
 /**
  * ${nameComment} - Renderer (sandboxed UI)
@@ -133,49 +136,135 @@ module.exports = {
  *   - k8sPlugin.ui.openExternal / showNotification  (requires "ui")
  *   - k8sPlugin.ui.showModal(id, props) / closeModal  (requires "ui";
  *       register the modal component by id in your renderer first)
- *   - k8sPlugin.ui.setTitle / setHeight
+ *   - k8sPlugin.ui.setHeight
  *   - k8sPlugin.ready()  (call once mounted)
  *
- * Build the DOM with textContent (never innerHTML) for anything that comes
- * from the cluster or the user.
+ * The page is built from the app's K8sUI kit (window.K8sUI: Page,
+ * PageHeader, StatCard, DataTable, ...) with window.React, so it looks like
+ * Shoal in the light and the dark theme. See "Styling and Theming" in the
+ * plugin guide; your own CSS goes in styles.css, with the design tokens.
  */
-(async function () {
+(function () {
   const api = window.k8sPlugin;
-  const root = document.getElementById('root');
+  const { React, ReactDOM, K8sUI, LucideIcons } = window;
   const PLUGIN_NAME = ${nameLiteral};
+  const container = document.getElementById('root');
 
-  const el = (tag, text) => {
-    const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-
-  api.ui.setTitle(PLUGIN_NAME);
-
-  try {
-    const context = await api.kubernetes.getCurrentContext();
-    const button = el('button', 'Refresh pods');
-    const out = el('pre');
-    root.replaceChildren(
-      el('h1', PLUGIN_NAME),
-      el('p', 'Current context: ' + (context || 'none')),
-      button,
-      out
-    );
-
-    button.addEventListener('click', async () => {
-      out.textContent = 'Loading...';
-      try {
-        const pods = await api.kubernetes.getPods(context);
-        out.textContent = 'Pods: ' + (Array.isArray(pods) ? pods.length : 0);
-      } catch (err) {
-        out.textContent = 'Error: ' + err.message;
-      }
-    });
-  } catch (err) {
-    root.replaceChildren(el('p', 'Failed to initialise: ' + err.message));
+  // Shoal 0.9 ignores "engines" and has no page components.
+  if (!K8sUI || !K8sUI.PageHeader) {
+    container.textContent = PLUGIN_NAME + ' needs Shoal 0.10 or later.';
+    api.ready();
+    return;
   }
 
+  const h = React.createElement;
+  const {
+    Page,
+    PageHeader,
+    Button,
+    StatGrid,
+    StatCard,
+    Card,
+    DataTable,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+  } = K8sUI;
+
+  const COLUMNS = [
+    { key: 'name', header: 'Name', strong: true, render: (p) => p.metadata.name },
+    {
+      key: 'namespace',
+      header: 'Namespace',
+      mono: true,
+      muted: true,
+      render: (p) => p.metadata.namespace,
+    },
+    {
+      key: 'phase',
+      header: 'Status',
+      render: (p) => (p.status && p.status.phase) || 'Unknown',
+    },
+  ];
+
+  function App() {
+    const [state, setState] = React.useState({
+      loading: true,
+      error: null,
+      context: null,
+      pods: [],
+    });
+
+    const load = React.useCallback(async () => {
+      setState((s) => ({ ...s, loading: true, error: null }));
+      try {
+        const context = await api.kubernetes.getCurrentContext();
+        const pods = await api.kubernetes.getPods(context);
+        setState({
+          loading: false,
+          error: null,
+          context,
+          pods: Array.isArray(pods) ? pods : [],
+        });
+      } catch (err) {
+        setState((s) => ({ ...s, loading: false, error: err.message }));
+      }
+    }, []);
+
+    React.useEffect(() => {
+      load();
+    }, [load]);
+
+    const running = state.pods.filter(
+      (p) => p.status && p.status.phase === 'Running'
+    ).length;
+
+    let body;
+    if (state.error) {
+      body = h(ErrorState, { message: state.error, onRetry: load });
+    } else if (state.loading) {
+      body = h(LoadingState, { label: 'Loading pods…' });
+    } else {
+      body = h(
+        React.Fragment,
+        null,
+        h(
+          StatGrid,
+          { columns: 2 },
+          h(StatCard, { label: 'Pods', value: state.pods.length }),
+          h(StatCard, { label: 'Running', value: running, tone: 'success' })
+        ),
+        h(
+          Card,
+          { padding: 'none' },
+          h(DataTable, {
+            columns: COLUMNS,
+            rows: state.pods,
+            rowKey: (p) => p.metadata.namespace + '/' + p.metadata.name,
+            empty: h(EmptyState, { title: 'No pods', compact: true }),
+          })
+        )
+      );
+    }
+
+    return h(
+      Page,
+      null,
+      h(PageHeader, {
+        title: PLUGIN_NAME,
+        subtitle: 'Context: ' + (state.context || 'none'),
+        icon: h(LucideIcons.Puzzle, { size: 20 }),
+        actions: h(
+          Button,
+          { variant: 'secondary', size: 'sm', onClick: load },
+          'Refresh'
+        ),
+      }),
+      body
+    );
+  }
+
+  ReactDOM.createRoot(container).render(h(App));
   api.ready();
 })();
 `.trim();
@@ -185,6 +274,19 @@ module.exports = {
       rendererJs,
       'utf-8'
     );
+
+    // 4. Create styles.css — the plugin's own styles, on the design tokens.
+    const stylesCss = `
+/*
+ * ${nameComment} - styles, loaded into the plugin's frames after Shoal's own
+ * CSS. Prefix your classes with the plugin's initials and take colours,
+ * spacing and radii from the design tokens (var(--text-secondary),
+ * var(--card-bg), var(--spacing-md), ...) so both themes work. The K8sUI kit
+ * and the Tailwind utility contract cover most layouts already.
+ */
+`.trimStart();
+
+    await fs.writeFile(path.join(targetDir, 'styles.css'), stylesCss, 'utf-8');
   }
 }
 
