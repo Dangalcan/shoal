@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Plugin folders are other repositories or bundled plugins: dev must give them the CSS an installed plugin gets. */
+@source not '../plugins';
 
 /*
  * Tailwind for Shoal, plus the plugin utility contract.
