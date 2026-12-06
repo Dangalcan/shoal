@@ -8,6 +8,7 @@
 import path from 'path';
 import fs from 'fs/promises';
 import { createWriteStream } from 'fs';
+import { randomUUID } from 'crypto';
 import { pipeline } from 'stream/promises';
 import { app } from 'electron';
 import semver from 'semver';
@@ -256,9 +257,11 @@ export class MarketplaceService {
           );
         }
 
+        // Nothing from the catalog in the name but the validated id: its
+        // version could carry path segments out of the temp folder.
         const zipPath = path.join(
           app.getPath('temp'),
-          `${pluginId}-${plugin.version}.zip`
+          `${pluginId}-${randomUUID()}.zip`
         );
         const fileStream = createWriteStream(zipPath);
         // A web ReadableStream is async-iterable in Node, which is what

@@ -432,6 +432,32 @@ describe('MarketplaceService', () => {
       expect(extractZipSafe).toHaveBeenCalled();
     });
 
+    it('downloads into the temp folder whatever version the catalog gives', async () => {
+      // The catalog's version went into the temp file name, so a version
+      // with path segments wrote the download outside the temp folder.
+      const { createWriteStream } = await import('fs');
+      const mockPlugin = {
+        id: 'p1',
+        name: 'Plugin 1',
+        version: '1.0.0/../../../escaped',
+        downloadUrl: 'https://example.com/p1.zip',
+        manifest: { id: 'p1', version: '1.0.0', main: 'index.js' },
+      };
+      vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify([mockPlugin]));
+      vi.mocked(global.fetch as any).mockResolvedValue({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        body: { pipe: vi.fn() },
+      });
+
+      await service.installPlugin('p1');
+
+      const zipPath = String(vi.mocked(createWriteStream).mock.calls[0]![0]);
+      expect(path.dirname(zipPath)).toBe(path.join('/mock/temp'));
+      expect(path.basename(zipPath)).toMatch(/^p1-[0-9a-f-]{36}\.zip$/);
+    });
+
     it('should fail when the archive checksum does not match', async () => {
       const { verifyFileChecksum, extractZipSafe } =
         await import('../utils/fs-utils');
