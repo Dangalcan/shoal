@@ -9,6 +9,10 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- Resource Monitor 1.1.2: its page no longer goes blank when the cluster
+  lists a pod that has no status yet, which happens for a moment after a pod
+  is created; such a pod shows as Unknown. The search box now matches the
+  pod's phase, as its placeholder says, besides its name and namespace.
 - Namespace Watcher 1.1.1: its page no longer starts a refresh timer when it
   is closed before its settings have loaded; the timer kept asking the host
   for namespaces after the page was gone.
