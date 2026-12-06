@@ -93,6 +93,8 @@
 
     /* Inside a widget card: no surface of its own. */
     &--compact {
+      // Measured by the container query below.
+      container-type: inline-size;
       align-items: center;
       padding: 0;
       background: none;
@@ -112,6 +114,14 @@
         padding: 0.5rem;
         border-radius: 0.625rem;
       }
+    }
+  }
+
+  /* Too narrow for the icon tile and the label (three stats in a small
+     widget): drop the tile and keep the label readable. */
+  @container (max-width: 8rem) {
+    .ui-stat-card__icon {
+      display: none;
     }
   }
 }
