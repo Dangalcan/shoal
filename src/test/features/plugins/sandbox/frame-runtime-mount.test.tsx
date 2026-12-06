@@ -155,6 +155,44 @@ describe('frame-runtime mount path', () => {
     vi.restoreAllMocks();
   });
 
+  it('reports again on DOM changes and stylesheet loads, only when the height changed', async () => {
+    let height = 40;
+    vi.spyOn(
+      document.documentElement,
+      'getBoundingClientRect'
+    ).mockImplementation(() => ({ height }) as DOMRect);
+    const { received } = await bootFrame({
+      view: { kind: 'widget', widgetId: 'w1' },
+      sizing: 'content',
+      styleUrls: ['plugin-file:///p1/styles.css'],
+    });
+    act(() => {
+      registry().registerWidget({ id: 'w1', component: () => <div>w</div> });
+    });
+    const sizes = () =>
+      received.filter((m) => m.type === 'resize').map((m) => m.height);
+    await waitFor(() => expect(sizes()).toEqual([40]));
+
+    // A DOM change with the same height reports nothing new...
+    act(() => {
+      document.body.appendChild(document.createElement('span'));
+    });
+    // ...a taller document does (offscreen frames get no ResizeObserver).
+    height = 90;
+    act(() => {
+      document.body.appendChild(document.createElement('p'));
+    });
+    await waitFor(() => expect(sizes()).toEqual([40, 90]));
+
+    // A plugin stylesheet that finishes loading can change the height too.
+    height = 70;
+    document
+      .querySelector('link[href="plugin-file:///p1/styles.css"]')!
+      .dispatchEvent(new Event('load'));
+    await waitFor(() => expect(sizes()).toEqual([40, 90, 70]));
+    vi.restoreAllMocks();
+  });
+
   it('gives content frames a natural-height, transparent canvas', async () => {
     const { SIZING_CSS } =
       await import('../../../../features/plugins/sandbox/frame-runtime');

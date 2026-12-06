@@ -239,19 +239,39 @@ function loadEntry(entryUrl: string | undefined, sdk: K8sPluginSdk): void {
 }
 
 /**
- * Report the rendered content height. The root's scrollHeight never drops
- * below the frame's own height, so a frame measured that way could grow but
- * never shrink; the root's box height follows the content both ways.
+ * Report the rendered content height whenever it changes. The root's
+ * scrollHeight never drops below the frame's own height, so a frame measured
+ * that way could grow but never shrink; the root's box height follows the
+ * content both ways.
+ *
+ * Chromium gives an offscreen cross-origin frame (a widget below the fold)
+ * no ResizeObserver callbacks until it is scrolled into view, so DOM changes
+ * (a MutationObserver, which still runs) and stylesheet loads report too:
+ * the frame has its size before it shows.
  */
 function observeHeight(sdk: K8sPluginSdk): void {
-  const report = () =>
-    sdk.ui.setHeight(
-      Math.ceil(document.documentElement.getBoundingClientRect().height)
+  let last = -1;
+  const report = () => {
+    const height = Math.ceil(
+      document.documentElement.getBoundingClientRect().height
     );
+    if (height === last) return;
+    last = height;
+    sdk.ui.setHeight(height);
+  };
   report();
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(report).observe(document.documentElement);
   }
+  new MutationObserver(report).observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+  });
+  document
+    .querySelectorAll('link[rel="stylesheet"]')
+    .forEach((link) => link.addEventListener('load', report));
 }
 
 window.addEventListener('message', function onInit(event: MessageEvent) {
