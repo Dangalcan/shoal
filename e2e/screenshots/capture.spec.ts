@@ -73,6 +73,11 @@ test.beforeAll(async () => {
   await expect(window.getByText(CONTEXT).first()).toBeVisible({
     timeout: 30_000,
   });
+  // Namespace Watcher adds its sidebar entry once it has counted the
+  // namespaces; a capture before that leaves it out of the sidebar.
+  await expect(
+    window.locator('aside.sidebar').getByText(/^Namespaces \(\d+\)$/)
+  ).toBeVisible({ timeout: 30_000 });
 
   // A saved manifest for the Manifests screen.
   await window.getByRole('link', { name: 'Manifests' }).click();
