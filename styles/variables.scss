@@ -63,10 +63,42 @@ $ease-bounce: cubic-bezier(
   --font-size-xl: 1.5rem;
   --font-size-2xl: 1.875rem;
 
+  /* Font stacks (system fonts only; the CSP allows no web fonts) */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas,
+    'Liberation Mono', monospace;
+
+  /* Radius scale: controls, tabs and selects, cards, tables and stat cards */
+  --border-radius-sm: 0.5rem;
+  --border-radius-md: 0.625rem;
+  --border-radius-lg: 0.75rem;
+  --border-radius-xl: 1rem;
+
+  /* Primary tint for selected rows and soft highlights */
+  --color-primary-subtle: rgb(var(--color-primary-rgb) / 0.08);
+
+  /* Categorical series (charts, per-pod log colours, graph nodes): 600s in
+     light, 400s in dark, so each stays readable on the page background. */
+  --series-1: rgb(37 99 235);
+  --series-2: rgb(5 150 105);
+  --series-3: rgb(217 119 6);
+  --series-4: rgb(124 58 237);
+  --series-5: rgb(225 29 72);
+  --series-6: rgb(8 145 178);
+  --series-7: rgb(101 163 13);
+  --series-8: rgb(192 38 211);
+
   --card-bg: white;
   --card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg:
+    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl:
+    0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
 
   /* Badge semantic tokens */
   --badge-success-bg: rgb(236 253 245);
@@ -124,6 +156,19 @@ $ease-bounce: cubic-bezier(
     0 10px 15px -3px rgb(0 0 0 / 0.3), 0 4px 6px -4px rgb(0 0 0 / 0.3);
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg:
+    0 10px 15px -3px rgb(0 0 0 / 0.3), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+  --shadow-xl:
+    0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.4);
+
+  --series-1: rgb(96 165 250);
+  --series-2: rgb(52 211 153);
+  --series-3: rgb(251 191 36);
+  --series-4: rgb(167 139 250);
+  --series-5: rgb(251 113 133);
+  --series-6: rgb(34 211 238);
+  --series-7: rgb(163 230 53);
+  --series-8: rgb(232 121 249);
 
   /* Badge semantic tokens dark overrides */
   --badge-success-bg: rgb(6 78 59 / 0.2);

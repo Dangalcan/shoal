@@ -28,7 +28,6 @@
 @use 'components/modals/ScaleResourceModal';
 @use 'components/plugins/LicenseActivationModal';
 @use 'components/plugins/PluginConfigurationForm';
-@use 'components/plugins/PluginRuntime';
 @use 'components/plugins/PluginModalHost';
 @use 'components/resource-tables/ResourceCells';
 @use 'components/resource-tables/ResourceRows';
@@ -61,6 +60,7 @@ body,
   overflow: hidden; /* App-like feel */
   background-color: var(--bg-primary);
   color: var(--text-primary);
+  font-family: var(--font-sans);
 }
 
 /* Global Scrollbar Styles */
