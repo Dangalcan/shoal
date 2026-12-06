@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import os from 'os';
 import log from '../logger';
 import { loadNodePty } from '../services/terminal/node-pty-loader';
 import type { NodePty } from '../services/terminal/node-pty-loader';
@@ -26,6 +27,8 @@ function makeFakePty() {
     write: vi.fn(),
     resize: vi.fn(),
     kill: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
   };
 }
 
@@ -145,5 +148,70 @@ describe('spawnPtySession', () => {
     session.kill();
 
     expect(pty.kill).toHaveBeenCalledTimes(1);
+  });
+  it('pauses and resumes the pty only while it is open', () => {
+    const pty = makeFakePty();
+    vi.mocked(loadNodePty).mockReturnValue({
+      spawn: vi.fn(() => pty),
+    } as unknown as NodePty);
+    const session = spawnPtySession(options, makeEvents())!;
+
+    session.pause();
+    session.resume();
+    expect(pty.pause).toHaveBeenCalledTimes(1);
+    expect(pty.resume).toHaveBeenCalledTimes(1);
+
+    (pty.onExit.mock.calls[0][0] as () => void)();
+    session.pause();
+    session.resume();
+    expect(pty.pause).toHaveBeenCalledTimes(1);
+    expect(pty.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs a spawn failure that is not an Error as text', () => {
+    vi.mocked(loadNodePty).mockReturnValue({
+      spawn: vi.fn(() => {
+        throw 'boom';
+      }),
+    } as unknown as NodePty);
+
+    expect(spawnPtySession(options, makeEvents())).toBeNull();
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('could not start powershell.exe'),
+      'boom'
+    );
+  });
+
+  describe('on Windows', () => {
+    const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
+    beforeEach(() => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      vi.mocked(loadNodePty).mockReturnValue({
+        spawn: vi.fn(() => makeFakePty()),
+      } as unknown as NodePty);
+    });
+
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', realPlatform);
+      vi.restoreAllMocks();
+    });
+
+    it('tells xterm the ConPTY build from os.release()', () => {
+      vi.spyOn(os, 'release').mockReturnValue('10.0.22631');
+
+      expect(spawnPtySession(options, makeEvents())?.windowsPty).toEqual({
+        backend: 'conpty',
+        buildNumber: 22631,
+      });
+    });
+
+    it('names only the backend when the release has no build number', () => {
+      vi.spyOn(os, 'release').mockReturnValue('10.0');
+
+      expect(spawnPtySession(options, makeEvents())?.windowsPty).toEqual({
+        backend: 'conpty',
+      });
+    });
   });
 });

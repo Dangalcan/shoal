@@ -155,6 +155,24 @@ describe('PluginLoader isolation', () => {
       expect(pluginHostManager.spawn).not.toHaveBeenCalled();
     });
 
+    it('gives a default reason for a refused plugin that lost its error', async () => {
+      loader.registerPlugin({
+        ...makePlugin('p1'),
+        state: 'error',
+        loadFailed: true,
+      });
+
+      await expect(
+        loader.acquireModuleHandle(
+          'p1',
+          '/mock/user/data/plugins/p1',
+          fakeContext
+        )
+      ).rejects.toThrow('Plugin p1 could not be loaded');
+
+      expect(pluginHostManager.spawn).not.toHaveBeenCalled();
+    });
+
     it('spawns no utility process when the files no longer verify', async () => {
       const { signatureService } =
         await import('../services/security/signature-service');

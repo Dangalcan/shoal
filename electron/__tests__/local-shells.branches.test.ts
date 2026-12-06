@@ -12,6 +12,7 @@ import {
   getDefaultShellId,
   resolveLocalShell,
   getTerminalCwd,
+  findExecutable,
 } from '../services/terminal/local-shells';
 
 vi.mock('fs', () => {
@@ -118,6 +119,35 @@ describe('local-shells (mocked environment branches)', () => {
       mockExistsSync.mockImplementation((p) => p === gitBash);
 
       expect(resolveLocalShell('gitbash').file).toBe(gitBash);
+    });
+
+    describe('findExecutable', () => {
+      // Delimiter-free dirs, for the same reason as the pwsh test above.
+      beforeEach(() => vi.stubEnv('PATH', `empty${path.delimiter}toolsdir`));
+
+      it('prefers the .exe, which node-pty needs spelled out', () => {
+        mockExistsSync.mockImplementation(
+          (p) =>
+            p === path.join('toolsdir', 'kubectl.exe') ||
+            p === path.join('toolsdir', 'kubectl')
+        );
+        expect(findExecutable('kubectl')).toBe(
+          path.join('toolsdir', 'kubectl.exe')
+        );
+      });
+
+      it('falls back to the bare name', () => {
+        mockExistsSync.mockImplementation(
+          (p) => p === path.join('toolsdir', 'kubectl')
+        );
+        expect(findExecutable('kubectl')).toBe(
+          path.join('toolsdir', 'kubectl')
+        );
+      });
+
+      it('returns null when neither is on PATH', () => {
+        expect(findExecutable('kubectl')).toBeNull();
+      });
     });
   });
 

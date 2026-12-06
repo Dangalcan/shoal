@@ -176,6 +176,18 @@ describe('getPodStatus', () => {
     ).toBe('Running');
   });
 
+  it('counts an init container that reports no state yet as pending', () => {
+    expect(
+      getPodStatus(
+        pod(
+          { phase: 'Pending', initContainerStatuses: [{ name: 'init' }] },
+          {},
+          { initContainers: [{ name: 'init' }] }
+        )
+      )
+    ).toBe('Init:0/1');
+  });
+
   describe('a Completed container next to others', () => {
     const done = terminated({ exitCode: 0, reason: 'Completed' });
     const up = { ready: true, state: { running: {} } };
