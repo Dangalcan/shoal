@@ -1,0 +1,44 @@
+/* Tone.scss — the colour roles of icon tiles and chips (K8sUI Tone). */
+
+/* Kit styles sit in the components layer: app pages (unlayered) and
+   utilities can override them without !important. */
+@layer components {
+  .ui-tone-neutral {
+    color: var(--text-secondary);
+    background-color: var(--bg-tertiary);
+  }
+
+  .ui-tone-primary {
+    color: var(--color-primary);
+    background-color: var(--color-info-bg);
+
+    [data-theme='dark'] & {
+      color: var(--color-info);
+    }
+  }
+
+  .ui-tone-success {
+    color: var(--color-success);
+    background-color: var(--color-success-bg);
+  }
+
+  .ui-tone-warning {
+    color: var(--color-warning);
+    background-color: var(--color-warning-bg);
+  }
+
+  .ui-tone-error {
+    color: var(--color-error);
+    background-color: var(--color-error-bg);
+  }
+
+  .ui-tone-info {
+    color: var(--color-info);
+    background-color: var(--color-info-bg);
+  }
+
+  .ui-tone-purple {
+    color: var(--color-purple);
+    background-color: var(--color-purple-bg);
+  }
+}

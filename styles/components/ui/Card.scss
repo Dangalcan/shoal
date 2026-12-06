@@ -36,6 +36,14 @@
 
   .ui-card-content {
     padding: var(--spacing-lg);
+
+    &--sm {
+      padding: var(--spacing-md);
+    }
+
+    &--none {
+      padding: 0;
+    }
   }
 
   .ui-card-footer {
