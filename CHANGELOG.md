@@ -16,6 +16,8 @@ All notable changes to Shoal are documented here. The format follows
   and alert threshold, Resource Monitor's refresh rate, thresholds and
   excluded namespaces never changed. Saving the dialog also restarts an
   enabled plugin, so the new values apply at once.
+- A plugin manifest must carry a whole semver version: the check looked
+  only at the start, so `1.0.0 extra` or `1.0.0/../x` passed.
 - Resource Monitor 1.1.2: its page no longer goes blank when the cluster
   lists a pod that has no status yet, which happens for a moment after a pod
   is created; such a pod shows as Unknown. The search box now matches the
