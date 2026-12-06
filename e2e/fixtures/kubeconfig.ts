@@ -32,20 +32,22 @@ export const EMPTY_KUBECONFIG = [
 ].join('\n');
 
 /**
- * A kubeconfig with one context whose API server never answers.
+ * A kubeconfig with one context (or several) whose API server never answers.
  *
  * `server` defaults to TEST-NET-3 (RFC 5737), which is never routed: the
  * connection either hangs until a timeout or fails at once, depending on the
- * network. `currentContext` false leaves the context listed but not selected,
- * so nothing tries to reach it until a test asks.
+ * network. The first context is the current one; `currentContext` false
+ * leaves every context listed but none selected, so nothing tries to reach
+ * them until a test asks.
  */
 export function unreachableKubeconfig(
-  context: string,
+  context: string | string[],
   {
     server = 'https://203.0.113.1:6443',
     currentContext = true,
   }: { server?: string; currentContext?: boolean } = {}
 ): string {
+  const contexts = Array.isArray(context) ? context : [context];
   return [
     'apiVersion: v1',
     'kind: Config',
@@ -55,15 +57,25 @@ export function unreachableKubeconfig(
     `      server: ${server}`,
     '      insecure-skip-tls-verify: true',
     'contexts:',
-    `  - name: ${context}`,
-    '    context:',
-    '      cluster: nowhere',
-    '      user: nobody',
+    ...contexts.flatMap((name) => [
+      `  - name: ${name}`,
+      '    context:',
+      '      cluster: nowhere',
+      '      user: nobody',
+    ]),
     'users:',
     '  - name: nobody',
     '    user:',
     '      token: not-a-real-token',
-    `current-context: ${currentContext ? context : '""'}`,
+    `current-context: ${currentContext ? contexts[0] : '""'}`,
     '',
   ].join('\n');
+}
+
+/** The `current-context` a kubeconfig file names ('' when none). */
+export function currentContextOf(file: string): string {
+  const match = /^current-context:\s*(.*)$/m.exec(
+    fs.readFileSync(file, 'utf-8')
+  );
+  return (match?.[1] ?? '').trim().replace(/^"(.*)"$/, '$1');
 }

@@ -3,8 +3,10 @@ name: E2E
 # A slice of the end-to-end suite on pull requests, against the dev build. The
 # full suite runs on the packaged app after a merge (build.yml), which is late
 # for a change that breaks a role or a name the specs query. It is also the
-# only place the hostile-plugin probes of sandbox-escape.spec.ts run: they need
-# an unsigned plugin, which a packaged build refuses to load.
+# only place a few dev-build-only checks run: the hostile-plugin probes of
+# sandbox-escape.spec.ts and the import steps of plugins.spec.ts need
+# unsigned plugins, which a packaged build refuses to load, and
+# marketplace.spec.ts needs the development catalogue fallback.
 
 on:
   pull_request:
@@ -70,6 +72,9 @@ jobs:
           e2e/features/navigation.spec.ts
           e2e/features/network.spec.ts
           e2e/features/sandbox-escape.spec.ts
+          e2e/features/plugins.spec.ts
+          e2e/features/marketplace.spec.ts
+          e2e/features/create-cluster-tools.spec.ts
           e2e/features/cluster-details.spec.ts
 
       - name: Upload Playwright report

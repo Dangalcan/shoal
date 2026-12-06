@@ -288,14 +288,29 @@ describe('Plugins page actions', () => {
 
     await waitFor(() => expect(api.importLocalPlugin).toHaveBeenCalled());
     await waitFor(() =>
-      expect(mockToast.success).toHaveBeenCalledWith(
-        'Plugin imported.',
-        expect.anything()
-      )
+      expect(mockToast.success).toHaveBeenCalledWith('Plugin imported.')
     );
     expect(
       screen.getByRole('button', { name: 'Load Unpacked Plugin' })
     ).toBeEnabled();
+  });
+
+  it('says nothing when the folder picker is cancelled', async () => {
+    // The main process answers a cancelled picker with no plugin id; the
+    // page used to report "Plugin imported." all the same.
+    api.importLocalPlugin = vi
+      .fn()
+      .mockResolvedValue({ success: true, data: null });
+    await renderPage();
+    const load = screen.getByRole('button', { name: 'Load Unpacked Plugin' });
+
+    fireEvent.click(load);
+
+    await waitFor(() => expect(api.importLocalPlugin).toHaveBeenCalled());
+    await waitFor(() => expect(load).toBeEnabled());
+    expect(mockToast.loading).not.toHaveBeenCalled();
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(mockToast.error).not.toHaveBeenCalled();
   });
 
   it('reports an import the app refuses', async () => {
@@ -308,11 +323,16 @@ describe('Plugins page actions', () => {
       screen.getByRole('button', { name: 'Load Unpacked Plugin' })
     );
 
-    await waitFor(() => expect(mockToast.error).toHaveBeenCalled());
-    expect(mockToast.success).not.toHaveBeenCalledWith(
-      'Plugin imported.',
-      expect.anything()
+    await waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledWith(
+        'Failed to import plugin',
+        expect.objectContaining({ description: 'not signed' })
+      )
     );
+    expect(mockToast.success).not.toHaveBeenCalledWith('Plugin imported.');
+    expect(
+      screen.getByRole('button', { name: 'Load Unpacked Plugin' })
+    ).toBeEnabled();
   });
 
   it('switches between the installed list and the marketplace', async () => {

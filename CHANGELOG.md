@@ -25,6 +25,8 @@ All notable changes to Shoal are documented here. The format follows
 - Namespace Watcher 1.1.1: its page no longer starts a refresh timer when it
   is closed before its settings have loaded; the timer kept asking the host
   for namespaces after the page was gone.
+- Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
+  "Plugin imported.": nothing is imported, so nothing is said.
 
 ## [0.9.3] - 2026-11-17
 

@@ -245,6 +245,8 @@ jobs:
           e2e/features/first-run.spec.ts
           e2e/features/network.spec.ts
           e2e/features/settings.spec.ts
+          e2e/features/context-switching.spec.ts
+          e2e/features/create-cluster-tools.spec.ts
           e2e/features/terminal.spec.ts
           e2e/features/manifests.spec.ts
           e2e/features/migration.spec.ts
