@@ -97,8 +97,11 @@ export class PluginRegistry {
         JSON.stringify(this.configCache)
       );
 
+      // A copy: the license key is encrypted below, and doing that on the
+      // live config turned the key in memory into ciphertext that every
+      // later save encrypted again.
       for (const [pluginId, entry] of this.registry.entries()) {
-        configToSave[pluginId] = entry.config;
+        configToSave[pluginId] = structuredClone(entry.config);
       }
 
       // Encrypt sensitive data
