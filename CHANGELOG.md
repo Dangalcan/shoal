@@ -29,6 +29,20 @@ All notable changes to Shoal are documented here. The format follows
 - New plugins from the template use the kit, a `styles.css` and
   `engines.shoal`. The plugin guide has a Styling and Theming section.
 
+### Changed
+
+- Namespace Watcher 1.2.0 and Resource Monitor 1.2.0 are rebuilt on the
+  K8sUI kit and look like the rest of the app in both themes, with the app's
+  page header, stat cards, search box and tables in place of their own
+  glassy cards, colours and heavy type. Namespace Watcher's table lines up
+  its Age column again, and its **Show system** button shows whether it is
+  on. Resource Monitor's page is titled Pod Monitor like its sidebar entry
+  and lists the pods in a table like the cluster view's, with a Ready
+  column, and a pod that has Succeeded no longer shows in red; its Live
+  Pulse widget shows running of total pods, unhealthy pods and the cluster
+  CPU, and Inspect Pod shows the pod's readiness, restarts, IP, node and
+  creation time besides its namespace and phase.
+
 ### Fixed
 
 - Plugin widgets on the Dashboard no longer sit in a dark box of fixed
