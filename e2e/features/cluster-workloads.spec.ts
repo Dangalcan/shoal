@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import net from 'net';
@@ -12,8 +12,11 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
 /**
  * A workload's life on a real cluster, driven only through the UI: a stored
  * manifest is applied, the Deployment it creates is described, viewed as
- * YAML, saved back to the library, scaled and deleted, and a port-forward to
- * CoreDNS answers real HTTP requests until it is stopped.
+ * YAML, saved back to the library, scaled, restarted and deleted; its pods
+ * are listed from the cluster list, opened in a shell, followed in the log
+ * viewer and reached through a port-forward; a port-forward to CoreDNS
+ * answers real HTTP requests until it is stopped; the cluster is finally
+ * deleted from its own details page.
  *
  * Prerequisites: kubectl and kind on the PATH and a container runtime for
  * kind (the Linux CI smoke job; not the Windows one). The app runs on a
@@ -30,11 +33,18 @@ test.describe.configure({ mode: 'serial' });
 const CLUSTER = 'workloads-e2e';
 const CONTEXT = `kind-${CLUSTER}`;
 const RUN_ID = Date.now().toString(36);
-const WORKLOAD = 'e2e-pause';
+const WORKLOAD = 'e2e-app';
 const APPLIED_MANIFEST = `e2e-workload-${RUN_ID}`;
 const BROKEN_MANIFEST = `e2e-broken-${RUN_ID}`;
+/** What the shell container's web server answers on port 8080. */
+const POD_PAGE = 'e2e-pod-ok';
 
-// pause is a few hundred kilobytes and kind nodes often have it cached.
+// Two containers, so the log viewer offers a container picker. `shell` (a
+// 2 MB busybox from the Kubernetes test images, first so `kubectl exec`
+// picks it) serves a page on 8080 and writes one numbered line a second
+// until /tmp/stop exists, which lets a test stop the container without
+// deleting the pod. pause is a few hundred kilobytes and kind nodes often
+// have it cached.
 const DEPLOYMENT_YAML = `apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -52,7 +62,27 @@ spec:
       labels:
         app: ${WORKLOAD}
     spec:
+      terminationGracePeriodSeconds: 5
       containers:
+        - name: shell
+          image: registry.k8s.io/e2e-test-images/busybox:1.36.1-1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /tmp/www
+              echo ${POD_PAGE} > /tmp/www/index.html
+              httpd -p 8080 -h /tmp/www
+              trap 'exit 0' TERM
+              i=0
+              while [ ! -f /tmp/stop ]; do
+                echo "e2e-tick $i"
+                i=$((i+1))
+                sleep 1
+              done
         - name: pause
           image: registry.k8s.io/pause:3.10
           imagePullPolicy: IfNotPresent
@@ -117,6 +147,84 @@ async function freePort(): Promise<number> {
   });
 }
 
+function listenOn(port: number, host: string): Promise<net.Server | null> {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => resolve(null));
+    server.listen(port, host, () => resolve(server));
+  });
+}
+
+/**
+ * A local port taken on both loopback addresses: kubectl port-forward
+ * listens on 127.0.0.1 and ::1 and starts when either one is free.
+ */
+async function occupiedPort(): Promise<{
+  port: number;
+  close: () => Promise<void>;
+}> {
+  const v4 = await listenOn(0, '127.0.0.1');
+  if (!v4) throw new Error('No local port to occupy');
+  const { port } = v4.address() as net.AddressInfo;
+  const servers = [v4];
+  // A machine without IPv6 cannot let kubectl listen there either.
+  const v6 = await listenOn(port, '::1');
+  if (v6) servers.push(v6);
+  return {
+    port,
+    close: async () => {
+      await Promise.all(
+        servers.map((server) => new Promise((done) => server.close(done)))
+      );
+    },
+  };
+}
+
+/** kubectl against the spec's cluster and kubeconfig. */
+function kubectl(...args: string[]) {
+  return spawnSync('kubectl', ['--context', CONTEXT, ...args], {
+    env: { ...process.env, KUBECONFIG: kubeconfig.file },
+    encoding: 'utf-8',
+  });
+}
+
+/** Names of the workload's pods the Pods tab shows as Running. */
+async function runningPods(): Promise<string[]> {
+  return row(WORKLOAD)
+    .filter({ hasText: 'Running' })
+    .locator('.pod-name-text')
+    .allInnerTexts();
+}
+
+/** Opens the Pods tab and waits for the workload to run `count` pods. */
+async function waitForRunningPods(count: number): Promise<string[]> {
+  await openTab('Pods');
+  await expect(row(WORKLOAD).filter({ hasText: 'Running' })).toHaveCount(
+    count,
+    { timeout: 120_000 }
+  );
+  return runningPods();
+}
+
+/** Hovers the row of pod `name` and clicks one of its row actions. */
+async function podAction(name: string, action: string): Promise<void> {
+  const pod = window.locator('.table-row').filter({
+    has: window.locator('.pod-name-text', { hasText: new RegExp(`^${name}$`) }),
+  });
+  await pod.hover();
+  await pod.locator(`.action-button-${action}`).click();
+}
+
+/** The lines of the log viewer, as shown. */
+async function logLines(content: Locator): Promise<string[]> {
+  return (await content.innerText()).split('\n').filter(Boolean);
+}
+
+/** The text of the xterm rows inside `scope`. */
+async function terminalText(scope: Locator): Promise<string> {
+  return scope.locator('.xterm-rows').innerText();
+}
+
 test.beforeAll(async () => {
   test.setTimeout(300_000);
   userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-workloads-'));
@@ -138,24 +246,16 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   test.setTimeout(180_000);
-  try {
-    await window.keyboard.press('Escape');
-    await window.getByRole('link', { name: 'Clusters' }).click();
-    const card = window.locator('.cluster-card', { hasText: CLUSTER });
-    await card.locator('.delete-cluster-button').click();
-    await window.getByRole('button', { name: 'Delete Cluster' }).last().click();
-    await expect(card).not.toBeVisible({ timeout: 60_000 });
-  } finally {
-    await app?.close();
-    // A run that failed before the UI could delete it must not leave the
-    // cluster's containers behind (a no-op when it is already gone).
-    spawnSync('kind', ['delete', 'cluster', '--name', CLUSTER], {
-      env: { ...process.env, KUBECONFIG: kubeconfig.file },
-      stdio: 'ignore',
-    });
-    fs.rmSync(userDataDir, { recursive: true, force: true });
-    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
-  }
+  // The last test deletes the cluster from its details page.
+  await app?.close();
+  // A run that failed before that test must not leave the cluster's
+  // containers behind (a no-op when it is already gone).
+  spawnSync('kind', ['delete', 'cluster', '--name', CLUSTER], {
+    env: { ...process.env, KUBECONFIG: kubeconfig.file },
+    stdio: 'ignore',
+  });
+  fs.rmSync(userDataDir, { recursive: true, force: true });
+  fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
 });
 
 test('the new cluster becomes the current context', async () => {
@@ -257,10 +357,266 @@ test('scaling the Deployment to 2 replicas starts a second pod', async () => {
   });
 });
 
+test('View Pods on the cluster list shows the workload with both containers ready', async () => {
+  await window.getByRole('link', { name: 'Clusters' }).click();
+  const card = window.locator('.cluster-card', { hasText: CLUSTER });
+  await card.locator('button[title="View Pods"]').click();
+
+  const modal = window.locator('.base-modal-container', {
+    has: window.locator('.base-modal-title', { hasText: `Pods in ${CONTEXT}` }),
+  });
+  await expect(modal).toBeVisible();
+  const pods = modal.locator('.modal-table-row', { hasText: WORKLOAD });
+  await expect(pods).toHaveCount(2, { timeout: 30_000 });
+  for (const pod of await pods.all()) {
+    await expect(pod).toContainText('default');
+    await expect(pod).toContainText('Running');
+    await expect(pod).toContainText('2/2');
+  }
+  // Pods from every namespace, not only the workload's.
+  await expect(
+    modal.locator('.modal-table-row', { hasText: 'coredns' }).first()
+  ).toContainText('kube-system');
+
+  await modal.locator('.close-footer-button').click();
+  await expect(modal).not.toBeVisible();
+});
+
+test('a shell in a pod runs commands', async () => {
+  test.setTimeout(90_000);
+  await openClusterDetails();
+  const [pod] = await waitForRunningPods(2);
+  await podAction(pod, 'exec');
+
+  const modal = window.locator('.base-modal-container', {
+    has: window.locator('.base-modal-title', { hasText: `Shell: ${pod}` }),
+  });
+  await expect(modal.locator('.base-modal-subtitle')).toContainText(
+    `context: ${CONTEXT}`
+  );
+  const terminal = modal.locator('.xterm');
+  await expect(terminal).toBeVisible({ timeout: 30_000 });
+  await terminal.click();
+  // The output differs from what is typed, so finding it proves the
+  // container's shell ran the line; a pod's hostname is its name.
+  await window.keyboard.type('echo e2e-$((40+2)) $(hostname)');
+  await window.keyboard.press('Enter');
+  await expect(async () => {
+    expect(await terminalText(modal)).toContain(`e2e-42 ${pod}`);
+  }).toPass({ timeout: 30_000 });
+
+  // Escape belongs to the shell while the terminal has the focus.
+  await modal.getByRole('button', { name: 'Close modal' }).click();
+  await expect(modal).not.toBeVisible();
+});
+
+test('the log viewer picks a container, filters and copies the lines', async () => {
+  test.setTimeout(90_000);
+  const [pod] = await waitForRunningPods(2);
+  await podAction(pod, 'logs');
+
+  const modal = window.getByTestId('log-modal');
+  const content = modal.getByTestId('log-content');
+  const picker = modal.getByLabel('Container');
+  await expect(picker).toHaveValue('shell');
+  await expect(picker.locator('option')).toHaveText(['shell', 'pause']);
+  await expect(content).toContainText('e2e-tick', { timeout: 15_000 });
+
+  // pause writes nothing; back on shell the lines return.
+  await picker.selectOption('pause');
+  await expect(content).not.toContainText('e2e-tick', { timeout: 15_000 });
+  await picker.selectOption('shell');
+  await expect(content).toContainText('e2e-tick', { timeout: 15_000 });
+
+  // Filter on the newest line: every line left contains it.
+  const all = await logLines(content);
+  const newest = all[all.length - 1];
+  const filter = modal.getByLabel('Filter logs');
+  await filter.fill(newest);
+  const filtered = await logLines(content);
+  expect(filtered.length).toBeGreaterThan(0);
+  expect(filtered.length).toBeLessThan(all.length);
+  for (const line of filtered) expect(line).toContain(newest);
+  await filter.fill('no-such-line');
+  await expect(content).toHaveText('No matches found.');
+  await modal.getByRole('button', { name: 'Clear filter' }).click();
+  await expect(filter).toHaveValue('');
+  expect((await logLines(content)).length).toBeGreaterThanOrEqual(all.length);
+
+  // Copy puts the shown lines on the system clipboard; put back what the
+  // machine running the spec had there.
+  const saved = await app.evaluate(({ clipboard }) => clipboard.readText());
+  try {
+    await modal.locator('button[title="Copy logs"]').click();
+    await expect(toast('Logs copied to the clipboard')).toBeVisible();
+    const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
+    expect(copied).toContain('e2e-tick');
+  } finally {
+    await app.evaluate(
+      ({ clipboard }, text) => clipboard.writeText(text),
+      saved
+    );
+  }
+
+  await modal.locator('.close-footer-button').click();
+  await expect(modal).not.toBeVisible();
+});
+
+test('following a pod reconnects after its container restarts and reports a deleted pod', async () => {
+  test.setTimeout(180_000);
+  const [pod] = await waitForRunningPods(2);
+  await podAction(pod, 'logs');
+
+  const modal = window.getByTestId('log-modal');
+  const content = modal.getByTestId('log-content');
+  const status = modal.getByTestId('log-stream-status');
+  const ended = modal.locator('.log-stream-ended');
+  await modal.getByRole('button', { name: 'Follow' }).click();
+  await expect(status).toContainText('Live', { timeout: 15_000 });
+  await expect(content).toContainText('e2e-tick', { timeout: 15_000 });
+
+  // The shell container's loop ends: the container stops and the kubelet
+  // starts it again in the same pod.
+  const stop = kubectl('exec', pod, '-c', 'shell', '--', 'touch', '/tmp/stop');
+  expect(stop.status, stop.stderr).toBe(0);
+  await expect(ended).toContainText('The log stream ended.', {
+    timeout: 30_000,
+  });
+  await expect(status).toContainText('Stream ended');
+  await expect
+    .poll(
+      () => {
+        const result = kubectl('get', 'pod', pod, '-o', 'json');
+        if (result.status !== 0) return 'missing';
+        const shell = (
+          JSON.parse(result.stdout).status?.containerStatuses ?? []
+        ).find((c: { name: string }) => c.name === 'shell');
+        return shell?.restartCount > 0 && shell.state?.running
+          ? 'restarted'
+          : 'waiting';
+      },
+      { timeout: 90_000, intervals: [2_000] }
+    )
+    .toBe('restarted');
+  await ended.getByRole('button', { name: 'Reconnect' }).click();
+  await expect(status).toContainText('Live', { timeout: 15_000 });
+  await expect(ended).not.toBeVisible();
+  // The new container's own lines, from its first one.
+  await expect
+    .poll(async () => (await logLines(content))[0], { timeout: 15_000 })
+    .toBe('e2e-tick 0');
+
+  // Deleting the pod ends the stream; once the pod is gone a reconnect
+  // says so instead of following nothing.
+  const remove = kubectl('delete', 'pod', pod, '--wait=false');
+  expect(remove.status, remove.stderr).toBe(0);
+  await expect(ended).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(() => kubectl('get', 'pod', pod).status, { timeout: 60_000 })
+    .not.toBe(0);
+  await ended.getByRole('button', { name: 'Reconnect' }).click();
+  await expect(ended).toContainText(/not found/i, { timeout: 15_000 });
+
+  await modal.locator('.close-footer-button').click();
+  await expect(modal).not.toBeVisible();
+});
+
+test('Rollout Restart replaces every pod of the Deployment', async () => {
+  test.setTimeout(180_000);
+  // The Deployment brought the deleted pod back.
+  const before = await waitForRunningPods(2);
+
+  await openTab('Deployments');
+  const deployment = row(WORKLOAD);
+  await deployment.hover();
+  await deployment.locator('.action-button-restart').click();
+  await expect(toast('Restart triggered successfully')).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await openTab('Pods');
+  await expect
+    .poll(
+      async () => {
+        const now = await runningPods();
+        return now.length === 2 && now.every((name) => !before.includes(name));
+      },
+      { timeout: 150_000, intervals: [2_000] }
+    )
+    .toBe(true);
+});
+
+test('a port-forward to a pod reaches it; a busy local port keeps the form open', async () => {
+  test.setTimeout(120_000);
+  const [pod] = await waitForRunningPods(2);
+  const port = await freePort();
+  const modal = window.locator('.base-modal-container', {
+    has: window.locator('.base-modal-title', {
+      hasText: `Forward pod/${pod}`,
+    }),
+  });
+  const local = modal.locator('.port-forward-modal__input').nth(1);
+
+  await podAction(pod, 'forward');
+  // The port the container declares is the suggestion.
+  await expect(modal.locator('.port-forward-modal__input').first()).toHaveValue(
+    '8080'
+  );
+  await expect(local).toHaveValue('8080');
+  await local.fill(String(port));
+  await modal.getByRole('button', { name: 'Start Forward' }).click();
+  await expect(modal).not.toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(
+      async () => {
+        try {
+          const response = await fetch(`http://127.0.0.1:${port}/`);
+          return (await response.text()).trim();
+        } catch {
+          return '';
+        }
+      },
+      { timeout: 30_000 }
+    )
+    .toBe(POD_PAGE);
+
+  // kubectl cannot listen on a port something else holds: the error shows
+  // and the form stays open to pick another port.
+  const busy = await occupiedPort();
+  try {
+    await podAction(pod, 'forward');
+    await local.fill(String(busy.port));
+    await modal.getByRole('button', { name: 'Start Forward' }).click();
+    // kubectl's own reason, not a start-up timeout.
+    await expect(
+      window.locator('[data-sonner-toast][data-type="error"]', {
+        hasText: 'Failed to start port forward',
+      })
+    ).toContainText(/unable to listen/i, { timeout: 30_000 });
+    await expect(modal).toBeVisible();
+    await expect(local).toHaveValue(String(busy.port));
+    await modal.locator('.port-forward-modal__cancel-btn').click();
+    await expect(modal).not.toBeVisible();
+  } finally {
+    await busy.close();
+  }
+
+  await window.getByRole('link', { name: 'Port Forwards' }).click();
+  const forwards = window.locator('.port-forwards-page__row');
+  await expect(forwards).toHaveCount(1);
+  await expect(forwards).toContainText(`pod/${pod}`);
+  await expect(forwards).toContainText(`localhost:${port} → 8080`);
+  await forwards.getByRole('button', { name: 'Stop' }).click();
+  await expect(window.locator('.port-forwards-page__empty-title')).toHaveText(
+    'No active port forwards'
+  );
+});
+
 test('a port-forward to CoreDNS serves its metrics until it is stopped', async () => {
   test.setTimeout(90_000);
   const port = await freePort();
 
+  await openClusterDetails();
   await openTab('Services');
   const service = row('kube-dns');
   await expect(service).toBeVisible({ timeout: 15_000 });
@@ -325,20 +681,14 @@ test('a port-forward to CoreDNS serves its metrics until it is stopped', async (
 test('the PodSecurityAdmission tab shows the levels set on each namespace', async () => {
   // Pod Security Admission is configured through namespace labels; the tab
   // reads namespaces (there is no podsecurityadmission resource to list).
-  const label = spawnSync(
-    'kubectl',
-    [
-      'label',
-      'namespace',
-      'default',
-      '--context',
-      CONTEXT,
-      '--overwrite',
-      'pod-security.kubernetes.io/enforce=baseline',
-      'pod-security.kubernetes.io/warn=restricted',
-      'pod-security.kubernetes.io/warn-version=v1.30',
-    ],
-    { env: { ...process.env, KUBECONFIG: kubeconfig.file }, encoding: 'utf-8' }
+  const label = kubectl(
+    'label',
+    'namespace',
+    'default',
+    '--overwrite',
+    'pod-security.kubernetes.io/enforce=baseline',
+    'pod-security.kubernetes.io/warn=restricted',
+    'pod-security.kubernetes.io/warn-version=v1.30'
   );
   expect(label.status, label.stderr).toBe(0);
 
@@ -401,4 +751,23 @@ test('the saved YAML is in the library under the cluster context', async () => {
   await expect(saved.locator('.yaml-preview')).toContainText(
     'kind: Deployment'
   );
+});
+
+test('deleting the cluster from its details page removes it and its context', async () => {
+  test.setTimeout(150_000);
+  await openClusterDetails();
+  await window.locator('.delete-cluster-button-action').click();
+  await expect(window.locator('.confirm-modal-body')).toContainText(CONTEXT);
+  await window.getByRole('button', { name: 'Delete Cluster' }).last().click();
+
+  // The page leaves for the cluster list, where the card is gone.
+  await expect(window.locator('.clusters-title')).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(
+    window.locator('.cluster-card', { hasText: CLUSTER })
+  ).toHaveCount(0);
+  expect(fs.readFileSync(kubeconfig.file, 'utf-8')).not.toContain(CONTEXT);
+  const left = spawnSync('kind', ['get', 'clusters'], { encoding: 'utf-8' });
+  expect(left.stdout.split(/\r?\n/)).not.toContain(CLUSTER);
 });
