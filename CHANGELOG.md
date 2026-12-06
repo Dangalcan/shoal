@@ -7,6 +7,12 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Namespace Watcher 1.1.1: its page no longer starts a refresh timer when it
+  is closed before its settings have loaded; the timer kept asking the host
+  for namespaces after the page was gone.
+
 ## [0.9.3] - 2026-11-17
 
 A privacy release: Shoal no longer downloads a spelling dictionary from a
