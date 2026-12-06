@@ -91,22 +91,33 @@ function loadPrivateKey() {
   return fs.readFileSync(keyPath, 'utf-8');
 }
 
-module.exports = { hashPluginFiles, canonicalPayload, signPlugin };
-
-if (require.main === module) {
-  const pluginDir = process.argv[2];
+/**
+ * The command line: signs the folder in `args[0]`. Returns the exit code;
+ * `log` and `error` are console.log and console.error.
+ */
+function cli(args, log = console.log, error = console.error) {
+  const pluginDir = args[0];
   if (!pluginDir) {
-    console.error('Usage: node scripts/sign-plugin.js <plugin-directory>');
-    process.exit(1);
+    error('Usage: node scripts/sign-plugin.js <plugin-directory>');
+    return 1;
   }
   try {
     const { files } = signPlugin(pluginDir, loadPrivateKey());
-    console.log(`Signed ${Object.keys(files).length} files in ${pluginDir}`);
-    console.log(
-      `Signature written to: ${path.join(pluginDir, SIGNATURE_FILE)}`
-    );
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
+    log(`Signed ${Object.keys(files).length} files in ${pluginDir}`);
+    log(`Signature written to: ${path.join(pluginDir, SIGNATURE_FILE)}`);
+    return 0;
+  } catch (err) {
+    error(err instanceof Error ? err.message : String(err));
+    return 1;
   }
 }
+
+module.exports = {
+  hashPluginFiles,
+  canonicalPayload,
+  signPlugin,
+  loadPrivateKey,
+  cli,
+};
+
+if (require.main === module) process.exitCode = cli(process.argv.slice(2));

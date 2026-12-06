@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -15,7 +15,14 @@ interface NoticesModule {
   BUNDLED_RENDERER_PACKAGES: string[];
   collectPackages: (root: string, extraNames?: string[]) => PackageEntry[];
   render: (entries: PackageEntry[]) => string;
-  generate: (output: string, root: string) => { output: string; count: number };
+  noticeText: (entry: PackageEntry) => string;
+  generate: (
+    output?: string,
+    root?: string
+  ) => { output: string; count: number };
+  cli: (args: string[], log?: (message: string) => void) => void;
+  DEFAULT_OUTPUT: string;
+  default: () => Promise<void>;
 }
 
 const notices = createRequire(import.meta.url)(
@@ -109,6 +116,16 @@ describe('third-party notices', () => {
     expect(names).toEqual(['a', 'b', 'c']);
   });
 
+  it('lists a package reached twice once, and copes with a root without dependencies', () => {
+    const twice = notices.collectPackages(root, ['a', 'c']);
+    expect(twice.map((e) => e.pkg.name)).toEqual(['a', 'b', 'c']);
+
+    writePackage(root, { name: 'app' });
+    expect(notices.collectPackages(root, ['c']).map((e) => e.pkg.name)).toEqual(
+      ['c']
+    );
+  });
+
   it('skips missing optional dependencies but fails on missing required ones', () => {
     expect(() => notices.collectPackages(root, ['not-installed'])).toThrow(
       'Cannot find installed package "not-installed"'
@@ -169,5 +186,128 @@ describe('third-party notices', () => {
     expect(notices.BUNDLED_RENDERER_PACKAGES).toEqual(
       [...notices.BUNDLED_RENDERER_PACKAGES].sort()
     );
+  });
+  it('names the license of every shape package.json gives it', () => {
+    const entry = (pkg: object, files: Record<string, string> = {}) => {
+      const dir = path.join(root, 'shapes', (pkg as { name: string }).name);
+      writePackage(dir, pkg, files);
+      return { dir, pkg: pkg as PackageEntry['pkg'] };
+    };
+    const text = notices.render([
+      entry({
+        name: 'obj',
+        version: '1.0.0',
+        license: { type: 'BSD-3-Clause' },
+      }),
+      entry({
+        name: 'arr',
+        version: '1.0.0',
+        licenses: [{ type: 'MIT' }, 'Apache-2.0'],
+        homepage: 'https://example.com/arr',
+      }),
+      entry({
+        name: 'none',
+        version: '1.0.0',
+        repository: { url: 'git+https://example.com/none.git' },
+      }),
+      entry({
+        name: 'str-author',
+        version: '1.0.0',
+        license: 'MIT',
+        author: 'Bo <bo@example.com>',
+        repository: 'github:bo/str-author',
+      }),
+      entry({
+        name: 'nameless-author',
+        version: '1.0.0',
+        license: 'MIT',
+        author: { email: 'x@example.com' },
+      }),
+    ]);
+
+    expect(text).toContain('obj 1.0.0\nLicense: BSD-3-Clause');
+    expect(text).toContain('arr 1.0.0\nLicense: MIT OR Apache-2.0');
+    expect(text).toContain('Source: https://example.com/arr');
+    expect(text).toContain('none 1.0.0\nLicense: UNKNOWN');
+    expect(text).toContain('Source: git+https://example.com/none.git');
+    expect(text).toContain('Its package.json declares: UNKNOWN.');
+    expect(text).toContain('Source: github:bo/str-author');
+    expect(text).toContain('Copyright (c) Bo <bo@example.com>');
+    // An author without a name gives the MIT text without a holder line.
+    expect(text).toMatch(
+      /nameless-author 1\.0\.0\nLicense: MIT\n\nPermission is hereby granted/
+    );
+  });
+
+  it('reads license files but not a folder of that name', () => {
+    const dir = path.join(root, 'node_modules', 'd');
+    writePackage(
+      dir,
+      { name: 'd', version: '1.0.0', license: 'MIT' },
+      {
+        'LICENSE-MIT': 'MIT text of d',
+        NOTICE: 'Notice of d',
+      }
+    );
+    fs.mkdirSync(path.join(dir, 'licenses'));
+
+    expect(
+      notices.noticeText({ dir, pkg: { name: 'd', version: '1.0.0' } })
+    ).toBe('MIT text of d\n\nNotice of d');
+  });
+
+  describe('entry points', () => {
+    let generate: ReturnType<typeof vi.fn>;
+    const realGenerate = notices.generate;
+
+    beforeEach(() => {
+      generate = vi.fn((output?: string) => ({
+        output: output ?? notices.DEFAULT_OUTPUT,
+        count: 7,
+      }));
+      notices.generate = generate as unknown as NoticesModule['generate'];
+    });
+
+    afterEach(() => {
+      notices.generate = realGenerate;
+      vi.restoreAllMocks();
+    });
+
+    it('writes build/THIRD_PARTY_NOTICES.txt before electron-builder packs', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await notices.default();
+
+      expect(generate).toHaveBeenCalledWith();
+      expect(notices.DEFAULT_OUTPUT).toBe(
+        path.join(REPO_ROOT, 'build', 'THIRD_PARTY_NOTICES.txt')
+      );
+      expect(log).toHaveBeenCalledWith(
+        `  • third-party notices  packages=7 file=${path.join('build', 'THIRD_PARTY_NOTICES.txt')}`
+      );
+    });
+
+    it('writes where the command line says, or to the default file', () => {
+      const log = vi.fn();
+
+      notices.cli(['out/notices.txt'], log);
+      expect(generate).toHaveBeenLastCalledWith(
+        path.resolve('out/notices.txt')
+      );
+      expect(log).toHaveBeenLastCalledWith(
+        `Wrote 7 package notices to ${path.resolve('out/notices.txt')}`
+      );
+
+      notices.cli([], log);
+      expect(generate).toHaveBeenLastCalledWith(notices.DEFAULT_OUTPUT);
+    });
+
+    it('logs to the console by default', () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      notices.cli([]);
+      expect(log).toHaveBeenCalledWith(
+        `Wrote 7 package notices to ${notices.DEFAULT_OUTPUT}`
+      );
+    });
   });
 });

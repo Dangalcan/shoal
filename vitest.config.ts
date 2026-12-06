@@ -48,11 +48,13 @@ export default defineConfig({
       // import; the process entry points are exercised by the e2e suite.
       // The two bundled plugins ship with the app, so their code counts too.
       // Not plugins/**: a checkout may hold other plugins there, which are
-      // separate repositories (see .gitignore).
+      // separate repositories (see .gitignore). The scripts sign the plugins,
+      // write the license notices that ship and build the README demo.
       include: [
         'electron/**/*.ts',
         'src/**/*.{ts,tsx}',
         'plugins/{namespace-watcher,resource-monitor}/*.js',
+        'scripts/*.js',
       ],
       // A ratchet a few points under what the suite reaches (all four at
       // 99-100% in November 2026): room for a change, not for a regression.
