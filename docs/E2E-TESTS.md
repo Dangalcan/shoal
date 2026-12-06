@@ -19,19 +19,25 @@ e2e/
 ├── fixtures/
 │   ├── launch.ts                 # launchApp() + mainWindow(): dev build or packaged app
 │   ├── app.fixture.ts            # Shared Electron launch fixture (app + window)
-│   ├── kubeconfig.ts             # Throwaway kubeconfig files (empty, unreachable context)
-│   └── plugins/escape-probe/     # Unsigned plugin that tries to escape the sandbox
+│   ├── kubeconfig.ts             # Throwaway kubeconfig files (empty, unreachable contexts)
+│   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
+│   └── plugins/
+│       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
+│       └── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
+│   ├── context-switching.spec.ts # Context switcher and "Set as active context", no cluster
+│   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings
-│   ├── cluster-workloads.spec.ts # Apply, describe, YAML, scale, port-forward, delete on kind
+│   ├── cluster-workloads.spec.ts # A workload on kind: apply, exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, templates, folders, move, upload
 │   ├── migration.spec.ts         # Docker Compose → manifests with kompose (or its missing notice)
-│   ├── plugins.spec.ts           # Bundled plugins: list, enable/disable, plugin page
+│   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
+│   ├── marketplace.spec.ts       # Marketplace catalogue of a dev build: list, categories, search, detail
 │   ├── terminal.spec.ts          # Local shell sessions, Ctrl+C on a running command
 │   ├── sandbox-theme.spec.ts     # Host theme toggles while a plugin frame is mounted
 │   ├── sandbox-widget.spec.ts    # Plugin dashboard widget + page frame stability
@@ -69,10 +75,26 @@ Tests that use the fixture get a fresh app per test. Tests that need shared stat
 
 `kubeconfig.ts` writes throwaway kubeconfig files into a temporary folder:
 `writeKubeconfig(name, content)`, `EMPTY_KUBECONFIG` and
-`unreachableKubeconfig(context, { server?, currentContext? })`. Pass the file
-as `KUBECONFIG` in `launchApp({ env })` so a spec never reads or changes the
-kubeconfig of the machine running it; a kind cluster created by the app then
-writes its context into that file too.
+`unreachableKubeconfig(context | contexts, { server?, currentContext? })`
+(the first context is the current one); `currentContextOf(file)` reads back
+what `kubectl config use-context` wrote. Pass the file as `KUBECONFIG` in
+`launchApp({ env })` so a spec never reads or changes the kubeconfig of the
+machine running it; a kind cluster created by the app then writes its context
+into that file too. Every spec that creates a kind cluster does this, and
+ends with a `kind delete cluster` in a `finally` block (or `afterAll`) so a
+failed run leaves no containers behind.
+
+`tool-stubs.ts` makes the app see a CLI tool as missing (`stubTools({ kind:
+'missing', docker: 'stopped' })`): small stand-ins in a folder that goes
+first on the app's PATH, shell scripts on Linux and macOS and two tiny .NET
+programs built with Windows PowerShell's `Add-Type` on Windows (no admin
+rights, nothing installed). A `missing` stub fails every command; a
+`stopped` one answers `--version` and fails the rest, as a container engine
+whose daemon is down. Hiding the real tool instead (what `first-run.spec.ts`
+does for kubectl) cannot work on Windows, where the main process appends the
+registry PATH before each probe, nor for tools in a folder Shoal appends by
+itself (`electron/utils/path-env.ts`); a stub that comes first wins in both
+cases because those folders are only appended.
 
 Native dialogs and the system shell belong to the main process, where
 Playwright can replace them for one launch: `app.evaluate(({ dialog }) => {
@@ -125,9 +147,13 @@ SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 ```
 
 Pull requests run a slice of the suite on the dev build (`e2e.yml`):
-`navigation`, `network`, `cluster-details` and `sandbox-escape`, whose hostile-plugin probes
-need an unsigned plugin and so cannot run against a packaged build. It allows
-Chromium's sandbox through a sysctl instead of turning the sandbox off.
+`navigation`, `network`, `cluster-details`, `create-cluster-tools`,
+`plugins`, `marketplace` and `sandbox-escape`. Three of them do things only a
+development build allows: the hostile-plugin probes of `sandbox-escape` and
+the import, license and uninstall steps of `plugins` need unsigned plugins,
+and `marketplace` needs the local catalogue fallback, so the pull request job
+is the only place CI runs them. It allows Chromium's sandbox through a sysctl
+instead of turning the sandbox off.
 
 On Linux CI the AppImage runs under `xvfb-run -a` with
 `APPIMAGE_EXTRACT_AND_RUN=1` (no libfuse2 on the runners) and runs every
@@ -220,20 +246,28 @@ Key decisions:
 
 ### `cluster-lifecycle.spec.ts`
 
-Tests the full create → delete flow using the Clusters page UI.
+Tests the full create → delete flow using the Clusters page UI, on a
+throwaway `KUBECONFIG`: kind writes the new context into that file and takes
+it out again, so the kubeconfig of the machine running the spec (its contexts
+and its current context) is never touched. A `finally` block runs
+`kind delete cluster` when a failure left the cluster behind.
 
 | Step | Action                                                         |
 | ---- | -------------------------------------------------------------- |
 | 1    | Navigate to `/clusters` via the sidebar                        |
 | 2    | Click **Create Cluster**, fill name and select `kind` provider |
 | 3    | Submit and wait up to 3 minutes for `kind` to provision        |
-| 4    | Verify the cluster card appears                                |
+| 4    | Verify the cluster card appears and its context is in the file |
 | 5    | Click the trash icon, confirm the deletion modal               |
-| 6    | Verify the cluster card is gone                                |
+| 6    | Verify the cluster card is gone and its context left the file  |
 
 ### `cluster-details.spec.ts`
 
-Creates a cluster once (`beforeAll`), runs 11 UI tests against its details page, then deletes it (`afterAll`).
+Creates a cluster once (`beforeAll`), runs 11 UI tests against its details
+page, then deletes it (`afterAll`). Like every spec that creates a cluster it
+runs on a throwaway `KUBECONFIG` and ends with a `kind delete cluster` safety
+net; serial mode keeps a failure from rerunning `beforeAll` (and creating a
+second cluster) in a new worker.
 
 | Test               | What is verified                                             |
 | ------------------ | ------------------------------------------------------------ |
@@ -253,8 +287,14 @@ Creates a cluster once (`beforeAll`), runs 11 UI tests against its details page,
 
 A workload's life on a real kind cluster, driven only through the UI. The app
 runs on a throwaway `KUBECONFIG`, so the cluster's context never reaches the
-kubeconfig of the machine; `afterAll` deletes the cluster from the UI and
-runs `kind delete cluster` as a safety net when a failure left it behind.
+kubeconfig of the machine; the last test deletes the cluster from its details
+page, and `afterAll` runs `kind delete cluster` as a safety net when a
+failure stopped the run earlier.
+
+The Deployment has two containers: `shell`, a 2 MB busybox from the
+Kubernetes test images (first, so `kubectl exec` picks it), which serves a
+page on 8080 and writes `e2e-tick <n>` once a second until `/tmp/stop`
+exists, and `pause`, which writes nothing.
 
 | Test                | What is verified                                                                                               |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -264,10 +304,44 @@ runs `kind delete cluster` as a safety net when a failure left it behind.
 | Apply               | A stored Deployment manifest (labelled with the context) is applied; its pod reaches Running                   |
 | Describe and YAML   | Both modals show the live Deployment; **Save to DB** stores the YAML in the library                            |
 | Scale               | The scale modal refuses the current count, scales to 2, and a second pod runs                                  |
+| View Pods           | The cluster card's **View Pods** lists both pods (2/2 ready) among the pods of every namespace                 |
+| Pod shell           | **Open Shell** runs a typed line in the container (`echo e2e-$((40+2)) $(hostname)` answers with the pod name) |
+| Log viewer          | Container picker (`shell`/`pause`), filter, **Clear filter**, and **Copy logs** to the clipboard (restored)    |
+| Follow and restart  | Follow survives a container restart through **Reconnect**; after the pod is deleted, Reconnect says not found  |
+| Rollout Restart     | The Deployment's restart action replaces both pods                                                             |
+| Pod port-forward    | `pod/<name>` → 8080 answers over HTTP; a local port held on both loopbacks keeps the form open with the error  |
 | Port-forward        | `service/kube-dns` → 9153 on a free local port answers `/metrics` over HTTP; **Stop** closes the tunnel        |
 | Pod Security        | With `default` labelled by kubectl, the PodSecurityAdmission tab shows its levels; rows describe, never delete |
 | Delete              | The row's delete action and its confirmation remove the Deployment and its pods                                |
 | Saved YAML          | The manifest saved from the YAML modal is in the library under the cluster's context                           |
+| Delete the cluster  | The details page's **Delete Cluster** removes the card, the context from the file and the cluster from kind    |
+
+The shell runs in a pseudo-terminal: Escape goes to the shell, so the test
+closes the dialog with its close button.
+
+### `context-switching.spec.ts`
+
+No cluster: the kubeconfig holds two contexts whose server never answers,
+because switching only runs `kubectl config use-context`, which rewrites the
+file. The sidebar shows the current context; its switcher lists both
+contexts, switches to the other one (toast, label, closed dropdown) and
+leaves that choice in the file; picking the current context again does
+nothing. On the cluster list the active card carries the **Active** badge and
+no **Set as active context** button, and the other card's button switches
+back, which the sidebar and the file follow. Runs on both smoke runners.
+
+### `create-cluster-tools.spec.ts`
+
+Create Cluster on a machine without what a local cluster needs, no cluster
+and no container runtime involved: `tool-stubs.ts` makes kind and k3d
+missing and Docker installed but stopped, on every platform. The form shows
+**kind not found** and **Docker is not running** (with the Start Docker
+Desktop hint), the submit button is off with the title **Install kind
+first**, and each **Install instructions** button hands its guide to the
+system browser (replaced by the spec to record it). Switching to k3d probes
+k3d instead. The last test removes the kind stub and expects **Check again**
+to find the real kind and enable the button; it skips on a machine without
+kind. Runs on pull requests and on both smoke runners.
 
 ### `settings.spec.ts`
 
@@ -354,11 +428,30 @@ closes the file, and a killed process leaves only the header.
 
 ### `plugins.spec.ts`
 
-Bundled plugins on a fresh user data directory, no cluster needed: the
-installed list shows the example plugins, Resource Monitor can be disabled
-and enabled again from its card (the state badge and its **Pod Monitor**
-sidebar entry follow), and its page mounts the sandboxed frame with the
-plugin running inside.
+Plugins on a fresh user data directory, no cluster needed, one app for the
+whole serial spec: the installed list shows the example plugins, Resource
+Monitor can be disabled and enabled again from its card (the state badge and
+its **Pod Monitor** sidebar entry follow), its page mounts the sandboxed frame
+with the plugin running inside, and **Reload Plugin** brings it back enabled.
+
+Namespace Watcher's settings dialog starts from the defaults of its schema,
+refuses an empty required field, and shows the saved values again when it
+reopens and after the window reloads. The spec checks only what the page
+shows; what the main process does with saved settings belongs to the unit
+tests. Bundled plugins offer no **Uninstall**.
+
+**Load Unpacked Plugin** gets the native folder picker replaced
+(`dialog.showOpenDialog`): a cancelled pick imports nothing and shows no toast
+at all (the spec records every toast with a MutationObserver, because a toast
+that came and went would pass a `toHaveCount(0)` retry; the page used to say
+"Plugin imported." here), and picking `e2e/fixtures/plugins/licensed-probe`
+copies that unsigned paid plugin into the profile, after which a second
+import is refused. Its **Activate License** dialog shows the price and the
+trial offer, checks the key format before sending anything, and reports that
+the 0.9 beta, which ships without the marketplace, cannot activate a license.
+**Uninstall** removes the card and the plugin's folder. Against a packaged
+build the import is refused as unsigned instead, and the license and
+uninstall tests skip.
 
 Start-up activates the bundled plugins in the background after the window
 opens, so the round-trip test first waits for the badge to read Enabled
@@ -369,6 +462,21 @@ change, and the test pressed Disable when it meant Enable. The plugin list
 itself no longer swaps to a spinner on every refresh (a click that landed
 while the cards were being remounted used to be lost), which is what made
 the test flaky against packaged builds.
+
+### `marketplace.spec.ts`
+
+The marketplace of a development build, which the 0.9 beta ships without:
+the spec sets `MARKETPLACE_ENABLED=true` and points
+`MARKETPLACE_BACKEND_URL` at a local port nothing listens on, so the app
+falls back to the catalogue in `electron/data/marketplace.json` and no
+request leaves the machine. The Plugins page offers the Installed and
+Marketplace tabs; the grid shows every catalogue entry with its version,
+category and description, the bundled ones as **Installed**; the category
+sidebar counts and filters; search narrows the grid to one plugin and says
+when nothing matches; a card opens the detail dialog (author, version,
+category, price, Installed). The expectations are read from the catalogue
+file itself. An installed build has no such fallback, so the spec skips
+there; it runs on pull requests only.
 
 ### `terminal.spec.ts`
 
@@ -423,6 +531,27 @@ is not signed, its Enable button is off, the main process refuses the
 `enablePlugin` call, and a second launch with the plugin saved as enabled
 does not start it (the log never shows its `activate` hook).
 
+### Left to the unit tests
+
+Two features have no spec on purpose:
+
+- **Helm** (`electron/services/helm/`). The app has no Helm page of its own:
+  plugins reach Helm through the host API. A spec would need the `helm` CLI,
+  a chart (from the network or vendored into the repo), a cluster and a
+  plugin to drive it, which is slow and flaky for what it would add. The
+  unit tests (`helm-service.test.ts`, `helm-ipc.test.ts`) run the service
+  with `safeExec` stubbed: the commands for install, upgrade, rollback,
+  uninstall and repositories, the temporary values file, and the refusals.
+- **The updater** (`electron/services/update/`). A real update needs an
+  installed build, a newer GitHub release and a restart, none of which a
+  spec can provide. `network.spec.ts` already checks the request the update
+  check makes and its staging header, and `settings.spec.ts` the development
+  build's answer to **Check for updates**. The unit tests
+  (`update-service.test.ts`, `update-ipc.test.ts`, `update-index.test.ts`)
+  cover the rest with electron-updater stubbed: stable and pre-release
+  channels and the fallback between them, the builds that never check
+  (portable, Linux packages), status reporting and the install.
+
 ---
 
 ## Selector Strategy
@@ -434,7 +563,22 @@ Prefer selectors in this order:
 3. **`filter({ hasText: /regex/ })`** — `locator('.settings-item-button').filter({ hasText: /^Jobs$/ })`
 4. **`title` attribute** — `locator('button[title="Display Settings"]')`
 
-Avoid `hasText` with plain strings when the text is a substring of another element's label (e.g. `'Name'` matches `'Namespace'`, `'Jobs'` matches `'CronJobs'`). Use exact-match roles or anchor regexes (`/^Jobs$/`) instead.
+Avoid `hasText` with plain strings when the text is a substring of another element's label (e.g. `'Name'` matches `'Namespace'`, `'Jobs'` matches `'CronJobs'`, `'Pods'` matches `'PodSecurityAdmission'`, `'api'` matches `'apiVersion'`). Use exact-match roles or anchor regexes (`/^Jobs$/`) instead.
+
+Other pitfalls the suite ran into:
+
+- `innerText` applies CSS `text-transform`: table headers read `NAME`,
+  `LAST SCHEDULE`. Match them case-insensitively.
+- `expect(locator).toHaveCount(0)` retries until it passes, so a toast that
+  appears and fades within the timeout passes it. To prove something never
+  showed, record it as it happens (`plugins.spec.ts` watches the toasts with
+  a MutationObserver).
+- React range inputs ignore `fill`: focus them and use the keyboard
+  (`End`, arrows).
+- In a terminal (`.xterm`) Escape goes to the shell: close its dialog with
+  the close button.
+- Native dialogs and the system shell are main-process modules: replace them
+  for one launch with `app.evaluate(({ dialog, shell }) => …)`.
 
 ---
 
@@ -442,5 +586,6 @@ Avoid `hasText` with plain strings when the text is a substring of another eleme
 
 1. Create a new file under `e2e/features/` named after the feature area.
 2. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
-3. For suites that share a cluster, manage `app`/`window` directly with `beforeAll`/`afterAll` (see `cluster-details.spec.ts` as the pattern).
-4. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.
+3. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
+4. A spec that needs no cluster goes into the Windows smoke list in `build.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
+5. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.
