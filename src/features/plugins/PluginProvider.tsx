@@ -45,7 +45,8 @@ interface PluginContextType {
   generatePlugin: (options: PluginScaffoldOptions) => Promise<void>;
   reloadPlugin: (pluginId: string) => Promise<void>;
   uninstallPlugin: (pluginId: string) => Promise<void>;
-  importLocalPlugin: () => Promise<void>;
+  /** The imported plugin id, or null when the folder picker was cancelled. */
+  importLocalPlugin: () => Promise<string | null>;
 }
 
 const PluginContext = createContext<PluginContextType | null>(null);

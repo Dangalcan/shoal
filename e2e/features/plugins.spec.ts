@@ -81,6 +81,31 @@ function modal(title: string) {
   });
 }
 
+/**
+ * Starts recording the text of every toast the page shows; the returned
+ * function reads what was shown so far.
+ */
+async function recordToasts(): Promise<() => Promise<string[]>> {
+  await window.evaluate(() => {
+    const seen: string[] = [];
+    (globalThis as { __e2eToasts?: string[] }).__e2eToasts = seen;
+    new MutationObserver(() => {
+      for (const node of document.querySelectorAll('[data-sonner-toast]')) {
+        const text = node.textContent ?? '';
+        if (!seen.includes(text)) seen.push(text);
+      }
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+  return () =>
+    window.evaluate(
+      () => (globalThis as { __e2eToasts?: string[] }).__e2eToasts ?? []
+    );
+}
+
 /** A ConfirmModal, found by the title inside its body. */
 function confirmDialog(title: string) {
   return window.locator('.confirm-modal-body', {
@@ -242,6 +267,20 @@ test('bundled plugins cannot be uninstalled', async () => {
       pluginCard(name).locator('button[title="Uninstall Plugin"]')
     ).toHaveCount(0);
   }
+});
+
+test('a cancelled folder picker imports nothing and says nothing', async () => {
+  const cards = await window.locator('.plugin-card').count();
+  await answerFolderPicker(null);
+  const toasts = await recordToasts();
+  const load = window.getByRole('button', { name: 'Load Unpacked Plugin' });
+  await load.click();
+  await expect(load).toBeEnabled();
+  await window.waitForTimeout(1_000);
+  // Neither the import's progress nor its success: nothing was imported.
+  // (A toast that came and went would pass a toHaveCount(0) retry.)
+  expect(await toasts()).toEqual([]);
+  await expect(window.locator('.plugin-card')).toHaveCount(cards);
 });
 
 test('an unpacked plugin is imported from the folder picker', async () => {
