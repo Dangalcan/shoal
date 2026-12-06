@@ -57,10 +57,29 @@ export function disposePluginContext(context: PluginContext | undefined): void {
   if (context) contextDisposers.get(context)?.();
 }
 
+/**
+ * The storage key under which a plugin reads its settings. The values the
+ * user saves in the Settings dialog live in the plugin registry
+ * (plugin-config.json), not in plugin storage, so `storage.get('settings')`
+ * answers with them, laid over whatever object the plugin stored under the
+ * key itself.
+ */
+export const SETTINGS_STORAGE_KEY = 'settings';
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * `getSettings` returns the plugin's saved settings, secrets decrypted
+ * (pluginRegistry.getPluginSettings); without it `storage.get('settings')`
+ * sees only plugin storage.
+ */
 export function createPluginContext(
   pluginId: string,
   pluginPath: string,
-  permissions: string[]
+  permissions: string[],
+  getSettings: () => Record<string, unknown> = () => ({})
 ): PluginContext {
   const subscriptions = new Set<{ event: string; listener: BusListener }>();
   const activeWatches = new Set<() => void>();
@@ -387,7 +406,13 @@ export function createPluginContext(
   const storage: StorageAPI = permissions.includes('storage')
     ? {
         get: async <T = unknown>(key: string): Promise<T | null> => {
-          return storageService.get(pluginId, key) as T | null;
+          const stored = storageService.get(pluginId, key);
+          if (key !== SETTINGS_STORAGE_KEY) return stored as T | null;
+          if (isPlainObject(stored))
+            return { ...stored, ...getSettings() } as T;
+          // A plugin that keeps something else under the key keeps it.
+          if (stored !== null && stored !== undefined) return stored as T;
+          return getSettings() as T;
         },
 
         set: async <T = unknown>(key: string, value: T): Promise<void> => {

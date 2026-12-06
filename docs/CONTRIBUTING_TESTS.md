@@ -24,6 +24,8 @@ src/test/
 ├── pages/            # Page-level integration tests
 ├── features/         # Feature hook and component tests
 ├── lib/              # Utility logic tests
+├── plugins/          # The bundled plugins' renderer.js (plugin-renderer-harness)
+├── scripts/          # scripts/*.js (node environment)
 ├── integration/      # Multi-component flow tests
 ├── fixtures/         # Test data and builders
 ├── mocks/            # Shared module mocks (toast, ...)
@@ -32,6 +34,7 @@ src/test/
     └── mocks.ts      # createMockElectronAPI utility
 
 electron/__tests__/   # Main-process service and IPC tests (node environment)
+└── plugins/          # The bundled plugins' index.js (plugin-test-kit)
 
 e2e/                  # Playwright End-to-End tests
 ```
@@ -52,6 +55,18 @@ file puts an empty module in its place, so the unit tests never need the
 binary, including for a plain `require('electron')` that `vi.mock` cannot
 reach (electron-log does one). A test that uses part of the Electron API
 still declares it with `vi.mock('electron', () => ({ ... }))`.
+
+The bundled plugins (`plugins/namespace-watcher`, `plugins/resource-monitor`)
+are tested from outside their folders, because `plugin.json.sig` covers every
+file inside them. `electron/__tests__/plugins/plugin-test-kit.ts` loads an
+`index.js` with Node's `require` and gives it a fake context whose events a
+test can fire; call `deactivate()` with no arguments, as Shoal does.
+`src/test/helpers/plugin-renderer-harness.ts` loads a `renderer.js` with the
+globals the plugin frame provides (React, K8sUI, LucideIcons, `k8sPlugin`,
+`pluginUIRegistry`) and returns what it registered, ready to render. A change
+to a bundled plugin bumps its `version` and re-signs it
+(`node scripts/sign-plugin.js plugins/<id>`);
+`electron/__tests__/bundled-plugin-signatures.test.ts` fails until it is.
 
 ---
 
@@ -176,8 +191,9 @@ that drops below any of them fails:
 - **Functions**: 97%
 - **Branches**: 95%
 
-They sit a few points under what the suite reaches (in November 2026:
-99.8% statements, 99.4% branches, 100% functions and lines), so they
+They sit a few points under what the suite reaches (in December 2026,
+with the bundled plugins and the scripts counted: 99.7% statements, 99.1%
+branches, 100% functions and lines), so they
 catch a change that arrives without tests rather than demand every last
 arm. The arms still uncovered are defensive checks no input can reach (a
 `?? ''` after `split()`, a guard on a button that is disabled under the
@@ -186,9 +202,11 @@ cover a new one when a test can reach it, and do not bend a test to reach
 one that cannot.
 
 Every production file counts (`coverage.include` in `vitest.config.ts` lists
-`electron/**` and `src/**`), so a new page or IPC handler with no test drags
-the totals down from the moment it exists, not only once another test loads
-it. The process entry points (`electron/main.ts`, `electron/preload.ts`,
+`electron/**`, `src/**`, the two bundled plugins and `scripts/*.js`), so a new
+page, IPC handler or script with no test drags the totals down from the
+moment it exists, not only once another test loads it. Only the two bundled
+plugins count, by name: other folders under `plugins/` are separate
+repositories that a checkout may hold. The process entry points (`electron/main.ts`, `electron/preload.ts`,
 `src/main.tsx`) are excluded; the e2e suite exercises them. Page tests should
 click through the actions, not only render the empty state.
 

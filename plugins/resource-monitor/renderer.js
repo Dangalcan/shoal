@@ -60,23 +60,24 @@
       return () => clearInterval(interval);
     }, [refreshCount]);
 
+    // Name, namespace or phase, as the search box says. A pod can come
+    // without a status (or a phase) for a moment after it is created.
     const filteredPods = useMemo(() => {
-      return pods.filter(
-        (pod) =>
-          pod.metadata.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          pod.metadata.namespace
-            .toLowerCase()
-            .includes(searchTerm.toLowerCase())
+      const query = searchTerm.toLowerCase();
+      return pods.filter((pod) =>
+        [pod.metadata?.name, pod.metadata?.namespace, pod.status?.phase].some(
+          (field) => (field ?? '').toLowerCase().includes(query)
+        )
       );
     }, [pods, searchTerm]);
 
     const stats = useMemo(
       () => ({
         total: pods.length,
-        running: pods.filter((p) => p.status.phase === 'Running').length,
-        pending: pods.filter((p) => p.status.phase === 'Pending').length,
+        running: pods.filter((p) => p.status?.phase === 'Running').length,
+        pending: pods.filter((p) => p.status?.phase === 'Pending').length,
         failed: pods.filter(
-          (p) => p.status.phase === 'Failed' || p.status.phase === 'Unknown'
+          (p) => p.status?.phase === 'Failed' || p.status?.phase === 'Unknown'
         ).length,
       }),
       [pods]
@@ -328,10 +329,12 @@
                     'grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 pb-8',
                 },
                 filteredPods.map((pod, idx) => {
+                  const status = pod.status ?? {};
+                  const phase = status.phase ?? 'Unknown';
                   const statusColor =
-                    pod.status.phase === 'Running'
+                    phase === 'Running'
                       ? '#10b981'
-                      : pod.status.phase === 'Pending'
+                      : phase === 'Pending'
                         ? '#f59e0b'
                         : '#ef4444';
                   const usage =
@@ -404,15 +407,15 @@
                                   {
                                     key: 'b',
                                     variant:
-                                      pod.status.phase === 'Running'
+                                      phase === 'Running'
                                         ? 'success'
-                                        : pod.status.phase === 'Pending'
+                                        : phase === 'Pending'
                                           ? 'warning'
                                           : 'error',
                                     className:
                                       'rounded-full px-3 py-1 font-black text-[10px] uppercase shadow-sm',
                                   },
-                                  pod.status.phase
+                                  phase
                                 ),
                               ]
                             ),
@@ -440,7 +443,7 @@
                                     {
                                       className: 'font-mono text-xs font-bold',
                                     },
-                                    pod.status.podIP || '---'
+                                    status.podIP || '---'
                                   ),
                                 ]),
                                 React.createElement('div', { key: 'rs' }, [
@@ -455,7 +458,7 @@
                                   React.createElement(
                                     'p',
                                     { className: 'font-bold text-xs' },
-                                    pod.status.containerStatuses?.reduce(
+                                    status.containerStatuses?.reduce(
                                       (acc, s) => acc + s.restartCount,
                                       0
                                     ) || 0
@@ -527,7 +530,7 @@
                                     React.createElement(
                                       'div',
                                       { className: 'flex gap-1' },
-                                      (pod.status.containerStatuses || []).map(
+                                      (status.containerStatuses || []).map(
                                         (s, i) =>
                                           React.createElement('div', {
                                             key: i,

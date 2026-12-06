@@ -22,12 +22,6 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const framesPath = path.resolve(
-  process.argv[2] ?? path.join(ROOT, 'test-results/demo/frames.txt')
-);
-const outPath = path.resolve(
-  process.argv[3] ?? path.join(ROOT, 'docs/images/demo.gif')
-);
 const MAX_BYTES = 5 * 1024 * 1024;
 // Tried in order until the GIF fits: width in pixels and frames per second.
 const ATTEMPTS = [
@@ -38,15 +32,35 @@ const ATTEMPTS = [
   [800, 10],
 ];
 
-function main() {
-  const list = fs.readFileSync(framesPath, 'utf8');
+/** Frame count and total duration of an ffmpeg concat list. */
+function readFrameList(list) {
   const frames = (list.match(/^file /gm) ?? []).length;
   const seconds = [...list.matchAll(/^duration ([\d.]+)/gm)].reduce(
     (sum, m) => sum + Number(m[1]),
     0
   );
+  return { frames, seconds };
+}
+
+/** The paths given on the command line, or the defaults. */
+function pathsFromArgs(args) {
+  return {
+    framesPath: path.resolve(
+      args[0] ?? path.join(ROOT, 'test-results/demo/frames.txt')
+    ),
+    outPath: path.resolve(args[1] ?? path.join(ROOT, 'docs/images/demo.gif')),
+  };
+}
+
+/**
+ * Encodes the GIF, trying the ATTEMPTS in order until it fits. `exec` and
+ * `log` are execFileSync and console.log; the tests pass their own.
+ */
+function main({ framesPath, outPath, exec = execFileSync, log = console.log }) {
+  const list = fs.readFileSync(framesPath, 'utf8');
+  const { frames, seconds } = readFrameList(list);
   if (frames === 0) throw new Error(`No frames listed in ${framesPath}`);
-  console.log(`${frames} frames, ${seconds.toFixed(1)}s`);
+  log(`${frames} frames, ${seconds.toFixed(1)}s`);
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   for (const [width, fps] of ATTEMPTS) {
@@ -54,7 +68,7 @@ function main() {
       `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];` +
       '[a]palettegen=stats_mode=diff[p];' +
       '[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle';
-    execFileSync(
+    exec(
       'ffmpeg',
       [
         '-y',
@@ -75,12 +89,10 @@ function main() {
       { stdio: ['ignore', 'inherit', 'inherit'] }
     );
     const bytes = fs.statSync(outPath).size;
-    console.log(
-      `${width}px @ ${fps} fps: ${(bytes / 1024 / 1024).toFixed(2)} MB`
-    );
+    log(`${width}px @ ${fps} fps: ${(bytes / 1024 / 1024).toFixed(2)} MB`);
     if (bytes <= MAX_BYTES) {
-      console.log(`Wrote ${path.relative(ROOT, outPath)}`);
-      return;
+      log(`Wrote ${path.relative(ROOT, outPath)}`);
+      return { width, fps, bytes };
     }
   }
   throw new Error(
@@ -88,4 +100,6 @@ function main() {
   );
 }
 
-main();
+module.exports = { ATTEMPTS, MAX_BYTES, readFrameList, pathsFromArgs, main };
+
+if (require.main === module) main(pathsFromArgs(process.argv.slice(2)));

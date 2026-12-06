@@ -684,6 +684,62 @@ describe('Plugin Context', () => {
       expect(storageService.get).toHaveBeenCalledWith(pluginId, 'k');
     });
 
+    describe("the 'settings' key", () => {
+      // What the user saved in the Settings dialog lives in the plugin
+      // registry, not in plugin storage; plugins read it from here.
+      const withSettings = createPluginContext(
+        pluginId,
+        pluginPath,
+        ['storage'],
+        () => ({ refreshInterval: 60, apiKey: 'decrypted' })
+      );
+
+      it("returns the user's settings", async () => {
+        const { storageService } =
+          await import('../services/plugins/storage-service');
+        vi.mocked(storageService.get).mockReturnValue(null);
+        await expect(withSettings.storage.get('settings')).resolves.toEqual({
+          refreshInterval: 60,
+          apiKey: 'decrypted',
+        });
+      });
+
+      it('lays them over what the plugin stored under that key', async () => {
+        const { storageService } =
+          await import('../services/plugins/storage-service');
+        vi.mocked(storageService.get).mockReturnValue({
+          refreshInterval: 10,
+          theme: 'dark',
+        });
+        await expect(withSettings.storage.get('settings')).resolves.toEqual({
+          refreshInterval: 60,
+          theme: 'dark',
+          apiKey: 'decrypted',
+        });
+      });
+
+      it('leaves a stored value that is not an object alone', async () => {
+        const { storageService } =
+          await import('../services/plugins/storage-service');
+        vi.mocked(storageService.get).mockReturnValue(['a', 'b']);
+        await expect(withSettings.storage.get('settings')).resolves.toEqual([
+          'a',
+          'b',
+        ]);
+      });
+
+      it('is plain storage without a settings source, and for other keys', async () => {
+        const { storageService } =
+          await import('../services/plugins/storage-service');
+        vi.mocked(storageService.get).mockReturnValue(null);
+        await expect(context.storage.get('settings')).resolves.toEqual({});
+        vi.mocked(storageService.get).mockReturnValue({ a: 1 });
+        await expect(withSettings.storage.get('other')).resolves.toEqual({
+          a: 1,
+        });
+      });
+    });
+
     it('set should call storageService', async () => {
       const { storageService } =
         await import('../services/plugins/storage-service');

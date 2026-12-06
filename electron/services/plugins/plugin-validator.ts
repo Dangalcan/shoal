@@ -50,7 +50,8 @@ export function validateManifest(manifest: PluginManifest): string | null {
     return 'Invalid plugin ID format (use alphanumeric, hyphens, and underscores only)';
   }
 
-  if (!/^\d+\.\d+\.\d+/.test(manifest.version)) {
+  // The whole string: the old prefix check let anything follow x.y.z.
+  if (!/^\d/.test(manifest.version) || !semver.valid(manifest.version)) {
     return 'Invalid version format (use semver: x.y.z)';
   }
 

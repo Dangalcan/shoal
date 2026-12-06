@@ -478,7 +478,9 @@ export class PluginManager {
       const context = createPluginContext(
         pluginId,
         pluginPath,
-        plugin.manifest.permissions || []
+        plugin.manifest.permissions || [],
+        // What the user saved in the Settings dialog, read on every call.
+        () => pluginRegistry.getPluginSettings(pluginId)
       );
       await this.loadAndExecutePlugin(pluginId, pluginPath, plugin, context);
 

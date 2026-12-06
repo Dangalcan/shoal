@@ -102,12 +102,21 @@ export function usePluginActions(
       'Failed to install plugin'
     );
 
-  const saveSettings = (pluginId: string, settings: Record<string, unknown>) =>
-    handleActionResult(
+  const saveSettings = async (
+    pluginId: string,
+    settings: Record<string, unknown>
+  ): Promise<void> => {
+    await handleActionResult(
       () => api.setPluginSettings(pluginId, settings),
       'Failed to save settings',
       false
     );
+    // The plugin's main-process code reads its settings when it starts, so a
+    // running plugin is restarted for the new values to apply. A disabled one
+    // reads them the next time it is enabled.
+    const plugin = plugins.find((p) => p.manifest.id === pluginId);
+    if (plugin?.state === 'enabled') await reloadPlugin(pluginId);
+  };
 
   const generatePlugin = (options: PluginScaffoldOptions) =>
     handleActionResult(
