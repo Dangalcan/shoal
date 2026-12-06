@@ -1,25 +1,51 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
 
 /**
  * Plugins page: installed list renders, enable/disable round-trip on a
- * bundled free plugin, and the sidebar entry follows the enabled state.
+ * bundled free plugin, the sidebar entry follows the enabled state, a
+ * plugin's settings are saved and read back, an enabled plugin reloads, and
+ * an unpacked plugin is imported, licensed and uninstalled.
  *
- * Uses resource-monitor (bundled, free, has a renderer page) so no
+ * Uses resource-monitor and namespace-watcher (bundled, free) so no
  * marketplace backend is needed. ALLOW_UNSIGNED_PLUGINS=true lets the
- * unsigned bundled plugins load.
+ * unsigned bundled plugins of a development build load. The import fixture
+ * (e2e/fixtures/plugins/licensed-probe) is unsigned too: an installed build
+ * must refuse it, and the spec checks that instead of the license and
+ * uninstall steps.
+ *
+ * What the main process does with saved settings is left to the unit tests:
+ * this spec only checks what the page shows.
+ *
+ * Serial: the tests share one app and build on each other's state.
  */
+
+test.describe.configure({ mode: 'serial' });
 
 const PLUGIN_NAME = 'Resource Monitor';
 // The sidebar entry label the plugin registers on activation.
 const SIDEBAR_LABEL = 'Pod Monitor';
+const SETTINGS_PLUGIN = 'Namespace Watcher';
+const IMPORTED_ID = 'licensed-probe';
+const IMPORTED_NAME = 'Licensed Probe';
+const IMPORT_SOURCE = path.resolve(
+  __dirname,
+  '../fixtures/plugins',
+  IMPORTED_ID
+);
+const PACKAGED = Boolean(process.env.SHOAL_E2E_EXECUTABLE);
 
 let app: ElectronApplication;
 let window: Page;
+let userDataDir: string;
 
 test.beforeAll(async () => {
-  app = await launchApp();
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-plugins-'));
+  app = await launchApp({ userDataDir });
   window = await mainWindow(app);
 
   await window.getByRole('link', { name: 'Plugins' }).click();
@@ -27,15 +53,51 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app.close();
+  await app?.close();
+  fs.rmSync(userDataDir, { recursive: true, force: true });
 });
 
-function pluginCard() {
-  return window.locator('.plugin-card', { hasText: PLUGIN_NAME });
+function pluginCard(name = PLUGIN_NAME) {
+  return window.locator('.plugin-card', {
+    has: window.locator('.plugin-card__name', {
+      hasText: new RegExp(`^${name}$`),
+    }),
+  });
 }
 
 function sidebarEntry() {
   return window.locator('.sidebar-nav a', { hasText: SIDEBAR_LABEL });
+}
+
+function toast(text: string) {
+  return window.locator('[data-sonner-toast]', { hasText: text });
+}
+
+function modal(title: string) {
+  return window.locator('.base-modal-container', {
+    has: window.locator('.base-modal-title', {
+      hasText: new RegExp(`^${title}$`),
+    }),
+  });
+}
+
+/** A ConfirmModal, found by the title inside its body. */
+function confirmDialog(title: string) {
+  return window.locator('.confirm-modal-body', {
+    has: window.locator('.confirm-modal-title', {
+      hasText: new RegExp(`^${title}$`),
+    }),
+  });
+}
+
+/** The next native folder picker answers with `folder` (null: cancelled). */
+async function answerFolderPicker(folder: string | null): Promise<void> {
+  await app.evaluate(({ dialog }, picked) => {
+    dialog.showOpenDialog = (async () =>
+      picked
+        ? { canceled: false, filePaths: [picked] }
+        : { canceled: true, filePaths: [] }) as typeof dialog.showOpenDialog;
+  }, folder);
 }
 
 test('lists the bundled plugins', async () => {
@@ -104,4 +166,189 @@ test('enabled plugin page renders its sandboxed frame', async () => {
   expect(await frame!.evaluate(() => typeof RTCPeerConnection)).toBe(
     'undefined'
   );
+});
+
+test('Reload Plugin restarts an enabled plugin', async () => {
+  await window.getByRole('link', { name: 'Plugins' }).click();
+  const card = pluginCard();
+  await expect(card.locator('.plugin-state')).toHaveText('Enabled');
+  await card.locator('button[title="Reload Plugin"]').click();
+  await expect(toast('Plugin reloaded.')).toBeVisible({ timeout: 30_000 });
+  await expect(card.locator('.plugin-state')).toHaveText('Enabled');
+  await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
+});
+
+test('plugin settings are validated, saved and shown again after a reload', async () => {
+  const settings = modal(`Settings: ${SETTINGS_PLUGIN}`);
+  const interval = settings.getByLabel('Refresh Interval (seconds)');
+  const system = settings.getByRole('checkbox', {
+    name: 'Show System Namespaces',
+  });
+  const level = settings.getByLabel('Notification Level');
+  const open = async () => {
+    await pluginCard(SETTINGS_PLUGIN)
+      .locator('button[title="Settings"]')
+      .click();
+    await expect(settings).toBeVisible();
+    await expect(settings.locator('.base-modal-subtitle')).toHaveText(
+      'Namespace Watcher Settings'
+    );
+  };
+
+  // A fresh profile shows the defaults of the plugin's schema.
+  await open();
+  await expect(interval).toHaveValue('30');
+  await expect(system).not.toBeChecked();
+  await expect(level).toHaveValue('important');
+
+  // A required field left empty is refused and nothing closes.
+  await interval.fill('');
+  await settings.getByRole('button', { name: 'Save Settings' }).click();
+  await expect(settings.locator('.config-error')).toContainText(
+    'Refresh Interval (seconds)'
+  );
+  await expect(settings).toBeVisible();
+
+  await interval.fill('45');
+  await system.check();
+  await level.selectOption('critical');
+  await settings.getByRole('button', { name: 'Save Settings' }).click();
+  await expect(settings).not.toBeVisible({ timeout: 15_000 });
+
+  await open();
+  await expect(interval).toHaveValue('45');
+  await expect(system).toBeChecked();
+  await expect(level).toHaveValue('critical');
+  await settings.getByRole('button', { name: 'Cancel' }).click();
+  await expect(settings).not.toBeVisible();
+
+  // The page keeps nothing itself: a reload reads them again.
+  await window.reload();
+  await window
+    .locator('aside.sidebar')
+    .waitFor({ state: 'visible', timeout: 30_000 });
+  await window.getByRole('link', { name: 'Plugins' }).click();
+  await open();
+  await expect(interval).toHaveValue('45');
+  await expect(system).toBeChecked();
+  await expect(level).toHaveValue('critical');
+  await settings.getByRole('button', { name: 'Close modal' }).click();
+  await expect(settings).not.toBeVisible();
+});
+
+test('bundled plugins cannot be uninstalled', async () => {
+  for (const name of [PLUGIN_NAME, SETTINGS_PLUGIN]) {
+    await expect(
+      pluginCard(name).locator('button[title="Uninstall Plugin"]')
+    ).toHaveCount(0);
+  }
+});
+
+test('an unpacked plugin is imported from the folder picker', async () => {
+  await answerFolderPicker(IMPORT_SOURCE);
+  await window.getByRole('button', { name: 'Load Unpacked Plugin' }).click();
+
+  if (PACKAGED) {
+    // Installed builds only load plugins signed with the Shoal key.
+    await expect(
+      window.locator('[data-sonner-toast][data-type="error"]', {
+        hasText: 'Failed to import plugin',
+      })
+    ).toContainText('not signed', { timeout: 15_000 });
+    await expect(pluginCard(IMPORTED_NAME)).toHaveCount(0);
+    return;
+  }
+
+  await expect(toast('Plugin imported.')).toBeVisible({ timeout: 15_000 });
+  const card = pluginCard(IMPORTED_NAME);
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Shoal end-to-end tests');
+  await expect(card.locator('button[title="Uninstall Plugin"]')).toBeVisible();
+  // The files were copied into the profile, not used in place.
+  expect(
+    fs.existsSync(path.join(userDataDir, 'plugins', IMPORTED_ID, 'plugin.json'))
+  ).toBe(true);
+
+  // A second import of the same plugin is refused.
+  await answerFolderPicker(IMPORT_SOURCE);
+  await window.getByRole('button', { name: 'Load Unpacked Plugin' }).click();
+  await expect(
+    window.locator('[data-sonner-toast][data-type="error"]', {
+      hasText: 'Failed to import plugin',
+    })
+  ).toContainText('already exists', { timeout: 15_000 });
+  await expect(pluginCard(IMPORTED_NAME)).toHaveCount(1);
+});
+
+test('a paid plugin asks for a license key, which this beta cannot activate', async () => {
+  test.skip(PACKAGED, 'an installed build refuses the unsigned fixture');
+  const card = pluginCard(IMPORTED_NAME);
+  await card.getByRole('button', { name: 'Activate License' }).click();
+
+  const license = modal(`Activate ${IMPORTED_NAME}`);
+  await expect(license).toBeVisible();
+  await expect(license.locator('.pricing-value')).toHaveText(
+    'EUR 5 (One-time)'
+  );
+  const trial = license.getByRole('button', {
+    name: 'Start 7-Day Free Trial',
+  });
+  await expect(trial).toBeVisible();
+
+  // A key in the wrong shape is caught before anything is sent.
+  const key = license.getByLabel('License Key');
+  const activate = license.getByRole('button', { name: 'Activate License' });
+  await key.fill('not-a-key');
+  await key.blur();
+  await expect(license.locator('.form-hint--error')).toContainText(
+    'PREFIX-XXXX-XXXX'
+  );
+  await expect(activate).toBeDisabled();
+
+  // Licenses belong to the marketplace, which the 0.9 beta ships without
+  // (MARKETPLACE_ENABLED): the main process refuses, and the dialog says
+  // why and stays open.
+  await key.fill('pro-ab12-cd34');
+  await expect(key).toHaveValue('PRO-AB12-CD34');
+  await expect(activate).toBeEnabled();
+  await activate.click();
+  const error = license.locator('.license-modal__alert--error');
+  await expect(error).toHaveText(
+    'The marketplace is not available in this version'
+  );
+  await trial.click();
+  await expect(error).toHaveText(
+    'The marketplace is not available in this version'
+  );
+  await expect(license.locator('.license-modal__alert--success')).toHaveCount(
+    0
+  );
+
+  await license.getByRole('button', { name: 'Close modal' }).click();
+  await expect(license).not.toBeVisible();
+  await expect(
+    card.getByRole('button', { name: 'Activate License' })
+  ).toBeVisible();
+  await expect(
+    card.getByRole('button', { name: 'Deactivate License' })
+  ).toHaveCount(0);
+});
+
+test('an imported plugin is uninstalled with its files', async () => {
+  test.skip(PACKAGED, 'an installed build refuses the unsigned fixture');
+  const card = pluginCard(IMPORTED_NAME);
+  await card.locator('button[title="Uninstall Plugin"]').click();
+  const confirm = confirmDialog('Uninstall Plugin');
+  await expect(confirm).toContainText(
+    `uninstall ${IMPORTED_NAME}? This removes the plugin, its files and its stored data.`
+  );
+  await confirm.getByRole('button', { name: 'Uninstall' }).click();
+  await expect(toast('Plugin uninstalled.')).toBeVisible({ timeout: 15_000 });
+  await expect(card).toHaveCount(0);
+  expect(fs.existsSync(path.join(userDataDir, 'plugins', IMPORTED_ID))).toBe(
+    false
+  );
+  // The bundled plugins stay.
+  await expect(pluginCard()).toBeVisible();
+  await expect(pluginCard(SETTINGS_PLUGIN)).toBeVisible();
 });
