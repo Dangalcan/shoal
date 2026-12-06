@@ -136,6 +136,54 @@ describe('frame-runtime mount path', () => {
     expect(observe).toHaveBeenCalledWith(document.documentElement);
   });
 
+  it('reports the rounded-up box height of the document, so a frame can also shrink', async () => {
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      { height: 123.2 } as DOMRect
+    );
+
+    const { received } = await bootFrame({
+      view: { kind: 'widget', widgetId: 'w1' },
+      sizing: 'content',
+    });
+    act(() => {
+      registry().registerWidget({ id: 'w1', component: () => <div>w</div> });
+    });
+
+    await waitFor(() => {
+      expect(received.find((m) => m.type === 'resize')?.height).toBe(124);
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('gives content frames a natural-height, transparent canvas', async () => {
+    const { SIZING_CSS } =
+      await import('../../../../features/plugins/sandbox/frame-runtime');
+    await bootFrame({
+      view: { kind: 'widget', widgetId: 'w1' },
+      sizing: 'content',
+    });
+
+    const css = Array.from(document.head.querySelectorAll('style')).map(
+      (s) => s.textContent
+    );
+    expect(css[0]).toBe(SIZING_CSS.content);
+    expect(css[0]).toContain('background:transparent!important');
+    expect(css[0]).toContain('height:auto!important');
+    expect(css).not.toContain(SIZING_CSS.fill);
+  });
+
+  it('gives fill pages a 100%-height scroll container', async () => {
+    const { SIZING_CSS } =
+      await import('../../../../features/plugins/sandbox/frame-runtime');
+    await bootFrame({ view: { kind: 'page' }, sizing: 'fill' });
+
+    const css = Array.from(document.head.querySelectorAll('style')).map(
+      (s) => s.textContent
+    );
+    expect(css[0]).toBe(SIZING_CSS.fill);
+    expect(css).not.toContain(SIZING_CSS.content);
+  });
+
   it('updates and clears the document theme from host:theme events', async () => {
     const { channel } = await bootFrame({ view: { kind: 'page' } });
 

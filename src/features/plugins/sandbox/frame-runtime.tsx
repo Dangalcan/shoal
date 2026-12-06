@@ -188,21 +188,31 @@ function loadStyles(urls: string[]): void {
 }
 
 /**
- * Establish the height/scroll context for the frame's sizing mode.
- *  - 'fill' pages: give html/body/#root a definite 100% height and make #root
- *    the scroll container, so `h-full` plugin layouts resolve and long pages
+ * Height/scroll context per sizing mode. Every rule is !important because the
+ * copied host CSS (styles/index.scss: `html,body,#root{height:100%;
+ * overflow:hidden;background-color:var(--bg-primary)}`, the app shell) is
+ * injected AFTER this one at equal specificity and would otherwise win.
+ *
+ *  - 'fill' pages: html/body/#root get a definite 100% height and #root is the
+ *    scroll container, so `h-full` plugin layouts resolve and long pages
  *    scroll inside the frame (which itself fills its host element).
- *  - 'content' widgets: leave natural height so the frame grows to fit.
+ *  - 'content' widgets and modals: natural height, so the frame grows and
+ *    shrinks with what the plugin renders, and a transparent canvas, so the
+ *    host card or dialog behind the frame shows through. Do not set
+ *    `color-scheme` only inside the frame: when it differs from the host's,
+ *    Chromium paints an opaque canvas behind a transparent frame.
  */
+export const SIZING_CSS: Record<'content' | 'fill', string> = {
+  fill: 'html,body{height:100%!important}#root{height:100%!important;overflow:auto!important;box-sizing:border-box}',
+  content:
+    'html{height:auto!important;overflow:hidden!important;background:transparent!important}' +
+    'body,#root{height:auto!important;overflow:visible!important;background:transparent!important}' +
+    '#root{display:flow-root}',
+};
+
 function applySizing(sizing: 'content' | 'fill'): void {
-  if (sizing !== 'fill') return;
   const style = document.createElement('style');
-  // !important so the copied host CSS (styles/index.scss sets a non-scrolling
-  // `html,body,#root{overflow:hidden}` app shell) can't clobber the frame's
-  // scroll container — the host rule is injected AFTER this one at equal
-  // specificity and would otherwise win.
-  style.textContent =
-    'html,body{height:100%!important}#root{height:100%!important;overflow:auto!important;box-sizing:border-box}';
+  style.textContent = SIZING_CSS[sizing];
   document.head.appendChild(style);
 }
 
@@ -228,8 +238,16 @@ function loadEntry(entryUrl: string | undefined, sdk: K8sPluginSdk): void {
   document.body.appendChild(script);
 }
 
+/**
+ * Report the rendered content height. The root's scrollHeight never drops
+ * below the frame's own height, so a frame measured that way could grow but
+ * never shrink; the root's box height follows the content both ways.
+ */
 function observeHeight(sdk: K8sPluginSdk): void {
-  const report = () => sdk.ui.setHeight(document.documentElement.scrollHeight);
+  const report = () =>
+    sdk.ui.setHeight(
+      Math.ceil(document.documentElement.getBoundingClientRect().height)
+    );
   report();
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(report).observe(document.documentElement);
