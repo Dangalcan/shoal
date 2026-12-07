@@ -29,8 +29,9 @@ This guide covers building and distributing Shoal for production environments.
 - No platform-specific tools: electron-builder downloads what it needs
   (NSIS on Windows, its packaging tools for the AppImage and the `.deb` on
   Linux, the `.dmg` tools on macOS). Each platform is built on its own OS;
-  the CI runners are `windows-latest`, `ubuntu-24.04` and `macos-15`
-  (which packs the Apple silicon and the Intel app).
+  the CI runners are `windows-latest`, `ubuntu-24.04` and `macos-15-intel`
+  (which packs the Intel and the Apple silicon app; the arm64 smoke test
+  runs on `macos-15`).
 - macOS is experimental: ad-hoc signed and not notarized (see Code
   Signing). Signed and notarized builds arrive with 1.0 and need an Apple
   Developer account.

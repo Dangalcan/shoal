@@ -38,8 +38,11 @@ jobs:
   package:
     name: Package (.dmg, .zip)
     # Pinned like the Linux jobs: an image change must not move the build.
-    # Apple silicon; electron-builder packs the Intel app here too.
-    runs-on: macos-15
+    # Intel: electron-builder packs and ad-hoc signs the Apple silicon app
+    # here too, and GitHub's Apple silicon runners are the scarce ones (in
+    # December 2026 their jobs sat in the queue until GitHub cancelled them),
+    # so only the arm64 smoke test waits for one.
+    runs-on: macos-15-intel
     steps:
       - name: Check out git repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
