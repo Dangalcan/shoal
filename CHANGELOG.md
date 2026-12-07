@@ -7,7 +7,25 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An experimental macOS build for Apple silicon and Intel (`.dmg` and
+  `.zip`), built and smoke-tested by CI on every change. It is ad-hoc
+  signed, not notarized and not yet attached to releases; the first start
+  needs **Open** from the context menu or **Open Anyway** in System
+  Settings, and the app does not update itself until it is signed. On
+  macOS, Shoal reads the login shell's `PATH` at start-up, so tools that
+  your shell profile finds (Homebrew, asdf, the Google Cloud SDK's
+  `gke-gcloud-auth-plugin`...) are found when Shoal is opened from the
+  Dock; terminals open zsh (or your login shell) as a login shell, like
+  Terminal does, and the application menu reads About, Hide and Quit
+  Shoal.
+
 ### Fixed
+
+- **Check again** on Linux finds a tool folder created after Shoal started
+  (Homebrew installed afterwards, a first `go install`); only Windows
+  looked again before.
 
 - Plugin settings now reach the plugin's main-process code. The values saved
   in a plugin's Settings dialog were kept apart from the storage its

@@ -189,6 +189,57 @@ describe('AboutCard', () => {
     );
   });
 
+  it('sends the unsigned macOS build to the releases page', async () => {
+    api.checkForAppUpdates = vi
+      .fn()
+      .mockResolvedValue({ success: true, data: 'unsigned' });
+    render(<AboutCard />, { api });
+
+    fireEvent.click(screen.getByText('Check for updates'));
+
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        'This build cannot update itself',
+        expect.objectContaining({
+          description: expect.stringContaining('macOS build is not signed'),
+        })
+      )
+    );
+    const options = vi.mocked(toast.info).mock.calls[0][1] as {
+      action: { label: string; onClick: () => void };
+    };
+    expect(options.action.label).toBe('Open releases');
+    options.action.onClick();
+    expect(api.openExternal).toHaveBeenCalledWith(
+      'https://github.com/Dangalcan/shoal/releases'
+    );
+  });
+
+  it('says on macOS that the build does not update itself', async () => {
+    api.getAppInfo = vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        version: 'v1.0.0-test',
+        platform: 'darwin',
+        arch: 'arm64',
+        electron: '44.7.0',
+        logsPath: '/tmp/shoal/logs',
+      },
+    });
+    render(<AboutCard />, { api });
+
+    expect(await screen.findByText(/darwin arm64/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Experimental macOS build: it does not update itself/)
+    ).toBeInTheDocument();
+  });
+
+  it('has no macOS note on other systems', async () => {
+    render(<AboutCard />, { api });
+    expect(await screen.findByText(/linux x64/)).toBeInTheDocument();
+    expect(screen.queryByText(/Experimental macOS build/)).toBeNull();
+  });
+
   it('stays silent when a check answers with an error the updater reports', async () => {
     api.checkForAppUpdates = vi
       .fn()

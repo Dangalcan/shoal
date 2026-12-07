@@ -1,0 +1,171 @@
+name: macOS
+
+# The experimental macOS build: a .dmg and a .zip for Apple silicon and for
+# Intel. There is no Apple Developer ID yet, so the app is ad-hoc signed
+# (enough for Apple silicon to run it, not enough for Gatekeeper to trust it)
+# and not notarized. The files stay workflow artifacts on pull requests,
+# master and tags alike: nothing is uploaded to a release (see docs/RELEASE.md
+# for attaching them by hand). The smoke job installs each .dmg on a runner of
+# its own architecture and runs the E2E specs that need no cluster: GitHub's
+# macOS runners cannot run Docker, so kind is out, as on Windows.
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+# Nothing here writes to the repository, and it runs code from pull requests.
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every action is pinned to a commit (the version is in the trailing comment;
+# Dependabot bumps the pins).
+
+jobs:
+  package:
+    name: Package (.dmg, .zip)
+    # Pinned like the Linux jobs: an image change must not move the build.
+    # Apple silicon; electron-builder packs the Intel app here too.
+    runs-on: macos-15
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # node-pty ships darwin-arm64 and darwin-x64 prebuilds. Its install
+      # scripts do not run (.npmrc), and the pseudo-terminal needs the
+      # helper it spawns shells through to be executable.
+      - name: Make node-pty's spawn-helper executable
+        run: chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+
+      - name: Build renderer and main process
+        run: npm run build:react && npm run build:electron
+
+      - name: Package the .dmg and .zip (no publishing)
+        run: npx electron-builder --mac --publish never
+
+      - name: Check the app bundles
+        run: |
+          shopt -s nullglob
+          apps=(release/mac*/Shoal.app)
+          if [ "${#apps[@]}" -ne 2 ]; then
+            echo "::error::expected an Apple silicon and an Intel Shoal.app, found ${#apps[@]}"
+            exit 1
+          fi
+          for app in "${apps[@]}"; do bash scripts/check-mac-app.sh "$app"; done
+          ls -l release/*.dmg release/*.zip
+
+      - name: Upload the .dmg and .zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shoal-macos
+          path: |
+            release/*.dmg
+            release/*-mac.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: Smoke tests (${{ matrix.arch }})
+    needs: package
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies (Playwright)
+        run: npm ci
+
+      - name: Download the .dmg
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: shoal-macos
+          path: installers
+
+      # What a user does: open the .dmg and copy the app out of it.
+      - name: Install Shoal from the .dmg
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          dmg="$(ls installers/Shoal-*-"$ARCH".dmg | head -n 1)"
+          if [ -z "$dmg" ]; then echo "::error::no $ARCH .dmg among the artifacts"; exit 1; fi
+          mount="$RUNNER_TEMP/shoal-dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          mkdir -p "$RUNNER_TEMP/Applications"
+          ditto "$mount/Shoal.app" "$RUNNER_TEMP/Applications/Shoal.app"
+          hdiutil detach "$mount"
+          app="$RUNNER_TEMP/Applications/Shoal.app"
+          codesign --verify --deep --strict "$app"
+          echo "SHOAL_E2E_EXECUTABLE=$app/Contents/MacOS/Shoal" >> "$GITHUB_ENV"
+
+      - name: Install kubectl
+        # The first-run spec needs kubectl on the PATH.
+        uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
+
+      - name: Smoke tests on the installed app (no clusters)
+        # The Windows smoke list (build.yml): the specs that create kind
+        # clusters need Docker, which the macOS runners do not have.
+        run: >-
+          npx playwright test
+          e2e/features/navigation.spec.ts
+          e2e/features/first-run.spec.ts
+          e2e/features/network.spec.ts
+          e2e/features/settings.spec.ts
+          e2e/features/context-switching.spec.ts
+          e2e/features/create-cluster-tools.spec.ts
+          e2e/features/terminal.spec.ts
+          e2e/features/manifests.spec.ts
+          e2e/features/migration.spec.ts
+          e2e/features/plugins.spec.ts
+          e2e/features/sandbox-widget.spec.ts
+          e2e/features/sandbox-theme.spec.ts
+          e2e/features/sandbox-escape.spec.ts
+
+      - name: Upload Playwright report
+        if: always()
+        # A hit artifact quota must not turn a passing smoke test red.
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report-macos-${{ matrix.arch }}
+          path: e2e-report
+          retention-days: 7

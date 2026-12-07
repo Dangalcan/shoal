@@ -189,6 +189,23 @@ describe('UpdateService', () => {
     }
   });
 
+  it('never checks on macOS, where the build is not signed yet', async () => {
+    vi.mocked(isProduction).mockReturnValue(true);
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    try {
+      const updater = makeUpdater();
+      const svc = new UpdateService(updater);
+      expect(await svc.checkForUpdates()).toBe('unsigned');
+      expect(updater.checkForUpdates).not.toHaveBeenCalled();
+      // A development build still says it is one.
+      vi.mocked(isProduction).mockReturnValue(false);
+      expect(await svc.checkForUpdates()).toBe('dev');
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
   it('runs the check in packaged builds', async () => {
     vi.mocked(isProduction).mockReturnValue(true);
     const updater = makeUpdater();

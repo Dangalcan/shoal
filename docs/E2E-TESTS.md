@@ -6,9 +6,11 @@ The same specs run in two modes:
 
 - **Dev build** (default): the app compiled in this repo (`dist-electron/main.js`).
 - **Packaged app**: set `SHOAL_E2E_EXECUTABLE` to an installed or packaged
-  executable (`Shoal.exe`, the AppImage, `release/win-unpacked/Shoal.exe`).
-  Packaged builds only load signed plugins, exactly as for users. CI uses this
-  mode as the installer smoke test (`smoke` job in `.github/workflows/build.yml`).
+  executable (`Shoal.exe`, the AppImage, `release/win-unpacked/Shoal.exe`,
+  `Shoal.app/Contents/MacOS/Shoal`). Packaged builds only load signed
+  plugins, exactly as for users. CI uses this mode as the installer smoke
+  test (`smoke` jobs in `.github/workflows/build.yml` and
+  `.github/workflows/macos.yml`).
 
 ---
 
@@ -163,6 +165,12 @@ runner cannot run Linux containers for kind. A new spec that needs no
 cluster must be added to that list. It installs `kubectl` (setup-kubectl) for the first-run
 spec. The Linux smoke job installs kompose, so the migration spec converts a
 real compose file there; the Windows one covers the "kompose not found" case.
+
+The macOS smoke jobs (`macos.yml`, on pull requests too) run the Windows
+list against the app copied out of each `.dmg`: Apple silicon on
+`macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
+Docker either, so the kind specs stay out there as well. A new spec that needs
+no cluster goes into both lists.
 
 ### Screenshots
 
@@ -591,5 +599,5 @@ Other pitfalls the suite ran into:
 1. Create a new file under `e2e/features/` named after the feature area.
 2. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
 3. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
-4. A spec that needs no cluster goes into the Windows smoke list in `build.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
+4. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
 5. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.

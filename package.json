@@ -17,6 +17,7 @@
     "build": "npm run build:react && npm run build:electron && electron-builder",
     "build:win": "npm run build:react && npm run build:electron && electron-builder --win",
     "build:linux": "npm run rebuild:node-pty && npm run build:react && npm run build:electron && electron-builder --linux",
+    "build:mac": "npm run build:react && npm run build:electron && electron-builder --mac",
     "rebuild:node-pty": "npm rebuild node-pty --ignore-scripts=false",
     "test": "vitest --run",
     "test:ui": "vitest --ui",
@@ -140,13 +141,13 @@
       "package.json",
       "!node_modules/better-sqlite3/deps/**",
       "!node_modules/better-sqlite3/src/**",
-      "!node_modules/better-sqlite3/prebuilds/{darwin-*,linuxmusl-*,linux-arm64,win32-arm64}.node",
+      "!node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node",
       "!node_modules/node-pty/{src,deps,third_party,scripts}/**",
       "!node_modules/node-pty/node_modules/**",
       "!node_modules/node-pty/binding.gyp",
       "!node_modules/node-pty/lib/*.test.js",
       "!node_modules/node-pty/lib/*.test.js.map",
-      "!node_modules/node-pty/prebuilds/!(${os}32-${arch})/**",
+      "!node_modules/node-pty/prebuilds/!(${platform}-${arch})/**",
       "!node_modules/node-pty/prebuilds/**/*.pdb"
     ],
     "asarUnpack": [
@@ -231,6 +232,32 @@
         }
       }
     },
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "darkModeSupport": true,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Shoal connects to Kubernetes clusters and port forwards on your local network."
+      },
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
     "deb": {
       "depends": [
         "libgtk-3-0",
@@ -254,6 +281,9 @@
     },
     "portable": {
       "artifactName": "${productName}-${version}-portable.${ext}"
+    },
+    "dmg": {
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
     }
   }
 }

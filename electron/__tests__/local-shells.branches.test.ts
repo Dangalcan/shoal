@@ -211,6 +211,42 @@ describe('local-shells (mocked environment branches)', () => {
     });
   });
 
+  describe('macOS detection', () => {
+    beforeEach(() => {
+      setPlatform('darwin');
+      vi.stubEnv('PATH', '/usr/bin');
+      mockExistsSync.mockImplementation(
+        (p) => p === path.join('/usr/bin', 'bash') || p === '/bin/zsh'
+      );
+    });
+
+    it('lists zsh first and opens login shells, like Terminal', () => {
+      expect(getLocalShells().map((s) => s.id)).toEqual(['zsh', 'bash', 'sh']);
+      expect(resolveLocalShell('zsh').args).toEqual(['-l', '-i']);
+      expect(resolveLocalShell('bash').args).toEqual(['-l', '-i']);
+      expect(resolveLocalShell('sh').args).toEqual(['-i']);
+    });
+
+    it('defaults to the login shell from the account record without $SHELL', () => {
+      vi.stubEnv('SHELL', '');
+      const userInfo = vi.spyOn(os, 'userInfo').mockReturnValue({
+        shell: '/bin/bash',
+      } as ReturnType<typeof os.userInfo>);
+      expect(getDefaultShellId()).toBe('bash');
+
+      userInfo.mockReturnValue({
+        shell: null,
+      } as unknown as ReturnType<typeof os.userInfo>);
+      expect(getDefaultShellId()).toBe('zsh');
+
+      userInfo.mockImplementation(() => {
+        throw new Error('no passwd entry');
+      });
+      expect(getDefaultShellId()).toBe('zsh');
+      userInfo.mockRestore();
+    });
+  });
+
   describe('getTerminalCwd', () => {
     it('starts in the home directory', () => {
       expect(getTerminalCwd()).toBe(os.homedir());

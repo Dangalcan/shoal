@@ -7,6 +7,9 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { buildIssueUrl } from '../../lib/error-reporting';
 import type { AppInfo, UpdateStatus } from '../../types.d';
 
+/** Where the macOS build, which cannot update itself yet, gets new versions. */
+const RELEASES_URL = 'https://github.com/Dangalcan/shoal/releases';
+
 /** Settings card: version, update check, logs folder and bug reports. */
 export function AboutCard() {
   const api = useApi();
@@ -56,6 +59,15 @@ export function AboutCard() {
         description:
           'Installed from a package: update it with your package manager or download the new release.',
       });
+    } else if (outcome === 'unsigned') {
+      toast.info('This build cannot update itself', {
+        description:
+          'The macOS build is not signed yet, and macOS only installs signed updates. Download the new release from GitHub.',
+        action: {
+          label: 'Open releases',
+          onClick: () => void api.openExternal(RELEASES_URL),
+        },
+      });
     } else if (outcome === 'dev') {
       toast.info('Update checks only run in installed builds');
     } else if (!result.success) {
@@ -90,6 +102,11 @@ export function AboutCard() {
               Shoal {info?.version ?? '...'}
               {info ? ` · ${info.platform} ${info.arch}` : ''}
             </p>
+            {info?.platform === 'darwin' && (
+              <p className="settings-form__hint">
+                Experimental macOS build: it does not update itself yet.
+              </p>
+            )}
           </div>
           <Button
             size="sm"
