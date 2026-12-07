@@ -65,6 +65,12 @@ jobs:
         run: npm run build:react && npm run build:electron
 
       - name: Package the .dmg and .zip (no publishing)
+        env:
+          # electron-builder skips signing in pull request builds, to keep
+          # signing secrets away from forks. The ad-hoc signature uses no
+          # secret (there is none in this workflow), and without it the
+          # pull request would test an app Apple silicon refuses to run.
+          CSC_FOR_PULL_REQUEST: 'true'
         run: npx electron-builder --mac --publish never
 
       - name: Check the app bundles
