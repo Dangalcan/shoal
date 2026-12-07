@@ -23,25 +23,22 @@ import { app } from 'electron';
 import log from 'electron-log/main';
 
 /**
- * Electron puts the logs folder in <userData>/logs on Windows and Linux but in
+ * electron-log writes to <userData>/logs on Windows and Linux but to
  * ~/Library/Logs/<app> on macOS, outside the profile. Shoal uses
  * <userData>/logs there too: one layout to document, and a profile started
- * with --user-data-dir (the E2E tests) keeps its own log. electron-log writes
- * wherever app.getPath('logs') points, so this runs before its first write.
+ * with --user-data-dir (the E2E tests) keeps its own log.
  */
 export function keepLogsInProfile(
   platform: NodeJS.Platform = process.platform
 ): void {
-  if (platform !== 'darwin' || typeof app?.setAppLogsPath !== 'function') {
-    return;
-  }
-  app.setAppLogsPath(path.join(app.getPath('userData'), 'logs'));
+  if (platform !== 'darwin') return;
+  log.transports.file.resolvePathFn = (variables) =>
+    path.join(variables.userData, 'logs', variables.fileName ?? 'main.log');
 }
-
-keepLogsInProfile();
 
 // Initialise file transport (must be called once in the main process)
 log.initialize();
+keepLogsInProfile();
 
 log.transports.file.level = 'info';
 log.transports.file.maxSize = 5 * 1024 * 1024; // 5 MB, then rotate

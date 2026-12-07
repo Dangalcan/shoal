@@ -17,17 +17,16 @@ const h = vi.hoisted(() => {
         getFile: vi.fn(() => ({
           path: path.join('/home/ana/.config/Shoal/logs', 'main.log'),
         })),
+        resolvePathFn: undefined as
+          | ((variables: { userData: string; fileName?: string }) => string)
+          | undefined,
       },
       console: { level: '', format: '' },
     },
     errorHandler: { startCatching: vi.fn() },
     eventLogger: { startLogging: vi.fn() },
   };
-  return {
-    log,
-    isPackaged: false,
-    setAppLogsPath: undefined as ((dir: string) => void) | undefined,
-  };
+  return { log, isPackaged: false };
 });
 
 vi.mock('electron-log/main', () => ({ default: h.log }));
@@ -36,10 +35,6 @@ vi.mock('electron', () => ({
     get isPackaged() {
       return h.isPackaged;
     },
-    get setAppLogsPath() {
-      return h.setAppLogsPath;
-    },
-    getPath: (name: string) => `/profile/${name}`,
   },
 }));
 
@@ -110,30 +105,22 @@ describe('logger', () => {
 
   it('keeps the macOS log in the profile, as on Windows and Linux', async () => {
     setElectronVersion(undefined);
-    const setAppLogsPath = vi.fn();
-    h.setAppLogsPath = setAppLogsPath;
-    try {
-      const { keepLogsInProfile } = await importLogger();
-      setAppLogsPath.mockClear();
-
-      keepLogsInProfile('darwin');
-      expect(setAppLogsPath).toHaveBeenCalledWith(
-        path.join('/profile/userData', 'logs')
-      );
-
-      setAppLogsPath.mockClear();
-      keepLogsInProfile('win32');
-      keepLogsInProfile('linux');
-      expect(setAppLogsPath).not.toHaveBeenCalled();
-    } finally {
-      h.setAppLogsPath = undefined;
-    }
-  });
-
-  it('leaves the logs folder alone without Electron', async () => {
-    setElectronVersion(undefined);
     const { keepLogsInProfile } = await importLogger();
-    expect(() => keepLogsInProfile('darwin')).not.toThrow();
+    h.log.transports.file.resolvePathFn = undefined;
+
+    keepLogsInProfile('win32');
+    keepLogsInProfile('linux');
+    expect(h.log.transports.file.resolvePathFn).toBeUndefined();
+
+    keepLogsInProfile('darwin');
+    const resolve = h.log.transports.file.resolvePathFn!;
+    expect(resolve({ userData: '/profile', fileName: 'main.log' })).toBe(
+      path.join('/profile', 'logs', 'main.log')
+    );
+    expect(resolve({ userData: '/profile' })).toBe(
+      path.join('/profile', 'logs', 'main.log')
+    );
+    h.log.transports.file.resolvePathFn = undefined;
   });
 
   it('reports the folder that holds main.log', async () => {
