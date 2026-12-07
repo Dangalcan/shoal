@@ -7,7 +7,7 @@
 [![Electron](https://img.shields.io/badge/electron-44-blue.svg)](https://electronjs.org)
 [![React](https://img.shields.io/badge/react-19-blue.svg)](https://react.dev)
 
-A desktop app for your Kubernetes clusters: local clusters with kind or k3d, resources, manifests, logs, terminals and port-forwards in one window. Built with Electron, React, TypeScript and Vite.
+An open-source desktop workbench for local Kubernetes. Create kind or k3d clusters, move a Docker Compose project to Kubernetes, browse resources, follow logs, port-forward and run kubectl or k9s in the built-in terminal, all in one window. It is a free alternative to Lens and the retired Kubernetes Dashboard for day-to-day local work. Built with Electron, React, TypeScript and Vite.
 
 Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
 
