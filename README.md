@@ -15,6 +15,10 @@ Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
 
 ![Shoal in action: a kind cluster created from the Clusters page, pod logs, a manifest applied in one click and kubectl in the terminal](docs/images/demo.gif)
 
+**The whole tour in under 90 seconds, with sound:**
+
+https://github.com/user-attachments/assets/f459818c-11a0-43d4-b028-4442e6629b8e
+
 | Cluster resources                                                | Bundled plugins                                |
 | ---------------------------------------------------------------- | ---------------------------------------------- |
 | ![Pods of a kind cluster](docs/images/cluster-details-light.png) | ![Plugins page](docs/images/plugins-light.png) |
