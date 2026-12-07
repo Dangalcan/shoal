@@ -23,7 +23,11 @@ const h = vi.hoisted(() => {
     errorHandler: { startCatching: vi.fn() },
     eventLogger: { startLogging: vi.fn() },
   };
-  return { log, isPackaged: false };
+  return {
+    log,
+    isPackaged: false,
+    setAppLogsPath: undefined as ((dir: string) => void) | undefined,
+  };
 });
 
 vi.mock('electron-log/main', () => ({ default: h.log }));
@@ -32,6 +36,10 @@ vi.mock('electron', () => ({
     get isPackaged() {
       return h.isPackaged;
     },
+    get setAppLogsPath() {
+      return h.setAppLogsPath;
+    },
+    getPath: (name: string) => `/profile/${name}`,
   },
 }));
 
@@ -98,6 +106,34 @@ describe('logger', () => {
       showDialog: false,
     });
     expect(h.log.eventLogger.startLogging).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the macOS log in the profile, as on Windows and Linux', async () => {
+    setElectronVersion(undefined);
+    const setAppLogsPath = vi.fn();
+    h.setAppLogsPath = setAppLogsPath;
+    try {
+      const { keepLogsInProfile } = await importLogger();
+      setAppLogsPath.mockClear();
+
+      keepLogsInProfile('darwin');
+      expect(setAppLogsPath).toHaveBeenCalledWith(
+        path.join('/profile/userData', 'logs')
+      );
+
+      setAppLogsPath.mockClear();
+      keepLogsInProfile('win32');
+      keepLogsInProfile('linux');
+      expect(setAppLogsPath).not.toHaveBeenCalled();
+    } finally {
+      h.setAppLogsPath = undefined;
+    }
+  });
+
+  it('leaves the logs folder alone without Electron', async () => {
+    setElectronVersion(undefined);
+    const { keepLogsInProfile } = await importLogger();
+    expect(() => keepLogsInProfile('darwin')).not.toThrow();
   });
 
   it('reports the folder that holds main.log', async () => {

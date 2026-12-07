@@ -444,7 +444,7 @@ The experimental macOS build is not signed with an Apple Developer ID or notariz
 
 **Issue: Where are the logs, and which version is this?**
 
-- `main.log` is in `%APPDATA%\shoal\logs` on Windows, `~/.config/shoal/logs` on Linux and `~/Library/Logs/shoal` on macOS; **Settings → About & Support → Open logs folder** takes you there
+- `main.log` is in `%APPDATA%\shoal\logs` on Windows, `~/.config/shoal/logs` on Linux and `~/Library/Application Support/shoal/logs` on macOS; **Settings → About & Support → Open logs folder** takes you there
 - **Settings → About & Support** shows the version and platform, and `shoal --version` (the installed executable with `--version`) prints it on the console
 
 **Issue: Electron window doesn't open**

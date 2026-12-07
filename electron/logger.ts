@@ -3,8 +3,9 @@
  *
  * Wraps electron-log to provide structured, levelled logging that writes to:
  *   Windows : %APPDATA%\{appName}\logs\main.log
- *   macOS   : ~/Library/Logs/{appName}/main.log
+ *   macOS   : ~/Library/Application Support/{appName}/logs/main.log
  *   Linux   : ~/.config/{appName}/logs/main.log
+ * that is, <userData>/logs on every system (see keepLogsInProfile).
  *
  * Log levels in order of severity: error > warn > info > verbose > debug > silly
  * The file gets info and above (dev and packaged); the console also gets
@@ -20,6 +21,24 @@
 import path from 'path';
 import { app } from 'electron';
 import log from 'electron-log/main';
+
+/**
+ * Electron puts the logs folder in <userData>/logs on Windows and Linux but in
+ * ~/Library/Logs/<app> on macOS, outside the profile. Shoal uses
+ * <userData>/logs there too: one layout to document, and a profile started
+ * with --user-data-dir (the E2E tests) keeps its own log. electron-log writes
+ * wherever app.getPath('logs') points, so this runs before its first write.
+ */
+export function keepLogsInProfile(
+  platform: NodeJS.Platform = process.platform
+): void {
+  if (platform !== 'darwin' || typeof app?.setAppLogsPath !== 'function') {
+    return;
+  }
+  app.setAppLogsPath(path.join(app.getPath('userData'), 'logs'));
+}
+
+keepLogsInProfile();
 
 // Initialise file transport (must be called once in the main process)
 log.initialize();
