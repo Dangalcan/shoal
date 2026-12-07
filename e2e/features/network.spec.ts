@@ -90,7 +90,7 @@ test.describe('network on a first run', () => {
 
   test('the update check does not identify the install', () => {
     // The app says in its log why it does not check: a dev build, the
-    // portable build and a Linux package never do.
+    // portable build, a Linux package and the unsigned macOS build never do.
     const skipped = /Skipping update check \(([^)]+)\)/.exec(mainLog);
     test.skip(skipped !== null, `no update check: ${skipped?.[1]}`);
 

@@ -422,7 +422,7 @@ all; the installed app and the AppImage make the update check, and there a
 second test checks that its `x-user-staging-id` header holds the all-zero
 value and not electron-updater's per-install id. It reads the app's own log
 to know whether an update check ran: a build that says it skips the check (a
-dev build, the portable build, a Linux package) skips the test, and any other
+dev build, the portable build, a Linux package, the macOS build) skips the test, and any other
 must have logged the check and left its requests in the net log, so the test
 cannot pass with nothing to look at. The launch passes `--lang=pl`, a display
 language Windows has no spell checker for, because that is when Chromium
@@ -491,7 +491,7 @@ there; it runs on pull requests only.
 Local shell only, no cluster. Starts a session, checks the shell picker,
 round-trips an `echo` through the real shell, and interrupts a running
 command: it starts a child process that would hold the shell for a minute
-(`ping -n 60 127.0.0.1` on Windows, `sleep 60` on Linux), presses Ctrl+C,
+(`ping -n 60 127.0.0.1` on Windows, `sleep 60` on Linux and macOS), presses Ctrl+C,
 waits a second (PowerShell drops keys typed while it is still handling the
 interrupt) and expects a following `echo` to answer within 20 seconds.
 With a pseudo-terminal the shell delivers the interrupt to its child as any
@@ -558,7 +558,7 @@ Two features have no spec on purpose:
   (`update-service.test.ts`, `update-ipc.test.ts`, `update-index.test.ts`)
   cover the rest with electron-updater stubbed: stable and pre-release
   channels and the fallback between them, the builds that never check
-  (portable, Linux packages), status reporting and the install.
+  (portable, Linux packages, macOS), status reporting and the install.
 
 ---
 
