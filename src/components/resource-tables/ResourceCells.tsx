@@ -51,6 +51,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onDescribe}
               className="action-button action-button-describe"
+              aria-label={`Describe ${name}`}
               title="Describe Resource"
             >
               <Eye size={14} />
@@ -60,6 +61,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onYaml}
               className="action-button action-button-yaml"
+              aria-label={`View YAML for ${name}`}
               title="View YAML"
             >
               <FileCode size={14} />
@@ -69,6 +71,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onRestart}
               className="action-button action-button-restart"
+              aria-label={`Rollout restart for ${name}`}
               title="Rollout Restart"
             >
               <RefreshCw size={14} />
@@ -78,6 +81,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onScale}
               className="action-button action-button-scale"
+              aria-label={`Scale replicas for ${name}`}
               title="Scale Replicas"
             >
               <SlidersHorizontal size={14} />
@@ -87,6 +91,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onLogs}
               className="action-button action-button-logs"
+              aria-label={`View logs for ${name}`}
               title="View Logs"
             >
               <Terminal size={14} />
@@ -96,6 +101,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onExec}
               className="action-button action-button-exec"
+              aria-label={`Open shell for ${name}`}
               title="Open Shell"
             >
               <SquareTerminal size={14} />
@@ -105,6 +111,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onForward}
               className="action-button action-button-forward"
+              aria-label={`Forward port for ${name}`}
               title="Forward Port"
             >
               <ArrowRightLeft size={14} />
@@ -114,6 +121,7 @@ export const NameCell: React.FC<
             <button
               onClick={actions.onDelete}
               className="action-button action-button-delete"
+              aria-label={`Delete ${name}`}
               title="Delete Resource"
             >
               <Trash2 size={14} />

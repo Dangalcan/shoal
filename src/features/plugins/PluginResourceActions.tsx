@@ -128,6 +128,7 @@ export function PluginResourceActions({
         <button
           key={`${plugin.manifest.id}:${action.id}`}
           className="action-button action-button-plugin"
+          aria-label={`${action.label} ${resource.metadata.name} (${plugin.manifest.name})`}
           title={`${action.label} (${plugin.manifest.name})`}
           onClick={() => openModal(plugin.manifest.id, action.id, { resource })}
         >
