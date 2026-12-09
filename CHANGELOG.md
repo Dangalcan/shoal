@@ -31,6 +31,12 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Changed
 
+- Plugins can copy to the clipboard and save files they build, with two new
+  permissions: `clipboard` (write only; no plugin can read the clipboard)
+  and `downloads` (Shoal asks where to save the file). Their sandboxed frame
+  refused both, so copy buttons did nothing and exports were dropped without
+  a word. A plugin that declares neither gets neither, and Shoal 0.9 rejects
+  a manifest that names them.
 - Namespace Watcher 1.2.0 and Resource Monitor 1.2.0 are rebuilt on the
   K8sUI kit and look like the rest of the app in both themes, with the app's
   page header, stat cards, search box and tables in place of their own

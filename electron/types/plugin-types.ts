@@ -103,8 +103,8 @@ export interface PluginReview {
 
 /**
  * What a plugin may declare: `kubernetes` (cluster reads), `kubernetes:write`
- * (cluster changes), `helm`, `secrets` (Secret payloads in reads), `ui` and
- * `storage`. The list and its meaning live in
+ * (cluster changes), `helm`, `secrets` (Secret payloads in reads), `ui`,
+ * `storage`, `clipboard` and `downloads` (frame attributes). The list and its meaning live in
  * electron/shared/plugin-permissions.ts, shared with the renderer sandbox.
  */
 import type { PluginPermission } from '../shared/plugin-permissions';

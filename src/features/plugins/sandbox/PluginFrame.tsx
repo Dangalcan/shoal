@@ -2,10 +2,12 @@
  * PluginFrame
  *
  * Hosts a single plugin's UI inside a sandboxed <iframe>. The iframe runs with
- * an opaque origin (`sandbox="allow-scripts"` — no allow-same-origin), so it
- * cannot touch the host DOM, cookies, or `window.electron`. All capabilities
- * flow through a MessageChannel governed by PluginHostBridge and the plugin's
- * declared permissions.
+ * an opaque origin (no allow-same-origin), so it cannot touch the host DOM,
+ * cookies, or `window.electron`. All capabilities flow through a
+ * MessageChannel governed by PluginHostBridge and the plugin's declared
+ * permissions. Besides scripts, a plugin that declares `downloads` may save a
+ * file it makes (after a click: the download asks where to save it), and one
+ * that declares `clipboard` may write to the clipboard; none can read it.
  *
  * Handshake:
  *   1. iframe loads the shipped host document (bootstrap.js sets up the SDK).
@@ -25,6 +27,34 @@ import { toFrameSafeUrl } from '../../../../electron/shared/plugin-file-url';
 
 /** postMessage tag used to hand the SDK port to the iframe. */
 export const PLUGIN_PORT_INIT = 'k8s-plugin-port-init';
+
+/**
+ * The frame's sandbox. Never allow-same-origin (the frame would share the
+ * app's origin), allow-popups or allow-top-navigation. A plugin that declares
+ * `downloads` also gets allow-downloads, so it can save a file it builds (an
+ * export, a log) from a click; without it the download is dropped.
+ */
+export function pluginFrameSandbox(
+  permissions: readonly PluginPermission[]
+): string {
+  return permissions.includes('downloads')
+    ? 'allow-scripts allow-downloads'
+    : 'allow-scripts';
+}
+
+/**
+ * Permissions policy delegated to the frame: clipboard writes, only for a
+ * plugin that declares `clipboard`. The main process grants
+ * `clipboard-sanitized-write` and nothing else (main.ts), so reading the
+ * clipboard stays refused either way. Without the delegation a cross-origin
+ * frame has no `navigator.clipboard` writes, so an undeclared plugin cannot
+ * overwrite the clipboard while its frame has the focus.
+ */
+export function pluginFrameAllow(
+  permissions: readonly PluginPermission[]
+): string | undefined {
+  return permissions.includes('clipboard') ? 'clipboard-write' : undefined;
+}
 
 /**
  * Snapshot the host document's stylesheets so the sandboxed iframe (which is a
@@ -208,7 +238,8 @@ export function PluginFrame({
       ref={iframeRef}
       title={`plugin-${pluginId}`}
       src={hostDocumentUrl}
-      sandbox="allow-scripts"
+      sandbox={pluginFrameSandbox(permissions)}
+      allow={pluginFrameAllow(permissions)}
       className={className}
       style={{
         width: '100%',

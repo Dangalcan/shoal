@@ -43,6 +43,8 @@ vi.mock('sonner', () => ({ toast }));
 import {
   PluginFrame,
   PLUGIN_PORT_INIT,
+  pluginFrameAllow,
+  pluginFrameSandbox,
 } from '../../../../features/plugins/sandbox/PluginFrame';
 
 function renderFrame(
@@ -100,9 +102,34 @@ describe('PluginFrame', () => {
   it('renders a sandboxed iframe pointing at the host document', () => {
     const { iframe } = renderFrame();
     expect(iframe).toBeInTheDocument();
+    // Exactly this token: an opaque origin (no allow-same-origin), no popups,
+    // no top navigation, and without `downloads`/`clipboard` neither
+    // downloads nor a delegated clipboard.
     expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(iframe.hasAttribute('allow')).toBe(false);
     expect(iframe.getAttribute('src')).toBe('plugin-file:///host/index.html');
     expect(iframe.getAttribute('title')).toBe('plugin-p1');
+  });
+
+  it('grants downloads and clipboard writes only to a plugin that declares them', () => {
+    const { iframe } = renderFrame({
+      permissions: ['ui', 'clipboard', 'downloads'],
+    });
+    expect(iframe.getAttribute('sandbox')).toBe(
+      'allow-scripts allow-downloads'
+    );
+    expect(iframe.getAttribute('allow')).toBe('clipboard-write');
+  });
+
+  it('maps each frame permission to its own token', () => {
+    expect(pluginFrameSandbox([])).toBe('allow-scripts');
+    expect(pluginFrameSandbox(['clipboard'])).toBe('allow-scripts');
+    expect(pluginFrameSandbox(['downloads'])).toBe(
+      'allow-scripts allow-downloads'
+    );
+    expect(pluginFrameAllow([])).toBeUndefined();
+    expect(pluginFrameAllow(['downloads'])).toBeUndefined();
+    expect(pluginFrameAllow(['clipboard'])).toBe('clipboard-write');
   });
 
   it('starts a bridge and posts the init message with a transferred port on load', () => {

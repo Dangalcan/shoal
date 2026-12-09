@@ -23,6 +23,7 @@ e2e/
 │   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
 │   └── plugins/
 │       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
+│       ├── frame-tools-probe/    # Unsigned plugin with `clipboard` and `downloads`
 │       └── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
@@ -511,8 +512,9 @@ Covers the sandboxed plugin UI surfaces (no cluster needed):
 ### `sandbox-escape.spec.ts`
 
 The sandbox under a hostile plugin (no cluster needed). Before launch, the
-spec copies `e2e/fixtures/plugins/escape-probe` into the user data
-directory as a user-installed plugin. The plugin declares no permissions;
+spec copies `e2e/fixtures/plugins/escape-probe` and
+`e2e/fixtures/plugins/frame-tools-probe` into the user data directory as
+user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
@@ -520,12 +522,20 @@ globals and call the bridge beyond its permissions (`k8sPlugin` and the
 legacy `window.electron` shim). It prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
-violations and the host window to be the only window. Two more tests ask the
+violations and the host window to be the only window. Then it clicks the
+page's Copy and Save buttons, which a plugin without `clipboard` and
+`downloads` may not use: the copy reports `copy=blocked` and the clipboard
+keeps its text, and Chromium refuses the download (its console message names
+`allow-downloads`) before Electron's `will-download` fires. Two more tests ask the
 frame, from outside, to leave its document. Moving to a `plugin-host/index.html`
 in the plugin's own folder is refused by the main process, and the frame keeps
 its document. Navigating to an outside URL is refused by the host document's
 CSP (`frame-src`): the frame shows an error page, nothing from outside loads and
-the host stays where it was.
+the host stays where it was. The last test enables `frame-tools-probe`, which
+declares `clipboard` and `downloads`, and clicks the same two buttons on its
+page: the text reaches the system clipboard (restored afterwards) and the
+file, saved where a stubbed `will-download` handler points, holds what the
+plugin built.
 
 Against a packaged build (`SHOAL_E2E_EXECUTABLE`) unsigned plugins never
 load, so the spec checks that instead: the bundled plugins are listed and
