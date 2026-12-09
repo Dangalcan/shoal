@@ -76,6 +76,22 @@ describe('frame-runtime bootstrap message handler', () => {
     expect(globals.electron).toBeDefined();
     expect(globals.React).toBeDefined();
     expect(globals.pluginUIRegistry).toBeDefined();
+    // The whole K8sUI kit reaches plugins, including the page building blocks.
+    const kit = globals.K8sUI as Record<string, unknown>;
+    for (const name of [
+      'Button',
+      'Card',
+      'Page',
+      'PageHeader',
+      'StatCard',
+      'Tabs',
+      'SearchInput',
+      'DataTable',
+      'EmptyState',
+      'ModalLayout',
+    ]) {
+      expect(kit[name], name).toBeDefined();
+    }
 
     // applyHostStyles mirrored the host theme onto this document.
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');

@@ -8,6 +8,7 @@
 
 import fs from 'fs/promises';
 import path from 'path';
+import { app } from 'electron';
 import { pathService } from './path-service';
 import type {
   PluginManifest,
@@ -19,7 +20,11 @@ import {
   describeSignatureProblem,
   signatureService,
 } from '../security/signature-service';
-import { validateManifest, createErrorPlugin } from './plugin-validator';
+import {
+  validateManifest,
+  createErrorPlugin,
+  checkEngine,
+} from './plugin-validator';
 import { executeInSandbox } from './plugin-sandbox';
 import { LocalPluginModule } from './host/module-handle';
 import type { PluginModuleHandle } from './host/module-handle';
@@ -29,6 +34,11 @@ import { isPathInside, assertInsidePlugin } from '../../utils/fs-utils';
 import { isProduction } from '../../utils/env-utils';
 import log from '../../logger';
 import { pluginEventBus } from './plugin-events';
+
+/** The running Shoal version (electron is not loaded in some unit tests). */
+function appVersion(): string {
+  return app?.getVersion?.() ?? '0.0.0';
+}
 
 export class PluginLoader {
   private pluginDirectories: string[] = [];
@@ -100,6 +110,19 @@ export class PluginLoader {
           validationError
         );
         return createErrorPlugin(manifest, validationError);
+      }
+
+      const engineError = checkEngine(manifest, appVersion());
+      if (engineError) {
+        // A development build keeps the version of the last release, so a
+        // plugin made for the next one would never load there.
+        if (isProduction()) {
+          log.error(`[PluginLoader] ${manifest.id}: ${engineError}`);
+          return createErrorPlugin(manifest, engineError);
+        }
+        log.warn(
+          `[PluginLoader] ${manifest.id}: ${engineError} Loading it anyway in development.`
+        );
       }
 
       // Activation finds a plugin's files through its id (resolvePluginPath),

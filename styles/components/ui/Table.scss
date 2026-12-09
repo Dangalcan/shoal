@@ -1,0 +1,113 @@
+/* Table.scss — K8sUI Table and DataTable, as the resource tables. */
+@use '../../mixins' as *;
+
+/* Kit styles sit in the components layer: app pages (unlayered) and
+   utilities can override them without !important. */
+@layer components {
+  .ui-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  /* On its own (not inside a Card) the table gets the card surface. */
+  :not(.ui-card-content) > .ui-table-wrap {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .ui-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    color: var(--text-primary);
+
+    &__head {
+      @include table-head-base(2px, 0.1em);
+    }
+
+    &__th {
+      padding: 0.875rem var(--spacing-lg);
+      font-weight: inherit;
+      white-space: nowrap;
+    }
+
+    &__row {
+      border-bottom: 1px solid var(--border-color);
+      @include smooth-transition(background-color, 150ms);
+
+      &:last-child {
+        border-bottom: none;
+      }
+
+      &:hover {
+        background-color: var(--bg-tertiary);
+
+        [data-theme='dark'] & {
+          background-color: rgb(30 41 59 / 0.6);
+        }
+      }
+
+      &--clickable {
+        cursor: pointer;
+
+        &:focus-visible {
+          outline: 2px solid var(--color-primary);
+          outline-offset: -2px;
+        }
+      }
+
+      &--selected,
+      &--selected:hover {
+        background-color: var(--color-primary-subtle);
+      }
+    }
+
+    &__td {
+      @include table-cell();
+      color: var(--text-secondary);
+      vertical-align: middle;
+
+      &--strong {
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      &--muted {
+        color: var(--text-muted);
+      }
+
+      &--mono {
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+      }
+    }
+
+    &__empty {
+      padding: 0;
+    }
+
+    &--dense {
+      .ui-table__th {
+        padding: 0.625rem var(--spacing-md);
+      }
+
+      .ui-table__td {
+        padding: 0.625rem var(--spacing-md);
+      }
+    }
+  }
+
+  .ui-align-left {
+    text-align: left;
+  }
+
+  .ui-align-center {
+    text-align: center;
+  }
+
+  .ui-align-right {
+    text-align: right;
+  }
+}

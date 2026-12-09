@@ -100,7 +100,7 @@ function PluginSettingsDialog({ plugin, onClose }: PluginSettingsModalProps) {
           style={{
             textAlign: 'center',
             padding: '2rem',
-            color: 'var(--color-text-muted)',
+            color: 'var(--text-muted)',
           }}
         >
           This plugin has no configurable settings.

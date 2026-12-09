@@ -158,6 +158,15 @@ export function MarketplaceCard({
               </button>
             )}
           </div>
+        ) : entry.incompatible && !isInstalled ? (
+          // This Shoal cannot run it (engines.shoal); the install is refused.
+          <button
+            className="btn btn--full btn--outline"
+            disabled
+            title={entry.incompatible}
+          >
+            <AlertTriangle size={16} /> Needs Shoal {entry.engines?.shoal}
+          </button>
         ) : ownership === 'expired' ? (
           <button
             className="btn btn--full btn--warning"

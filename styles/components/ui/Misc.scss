@@ -1,0 +1,142 @@
+/* Misc.scss — K8sUI Chip, ModalLayout and CodeBlock. */
+@use '../../mixins' as *;
+
+/* Kit styles sit in the components layer: app pages (unlayered) and
+   utilities can override them without !important. */
+@layer components {
+  /* Chip: tone classes (Tone.scss) give the colours. */
+  .ui-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    line-height: 1.25rem;
+    vertical-align: middle;
+
+    &--mono {
+      font-family: var(--font-mono);
+    }
+
+    &__label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__remove {
+      display: flex;
+      margin-right: -0.25rem;
+      padding: 0.125rem;
+      border: none;
+      border-radius: 0.25rem;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+      opacity: 0.7;
+
+      &:hover {
+        opacity: 1;
+        background-color: rgb(0 0 0 / 0.08);
+      }
+    }
+  }
+
+  /* ModalLayout: the inside of a plugin modal, as BaseModal. */
+  .ui-modal {
+    display: flex;
+    flex-direction: column;
+    color: var(--text-primary);
+
+    &__header {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+      padding: 1.25rem var(--spacing-lg);
+      border-bottom: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+    }
+
+    &__icon {
+      display: flex;
+      padding: 0.625rem;
+      border-radius: 0.75rem;
+      background-color: var(--bg-primary);
+      color: var(--text-secondary);
+    }
+
+    &__titles {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &__title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
+
+    &__subtitle {
+      margin: 0.125rem 0 0;
+      font-size: var(--font-size-sm);
+      color: var(--text-secondary);
+    }
+
+    &__close {
+      display: flex;
+      padding: 0.5rem;
+      border: none;
+      border-radius: 0.5rem;
+      background: none;
+      color: var(--text-muted);
+      cursor: pointer;
+
+      &:hover {
+        background-color: var(--bg-tertiary);
+        color: var(--text-primary);
+      }
+    }
+
+    &__body {
+      padding: var(--spacing-lg);
+    }
+
+    &__footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--spacing-sm);
+      padding: var(--spacing-md) var(--spacing-lg);
+      border-top: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+    }
+  }
+
+  /* CodeBlock: monospace text on the secondary surface. */
+  .ui-code {
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--spacing-md);
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+    white-space: pre;
+
+    &--wrap {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    &--fill {
+      flex: 1;
+      min-height: 0;
+    }
+  }
+}

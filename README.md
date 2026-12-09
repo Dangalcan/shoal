@@ -7,13 +7,17 @@
 [![Electron](https://img.shields.io/badge/electron-44-blue.svg)](https://electronjs.org)
 [![React](https://img.shields.io/badge/react-19-blue.svg)](https://react.dev)
 
-A desktop app for your Kubernetes clusters: local clusters with kind or k3d, resources, manifests, logs, terminals and port-forwards in one window. Built with Electron, React, TypeScript and Vite.
+An open-source desktop workbench for local Kubernetes. Create kind or k3d clusters, move a Docker Compose project to Kubernetes, browse resources, follow logs, port-forward and run kubectl or k9s in the built-in terminal, all in one window. It is a free alternative to Lens and the retired Kubernetes Dashboard for day-to-day local work. Built with Electron, React, TypeScript and Vite.
 
 Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
 
 > **Public beta (0.9).** Windows and Linux (x64). An experimental macOS build (Apple silicon and Intel) comes out of CI but is not signed or notarized, and nobody has run it on a real Mac yet; signed macOS installers arrive with 1.0. Installers are not code-signed yet, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. The plugin marketplace and paid plugins also arrive with 1.0; the beta ships two bundled plugins. Please report problems on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
 
 ![Shoal in action: a kind cluster created from the Clusters page, pod logs, a manifest applied in one click and kubectl in the terminal](docs/images/demo.gif)
+
+**The whole tour in under 90 seconds, with sound:**
+
+https://github.com/user-attachments/assets/f459818c-11a0-43d4-b028-4442e6629b8e
 
 | Cluster resources                                                | Bundled plugins                                |
 | ---------------------------------------------------------------- | ---------------------------------------------- |
@@ -201,8 +205,7 @@ shoal/
 ├── vite.config.ts         # Vite renderer build config
 ├── vitest.config.ts       # Unit test configuration
 ├── playwright.config.ts   # E2E test configuration
-├── tailwind.config.cjs    # Tailwind CSS v4 configuration
-└── postcss.config.cjs     # PostCSS config (Tailwind adapter)
+└── postcss.config.cjs     # PostCSS config (Tailwind v4 adapter; Tailwind is set up in styles/tailwind.css)
 ```
 
 ## 🛠 Tech Stack

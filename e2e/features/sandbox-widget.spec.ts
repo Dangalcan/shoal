@@ -1,10 +1,13 @@
 import { test, expect } from '../fixtures/app.fixture';
 
 /**
- * Verifies the two reported sandbox bugs are fixed:
+ * Verifies the reported sandbox bugs are fixed:
  *  1. Dashboard widget iframe keeps its data (does not thrash/reset on the
  *     dashboard's auto-refresh re-renders).
  *  2. A plugin page scrolls when its content is taller than the frame.
+ *  3. A widget frame takes the height of its content on a transparent
+ *     background (it used to stay 150px tall and paint the page colour
+ *     inside the card).
  *
  * Runs against the real Electron app with the bundled plugins.
  */
@@ -55,4 +58,42 @@ test('plugin page frame is height-bounded so long pages scroll', async ({
   expect(box).not.toBeNull();
   expect(box!.height).toBeLessThanOrEqual(viewportH + 2);
   expect(box!.height).toBeGreaterThan(100);
+});
+
+test('a widget frame is transparent and as tall as its content', async ({
+  window,
+}) => {
+  const widgetFrame = window
+    .locator('.dashboard-widgets-section iframe')
+    .first();
+  await expect(widgetFrame).toBeVisible({ timeout: 30_000 });
+  const frame = await (await widgetFrame.elementHandle())!.contentFrame();
+  expect(frame).not.toBeNull();
+  await expect
+    .poll(() =>
+      frame!.evaluate(() => document.getElementById('root')!.childElementCount)
+    )
+    .toBeGreaterThan(0);
+
+  const canvas = await frame!.evaluate(() => ({
+    html: getComputedStyle(document.documentElement).backgroundColor,
+    body: getComputedStyle(document.body).backgroundColor,
+    root: getComputedStyle(document.getElementById('root')!).backgroundColor,
+  }));
+  expect(canvas).toEqual({
+    html: 'rgba(0, 0, 0, 0)',
+    body: 'rgba(0, 0, 0, 0)',
+    root: 'rgba(0, 0, 0, 0)',
+  });
+
+  // The host sizes the frame to what the plugin rendered.
+  await expect
+    .poll(async () => {
+      const content = await frame!.evaluate(() =>
+        Math.ceil(document.documentElement.getBoundingClientRect().height)
+      );
+      const box = await widgetFrame.boundingBox();
+      return Math.abs((box?.height ?? 0) - content);
+    })
+    .toBeLessThanOrEqual(2);
 });

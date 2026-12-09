@@ -12,15 +12,11 @@
 }
 
 .dashboard-title {
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.025em;
+  @include page-title();
 }
 
 .dashboard-subtitle {
-  color: var(--text-secondary);
-  margin-top: 0.25rem;
+  @include page-subtitle();
 }
 
 .stats-grid {
@@ -63,15 +59,8 @@
   }
 
   &-label {
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    color: var(--text-secondary);
+    @include stat-label();
     margin-bottom: var(--spacing-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   &-value-container {
@@ -81,21 +70,13 @@
   }
 
   &-value {
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    @include stat-value();
     width: 100%;
   }
 
   &-icon-container {
-    padding: 0.75rem;
-    border-radius: 0.75rem;
+    @include icon-tile();
     @include smooth-transition(transform, 200ms);
-    flex-shrink: 0;
   }
 
   &-icon-blue {
