@@ -2,16 +2,57 @@
   /**
    * Namespace Watcher — Renderer
    *
-   * Full-page namespace dashboard: list all namespaces with status, age, labels,
-   * phase timeline, and quick resource counts (pods, deployments, services).
+   * Full-page namespace dashboard built from the app's K8sUI kit, so it looks
+   * like Shoal's own pages in the light and the dark theme: a header with the
+   * context, stat cards, a search box and a table of namespaces with their
+   * phase, resource counts (pods, deployments, services) and age. A row opens
+   * to show its labels, annotations, creation time, resource quotas and limit
+   * ranges.
    *
    * Data comes from the host through window.k8sPlugin.kubernetes (resolves
    * with plain data, throws on failure). Settings (showSystemNamespaces,
    * refreshInterval) come from window.k8sPlugin.settings.get().
    */
 
-  var { React, K8sUI, pluginUIRegistry, LucideIcons } = window;
-  var { useState, useEffect, useCallback, useMemo, useRef } = React;
+  const { React, K8sUI, pluginUIRegistry, LucideIcons } = window;
+  const { useState, useEffect, useCallback, useMemo, useRef } = React;
+  const h = React.createElement;
+  const {
+    Page,
+    PageHeader,
+    Button,
+    StatGrid,
+    StatCard,
+    Toolbar,
+    SearchInput,
+    Card,
+    Table,
+    THead,
+    TBody,
+    Tr,
+    Th,
+    Td,
+    Badge,
+    Chip,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+  } = K8sUI;
+  const {
+    Eye,
+    RefreshCw,
+    Layers,
+    Box,
+    Globe,
+    Clock,
+    AlertTriangle,
+    CheckCircle2,
+    ChevronDown,
+    ChevronRight,
+    Loader2,
+    Shield,
+    Tag,
+  } = LucideIcons;
 
   /** A resource list from the host, or [] when the call fails. */
   const listResources = (args) =>
@@ -26,25 +67,6 @@
       .getResources(args)
       .then((list) => (Array.isArray(list) ? list : []))
       .catch(() => null);
-  var { Card, Badge, Spinner, Button, Animate } = K8sUI;
-  var {
-    Eye,
-    RefreshCw,
-    Search,
-    Layers,
-    Box,
-    Globe,
-    Clock,
-    AlertTriangle,
-    CheckCircle2,
-    XCircle,
-    Server,
-    Activity,
-    ChevronDown,
-    ChevronUp,
-    Shield,
-    Tag,
-  } = LucideIcons;
 
   // ---------------------------------------------------------------------------
   // Helpers
@@ -63,13 +85,8 @@
     return `${Math.floor(days / 30)}mo`;
   }
 
-  function phaseIcon(phase) {
-    if (phase === 'Active')
-      return React.createElement(CheckCircle2, { size: 14, color: '#10b981' });
-    if (phase === 'Terminating')
-      return React.createElement(AlertTriangle, { size: 14, color: '#f59e0b' });
-    return React.createElement(XCircle, { size: 14, color: '#6b7280' });
-  }
+  /** Badge variant of a namespace phase. */
+  const PHASE_VARIANT = { Active: 'success', Terminating: 'warning' };
 
   const SYSTEM_PREFIXES = ['kube-', 'openshift-'];
   const SYSTEM_EXACT = new Set([
@@ -84,55 +101,119 @@
     return SYSTEM_PREFIXES.some((p) => name.startsWith(p));
   }
 
+  /** Rows of a ResourceQuota: each resource with "used / hard" when known. */
+  function quotaRows(quota) {
+    const hard = quota.status?.hard ?? quota.spec?.hard ?? {};
+    return Object.entries(hard).map(([k, v]) => [
+      k,
+      quota.status?.used?.[k] !== undefined
+        ? `${quota.status.used[k]} / ${v}`
+        : String(v),
+    ]);
+  }
+
+  /** Rows of a LimitRange: one per limit, its bounds on one line. */
+  function limitRows(limitRange) {
+    return (limitRange.spec?.limits ?? []).map((lim) => [
+      lim.type ?? 'Limit',
+      ['default', 'defaultRequest', 'max', 'min']
+        .filter((f) => lim[f])
+        .map(
+          (f) => `${f}: cpu=${lim[f].cpu ?? '—'} mem=${lim[f].memory ?? '—'}`
+        )
+        .join(' · ') || '—',
+    ]);
+  }
+
   // ---------------------------------------------------------------------------
   // Sub-components
   // ---------------------------------------------------------------------------
 
-  function StatCard({ label, value, icon, color = '#3b82f6', sub }) {
-    return React.createElement(
-      'div',
-      { className: 'nw-stat-card' },
-      React.createElement(
-        'div',
-        {
-          className: 'nw-stat-icon',
-          style: { background: `${color}22`, color },
-        },
-        icon
-      ),
-      React.createElement(
-        'div',
-        { className: 'nw-stat-body' },
-        React.createElement('div', { className: 'nw-stat-value' }, value),
-        React.createElement('div', { className: 'nw-stat-label' }, label),
-        sub
-          ? React.createElement('div', { className: 'nw-stat-sub' }, sub)
-          : null
+  function DetailSection({ icon, title, children }) {
+    return h(
+      'section',
+      { className: 'nw-detail__section' },
+      h('h3', { className: 'nw-detail__title' }, icon, title),
+      children
+    );
+  }
+
+  const emptyText = (text) => h('p', { className: 'nw-detail__empty' }, text);
+
+  /** Key/value pairs in mono type, each value whole in its tooltip. */
+  function KeyValues({ rows }) {
+    return h(
+      'dl',
+      { className: 'nw-kv' },
+      rows.map(([key, value], i) =>
+        h(
+          'div',
+          { key: i, className: 'nw-kv__row' },
+          h('dt', { className: 'nw-kv__key', title: key }, key),
+          h('dd', { className: 'nw-kv__value', title: value }, value)
+        )
       )
     );
   }
 
   function LabelChips({ labels }) {
-    if (!labels || Object.keys(labels).length === 0) return null;
-    const entries = Object.entries(labels).slice(0, 4);
-    const overflow = Object.keys(labels).length - 4;
-    return React.createElement(
+    const entries = Object.entries(labels);
+    const overflow = entries.length - 4;
+    return h(
       'div',
-      { className: 'nw-label-chips' },
-      entries.map(([k, v]) =>
-        React.createElement(
-          'span',
-          { key: `${k}=${v}`, className: 'nw-label-chip', title: `${k}=${v}` },
-          `${k}=${v}`
+      { className: 'nw-chips' },
+      entries
+        .slice(0, 4)
+        .map(([k, v]) =>
+          h(
+            'span',
+            { key: k, title: `${k}=${v}` },
+            h(Chip, { mono: true }, `${k}=${v}`)
+          )
+        ),
+      overflow > 0 ? h(Chip, null, `+${overflow}`) : null
+    );
+  }
+
+  function Governance({ loading, governance }) {
+    if (loading) {
+      return h(
+        'p',
+        { className: 'nw-detail__empty' },
+        h(Loader2, { size: 14, className: 'animate-spin' }),
+        'Loading…'
+      );
+    }
+    if (
+      !governance ||
+      (governance.quotas.length === 0 && governance.limitRanges.length === 0)
+    ) {
+      return emptyText('No quotas or limit ranges');
+    }
+    const block = (key, name, rows) =>
+      h(
+        'div',
+        { key },
+        h('p', { className: 'nw-quota__name' }, name),
+        h(KeyValues, { rows })
+      );
+    return h(
+      'div',
+      { className: 'nw-quotas' },
+      governance.quotas.map((q) =>
+        block(
+          `q-${q.metadata?.name}`,
+          `Quota: ${q.metadata?.name}`,
+          quotaRows(q)
         )
       ),
-      overflow > 0
-        ? React.createElement(
-            'span',
-            { className: 'nw-label-chip nw-label-chip--more' },
-            `+${overflow}`
-          )
-        : null
+      governance.limitRanges.map((lr) =>
+        block(
+          `lr-${lr.metadata?.name}`,
+          `LimitRange: ${lr.metadata?.name}`,
+          limitRows(lr)
+        )
+      )
     );
   }
 
@@ -141,7 +222,7 @@
     const phase = ns.status?.phase ?? 'Unknown';
     const created = ns.metadata?.creationTimestamp;
     const labels = ns.metadata?.labels ?? {};
-    const annotations = ns.metadata?.annotations ?? {};
+    const annotations = Object.entries(ns.metadata?.annotations ?? {});
     const counts = resourceCounts[name] ?? {};
     const system = isSystemNamespace(name);
 
@@ -171,285 +252,89 @@
         .finally(() => setGovernanceLoading(false));
     }, [expanded, governance, governanceLoading, context, name]);
 
-    return React.createElement(
+    const Chevron = expanded ? ChevronDown : ChevronRight;
+
+    return h(
       React.Fragment,
       null,
-      React.createElement(
-        'tr',
-        {
-          className: `nw-row ${expanded ? 'nw-row--expanded' : ''}`,
-          onClick: onToggle,
-          style: { cursor: 'pointer' },
-        },
-        React.createElement(
-          'td',
-          { className: 'nw-cell nw-cell--name' },
-          React.createElement(
-            'div',
-            { className: 'nw-name-wrap' },
-            expanded
-              ? React.createElement(ChevronUp, {
-                  size: 14,
-                  className: 'nw-chevron',
-                })
-              : React.createElement(ChevronDown, {
-                  size: 14,
-                  className: 'nw-chevron',
-                }),
-            React.createElement('span', { className: 'nw-ns-name' }, name),
+      h(
+        Tr,
+        { onClick: onToggle, selected: expanded },
+        h(
+          Td,
+          { strong: true },
+          h(
+            'span',
+            { className: 'nw-name' },
+            h(Chevron, {
+              size: 14,
+              className: 'nw-name__chevron',
+              'aria-hidden': true,
+            }),
+            h('span', { className: 'truncate' }, name),
             system
-              ? React.createElement(
-                  'span',
-                  { className: 'nw-badge-system', title: 'System namespace' },
+              ? h(
+                  Badge,
+                  { variant: 'purple', title: 'System namespace' },
                   'system'
                 )
               : null
           )
         ),
-        React.createElement(
-          'td',
-          { className: 'nw-cell' },
-          React.createElement(
-            'div',
-            { className: 'nw-phase' },
-            phaseIcon(phase),
-            React.createElement('span', null, phase)
+        h(
+          Td,
+          null,
+          h(
+            Badge,
+            { variant: PHASE_VARIANT[phase] ?? 'neutral', dot: true },
+            phase
           )
         ),
-        React.createElement(
-          'td',
-          { className: 'nw-cell nw-cell--num' },
-          counts.pods ?? '—'
-        ),
-        React.createElement(
-          'td',
-          { className: 'nw-cell nw-cell--num' },
-          counts.deployments ?? '—'
-        ),
-        React.createElement(
-          'td',
-          { className: 'nw-cell nw-cell--num' },
-          counts.services ?? '—'
-        ),
-        React.createElement(
-          'td',
-          { className: 'nw-cell nw-cell--age' },
-          React.createElement(Clock, { size: 12, className: 'nw-icon-inline' }),
-          ageString(created)
-        )
+        h(Td, { align: 'right' }, counts.pods ?? '—'),
+        h(Td, { align: 'right' }, counts.deployments ?? '—'),
+        h(Td, { align: 'right' }, counts.services ?? '—'),
+        h(Td, { align: 'right', mono: true, muted: true }, ageString(created))
       ),
       expanded
-        ? React.createElement(
+        ? h(
             'tr',
             { className: 'nw-detail-row' },
-            React.createElement(
-              'td',
-              { colSpan: 6, className: 'nw-detail-cell' },
-              React.createElement(
+            h(
+              Td,
+              { colSpan: 6 },
+              h(
                 'div',
-                { className: 'nw-detail-body' },
-                React.createElement(
-                  'div',
-                  { className: 'nw-detail-section' },
-                  React.createElement(
-                    'div',
-                    { className: 'nw-detail-title' },
-                    React.createElement(Tag, { size: 12 }),
-                    'Labels'
-                  ),
+                { className: 'nw-detail' },
+                h(
+                  DetailSection,
+                  { icon: h(Tag, { size: 14 }), title: 'Labels' },
                   Object.keys(labels).length > 0
-                    ? React.createElement(LabelChips, { labels })
-                    : React.createElement(
-                        'span',
-                        { className: 'nw-detail-empty' },
-                        'No labels'
-                      )
+                    ? h(LabelChips, { labels })
+                    : emptyText('No labels')
                 ),
-                React.createElement(
-                  'div',
-                  { className: 'nw-detail-section' },
-                  React.createElement(
-                    'div',
-                    { className: 'nw-detail-title' },
-                    React.createElement(Shield, { size: 12 }),
-                    'Annotations'
-                  ),
-                  Object.keys(annotations).length > 0
-                    ? React.createElement(
-                        'div',
-                        { className: 'nw-annotations' },
-                        Object.entries(annotations)
-                          .slice(0, 6)
-                          .map(([k, v]) =>
-                            React.createElement(
-                              'div',
-                              { key: k, className: 'nw-annotation-row' },
-                              React.createElement(
-                                'span',
-                                { className: 'nw-annot-key' },
-                                k
-                              ),
-                              React.createElement(
-                                'span',
-                                { className: 'nw-annot-val' },
-                                v
-                              )
-                            )
-                          )
-                      )
-                    : React.createElement(
-                        'span',
-                        { className: 'nw-detail-empty' },
-                        'No annotations'
-                      )
+                h(
+                  DetailSection,
+                  { icon: h(Shield, { size: 14 }), title: 'Annotations' },
+                  annotations.length > 0
+                    ? h(KeyValues, { rows: annotations.slice(0, 6) })
+                    : emptyText('No annotations')
                 ),
-                React.createElement(
-                  'div',
-                  { className: 'nw-detail-section' },
-                  React.createElement(
-                    'div',
-                    { className: 'nw-detail-title' },
-                    React.createElement(Clock, { size: 12 }),
-                    'Created'
-                  ),
-                  React.createElement(
-                    'span',
-                    { className: 'nw-detail-empty' },
+                h(
+                  DetailSection,
+                  { icon: h(Clock, { size: 14 }), title: 'Created' },
+                  h(
+                    'p',
+                    { className: 'nw-detail__text' },
                     created ? new Date(created).toLocaleString() : '—'
                   )
                 ),
-                React.createElement(
-                  'div',
-                  { className: 'nw-detail-section' },
-                  React.createElement(
-                    'div',
-                    { className: 'nw-detail-title' },
-                    React.createElement(Box, { size: 12 }),
-                    'Resource Quotas & Limits'
-                  ),
-                  governanceLoading
-                    ? React.createElement(Spinner, { size: 'small' })
-                    : !governance ||
-                        (governance.quotas.length === 0 &&
-                          governance.limitRanges.length === 0)
-                      ? React.createElement(
-                          'span',
-                          { className: 'nw-detail-empty' },
-                          'No quotas or limit ranges'
-                        )
-                      : React.createElement(
-                          'div',
-                          { className: 'nw-governance' },
-                          [
-                            ...governance.quotas.map((q) =>
-                              React.createElement(
-                                'div',
-                                {
-                                  key: `q-${q.metadata?.name}`,
-                                  className: 'nw-quota-block',
-                                },
-                                [
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      key: 'name',
-                                      className: 'nw-quota-name',
-                                    },
-                                    `Quota: ${q.metadata?.name}`
-                                  ),
-                                  ...Object.entries(
-                                    q.status?.hard ?? q.spec?.hard ?? {}
-                                  ).map(([k, v]) =>
-                                    React.createElement(
-                                      'div',
-                                      {
-                                        key: k,
-                                        className: 'nw-quota-row',
-                                      },
-                                      [
-                                        React.createElement(
-                                          'span',
-                                          {
-                                            key: 'k',
-                                            className: 'nw-annot-key',
-                                          },
-                                          k
-                                        ),
-                                        React.createElement(
-                                          'span',
-                                          {
-                                            key: 'v',
-                                            className: 'nw-annot-val',
-                                          },
-                                          q.status?.used?.[k] !== undefined
-                                            ? `${q.status.used[k]} / ${v}`
-                                            : String(v)
-                                        ),
-                                      ]
-                                    )
-                                  ),
-                                ]
-                              )
-                            ),
-                            ...governance.limitRanges.map((lr) =>
-                              React.createElement(
-                                'div',
-                                {
-                                  key: `lr-${lr.metadata?.name}`,
-                                  className: 'nw-quota-block',
-                                },
-                                [
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      key: 'name',
-                                      className: 'nw-quota-name',
-                                    },
-                                    `LimitRange: ${lr.metadata?.name}`
-                                  ),
-                                  ...(lr.spec?.limits ?? []).map((lim, i) =>
-                                    React.createElement(
-                                      'div',
-                                      {
-                                        key: i,
-                                        className: 'nw-quota-row',
-                                      },
-                                      [
-                                        React.createElement(
-                                          'span',
-                                          {
-                                            key: 'k',
-                                            className: 'nw-annot-key',
-                                          },
-                                          lim.type ?? 'Limit'
-                                        ),
-                                        React.createElement(
-                                          'span',
-                                          {
-                                            key: 'v',
-                                            className: 'nw-annot-val',
-                                          },
-                                          [
-                                            'default',
-                                            'defaultRequest',
-                                            'max',
-                                            'min',
-                                          ]
-                                            .filter((f) => lim[f])
-                                            .map(
-                                              (f) =>
-                                                `${f}: cpu=${lim[f].cpu ?? '—'} mem=${lim[f].memory ?? '—'}`
-                                            )
-                                            .join(' · ') || '—'
-                                        ),
-                                      ]
-                                    )
-                                  ),
-                                ]
-                              )
-                            ),
-                          ]
-                        )
+                h(
+                  DetailSection,
+                  {
+                    icon: h(Box, { size: 14 }),
+                    title: 'Resource Quotas & Limits',
+                  },
+                  h(Governance, { loading: governanceLoading, governance })
                 )
               )
             )
@@ -613,220 +498,158 @@
 
     // --- Render ---
 
-    if (loading && namespaces.length === 0) {
-      return React.createElement(
-        'div',
-        { className: 'nw-container nw-loading-state' },
-        React.createElement(Spinner, { size: 'large' }),
-        React.createElement(
-          'p',
-          { className: 'nw-loading-text' },
-          'Loading namespaces...'
-        )
-      );
-    }
-
-    if (error) {
-      return React.createElement(
-        'div',
-        { className: 'nw-container nw-error-state' },
-        React.createElement(AlertTriangle, { size: 40, color: '#ef4444' }),
-        React.createElement('h3', null, 'Failed to load namespaces'),
-        React.createElement('p', { className: 'nw-error-msg' }, error),
-        React.createElement(
+    const header = h(PageHeader, {
+      title: 'Namespace Watcher',
+      subtitle: context
+        ? `Namespaces in ${context}`
+        : 'Namespaces in the current context',
+      icon: h(Eye, { size: 20 }),
+      tone: 'primary',
+      actions: h(
+        React.Fragment,
+        null,
+        h(
           Button,
-          { onClick: fetchData, variant: 'secondary' },
-          React.createElement(RefreshCw, { size: 14 }),
-          ' Retry'
-        )
-      );
-    }
-
-    return React.createElement(
-      'div',
-      { className: 'nw-container' },
-
-      // ── Top Bar ──────────────────────────────────────────────────────────────
-      React.createElement(
-        'div',
-        { className: 'nw-topbar' },
-        React.createElement(
-          'div',
-          { className: 'nw-topbar-left' },
-          React.createElement(Eye, { size: 20, className: 'nw-title-icon' }),
-          React.createElement(
-            'h2',
-            { className: 'nw-title' },
-            'Namespace Watcher'
-          ),
-          context
-            ? React.createElement(
-                'span',
-                { className: 'nw-context-badge' },
-                React.createElement(Server, { size: 11 }),
-                context
-              )
-            : null
+          {
+            variant: 'secondary',
+            size: 'sm',
+            className: 'nw-toggle',
+            'aria-pressed': showSystem,
+            title: 'Include kube-system and the other system namespaces',
+            icon: h(Shield, { size: 14 }),
+            onClick: () => setShowSystem((v) => !v),
+          },
+          'Show system'
         ),
-        React.createElement(
-          'div',
-          { className: 'nw-topbar-right' },
-          React.createElement(
-            'div',
-            { className: 'nw-search-wrap' },
-            React.createElement(Search, {
-              size: 14,
-              className: 'nw-search-icon',
-            }),
-            React.createElement('input', {
-              className: 'nw-search',
-              placeholder: 'Search namespaces...',
-              value: search,
-              onChange: (e) => setSearch(e.target.value),
-            })
-          ),
-          React.createElement(
-            'button',
-            {
-              className: `nw-mini-btn ${showSystem ? 'nw-mini-btn--active' : ''}`,
-              onClick: () => setShowSystem((v) => !v),
-              title: 'Toggle system namespaces',
-            },
-            React.createElement(Shield, { size: 13 }),
-            showSystem ? 'Hide System' : 'Show System'
-          ),
-          React.createElement(
-            'button',
-            {
-              className: 'nw-mini-btn',
-              onClick: fetchData,
-              disabled: loading,
-              title: 'Refresh',
-            },
-            React.createElement(RefreshCw, {
-              size: 13,
-              className: loading ? 'nw-spin' : '',
-            }),
-            'Refresh'
-          )
+        h(
+          Button,
+          {
+            variant: 'secondary',
+            size: 'sm',
+            loading,
+            icon: h(RefreshCw, { size: 14 }),
+            onClick: fetchData,
+          },
+          'Refresh'
         )
       ),
+    });
 
-      // ── Stats Cards ──────────────────────────────────────────────────────────
-      React.createElement(
-        'div',
-        { className: 'nw-stats-row' },
-        React.createElement(StatCard, {
-          label: 'Total',
-          value: stats.total,
-          icon: React.createElement(Layers, { size: 20 }),
-          color: '#3b82f6',
-          sub: `${filtered.length} shown`,
-        }),
-        React.createElement(StatCard, {
-          label: 'Active',
-          value: stats.active,
-          icon: React.createElement(CheckCircle2, { size: 20 }),
-          color: '#10b981',
-        }),
-        React.createElement(StatCard, {
-          label: 'Terminating',
-          value: stats.terminating,
-          icon: React.createElement(AlertTriangle, { size: 20 }),
-          color: stats.terminating > 0 ? '#f59e0b' : '#6b7280',
-        }),
-        React.createElement(StatCard, {
-          label: 'System',
-          value: stats.system,
-          icon: React.createElement(Shield, { size: 20 }),
-          color: '#8b5cf6',
-        })
-      ),
-
-      // ── Table ────────────────────────────────────────────────────────────────
-      React.createElement(
-        'div',
-        { className: 'nw-table-wrap' },
-        React.createElement(
-          'div',
-          { className: 'nw-table-header-bar' },
-          React.createElement(
-            'span',
-            { className: 'nw-table-count' },
-            `${filtered.length} namespace${filtered.length !== 1 ? 's' : ''}`
-          ),
-          lastSync
-            ? React.createElement(
+    let body;
+    if (loading && namespaces.length === 0) {
+      body = h(LoadingState, { label: 'Loading namespaces…' });
+    } else if (error) {
+      body = h(ErrorState, {
+        title: 'Failed to load namespaces',
+        message: error,
+        onRetry: fetchData,
+      });
+    } else {
+      body = h(
+        React.Fragment,
+        null,
+        h(
+          StatGrid,
+          { columns: 4 },
+          h(StatCard, {
+            label: 'Total',
+            value: stats.total,
+            hint: `${filtered.length} shown`,
+            icon: h(Layers, { size: 20 }),
+            tone: 'primary',
+          }),
+          h(StatCard, {
+            label: 'Active',
+            value: stats.active,
+            icon: h(CheckCircle2, { size: 20 }),
+            tone: 'success',
+          }),
+          h(StatCard, {
+            label: 'Terminating',
+            value: stats.terminating,
+            icon: h(AlertTriangle, { size: 20 }),
+            tone: stats.terminating > 0 ? 'warning' : 'neutral',
+          }),
+          h(StatCard, {
+            label: 'System',
+            value: stats.system,
+            icon: h(Shield, { size: 20 }),
+            tone: 'purple',
+          })
+        ),
+        h(
+          Toolbar,
+          {
+            end: h(
+              React.Fragment,
+              null,
+              countsLoading
+                ? h(
+                    'span',
+                    { className: 'nw-meta' },
+                    h(Loader2, { size: 12, className: 'animate-spin' }),
+                    'Loading counts…'
+                  )
+                : null,
+              // The list shows only after a load that set lastSync.
+              h(
                 'span',
-                { className: 'nw-last-sync' },
-                React.createElement(Activity, { size: 11 }),
+                { className: 'nw-meta' },
                 `Last sync: ${new Date(lastSync).toLocaleTimeString()}`
               )
-            : null,
-          countsLoading
-            ? React.createElement(
-                'span',
-                { className: 'nw-counts-loading' },
-                React.createElement(Spinner, { size: 'small' }),
-                'Loading counts...'
-              )
-            : null
+            ),
+          },
+          h(SearchInput, {
+            value: search,
+            onChange: setSearch,
+            onClear: () => setSearch(''),
+            placeholder: 'Search namespaces…',
+            ariaLabel: 'Search namespaces',
+            className: 'max-w-md',
+          })
         ),
-        React.createElement(
-          'div',
-          { className: 'nw-table-scroll' },
-          filtered.length === 0
-            ? React.createElement(
-                'div',
-                { className: 'nw-empty' },
-                React.createElement(Globe, { size: 36, color: '#475569' }),
-                React.createElement(
-                  'p',
-                  null,
-                  search
-                    ? 'No namespaces match your search.'
-                    : 'No namespaces found.'
-                )
+        h(
+          Card,
+          { padding: 'none' },
+          h(
+            Table,
+            null,
+            h(
+              THead,
+              null,
+              h(
+                'tr',
+                null,
+                h(Th, null, 'Name'),
+                h(Th, null, 'Phase'),
+                h(Th, { align: 'right' }, 'Pods'),
+                h(Th, { align: 'right' }, 'Deployments'),
+                h(Th, { align: 'right' }, 'Services'),
+                h(Th, { align: 'right' }, 'Age')
               )
-            : React.createElement(
-                'table',
-                { className: 'nw-table' },
-                React.createElement(
-                  'thead',
-                  null,
-                  React.createElement(
+            ),
+            h(
+              TBody,
+              null,
+              filtered.length === 0
+                ? h(
                     'tr',
                     null,
-                    React.createElement('th', { className: 'nw-th' }, 'Name'),
-                    React.createElement('th', { className: 'nw-th' }, 'Phase'),
-                    React.createElement(
-                      'th',
-                      { className: 'nw-th nw-th--num' },
-                      'Pods'
-                    ),
-                    React.createElement(
-                      'th',
-                      { className: 'nw-th nw-th--num' },
-                      'Deployments'
-                    ),
-                    React.createElement(
-                      'th',
-                      { className: 'nw-th nw-th--num' },
-                      'Services'
-                    ),
-                    React.createElement(
-                      'th',
-                      { className: 'nw-th nw-th--age' },
-                      'Age'
+                    h(
+                      'td',
+                      { colSpan: 6, className: 'ui-table__empty' },
+                      h(EmptyState, {
+                        compact: true,
+                        icon: h(Globe, { size: 32 }),
+                        title: search
+                          ? 'No namespaces match your search'
+                          : 'No namespaces found',
+                      })
                     )
                   )
-                ),
-                React.createElement(
-                  'tbody',
-                  null,
-                  filtered.map((ns) => {
+                : filtered.map((ns) => {
                     const name = ns.metadata?.name;
-                    return React.createElement(NamespaceRow, {
+                    return h(NamespaceRow, {
                       key: name,
                       ns,
                       expanded: expandedRow === name,
@@ -835,11 +658,13 @@
                       context,
                     });
                   })
-                )
-              )
+            )
+          )
         )
-      )
-    );
+      );
+    }
+
+    return h(Page, null, header, body);
   }
 
   // ---------------------------------------------------------------------------

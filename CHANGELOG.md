@@ -37,6 +37,17 @@ All notable changes to Shoal are documented here. The format follows
   refused both, so copy buttons did nothing and exports were dropped without
   a word. A plugin that declares neither gets neither, and Shoal 0.9 rejects
   a manifest that names them.
+- Namespace Watcher 1.2.0 and Resource Monitor 1.2.0 are rebuilt on the
+  K8sUI kit and look like the rest of the app in both themes, with the app's
+  page header, stat cards, search box and tables in place of their own
+  glassy cards, colours and heavy type. Namespace Watcher's table lines up
+  its Age column again, and its **Show system** button shows whether it is
+  on. Resource Monitor's page is titled Pod Monitor like its sidebar entry
+  and lists the pods in a table like the cluster view's, with a Ready
+  column, and a pod that has Succeeded no longer shows in red; its Live
+  Pulse widget shows running of total pods, unhealthy pods and the cluster
+  CPU, and Inspect Pod shows the pod's readiness, restarts, IP, node and
+  creation time besides its namespace and phase.
 
 ### Fixed
 
@@ -67,11 +78,11 @@ All notable changes to Shoal are documented here. The format follows
   enabled plugin, so the new values apply at once.
 - A plugin manifest must carry a whole semver version: the check looked
   only at the start, so `1.0.0 extra` or `1.0.0/../x` passed.
-- Resource Monitor 1.1.2: its page no longer goes blank when the cluster
+- Resource Monitor: its page no longer goes blank when the cluster
   lists a pod that has no status yet, which happens for a moment after a pod
   is created; such a pod shows as Unknown. The search box now matches the
   pod's phase, as its placeholder says, besides its name and namespace.
-- Namespace Watcher 1.1.1: its page no longer starts a refresh timer when it
+- Namespace Watcher: its page no longer starts a refresh timer when it
   is closed before its settings have loaded; the timer kept asking the host
   for namespaces after the page was gone.
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
