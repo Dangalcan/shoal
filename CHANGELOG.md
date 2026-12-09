@@ -9,6 +9,8 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- Job completions now show the parallelism when `completions` is unset,
+  matching the counts shown by `kubectl`.
 - Plugin settings now reach the plugin's main-process code. The values saved
   in a plugin's Settings dialog were kept apart from the storage its
   `index.js` reads them from (`context.storage.get('settings')`), so the

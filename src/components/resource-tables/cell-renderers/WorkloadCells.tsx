@@ -5,6 +5,7 @@
 import React from 'react';
 import type { K8sResource } from '../../../types/k8s-types';
 import type { ResourceType } from '../../../lib/resources/resource-definitions';
+import { formatJobCompletions } from '../../../lib/resources/job-completions';
 import { TextCell } from '../ResourceCells';
 
 interface CellProps {
@@ -32,6 +33,7 @@ interface WorkloadStatus {
 interface WorkloadSpec {
   replicas?: number;
   completions?: number;
+  parallelism?: number;
 }
 
 const workloadStatus = (resource: K8sResource): WorkloadStatus =>
@@ -133,7 +135,11 @@ export const CompletionsCell: React.FC<Omit<CellProps, 'resourceType'>> = ({
 }) => {
   const status = workloadStatus(resource);
   const spec = workloadSpec(resource);
-  const content = `${status.succeeded || 0} / ${spec.completions || 1}`;
+  const content = formatJobCompletions({
+    succeeded: status.succeeded,
+    completions: spec.completions,
+    parallelism: spec.parallelism,
+  });
   return <TextCell key="completions" content={content} style={style} />;
 };
 

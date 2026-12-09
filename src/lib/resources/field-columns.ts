@@ -12,6 +12,7 @@
 import type { K8sResource } from '../../types/k8s-types';
 import { at, isRecord } from '../type-guards';
 import { hpaFirstCurrentValue } from './hpa-targets';
+import { formatJobCompletions } from './job-completions';
 import type { ResourceType } from './resource-types';
 
 /** A comparable cell value; undefined when the field is missing. */
@@ -494,8 +495,11 @@ const CELL_COLUMNS: Partial<Record<ResourceType, ColumnMap>> = {
   },
   jobs: {
     completions: computed((r) => {
-      const succeeded = num(at(r, 'status', 'succeeded')) ?? 0;
-      return `${succeeded} / ${num(at(r, 'spec', 'completions')) || 1}`;
+      return formatJobCompletions({
+        succeeded: num(at(r, 'status', 'succeeded')),
+        completions: num(at(r, 'spec', 'completions')),
+        parallelism: num(at(r, 'spec', 'parallelism')),
+      });
     }),
     duration: computed((r) => {
       const start = str(at(r, 'status', 'startTime'));
