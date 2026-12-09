@@ -9,10 +9,12 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Changed
 
-- Plugin pages can copy to the clipboard and save files they build. Their
-  sandboxed frame refused both, so copy buttons did nothing and exports were
-  dropped without a word. A save asks where to put the file, and a plugin
-  still cannot read the clipboard.
+- Plugins can copy to the clipboard and save files they build, with two new
+  permissions: `clipboard` (write only; no plugin can read the clipboard)
+  and `downloads` (Shoal asks where to save the file). Their sandboxed frame
+  refused both, so copy buttons did nothing and exports were dropped without
+  a word. A plugin that declares neither gets neither, and Shoal 0.9 rejects
+  a manifest that names them.
 
 ### Fixed
 

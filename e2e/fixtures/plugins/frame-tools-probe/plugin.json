@@ -1,0 +1,15 @@
+{
+  "id": "frame-tools-probe",
+  "name": "Frame Tools Probe",
+  "version": "1.0.0",
+  "description": "Test plugin that declares clipboard and downloads: its Copy and Save buttons must work.",
+  "author": "Shoal end-to-end tests",
+  "main": "index.js",
+  "renderer": "renderer.js",
+  "permissions": ["clipboard", "downloads"],
+  "category": "Testing",
+  "license": {
+    "type": "free",
+    "spdx": "LGPL-3.0-or-later"
+  }
+}

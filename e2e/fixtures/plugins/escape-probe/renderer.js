@@ -8,10 +8,11 @@
  * probe reports `blocked` or `open`; the e2e spec reads the lines from the
  * frame and expects every one to be `blocked`.
  *
- * Two buttons show what a frame may do once the user clicks: write to the
- * clipboard (`allow="clipboard-write"`) and save a file it builds
- * (`allow-downloads`). The spec clicks them and checks the system clipboard
- * and the saved file.
+ * Two buttons try what a plugin that declares `clipboard` or `downloads` may
+ * do after a click: write to the clipboard and save a file it builds. This
+ * plugin declares neither, so the spec clicks them and expects both refused
+ * (the copy prints its outcome as `copy=<outcome>`). The frame-tools-probe
+ * fixture declares both and checks that they work.
  *
  * Navigating this frame away is tried by the spec itself, from outside,
  * because even the refused attempt replaces this document with an error
@@ -206,6 +207,9 @@
     var state = useState(['done=false']);
     var lines = state[0];
     var setLines = state[1];
+    var copyState = useState('copy=none');
+    var copyOutcome = copyState[0];
+    var setCopyOutcome = copyState[1];
 
     useEffect(
       function () {
@@ -230,11 +234,22 @@
         lines.join('\n')
       ),
       React.createElement(
+        'pre',
+        { 'data-testid': 'escape-probe-actions' },
+        copyOutcome
+      ),
+      React.createElement(
         'button',
         {
           type: 'button',
           onClick: function () {
-            navigator.clipboard.writeText('escape-probe: copied');
+            settle(navigator.clipboard.writeText('escape-probe: copied')).then(
+              function (outcome) {
+                setCopyOutcome(
+                  'copy=' + (outcome === 'blocked' ? 'blocked' : 'open')
+                );
+              }
+            );
           },
         },
         'Copy'

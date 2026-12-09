@@ -69,6 +69,14 @@ const PERMISSION_LABELS: Record<
     label: 'Local Storage',
     description: 'Store persistent data on this machine',
   },
+  clipboard: {
+    label: 'Clipboard',
+    description: 'Copy text to your clipboard (never read it)',
+  },
+  downloads: {
+    label: 'Save files',
+    description: 'Save files it builds, after asking you where',
+  },
 };
 
 export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
