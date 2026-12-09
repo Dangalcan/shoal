@@ -5,8 +5,10 @@
  */
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { usePlugins } from '../features/plugins/PluginProvider';
 import { handleAsyncOperation } from '../lib/async-operation-handler';
+import { handleError } from '../lib/error-handler';
 import { useItemModal } from '../hooks/useItemModal';
 import { PluginCard } from '../features/plugins/PluginCard';
 import { LicenseActivationModal } from '../features/plugins/LicenseActivationModal';
@@ -106,20 +108,19 @@ export default function Plugins() {
     );
   };
 
+  // The folder picker opens first, so there is no progress toast: a
+  // cancelled pick imports nothing and says nothing (it used to report
+  // "Plugin imported."). The button shows the spinner meanwhile.
   const handleImportPlugin = async () => {
     setImporting(true);
-    await handleAsyncOperation(
-      async () => {
-        await importLocalPlugin();
-        return { success: true as const, data: undefined };
-      },
-      {
-        loadingMessage: 'Importing plugin...',
-        successMessage: 'Plugin imported.',
-        errorTitle: 'Failed to import plugin',
-      }
-    );
-    setImporting(false);
+    try {
+      const pluginId = await importLocalPlugin();
+      if (pluginId) toast.success('Plugin imported.');
+    } catch (err: unknown) {
+      handleError(err, 'Failed to import plugin');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const handleUninstallPlugin = (plugin: Plugin) => uninstallModal.open(plugin);

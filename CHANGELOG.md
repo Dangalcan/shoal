@@ -46,7 +46,9 @@ All notable changes to Shoal are documented here. The format follows
 - The Plugins page has the app's page header (its title rendered as body
   text), the page background of the other pages, and plain cards, tabs and
   state badges instead of glass, gradients and hover lifts.
-
+- Resource-table action buttons now announce the action and resource name to
+  screen readers; plugin actions also announce the plugin name. Tooltips and
+  visible UI are unchanged.
 - Plugin settings now reach the plugin's main-process code. The values saved
   in a plugin's Settings dialog were kept apart from the storage its
   `index.js` reads them from (`context.storage.get('settings')`), so the
@@ -63,6 +65,8 @@ All notable changes to Shoal are documented here. The format follows
 - Namespace Watcher 1.1.1: its page no longer starts a refresh timer when it
   is closed before its settings have loaded; the timer kept asking the host
   for namespaces after the page was gone.
+- Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
+  "Plugin imported.": nothing is imported, so nothing is said.
 
 ## [0.9.3] - 2026-11-17
 

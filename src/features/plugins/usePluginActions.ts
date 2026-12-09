@@ -177,14 +177,19 @@ export function usePluginActions(
     }
   };
 
-  const importLocalPlugin = async (): Promise<void> => {
+  /**
+   * Opens the folder picker and imports the plugin picked. Resolves with its
+   * id, or null when the picker was cancelled; throws when the import fails.
+   */
+  const importLocalPlugin = async (): Promise<string | null> => {
     try {
       const result = await api.importLocalPlugin();
-      if (result.success && result.data) {
-        await refreshPlugins();
-      } else if (!result.success) {
+      if (!result.success) {
         throw new Error(result.error || 'Failed to import plugin');
       }
+      if (!result.data) return null;
+      await refreshPlugins();
+      return result.data;
     } catch (err: unknown) {
       throw new Error(
         err instanceof Error ? err.message : 'Failed to import plugin'

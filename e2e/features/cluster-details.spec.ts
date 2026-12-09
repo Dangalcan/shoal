@@ -1,18 +1,46 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
+import { spawnSync } from 'child_process';
+import fs from 'fs';
 import { launchApp, mainWindow } from '../fixtures/launch';
+import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
+import type { KubeconfigFile } from '../fixtures/kubeconfig';
+
+/**
+ * The cluster details page on a real kind cluster: tabs, namespaces,
+ * sorting, row actions, the log viewer and the Display Settings dropdown.
+ *
+ * The app runs on a throwaway kubeconfig: kind writes the new context there
+ * (and makes it current), never into the kubeconfig of the machine running
+ * the spec, whose current context a `kind delete cluster` would also clear.
+ *
+ * Serial: the tests share one cluster, and after a failure Playwright would
+ * start a new worker, run beforeAll again and create a second cluster.
+ */
+
+test.describe.configure({ mode: 'serial' });
 
 const CLUSTER_NAME = 'details-test-cluster';
 
 let app: ElectronApplication;
 let window: Page;
+let kubeconfig: KubeconfigFile;
+
+/** A resource tab, matched whole: "Pods" is also the start of "PodSecurityAdmission". */
+function tab(name: string, active = false) {
+  return window.locator(active ? '.tab-button-active' : '.tab-button', {
+    hasText: new RegExp(`^\\s*${name}\\s*$`),
+  });
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared setup: one app instance, one cluster for the whole suite
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.beforeAll(async () => {
-  app = await launchApp();
+  test.setTimeout(300_000);
+  kubeconfig = writeKubeconfig('details', EMPTY_KUBECONFIG);
+  app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
   window = await mainWindow(app);
 
   // ── Create the cluster ───────────────────────────────────────────────────
@@ -41,22 +69,32 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // ── Go back and delete the cluster ───────────────────────────────────────
-  // A test that failed with a modal open would otherwise block the sidebar
-  // and leave the cluster behind for the next spec (BaseModal closes on Escape).
-  await window.keyboard.press('Escape');
-  await window.getByRole('link', { name: 'Clusters' }).click();
-  await expect(window.locator('.clusters-title')).toBeVisible();
+  test.setTimeout(180_000);
+  try {
+    // ── Go back and delete the cluster ─────────────────────────────────────
+    // A test that failed with a modal open would otherwise block the sidebar
+    // (BaseModal closes on Escape).
+    await window.keyboard.press('Escape');
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    await expect(window.locator('.clusters-title')).toBeVisible();
 
-  const clusterCard = window.locator('.cluster-card', {
-    hasText: CLUSTER_NAME,
-  });
-  await clusterCard.locator('.delete-cluster-button').click();
-  await expect(window.locator('.confirm-modal-body')).toBeVisible();
-  await window.getByRole('button', { name: 'Delete Cluster' }).last().click();
-  await expect(clusterCard).not.toBeVisible({ timeout: 30_000 });
-
-  await app.close();
+    const clusterCard = window.locator('.cluster-card', {
+      hasText: CLUSTER_NAME,
+    });
+    await clusterCard.locator('.delete-cluster-button').click();
+    await expect(window.locator('.confirm-modal-body')).toBeVisible();
+    await window.getByRole('button', { name: 'Delete Cluster' }).last().click();
+    await expect(clusterCard).not.toBeVisible({ timeout: 60_000 });
+  } finally {
+    await app?.close();
+    // A run that failed before the UI could delete it must not leave the
+    // cluster's containers behind (a no-op when it is already gone).
+    spawnSync('kind', ['delete', 'cluster', '--name', CLUSTER_NAME], {
+      env: { ...process.env, KUBECONFIG: kubeconfig.file },
+      stdio: 'ignore',
+    });
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,17 +109,13 @@ test('shows cluster name in the header', async () => {
 });
 
 test('default active tab is Pods', async () => {
-  await expect(
-    window.locator('.tab-button-active', { hasText: 'Pods' })
-  ).toBeVisible();
+  await expect(tab('Pods', true)).toBeVisible();
 });
 
 test('resource tabs switch between types', async () => {
-  for (const tab of ['Deployments', 'Services', 'ConfigMaps', 'Pods']) {
-    await window.locator('.tab-button', { hasText: tab }).click();
-    await expect(
-      window.locator('.tab-button-active', { hasText: tab })
-    ).toBeVisible();
+  for (const name of ['Deployments', 'Services', 'ConfigMaps', 'Pods']) {
+    await tab(name).click();
+    await expect(tab(name, true)).toBeVisible();
   }
 });
 
@@ -102,7 +136,7 @@ test('namespace selector switches to kube-system and back', async () => {
 });
 
 test('table sorts ascending and descending by Name column', async () => {
-  await window.locator('.tab-button', { hasText: 'Pods' }).click();
+  await tab('Pods').click();
   await expect(window.locator('.table-row').first()).toBeVisible({
     timeout: 15_000,
   });
@@ -117,7 +151,7 @@ test('table sorts ascending and descending by Name column', async () => {
 });
 
 test('table sorts by Namespace column', async () => {
-  await window.locator('.tab-button', { hasText: 'Pods' }).click();
+  await tab('Pods').click();
   await expect(window.locator('.table-row').first()).toBeVisible({
     timeout: 15_000,
   });
@@ -129,7 +163,7 @@ test('table sorts by Namespace column', async () => {
 });
 
 test('row actions appear on hover', async () => {
-  await window.locator('.tab-button', { hasText: 'Pods' }).click();
+  await tab('Pods').click();
   await expect(window.locator('.table-row').first()).toBeVisible({
     timeout: 15_000,
   });
@@ -141,7 +175,7 @@ test('row actions appear on hover', async () => {
 });
 
 test('log viewer follows a pod and stops following on request', async () => {
-  await window.locator('.tab-button', { hasText: 'Pods' }).click();
+  await tab('Pods').click();
   // CoreDNS writes its version banner at startup, so the stream's first
   // batch (the last 200 lines) is never empty. The cluster was created a
   // moment ago and kind does not wait for CoreDNS: until its container
@@ -230,7 +264,7 @@ test('settings dropdown toggles a resource tab on and off', async () => {
 
 test('settings dropdown shows column toggles for active tab', async () => {
   // Switch to Deployments so we get deployment-specific columns
-  await window.locator('.tab-button', { hasText: 'Deployments' }).click();
+  await tab('Deployments').click();
 
   await window.locator('button[title="Display Settings"]').click();
   await expect(window.locator('.settings-dropdown')).toBeVisible();
@@ -243,5 +277,5 @@ test('settings dropdown shows column toggles for active tab', async () => {
   await window.locator('button[title="Close Settings"]').click();
 
   // Back to Pods for remaining tests
-  await window.locator('.tab-button', { hasText: 'Pods' }).click();
+  await tab('Pods').click();
 });

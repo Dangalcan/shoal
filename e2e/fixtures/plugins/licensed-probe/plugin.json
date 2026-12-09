@@ -1,0 +1,20 @@
+{
+  "id": "licensed-probe",
+  "name": "Licensed Probe",
+  "version": "1.0.0",
+  "description": "Test plugin with a paid license, imported and uninstalled by the end-to-end tests.",
+  "author": "Shoal end-to-end tests",
+  "main": "index.js",
+  "permissions": [],
+  "category": "Testing",
+  "license": {
+    "type": "paid",
+    "spdx": "LGPL-3.0-or-later",
+    "pricing": {
+      "model": "one-time",
+      "price": 5,
+      "currency": "EUR",
+      "trialDays": 7
+    }
+  }
+}

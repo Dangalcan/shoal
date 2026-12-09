@@ -229,7 +229,8 @@ export interface ElectronAPI {
   ) => Promise<Result<{ status: 'pending' | 'paid'; licenseKey?: string }>>;
   generatePlugin: (options: PluginScaffoldOptions) => Promise<Result<boolean>>;
   reloadPlugin: (pluginId: string) => Promise<Result<void>>;
-  importLocalPlugin: () => Promise<Result<string>>;
+  /** The imported plugin id; null when the folder picker was cancelled. */
+  importLocalPlugin: () => Promise<Result<string | null>>;
 
   // Helm
   helmInstall: (args: {
