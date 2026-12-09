@@ -6,6 +6,7 @@ import React from 'react';
 import type { K8sResource } from '../../../types/k8s-types';
 import { TextCell } from '../ResourceCells';
 import { podSpecOf } from '../../../lib/resources/pod-spec';
+import { formatHumanDuration } from '../../../lib/human-duration';
 
 interface CellProps {
   resource: K8sResource;
@@ -31,8 +32,18 @@ export const NamespaceCell: React.FC<CellProps> = ({ resource, style }) => {
  * Renders the age cell showing when the resource was created
  */
 export const AgeCell: React.FC<CellProps> = ({ resource, style }) => {
-  const age = new Date(resource.metadata.creationTimestamp).toLocaleString();
-  return <TextCell key="age" content={age} style={style} />;
+  const created = new Date(resource.metadata.creationTimestamp);
+  // The table re-renders on every refresh, so the age is read during render.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  return (
+    <TextCell
+      key="age"
+      content={formatHumanDuration(now - created.getTime())}
+      title={created.toLocaleString()}
+      style={style}
+    />
+  );
 };
 
 /**

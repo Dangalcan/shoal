@@ -42,6 +42,9 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Changed
 
+- The Age column of resource tables and the Duration column of Jobs show
+  durations the way `kubectl get` does (`45s`, `5m30s`, `3d4h`), instead of a
+  local date and a count of seconds. The exact date stays in the tooltip.
 - Plugins can copy to the clipboard and save files they build, with two new
   permissions: `clipboard` (write only; no plugin can read the clipboard)
   and `downloads` (Shoal asks where to save the file). Their sandboxed frame
