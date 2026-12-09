@@ -9,6 +9,7 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- Resource-table action buttons now announce the action and resource name to screen readers; plugin actions also announce the plugin name. Tooltips and visible UI are unchanged.
 - Plugin settings now reach the plugin's main-process code. The values saved
   in a plugin's Settings dialog were kept apart from the storage its
   `index.js` reads them from (`context.storage.get('settings')`), so the
