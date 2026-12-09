@@ -9,6 +9,17 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- An experimental macOS build for Apple silicon and Intel (`.dmg` and
+  `.zip`), built and smoke-tested by CI on every change. It is ad-hoc
+  signed, not notarized and not yet attached to releases; the first start
+  needs **Open** from the context menu or **Open Anyway** in System
+  Settings, and the app does not update itself until it is signed. On
+  macOS, Shoal reads the login shell's `PATH` at start-up, so tools that
+  your shell profile finds (Homebrew, asdf, the Google Cloud SDK's
+  `gke-gcloud-auth-plugin`...) are found when Shoal is opened from the
+  Dock; terminals open zsh (or your login shell) as a login shell, like
+  Terminal does, and the application menu reads About, Hide and Quit
+  Shoal.
 - Plugins can be built to look like the rest of the app. The `K8sUI` kit a
   plugin gets in its frame now holds the building blocks of a native page:
   `Page`, `PageHeader`, `Toolbar`, `StatGrid` and `StatCard`, `Tabs`,
@@ -51,6 +62,9 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- **Check again** on Linux finds a tool folder created after Shoal started
+  (Homebrew installed afterwards, a first `go install`); only Windows
+  looked again before.
 - Plugin widgets on the Dashboard no longer sit in a dark box of fixed
   height: their frame painted the page background inside the card and stayed
   150 pixels tall whatever the plugin showed. Widget and modal frames now

@@ -23,6 +23,24 @@ describe('extraToolDirs', () => {
     );
     expect(extraToolDirs('win32', 'C:/Users/ana')).toEqual([]);
   });
+
+  it('lists Homebrew (both prefixes), MacPorts and Docker Desktop on macOS', () => {
+    const dirs = extraToolDirs('darwin', '/Users/ana');
+    // Apple silicon Homebrew wins over the Intel prefix.
+    expect(dirs.indexOf('/opt/homebrew/bin')).toBeLessThan(
+      dirs.indexOf('/usr/local/bin')
+    );
+    expect(dirs).toEqual(
+      expect.arrayContaining([
+        '/opt/local/bin',
+        '/Users/ana/.docker/bin',
+        '/Users/ana/.local/bin',
+        '/Users/ana/go/bin',
+        '/Users/ana/.krew/bin',
+        '/Users/ana/.rd/bin',
+      ])
+    );
+  });
 });
 
 describe('augmentPath', () => {

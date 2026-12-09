@@ -427,11 +427,13 @@ Triggers a manual update check. Development builds do not check: they answer
 `dev`, so the button still gives feedback.
 
 - **Returns**: `Promise<Result<UpdateCheckStart>>` where `UpdateCheckStart` is
-  `'started' | 'portable' | 'package' | 'dev' | 'error'`: `started` means the
-  outcome arrives through `onUpdateStatus`; `portable` is the Windows
-  portable build, which cannot update itself; `package` a Linux install that
-  did not come from the AppImage (the `.deb`), which the package manager
-  updates; `dev` an unpackaged build; `error` an updater failure (an `error`
+  `'started' | 'portable' | 'package' | 'unsigned' | 'dev' | 'error'`:
+  `started` means the outcome arrives through `onUpdateStatus`; `portable` is
+  the Windows portable build, which cannot update itself; `package` a Linux
+  install that did not come from the AppImage (the `.deb`), which the package
+  manager updates; `unsigned` the macOS build, which is not code signed yet
+  and which macOS would not let electron-updater replace; `dev` an
+  unpackaged build; `error` an updater failure (an `error`
   status is emitted as well).
 
 ### `getUpdateStatus()`

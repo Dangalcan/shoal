@@ -12,21 +12,29 @@ This guide covers building and distributing Shoal for production environments.
   (`npm run rebuild:node-pty`, part of `build:linux` and of the Linux
   release job). The project `.npmrc` turns dependency install scripts off,
   so `npm ci` compiles nothing (npm/cli#9837). `build.files` keeps only
-  the prebuild of the platform being built:
-  `!node_modules/node-pty/prebuilds/!(${os}32-${arch})/**` expands to
-  `!(win32-x64)` on Windows (that prebuild stays, darwin and arm64 go) and
-  to `!(linux32-x64)` on Linux (every prebuild goes; the compiled
-  `build/Release/pty.node` ships instead). electron-builder expands
-  `${os}` to `win`, `linux` or `mac` and `${arch}` to `x64` in file
-  patterns. Do not move such rules into a platform-level `files` array:
-  one made of exclusions alone makes electron-builder pack the whole
-  project directory into `app.asar`.
+  the prebuilds of the platform and architecture being packed:
+  `!node_modules/node-pty/prebuilds/!(${platform}-${arch})/**` expands to
+  `!(win32-x64)` on Windows, `!(darwin-arm64)` or `!(darwin-x64)` on
+  macOS (one app per architecture) and `!(linux-x64)` on Linux, where no
+  such prebuild exists, so every prebuild goes and the compiled
+  `build/Release/pty.node` ships instead; the better-sqlite3 rule,
+  `prebuilds/!(${platform}-${arch}).node`, works the same way.
+  electron-builder expands `${platform}` to the build machine's
+  `process.platform` (`win32`, `darwin`, `linux`) and `${arch}` to the
+  architecture being packed. (`${os}` is `win`, `mac` or `linux`: the
+  0.9 rule `!(${os}32-${arch})` only matched on Windows and would have left
+  the macOS app without a terminal.) Do not move such rules into a
+  platform-level `files` array: one made of exclusions alone makes
+  electron-builder pack the whole project directory into `app.asar`.
 - No platform-specific tools: electron-builder downloads what it needs
   (NSIS on Windows, its packaging tools for the AppImage and the `.deb` on
-  Linux). Each platform is built on its own OS; the CI runners are
-  `windows-latest` and `ubuntu-24.04`.
-- macOS is not built in 0.9. It arrives with 1.0 and needs an Apple
-  Developer account for signing and notarization.
+  Linux, the `.dmg` tools on macOS). Each platform is built on its own OS;
+  the CI runners are `windows-latest`, `ubuntu-24.04` and `macos-15-intel`
+  (which packs the Intel and the Apple silicon app; the arm64 smoke test
+  runs on `macos-15`).
+- macOS is experimental: ad-hoc signed and not notarized (see Code
+  Signing). Signed and notarized builds arrive with 1.0 and need an Apple
+  Developer account.
 
 ---
 
@@ -71,9 +79,23 @@ npm run build:win
 
 # Linux (produces .AppImage and .deb)
 npm run build:linux
+
+# macOS, on a Mac (produces a .dmg and a .zip for arm64 and for x64)
+npm run build:mac
 ```
 
-> **Note:** There is no macOS build in 0.9. `electron-builder --mac` is not configured and needs signing set up first (1.0).
+On macOS make node-pty's helper executable once after `npm ci` (its install
+script, which would do it, does not run), or every local terminal falls back
+to pipes:
+
+```bash
+chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+```
+
+`bash scripts/check-mac-app.sh release/mac-arm64/Shoal.app` (and
+`release/mac/Shoal.app` for Intel) checks the bundle: the ad-hoc signature,
+the name, category and icon, and the node-pty and better-sqlite3 binaries of
+the bundle's architecture. CI runs it after every macOS build.
 
 ---
 
@@ -83,7 +105,28 @@ The 0.9 beta installers are **not** code-signed: Windows SmartScreen shows
 "Windows protected your PC" on first launch (More info → Run anyway). Signing
 is planned for 1.0 (see the roadmap in the README): a SignPath Foundation
 certificate or an OV/EV certificate on Windows, an Apple Developer
-certificate with notarization on macOS. Once a Windows certificate exists:
+certificate with notarization on macOS.
+
+The experimental macOS build is **ad-hoc signed** (`mac.identity: "-"`,
+`hardenedRuntime: false`): a signature without a certificate. An unsigned
+app is not an option on Apple silicon, which kills any binary whose
+signature does not match its code, and flipping the Electron fuses rewrites
+the main binary; Gatekeeper would also call an unsigned download "damaged",
+with no way to open it short of `xattr`. An ad-hoc signed download gets the
+usual "Apple could not verify" warning instead (see the README's
+Installation). It cannot be notarized and electron-updater cannot update it
+(Squirrel.Mac only accepts an update signed by the same Developer ID), so the
+app does not check for updates on macOS. Each build has a new ad-hoc
+identity, so after an update macOS asks once more for access to the
+"Shoal Safe Storage" keychain item (where plugin secrets are kept). With a
+Developer ID, signing needs `CSC_LINK`/`CSC_KEY_PASSWORD` for the
+certificate, `hardenedRuntime: true`, `identity` removed, and the
+notarization secrets (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
+`APPLE_TEAM_ID`) in the macOS workflow; then the update check can be turned
+back on for macOS (`UpdateService.checkForUpdates`) and the `.zip` and
+`latest-mac.yml` published with the other installers.
+
+Once a Windows certificate exists:
 
 1. Set environment variables in the release workflow:
    - `CSC_LINK`: Path to (or base64 of) the `.pfx` certificate file.
@@ -102,7 +145,9 @@ Official releases are generated in the `release/` directory.
 - **Windows**: `.exe` (NSIS installer) and portable `.exe`
 - **Linux**: `Shoal-x86_64.AppImage` (no version in the name, see Auto-Update),
   `shoal_<version>_amd64.deb`
-- **macOS**: not built in 0.9
+- **macOS** (experimental): `Shoal-<version>-arm64.dmg`, `Shoal-<version>-x64.dmg`
+  and a `.zip` of each app (for the updater, once signed), as artifacts of
+  `.github/workflows/macos.yml`; not uploaded to releases
 
 ### Auto-Update
 
@@ -116,7 +161,8 @@ publish:
 ```
 
 The installed app checks for updates on startup (NSIS installer and AppImage
-only; the Windows portable build and the `.deb` never self-update). The check
+only; the Windows portable build, the `.deb` and the unsigned macOS build
+never self-update). The check
 asks the stable channel first (`/releases/latest`); only when no stable
 release exists yet and the installed version is a pre-release does it check
 again accepting pre-releases. A release candidate therefore updates to the
@@ -139,7 +185,8 @@ managers expect, and the `*.AppImage` globs in `build.yml` and
 ### Cutting a release
 
 Releases are built and uploaded by `.github/workflows/build.yml` when a `v*`
-tag is pushed. The full process, including how to publish the draft and how
+tag is pushed; `.github/workflows/macos.yml` builds the macOS files for the
+same tag but only keeps them as a workflow artifact. The full process, including how to publish the draft and how
 to roll back, is in [RELEASE.md](RELEASE.md).
 
 ### Package managers

@@ -25,10 +25,15 @@ async function run(command: string): Promise<void> {
   await window.keyboard.press('Enter');
 }
 
-/** Resolves once `marker` shows up in the terminal rows `times` times. */
+/**
+ * Resolves once `marker` shows up in the terminal rows `times` times. The
+ * rows are joined first: after a long prompt (the macOS runners' host names
+ * fill most of a row) the typed command wraps and splits the marker.
+ */
 async function expectMarker(marker: string, times: number): Promise<void> {
   await expect(async () => {
-    const text = await window.locator('.xterm-rows').innerText();
+    const rows = await window.locator('.xterm-rows').innerText();
+    const text = rows.replace(/\r?\n/g, '');
     expect(text.split(marker).length - 1).toBeGreaterThanOrEqual(times);
   }).toPass({ timeout: 20_000 });
 }

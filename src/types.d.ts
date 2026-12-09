@@ -365,11 +365,12 @@ export interface ElectronAPI {
  * What a manual update check did. 'started': results arrive as UpdateStatus
  * events. 'portable': the Windows portable build cannot update itself.
  * 'package': installed from a Linux package, which the package manager
- * updates. 'dev': not a packaged build. 'error': the updater threw (an
- * 'error' status was emitted too).
+ * updates. 'unsigned': the macOS build, which is not signed yet (macOS
+ * updates only a signed app). 'dev': not a packaged build. 'error': the
+ * updater threw (an 'error' status was emitted too).
  */
 export type UpdateCheckStart =
-  'started' | 'portable' | 'package' | 'dev' | 'error';
+  'started' | 'portable' | 'package' | 'unsigned' | 'dev' | 'error';
 
 export type UpdateStatus =
   | { state: 'checking' }

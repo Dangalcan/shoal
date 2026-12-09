@@ -11,7 +11,7 @@ An open-source desktop workbench for local Kubernetes. Create kind or k3d cluste
 
 Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
 
-> **Public beta (0.9).** Windows and Linux (x64) only; macOS arrives with 1.0. Installers are not code-signed yet, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. The plugin marketplace and paid plugins also arrive with 1.0; the beta ships two bundled plugins. Please report problems on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
+> **Public beta (0.9).** Windows and Linux (x64). An experimental macOS build (Apple silicon and Intel) comes out of CI but is not signed or notarized, and nobody has run it on a real Mac yet; signed macOS installers arrive with 1.0. Installers are not code-signed yet, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. The plugin marketplace and paid plugins also arrive with 1.0; the beta ships two bundled plugins. Please report problems on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
 
 ![Shoal in action: a kind cluster created from the Clusters page, pod logs, a manifest applied in one click and kubectl in the terminal](docs/images/demo.gif)
 
@@ -25,10 +25,12 @@ https://github.com/user-attachments/assets/f459818c-11a0-43d4-b028-4442e6629b8e
 
 ## 📥 Installation
 
-Download the latest release from [Releases](https://github.com/Dangalcan/shoal/releases). The installers are 64-bit (x64) only.
+Download the latest release from [Releases](https://github.com/Dangalcan/shoal/releases). The Windows and Linux installers are 64-bit (x64) only.
 
 - **Windows 10 or later:** `Shoal-Setup-<version>.exe` installs per user and updates itself; `Shoal-<version>-portable.exe` needs no install and does not auto-update. Neither is code-signed yet, so SmartScreen shows "Windows protected your PC" on first start: choose **More info → Run anyway**.
 - **Linux** (Ubuntu 22.04+ or equivalent, X11 or Wayland): `Shoal-x86_64.AppImage` (`chmod +x` it, then run it) updates itself in place, so desktop shortcuts keep working, and needs `libfuse2` (`libfuse2t64` on Ubuntu 24.04). If you still run a `Shoal-<version>.AppImage` from 0.9.1 or earlier, its next update leaves `Shoal-x86_64.AppImage` in the same folder instead, so your shortcuts need one last fix; rename the file first to a name without a version number (`mv Shoal-0.9.1.AppImage Shoal.AppImage`) and the updater keeps that name. The `.deb` package (`sudo apt install ./shoal_<version>_amd64.deb`) needs no FUSE and does not auto-update. On Ubuntu 24.04 prefer the `.deb`: it installs an AppArmor profile that keeps Chromium's sandbox, which the AppImage has to turn off there.
+
+- **macOS 13 (Ventura) or later, experimental:** `Shoal-<version>-arm64.dmg` (Apple silicon) or `Shoal-<version>-x64.dmg` (Intel). Releases do not carry them yet: until the build has been tried on a real Mac, the [macOS workflow](https://github.com/Dangalcan/shoal/actions/workflows/macos.yml) builds them for every change (the `shoal-macos` artifact of a run, kept for 7 days; downloading it needs a GitHub login). Open the `.dmg` and drag Shoal to Applications. The app is not signed with an Apple Developer ID or notarized, so macOS refuses to open it the first time: Control-click (or right-click) Shoal in Applications and choose **Open**, then **Open** again; on macOS 15 and later, open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**. Or clear the download quarantine flag in Terminal: `xattr -dr com.apple.quarantine /Applications/Shoal.app`. The macOS build does not update itself yet.
 
 On Windows you can also install it with [Scoop](https://scoop.sh):
 
@@ -116,7 +118,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 
 ### App Updates
 
-- ⬆️ In-app auto-update via `electron-updater` and GitHub Releases (Windows installer and AppImage)
+- ⬆️ In-app auto-update via `electron-updater` and GitHub Releases (Windows installer and AppImage; not the macOS build until it is signed)
 
 ### Developer Tools
 
@@ -173,7 +175,7 @@ shoal/
 │   │   ├── update/        # electron-updater integration
 │   │   └── security/      # License manager, signature verification, encryption
 │   ├── shared/            # Code shared with the renderer (plugin-file URLs)
-│   ├── utils/             # safe-exec, path helpers, Windows PATH refresh
+│   ├── utils/             # safe-exec, path helpers, Windows and macOS PATH refresh
 │   ├── data/              # Sample marketplace catalog for development
 │   ├── __tests__/         # Main-process unit tests (Vitest)
 │   ├── types/             # Shared TypeScript types (plugin-types.ts, migration-types.ts, ...)
@@ -194,9 +196,9 @@ shoal/
 ├── public/                # Static assets, app icon, sandboxed plugin host page
 ├── styles/                # 🎨 SCSS stylesheets (variables, animations, components)
 ├── e2e/                   # 🎭 Playwright end-to-end tests and the screenshot capture (npm run screenshots)
-├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices)
+├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks)
 ├── docs/                  # 📚 Guides (user, plugins, API, release, testing)
-├── .github/               # CI, release, gitleaks and CodeQL workflows, issue forms, Dependabot
+├── .github/               # CI, release, macOS, gitleaks and CodeQL workflows, issue forms, Dependabot
 ├── dist-electron/          # 📦 Compiled Main Process (output)
 ├── dist/                   # 📦 Compiled Renderer (output)
 ├── package.json           # Dependencies, npm scripts and the electron-builder config
@@ -239,12 +241,14 @@ To use Shoal, see [Installation](#-installation). To develop it:
     npm run prepare
     ```
 
-    No C++ toolchain is needed on Windows. The project `.npmrc` turns
-    dependency install scripts off (better-sqlite3 and node-pty ship prebuilt
-    binaries for Windows), so npm does not run the `prepare` hook by itself.
-    On Linux node-pty has no prebuilt binary: run `npm run rebuild:node-pty`
-    once (needs `make`, `g++` and `python3`) so local terminals get a
-    pseudo-terminal; without it they run over pipes.
+    No C++ toolchain is needed on Windows or macOS. The project `.npmrc`
+    turns dependency install scripts off (better-sqlite3 and node-pty ship
+    prebuilt binaries for Windows and macOS), so npm does not run the
+    `prepare` hook by itself. On Linux node-pty has no prebuilt binary: run
+    `npm run rebuild:node-pty` once (needs `make`, `g++` and `python3`)
+    so local terminals get a pseudo-terminal; without it they run over pipes.
+    On macOS run `chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper`
+    once instead: the install script that would do it does not run.
 
 2.  Run the development server (starts React and Electron; development builds also load unsigned plugins and show the hidden Marketplace tab with bundled sample data):
 
@@ -362,6 +366,9 @@ npm run build:win
 
 # Linux
 npm run build:linux
+
+# macOS (on a Mac; ad-hoc signed, see below)
+npm run build:mac
 ```
 
 ### Distribution
@@ -370,13 +377,14 @@ The build process creates platform-specific installers:
 
 - **Windows:** NSIS installer and portable `.exe`
 - **Linux:** `.AppImage` and `.deb`
+- **macOS (experimental):** `.dmg` and `.zip` for Apple silicon (`arm64`) and Intel (`x64`). There is no Apple Developer ID yet, so the app is ad-hoc signed (`mac.identity: "-"`), which Apple silicon needs to run it at all, and not notarized. `.github/workflows/macos.yml` builds them on pull requests, `master` and tags, checks the bundles (`scripts/check-mac-app.sh`) and runs the smoke tests on both architectures; they stay workflow artifacts and are not uploaded to releases.
 
 Releases are built and published by CI from `v*` tags; see [docs/RELEASE.md](docs/RELEASE.md), which also records how the repository is configured (required checks, tag protection, security features).
 
 ## 🗺 Roadmap
 
 - **0.9.x** (beta fixes): whatever the beta feedback shows first. 0.9.1 split the plugin permissions (reads, writes, Helm and Secret data as separate grants) and moved plugin secrets to the OS keystore; 0.9.2 brings a real pseudo-terminal, keyboard access to the column resize handles and a Status column that says what `kubectl get` says; 0.9.3 stops two requests the app should not have made, a spelling dictionary fetched from a Google server and an install id in the update check. Report what you miss on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
-- **1.0** (planned for Q1 2027): code-signed installers (no more SmartScreen warning), macOS builds, the plugin marketplace with third-party and paid plugins.
+- **1.0** (planned for Q1 2027): code-signed installers (no more SmartScreen warning), signed and notarized macOS builds that update themselves (an experimental, unsigned build is already built by CI), the plugin marketplace with third-party and paid plugins.
 - **Marketplace** (planned for 1.0): the marketplace client (catalog, installs, trials, licenses and checkout) is in the code base but hidden in the 0.9 beta: the Marketplace tab only appears when the app runs with `MARKETPLACE_ENABLED=true`, which `npm run dev` sets. It talks to a separate backend that is not public yet, selected through `MARKETPLACE_BACKEND_URL`; without one, development builds fall back to the sample catalog in `electron/data/marketplace.json`.
 - **Not planned**: telemetry or accounts. Shoal works offline and sends nothing anywhere except the update check against GitHub Releases.
 
@@ -426,6 +434,10 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 The 0.9 installers are not code-signed yet, so SmartScreen warns on first start. Choose **More info → Run anyway**. Download installers only from this repository's [Releases](https://github.com/Dangalcan/shoal/releases); [SECURITY.md](SECURITY.md) explains how to check a file's hash.
 
+**Issue: macOS says Shoal cannot be opened, or that Apple could not verify it**
+
+The experimental macOS build is not signed with an Apple Developer ID or notarized, so Gatekeeper stops it the first time. Control-click Shoal in Applications and choose **Open** (macOS 14 and earlier), or open it once and then choose **Open Anyway** in **System Settings → Privacy & Security** (macOS 15 and later). In Terminal, `xattr -dr com.apple.quarantine /Applications/Shoal.app` does the same. If macOS says the app "is damaged", the download is incomplete or the bundle was changed after it was built: download the `.dmg` again.
+
 **Issue: The AppImage does not start on Linux**
 
 - Make it executable first: `chmod +x Shoal-x86_64.AppImage`
@@ -435,7 +447,7 @@ The 0.9 installers are not code-signed yet, so SmartScreen warns on first start.
 
 **Issue: Where are the logs, and which version is this?**
 
-- `main.log` is in `%APPDATA%\shoal\logs` on Windows and `~/.config/shoal/logs` on Linux; **Settings → About & Support → Open logs folder** takes you there
+- `main.log` is in `%APPDATA%\shoal\logs` on Windows, `~/.config/shoal/logs` on Linux and `~/Library/Application Support/shoal/logs` on macOS; **Settings → About & Support → Open logs folder** takes you there
 - **Settings → About & Support** shows the version and platform, and `shoal --version` (the installed executable with `--version`) prints it on the console
 
 **Issue: Electron window doesn't open**

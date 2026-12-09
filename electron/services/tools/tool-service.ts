@@ -7,7 +7,7 @@
  */
 
 import { safeExec, ALLOWED_TOOLS } from '../../utils/safe-exec';
-import { refreshWindowsPath } from '../../utils/windows-path';
+import { refreshToolPath } from '../../utils/tool-path';
 import type { ToolStatus } from '../../types/tool-types';
 
 const PROBE_TIMEOUT_MS = 10_000;
@@ -33,8 +33,8 @@ function firstLine(output: string): string {
 
 export class ToolService {
   constructor(
-    /** Picks up tools installed after Shoal started (Windows only). */
-    private readonly refreshPath: () => Promise<void> = refreshWindowsPath
+    /** Picks up tools installed after Shoal started (utils/tool-path.ts). */
+    private readonly refreshPath: () => Promise<void> = refreshToolPath
   ) {}
 
   /** Probe a tool. Throws only for tools outside the safe-exec allowlist. */

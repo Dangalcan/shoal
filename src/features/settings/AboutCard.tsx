@@ -7,6 +7,14 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { buildIssueUrl } from '../../lib/error-reporting';
 import type { AppInfo, UpdateStatus } from '../../types.d';
 
+/**
+ * Where the macOS build, which cannot update itself yet, learns how to get a
+ * new version: releases do not carry the .dmg files until the build has been
+ * tried on a real Mac, and the README's Installation section says where they
+ * are meanwhile (the macOS workflow's artifact) and once they are attached.
+ */
+const MAC_INSTALL_URL = 'https://github.com/Dangalcan/shoal#-installation';
+
 /** Settings card: version, update check, logs folder and bug reports. */
 export function AboutCard() {
   const api = useApi();
@@ -56,6 +64,15 @@ export function AboutCard() {
         description:
           'Installed from a package: update it with your package manager or download the new release.',
       });
+    } else if (outcome === 'unsigned') {
+      toast.info('This build cannot update itself', {
+        description:
+          'The macOS build is not signed yet, and macOS only installs signed updates. The installation guide says where to get the new version.',
+        action: {
+          label: 'How to update',
+          onClick: () => void api.openExternal(MAC_INSTALL_URL),
+        },
+      });
     } else if (outcome === 'dev') {
       toast.info('Update checks only run in installed builds');
     } else if (!result.success) {
@@ -90,6 +107,11 @@ export function AboutCard() {
               Shoal {info?.version ?? '...'}
               {info ? ` · ${info.platform} ${info.arch}` : ''}
             </p>
+            {info?.platform === 'darwin' && (
+              <p className="settings-form__hint">
+                Experimental macOS build: it does not update itself yet.
+              </p>
+            )}
           </div>
           <Button
             size="sm"

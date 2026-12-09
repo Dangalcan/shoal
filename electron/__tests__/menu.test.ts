@@ -81,6 +81,27 @@ describe('buildMenuTemplate', () => {
     ).toBe('fileMenu');
   });
 
+  it('names Shoal in the macOS application menu and keeps About there', () => {
+    const template = buildMenuTemplate({
+      isPackaged: true,
+      platform: 'darwin',
+    });
+    const appMenu = submenu(template, (i) => i.role === 'appMenu');
+    // app.name is the package name ("shoal"): every label is spelled out.
+    expect(template[0].label).toBe('Shoal');
+    expect(appMenu.map((i) => i.label).filter(Boolean)).toEqual([
+      'About Shoal',
+      'Hide Shoal',
+      'Quit Shoal',
+    ]);
+    expect(appMenu.map((i) => i.role)).toEqual(
+      expect.arrayContaining(['about', 'services', 'hideOthers', 'quit'])
+    );
+    const help = submenu(template, (i) => i.role === 'help');
+    expect(help.some((i) => i.role === 'about')).toBe(false);
+    expect(help.some((i) => i.label === 'Open Logs Folder')).toBe(true);
+  });
+
   it('opens the guide, the issue form and the repository in the browser', () => {
     const help = submenu(
       buildMenuTemplate({ isPackaged: true, platform: 'win32' }),

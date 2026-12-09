@@ -12,14 +12,14 @@ vi.mock('../utils/safe-exec', () => ({
   ]),
 }));
 
-// The Windows PATH refresh reads the registry; keep the suite pure on any
-// developer machine and assert its place in the probe instead.
-vi.mock('../utils/windows-path', () => ({
-  refreshWindowsPath: vi.fn().mockResolvedValue(undefined),
+// The PATH refresh reads the registry or a login shell; keep the suite pure
+// on any developer machine and assert its place in the probe instead.
+vi.mock('../utils/tool-path', () => ({
+  refreshToolPath: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { safeExec } from '../utils/safe-exec';
-import { refreshWindowsPath } from '../utils/windows-path';
+import { refreshToolPath } from '../utils/tool-path';
 import { ToolService } from '../services/tools/tool-service';
 
 const ok = (stdout: string) => ({ stdout, stderr: '' });
@@ -42,7 +42,7 @@ describe('ToolService', () => {
     await new ToolService(refresh).getToolStatus('kind');
 
     expect(order).toEqual(['refresh', 'probe']);
-    expect(refreshWindowsPath).toBeDefined();
+    expect(refreshToolPath).toBeDefined();
   });
 
   it('probes kubectl with "version --client" (kubectl rejects --version)', async () => {
