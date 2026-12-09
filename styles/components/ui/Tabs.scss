@@ -1,0 +1,59 @@
+/* Tabs.scss — K8sUI Tabs, the pill tabs of the cluster resource view. */
+@use '../../mixins' as *;
+
+/* Kit styles sit in the components layer: app pages (unlayered) and
+   utilities can override them without !important. */
+@layer components {
+  .ui-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-lg);
+  }
+
+  .ui-tab {
+    @include tab-pill();
+    @include tab-pill-inactive();
+    cursor: pointer;
+    font-family: inherit;
+
+    &--active,
+    &--active:hover {
+      @include tab-pill-active();
+      border: 1px solid var(--color-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &__count {
+      min-width: 1.25rem;
+      padding: 0 0.375rem;
+      border-radius: 9999px;
+      font-size: var(--font-size-xs);
+      font-weight: 600;
+      line-height: 1.25rem;
+      text-align: center;
+      background-color: var(--bg-tertiary);
+      color: var(--text-secondary);
+    }
+
+    &--active &__count {
+      background-color: rgb(255 255 255 / 0.2);
+      color: white;
+    }
+  }
+
+  .ui-tabs--sm .ui-tab {
+    padding: 0.375rem 0.75rem;
+    font-size: var(--font-size-xs);
+  }
+}

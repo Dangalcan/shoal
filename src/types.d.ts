@@ -399,6 +399,9 @@ export interface MarketplaceEntry {
   manifest?: {
     permissions?: string[];
   };
+  engines?: { shoal?: string };
+  /** Why this Shoal cannot run the plugin; the install is refused. */
+  incompatible?: string;
 }
 
 declare global {

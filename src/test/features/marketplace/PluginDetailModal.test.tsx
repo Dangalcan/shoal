@@ -528,4 +528,21 @@ describe('PluginDetailModal', () => {
       expect(screen.getByText('Your license has expired.')).toBeInTheDocument();
     });
   });
+
+  describe('a plugin this Shoal cannot run', () => {
+    it('explains why and offers no install', () => {
+      const incompatible =
+        'This plugin needs Shoal >=0.10.0; this is Shoal 0.9.3. Update Shoal to use it.';
+      renderModal({
+        ...paidEntry,
+        engines: { shoal: '>=0.10.0' },
+        incompatible,
+      });
+      expect(
+        screen.getByRole('button', { name: /Needs Shoal >=0\.10\.0/ })
+      ).toBeDisabled();
+      expect(screen.getByText(incompatible)).toBeInTheDocument();
+      expect(screen.queryByText(/Buy & Install/)).not.toBeInTheDocument();
+    });
+  });
 });

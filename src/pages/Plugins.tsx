@@ -191,7 +191,7 @@ export default function Plugins() {
 
         <div className="plugins-actions">
           <button
-            className="btn btn--secondary btn--premium"
+            className="btn btn--secondary"
             onClick={handleImportPlugin}
             disabled={importing}
           >

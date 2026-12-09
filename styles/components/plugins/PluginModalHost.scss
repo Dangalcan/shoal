@@ -1,34 +1,37 @@
 /* Overlay + dialog for plugin-requested modals (rendered around a sandboxed
-   PluginFrame). The plugin owns the modal's inner content; the host only
-   provides the backdrop and centered container. */
+   PluginFrame). The plugin owns the modal's inner content (K8sUI ModalLayout
+   gives it the native header and body); the host only provides the backdrop
+   and the centered container, matched to BaseModal. */
+@use '../../mixins' as *;
+@use '../../variables' as *;
 
 .plugin-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--spacing-lg);
-  background: rgb(0 0 0 / 0.5);
-  animation: fadeIn 150ms ease;
+  @include modal-overlay();
+  animation: fadeIn 200ms;
+
+  @include dark() {
+    background-color: rgba(0, 0, 0, 0.7);
+  }
 }
 
 .plugin-modal-dialog {
-  width: 100%;
+  width: 95%;
   max-width: 640px;
-  max-height: 85vh;
-  overflow: hidden;
+  max-height: 90vh;
+  // The frame takes the height its content reports; a taller modal scrolls
+  // here instead of being clipped.
+  overflow-x: hidden;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  background: var(--card-bg);
-  border-radius: 0.75rem;
-  box-shadow:
-    0 20px 25px -5px rgb(0 0 0 / 0.2),
-    0 8px 10px -6px rgb(0 0 0 / 0.2);
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  animation: zoomIn $duration-zoom-in $ease-spring;
 
   iframe {
-    flex: 1;
+    flex: none;
     min-height: 120px;
   }
 }

@@ -40,8 +40,8 @@ e2e/
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
 │   ├── marketplace.spec.ts       # Marketplace catalogue of a dev build: list, categories, search, detail
 │   ├── terminal.spec.ts          # Local shell sessions, Ctrl+C on a running command
-│   ├── sandbox-theme.spec.ts     # Host theme toggles while a plugin frame is mounted
-│   ├── sandbox-widget.spec.ts    # Plugin dashboard widget + page frame stability
+│   ├── sandbox-theme.spec.ts     # Theme toggle with a frame mounted; theme, kit CSS and utility contract inside it
+│   ├── sandbox-widget.spec.ts    # Plugin widget and page frame stability, widget frame size and background
 │   └── sandbox-escape.spec.ts    # A hostile plugin cannot leave its frame
 ├── screenshots/
 │   ├── capture.spec.ts           # README and landing page screenshots (not auto-run)
@@ -497,7 +497,9 @@ killed anything (it matched processes by name). The last test checks that
 
 ### `sandbox-theme.spec.ts`
 
-Toggles dark/light mode while a plugin dashboard widget is mounted and asserts that the host document's `data-theme` changes and the frame stays mounted. The frame itself mirrors the theme through the `host:theme` event, which the unit tests cover (the frame document is opaque-origin, so the spec reads only the host). Does not need a cluster.
+Toggles dark/light mode while a plugin dashboard widget is mounted and asserts that the host document's `data-theme` changes and the frame stays mounted (the `host:theme` event that carries the toggle into the frame is covered by the unit tests).
+
+A second test opens Resource Monitor's page and measures, inside its frame, elements a plugin could render: `grid grid-cols-4` lays out four columns (the plugin utility contract is in the CSS a frame receives, in a packaged build too), `text-secondary` has the host's `--text-secondary` colour and the frame carries the host's `data-theme`, and a `ui-page-header__title` is 30px bold like the Dashboard title (the K8sUI kit styles are there). Playwright reaches into the opaque-origin frame through its `Frame` handle. Does not need a cluster.
 
 ### `sandbox-widget.spec.ts`
 
@@ -505,6 +507,7 @@ Covers the sandboxed plugin UI surfaces (no cluster needed):
 
 - A plugin dashboard widget renders inside its iframe and stays stable (no iframe remount thrash).
 - A plugin page frame is height-bounded so long plugin pages scroll inside the frame instead of growing the app layout.
+- A widget frame paints nothing (`html`, `body` and `#root` are transparent, so the host card shows through) and is as tall as what the plugin rendered, within 2px. The widget sits below the fold, where Chromium gives a cross-origin frame no `ResizeObserver` callbacks: this is what showed that the frame must also report its height on DOM changes.
 
 ### `sandbox-escape.spec.ts`
 

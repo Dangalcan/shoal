@@ -206,4 +206,34 @@ describe('MarketplaceCard ownership states', () => {
     expect(await screen.findByText(/Buy \$19/)).toBeInTheDocument();
     expect(installPlugin).not.toHaveBeenCalled();
   });
+
+  it('refuses the install of a plugin this Shoal cannot run', () => {
+    const incompatible =
+      'This plugin needs Shoal >=0.10.0; this is Shoal 0.9.3. Update Shoal to use it.';
+    render(
+      <MarketplaceCard
+        entry={{ ...entry, engines: { shoal: '>=0.10.0' }, incompatible }}
+        onOpenDetail={vi.fn()}
+      />
+    );
+    // The whole card is a button too: take the footer's.
+    const button = screen
+      .getByText(/Needs Shoal >=0\.10\.0/)
+      .closest('button')!;
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', incompatible);
+    expect(screen.queryByText(/Buy \$19/)).not.toBeInTheDocument();
+  });
+
+  it('still shows an installed plugin as installed', () => {
+    pluginsState.plugins = [installedPlugin()];
+    render(
+      <MarketplaceCard
+        entry={{ ...entry, price: 0, incompatible: 'needs a newer Shoal' }}
+        onOpenDetail={vi.fn()}
+      />
+    );
+    expect(screen.queryByText(/Needs Shoal/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Installed/).length).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -55,6 +55,8 @@ The `plugin.json` file defines the identity and capabilities of your plugin.
   "author": "Your Name",
   "main": "index.js",
   "renderer": "renderer.js",
+  "styles": ["styles.css"],
+  "engines": { "shoal": ">=0.10.0" },
   "permissions": ["kubernetes", "ui", "storage"],
   "license": {
     "type": "free",
@@ -105,6 +107,8 @@ The `plugin.json` file defines the identity and capabilities of your plugin.
 
   A manifest that names `network`, `filesystem` or `notifications` is rejected: they never gated anything (notifications are part of `ui`). Plugin frames have no network access; a gated network call is planned for 1.0.
 
+- **engines**: `{ "shoal": "<semver range>" }`, the Shoal versions the plugin runs on. Declare it when you use something a Shoal release added (the K8sUI page components and the utility contract arrived in 0.10). A packaged Shoal outside the range lists the plugin with the error `This plugin needs Shoal >=0.10.0; this is Shoal 0.9.3. Update Shoal to use it.`; a development build only logs a warning, because it keeps the version of the last release. A pre-release counts as its release (`0.10.0-rc.1` runs a plugin asking for `>=0.10.0`). Shoal 0.9 ignores the field, so a renderer that needs the new kit should also check for it: `if (!window.K8sUI.PageHeader) { /* show "needs Shoal 0.10 or later" */ }`. The marketplace honours it too: an installed Shoal shows a plugin it cannot run as `Needs Shoal >=0.10.0` and does not install it, and it is only offered updates it can run.
+- **styles**: Stylesheets (relative to the plugin root) loaded into the plugin's frames after Shoal's own CSS; see [Styling and Theming](#styling-and-theming).
 - **dependencies**: A map of plugin IDs and semver version constraints. Required plugins will be auto-enabled or requested.
 - **data**: An array of file paths (relative to plugin root) to be automatically loaded into `context.storage` on activation. The storage key is `data/` plus the path without its extension, with a leading `data/` folder collapsed: `data/default-presets.json` is read with `context.storage.get('data/default-presets')`.
 - **configuration**: Defines a schema for settings. The UI is automatically generated with validation. Supported types: `string`, `number`, `boolean`, `select`, `array`.
@@ -266,7 +270,7 @@ examples use `window.k8sPlugin`.
 | ------------------------- | --------------------------------------------------------------------------------- |
 | `window.React`            | React 19                                                                          |
 | `window.LucideIcons`      | All Lucide icon components                                                        |
-| `window.K8sUI`            | Core UI components (`Button`, `Badge`, `Card`, `Spinner`)                         |
+| `window.K8sUI`            | The app's UI kit (see [Styling and Theming](#styling-and-theming))                |
 | `window.k8sPlugin`        | The permission-gated host API (kubernetes, helm, manifests, settings, ui, events) |
 | `window.pluginUIRegistry` | Register the components for your page/widgets/modals/actions (object form)        |
 
@@ -296,7 +300,16 @@ component with the same id:
 
 ```javascript
 function MyWidget() {
-  return React.createElement('div', { className: 'p-4' }, 'My Widget');
+  // The host card draws the title and the padding: render the content only.
+  return React.createElement(
+    window.K8sUI.StatGrid,
+    { compact: true },
+    React.createElement(window.K8sUI.StatCard, {
+      label: 'Pods',
+      value: 12,
+      compact: true,
+    })
+  );
 }
 
 pluginUIRegistry.registerWidget({
@@ -313,14 +326,20 @@ pluginUIRegistry.registerWidget({
 ```javascript
 // A modal component receives an injected `onClose`.
 function ConfirmModal(props) {
-  return React.createElement('div', { className: 'p-6' }, [
-    React.createElement('p', { key: 't' }, 'Delete ' + props.name + '?'),
-    React.createElement(
-      window.K8sUI.Button,
-      { key: 'c', onClick: () => props.onClose() },
-      'Cancel'
-    ),
-  ]);
+  const { ModalLayout, Button } = window.K8sUI;
+  return React.createElement(
+    ModalLayout,
+    {
+      title: 'Delete ' + props.name + '?',
+      onClose: props.onClose,
+      footer: React.createElement(
+        Button,
+        { variant: 'secondary', onClick: () => props.onClose() },
+        'Cancel'
+      ),
+    },
+    'This cannot be undone.'
+  );
 }
 pluginUIRegistry.registerModal({ id: 'confirm', component: ConfirmModal });
 
@@ -341,6 +360,135 @@ names: `Activity`, `AlertCircle`, `Bell`, `Box`, `Database`, `Download`,
 `Eye`, `FileText`, `Globe`, `Info`, `Key`, `Layers`, `Link`, `Lock`, `Play`,
 `Puzzle`, `RotateCcw`, `Search`, `Settings`, `Shield`, `Terminal`, `Trash2`,
 `Upload`, `Zap`. Any other name shows the puzzle piece.
+
+### Styling and Theming
+
+A plugin page should look like the rest of Shoal: same fonts, colours,
+spacing and controls, in the light and the dark theme. Shoal gives every
+plugin frame what it needs for that.
+
+**What a plugin frame receives.** Before your `renderer.js` runs, the frame
+gets, in this order:
+
+1. its sizing rules (see below);
+2. a copy of Shoal's own CSS: the design tokens, the K8sUI kit styles and
+   the Tailwind utility contract;
+3. your `styles` from `plugin.json`;
+4. the app theme as `data-theme="light"` or `"dark"` on `<html>`, kept in
+   step when the user toggles it.
+
+So a plugin needs no theme code: use the tokens and the kit, and both themes
+work. If you style something yourself, scope it under `[data-theme='dark']`
+only when a token does not already cover it.
+
+**Use the K8sUI kit.** `window.K8sUI` holds the app's own components:
+
+| Component                                                                                                    | Use it for                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Page({ padding })`                                                                                          | The outermost element of a page: 2rem padding on the page background. `padding: 'none'` gives a full-height column with no padding, for edge-to-edge layouts (a log viewer, a graph).                                                  |
+| `PageHeader({ title, subtitle, icon, tone, actions, compact })`                                              | The page title, like the Dashboard's. `icon` sits in a tile coloured by `tone` (the one place a plugin shows its own colour); `actions` go on the right; children (tabs, a toolbar) go under it. `compact` is a toolbar-height header. |
+| `Tabs({ items, value, onChange })`                                                                           | Pill tabs, like the cluster resource tabs; `items` are `{ id, label, icon?, count?, disabled? }`; arrow keys move between them.                                                                                                        |
+| `StatGrid({ columns, compact })`, `StatCard({ label, value, icon, tone, hint, onClick, selected, compact })` | Figures, like the Dashboard stat cards. `compact` drops the card surface, for widgets.                                                                                                                                                 |
+| `Toolbar({ end })`, `SearchInput`, `TextInput({ mono, invalid })`, `Select`, `TextArea({ mono })`            | Controls above a list and in forms: a search box with its icon, a text field, a select, a multi-line field (YAML, values).                                                                                                             |
+| `Card({ title, subtitle, headerAction, padding })`                                                           | A surface. `padding: 'none'` for a table inside it.                                                                                                                                                                                    |
+| `DataTable({ columns, rows, rowKey, onRowClick, empty })`; `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td`       | Tables like the resource tables. Columns are `{ key, header, align?, width?, mono?, muted?, strong?, render? }`.                                                                                                                       |
+| `EmptyState`, `ErrorState({ message, onRetry })`, `LoadingState`                                             | Nothing to show, a failure (with Retry), waiting for data.                                                                                                                                                                             |
+| `Button`, `Badge`, `StatusBadge`, `Chip`, `Spinner`                                                          | Actions, statuses, tags. `Badge` variants: `success`, `warning`, `error`, `info`, `active`, `available`, `purple`, `neutral`.                                                                                                          |
+| `ModalLayout({ title, icon, footer, onClose })`                                                              | The inside of a modal, with the app's dialog header and footer.                                                                                                                                                                        |
+| `CodeBlock({ wrap, fill, maxHeight })`                                                                       | Monospace text: YAML, logs, command output.                                                                                                                                                                                            |
+
+`tone` is one of `neutral`, `primary`, `success`, `warning`, `error`,
+`info`, `purple`. A typical page:
+
+```javascript
+const { React, K8sUI, LucideIcons } = window;
+const h = React.createElement;
+const {
+  Page,
+  PageHeader,
+  Button,
+  StatGrid,
+  StatCard,
+  Card,
+  DataTable,
+  EmptyState,
+} = K8sUI;
+
+function ReleasesPage() {
+  return h(
+    Page,
+    null,
+    h(PageHeader, {
+      title: 'Helm Manager',
+      subtitle: 'Releases in the current context',
+      icon: h(LucideIcons.Package, { size: 20 }),
+      tone: 'warning',
+      actions: h(Button, { variant: 'secondary', onClick: refresh }, 'Refresh'),
+    }),
+    h(
+      StatGrid,
+      { columns: 3 },
+      h(StatCard, { label: 'Releases', value: 12 }),
+      h(StatCard, { label: 'Deployed', value: 11, tone: 'success' }),
+      h(StatCard, { label: 'Failed', value: 1, tone: 'error' })
+    ),
+    h(
+      Card,
+      { padding: 'none' },
+      h(DataTable, {
+        columns: [
+          { key: 'name', header: 'Name', strong: true },
+          { key: 'namespace', header: 'Namespace', mono: true, muted: true },
+        ],
+        rows: releases,
+        rowKey: (r) => r.namespace + '/' + r.name,
+        empty: h(EmptyState, { title: 'No releases', compact: true }),
+      })
+    )
+  );
+}
+```
+
+**Tailwind utilities: the contract.** Shoal's CSS carries a fixed set of
+Tailwind utility classes for plugins: layout (`flex`, `grid`,
+`grid-cols-1`…`12`), spacing (`p-*`, `m-*`, `gap-*`, `space-y-*` on the
+0–16 scale), sizing, typography (`text-xs`…`3xl`, weights up to `bold`,
+`truncate`), position, borders and radii, states (`hover:`, `disabled:`,
+`dark:`), and semantic colours that follow the theme: `text-`, `bg-` and
+`border-` with `primary`, `success`, `warning`, `error`, `info`, `purple`,
+`foreground`, `secondary`, `muted`, `border`, `card`, `page`, `surface`,
+`subtle`, plus `/10`, `/20`, `/30` opacity on backgrounds and borders, and
+`series-1`…`8` for categorical colours. `dark:` follows the app theme.
+The full list is
+[`docs/plugin-utilities.txt`](plugin-utilities.txt); copy it into your
+repository to check your renderer against it.
+
+Any other Tailwind class (an arbitrary value such as `text-[10px]`,
+`font-black`, `text-slate-400`, `backdrop-blur`) is only there if the app
+happens to use it, and can disappear in any release: do not rely on it.
+Put anything else in your own `styles.css`.
+
+**Your own `styles.css`.** Prefix your classes with your plugin's initials
+(`hm-`, `la-`) and use the design tokens instead of colours:
+
+| Tokens                                                                                                                                         | For                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--card-bg`                                                                                 | Page, secondary surface, hover, cards |
+| `--text-primary`, `--text-secondary`, `--text-muted`, `--border-color`                                                                         | Text and borders                      |
+| `--color-primary`, `--color-success`, `--color-warning`, `--color-error`, `--color-info`, `--color-purple` (each with a `-bg` soft background) | Status and accent                     |
+| `--color-primary-subtle`, `--series-1` … `--series-8`                                                                                          | Selected rows; categorical colours    |
+| `--font-sans`, `--font-mono`, `--font-size-xs` … `--font-size-2xl`, `--spacing-xs` … `--spacing-2xl`                                           | Type and spacing                      |
+| `--border-radius-sm` … `--border-radius-xl`, `--card-shadow`, `--shadow-sm` … `--shadow-xl`                                                    | Radii and shadows                     |
+
+Kit styles live in the `components` cascade layer, so a utility class or a
+rule in your `styles.css` overrides them without `!important`.
+
+**Sizing.** A page frame fills the area beside the sidebar and scrolls
+inside; the host adds no padding (that is what `Page` is for). A widget or
+modal frame takes the height of what you render, on a transparent
+background: the host's card or dialog shows through, so do not paint a
+background or add outer padding in a widget. The host draws a widget's
+title, so start with the content.
 
 ---
 

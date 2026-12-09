@@ -89,6 +89,14 @@ export function validateManifest(manifest: PluginManifest): string | null {
     }
   }
 
+  const shoalRange = manifest.engines?.shoal;
+  if (
+    shoalRange !== undefined &&
+    (typeof shoalRange !== 'string' || !semver.validRange(shoalRange))
+  ) {
+    return `Invalid engines.shoal range: ${String(shoalRange)}`;
+  }
+
   if (manifest.dependencies) {
     for (const [depId, versionConstraint] of Object.entries(
       manifest.dependencies
@@ -103,6 +111,23 @@ export function validateManifest(manifest: PluginManifest): string | null {
   }
 
   return null;
+}
+
+/**
+ * Checks a valid manifest's `engines.shoal` range against the running app.
+ * Returns null when the plugin runs on this version (or names no range), or
+ * the message to show. A pre-release counts as its release, so 0.10.0-rc.1
+ * runs a plugin that asks for >=0.10.0.
+ */
+export function checkEngine(
+  manifest: Pick<PluginManifest, 'engines'>,
+  appVersion: string
+): string | null {
+  const range = manifest.engines?.shoal;
+  if (!range) return null;
+  const version = semver.coerce(appVersion)?.version ?? appVersion;
+  if (semver.satisfies(version, range)) return null;
+  return `This plugin needs Shoal ${range}; this is Shoal ${appVersion}. Update Shoal to use it.`;
 }
 
 /**

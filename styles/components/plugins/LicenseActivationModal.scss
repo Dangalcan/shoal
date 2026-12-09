@@ -36,7 +36,7 @@
     right: var(--spacing-md);
     background: none;
     border: none;
-    color: var(--text-tertiary, var(--text-muted));
+    color: var(--text-muted);
     cursor: pointer;
     padding: var(--spacing-xs);
     border-radius: var(--border-radius-sm, 4px);
@@ -109,7 +109,7 @@
     margin-top: var(--spacing-lg);
     text-align: center;
     font-size: var(--font-size-sm, 0.875rem);
-    color: var(--text-tertiary, var(--text-muted));
+    color: var(--text-muted);
 
     a {
       color: var(--color-primary);
@@ -154,7 +154,7 @@
 
 .form-hint {
   font-size: var(--font-size-xs);
-  color: var(--text-tertiary, var(--text-muted));
+  color: var(--text-muted);
   margin-top: var(--spacing-xs);
 
   &--error {
@@ -183,7 +183,7 @@
   align-items: center;
   text-align: center;
   margin: var(--spacing-lg) 0;
-  color: var(--text-tertiary, var(--text-muted));
+  color: var(--text-muted);
   font-size: var(--font-size-xs);
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -203,7 +203,7 @@
 /* Settings Form Styles */
 .form-help-text {
   font-size: var(--font-size-xs);
-  color: var(--text-tertiary, var(--text-muted));
+  color: var(--text-muted);
   margin-top: var(--spacing-xs);
 }
 

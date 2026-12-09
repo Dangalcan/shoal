@@ -178,7 +178,36 @@ Plugins mount into `#root`. Before `renderer.js` runs, the frame runtime
 component kit, `LucideIcons` and the `pluginUIRegistry` shim as globals, so a
 plugin renders with React without bundling it; plain DOM works too. The
 `generatePlugin` IPC (`template-service.ts`) scaffolds a plugin directory with
-a working `renderer.js`; the Plugins page has no button for it yet.
+a working `renderer.js` built on the K8sUI kit, a `styles.css` and
+`engines.shoal`; the Plugins page has no button for it yet.
+
+**Styles in a plugin frame.** `PluginFrame.tsx` (`collectHostStyles`) hands
+the frame every stylesheet of the host document, and the frame runtime adds,
+in this order:
+
+1. the sizing rules for the frame's mode (`SIZING_CSS` in
+   `frame-runtime.tsx`): a page fills the frame and scrolls inside `#root`; a
+   widget or modal has natural height on a transparent canvas, and reports
+   its height (`getBoundingClientRect`) so the host card or dialog grows and
+   shrinks with it;
+2. the host CSS: Tailwind (`styles/tailwind.css`) and the app's SCSS
+   (`styles/index.scss`), which bring the design tokens of
+   `styles/variables.scss` and the K8sUI kit styles;
+3. the plugin's `styles` from its manifest;
+
+and mirrors the host's `data-theme` on its `<html>`, then again on every
+toggle (`host:theme`). Tailwind only writes utilities it finds in the app's
+sources, and plugins are never scanned, so `styles/tailwind.css` lists the
+utilities plugins may use with `@source inline` (the plugin utility
+contract; `docs/plugin-utilities.txt` is the generated list and
+`src/test/styles/tailwind-contract.test.ts` keeps it) and maps the semantic
+colours onto the tokens with `@theme inline reference`. Cascade layers keep
+the order predictable: Tailwind's `theme`, `base`, `components` (the K8sUI
+kit styles) and `utilities` layers, then the unlayered app and plugin CSS,
+so a utility or a plugin rule overrides the kit without `!important`.
+The plugin-facing rules are in the
+[Styling and Theming](PLUGINS_GUIDE.md#styling-and-theming) section of the
+plugin guide.
 
 ---
 

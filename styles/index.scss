@@ -8,6 +8,15 @@
 @use 'components/ui/Card';
 @use 'components/ui/Spinner';
 @use 'components/ui/StatusBadge';
+@use 'components/ui/Tone';
+@use 'components/ui/Page';
+@use 'components/ui/Toolbar';
+@use 'components/ui/Stat';
+@use 'components/ui/Tabs';
+@use 'components/ui/Field';
+@use 'components/ui/States';
+@use 'components/ui/Table';
+@use 'components/ui/Misc';
 
 /* Shared Components */
 @use 'components/Sidebar';
@@ -28,7 +37,6 @@
 @use 'components/modals/ScaleResourceModal';
 @use 'components/plugins/LicenseActivationModal';
 @use 'components/plugins/PluginConfigurationForm';
-@use 'components/plugins/PluginRuntime';
 @use 'components/plugins/PluginModalHost';
 @use 'components/resource-tables/ResourceCells';
 @use 'components/resource-tables/ResourceRows';
@@ -45,6 +53,7 @@
 @use 'pages/Dashboard';
 @use 'pages/Manifests';
 @use 'pages/Migration';
+@use 'pages/PluginPage';
 @use 'pages/Plugins';
 @use 'pages/PortForwards';
 @use 'pages/Settings';
@@ -60,6 +69,7 @@ body,
   overflow: hidden; /* App-like feel */
   background-color: var(--bg-primary);
   color: var(--text-primary);
+  font-family: var(--font-sans);
 }
 
 /* Global Scrollbar Styles */

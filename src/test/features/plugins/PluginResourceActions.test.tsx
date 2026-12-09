@@ -80,7 +80,11 @@ describe('PluginResourceActions', () => {
     expect(document.querySelector('.plugin-modal-overlay')).toBeNull();
 
     // Click the "Inspect Pod" action.
-    fireEvent.click(screen.getByTitle(/Inspect Pod/));
+    const actionButton = screen.getByRole('button', {
+      name: 'Inspect Pod pod-1 (Plugin One)',
+    });
+    expect(actionButton).toHaveAttribute('title', 'Inspect Pod (Plugin One)');
+    fireEvent.click(actionButton);
     const frame = screen.getByTestId('modal-frame');
     expect(frame).toBeInTheDocument();
     expect(frame).toHaveAttribute('data-modal-id', 'inspect');
