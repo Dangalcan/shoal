@@ -1,0 +1,24 @@
+/* PluginPage.scss — the host around a plugin's page frame.
+   The host adds no padding: the plugin's K8sUI `Page` owns it, so a plugin
+   can also lay out edge to edge (a log viewer, a graph). */
+
+.plugin-page-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+}
+
+/* Shown when a plugin calls k8sPlugin.ui.setTitle (plain-DOM plugins without
+   a K8sUI PageHeader): a compact native header bar above the frame. */
+.plugin-page-title {
+  flex: none;
+  padding: var(--spacing-md) var(--spacing-xl);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  background-color: var(--card-bg);
+  border-bottom: 1px solid var(--border-color);
+}

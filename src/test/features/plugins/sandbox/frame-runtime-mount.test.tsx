@@ -136,6 +136,92 @@ describe('frame-runtime mount path', () => {
     expect(observe).toHaveBeenCalledWith(document.documentElement);
   });
 
+  it('reports the rounded-up box height of the document, so a frame can also shrink', async () => {
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      { height: 123.2 } as DOMRect
+    );
+
+    const { received } = await bootFrame({
+      view: { kind: 'widget', widgetId: 'w1' },
+      sizing: 'content',
+    });
+    act(() => {
+      registry().registerWidget({ id: 'w1', component: () => <div>w</div> });
+    });
+
+    await waitFor(() => {
+      expect(received.find((m) => m.type === 'resize')?.height).toBe(124);
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('reports again on DOM changes and stylesheet loads, only when the height changed', async () => {
+    let height = 40;
+    vi.spyOn(
+      document.documentElement,
+      'getBoundingClientRect'
+    ).mockImplementation(() => ({ height }) as DOMRect);
+    const { received } = await bootFrame({
+      view: { kind: 'widget', widgetId: 'w1' },
+      sizing: 'content',
+      styleUrls: ['plugin-file:///p1/styles.css'],
+    });
+    act(() => {
+      registry().registerWidget({ id: 'w1', component: () => <div>w</div> });
+    });
+    const sizes = () =>
+      received.filter((m) => m.type === 'resize').map((m) => m.height);
+    await waitFor(() => expect(sizes()).toEqual([40]));
+
+    // A DOM change with the same height reports nothing new...
+    act(() => {
+      document.body.appendChild(document.createElement('span'));
+    });
+    // ...a taller document does (offscreen frames get no ResizeObserver).
+    height = 90;
+    act(() => {
+      document.body.appendChild(document.createElement('p'));
+    });
+    await waitFor(() => expect(sizes()).toEqual([40, 90]));
+
+    // A plugin stylesheet that finishes loading can change the height too.
+    height = 70;
+    document
+      .querySelector('link[href="plugin-file:///p1/styles.css"]')!
+      .dispatchEvent(new Event('load'));
+    await waitFor(() => expect(sizes()).toEqual([40, 90, 70]));
+    vi.restoreAllMocks();
+  });
+
+  it('gives content frames a natural-height, transparent canvas', async () => {
+    const { SIZING_CSS } =
+      await import('../../../../features/plugins/sandbox/frame-runtime');
+    await bootFrame({
+      view: { kind: 'widget', widgetId: 'w1' },
+      sizing: 'content',
+    });
+
+    const css = Array.from(document.head.querySelectorAll('style')).map(
+      (s) => s.textContent
+    );
+    expect(css[0]).toBe(SIZING_CSS.content);
+    expect(css[0]).toContain('background:transparent!important');
+    expect(css[0]).toContain('height:auto!important');
+    expect(css).not.toContain(SIZING_CSS.fill);
+  });
+
+  it('gives fill pages a 100%-height scroll container', async () => {
+    const { SIZING_CSS } =
+      await import('../../../../features/plugins/sandbox/frame-runtime');
+    await bootFrame({ view: { kind: 'page' }, sizing: 'fill' });
+
+    const css = Array.from(document.head.querySelectorAll('style')).map(
+      (s) => s.textContent
+    );
+    expect(css[0]).toBe(SIZING_CSS.fill);
+    expect(css).not.toContain(SIZING_CSS.content);
+  });
+
   it('updates and clears the document theme from host:theme events', async () => {
     const { channel } = await bootFrame({ view: { kind: 'page' } });
 

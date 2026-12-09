@@ -203,8 +203,7 @@ shoal/
 ├── vite.config.ts         # Vite renderer build config
 ├── vitest.config.ts       # Unit test configuration
 ├── playwright.config.ts   # E2E test configuration
-├── tailwind.config.cjs    # Tailwind CSS v4 configuration
-└── postcss.config.cjs     # PostCSS config (Tailwind adapter)
+└── postcss.config.cjs     # PostCSS config (Tailwind v4 adapter; Tailwind is set up in styles/tailwind.css)
 ```
 
 ## 🛠 Tech Stack

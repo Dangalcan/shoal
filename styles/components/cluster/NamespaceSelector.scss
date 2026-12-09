@@ -45,26 +45,7 @@
 }
 
 .namespace-selector {
-  width: 100%;
+  @include control-field();
   padding: var(--spacing-sm) var(--spacing-xl) var(--spacing-sm) 2.5rem;
-  background-color: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 0.625rem;
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
   appearance: none;
-  outline: none;
-  @include smooth-transition(all, 200ms);
-  font-weight: 500;
-
-  &:hover {
-    border-color: var(--text-muted);
-    background-color: var(--bg-secondary);
-  }
-
-  &:focus {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px rgb(var(--color-primary-rgb, 37 99 235) / 0.1);
-    background-color: var(--bg-secondary);
-  }
 }

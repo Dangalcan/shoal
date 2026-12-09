@@ -881,5 +881,13 @@ interface MarketplaceEntry {
   featured?: boolean;
   changelog?: string;
   manifest?: PluginManifest;
+  engines?: { shoal?: string }; // the version's engines.shoal range
+  // Set by the app in packaged builds when the running Shoal is outside
+  // engines.shoal: the reason shown in the marketplace. installPlugin
+  // refuses such an entry.
+  incompatible?: string;
 }
 ```
+
+`checkForPluginUpdates()` sends the running version to the backend
+(`appVersion`), which leaves out updates whose `engines.shoal` excludes it.

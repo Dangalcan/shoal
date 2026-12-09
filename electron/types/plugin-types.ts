@@ -198,6 +198,12 @@ export interface PluginManifest {
   configuration?: PluginConfigurationSchema;
   dependencies?: Record<string, string>; // Plugin dependencies (id: semver range)
   data?: string[]; // Paths to data files (relative to plugin root)
+  /**
+   * Shoal versions the plugin runs on, as a semver range (">=0.10.0").
+   * A packaged Shoal outside the range lists the plugin in the error state;
+   * a development build only logs a warning.
+   */
+  engines?: { shoal?: string };
 }
 
 export interface PluginConfigurationSchema {
@@ -429,6 +435,13 @@ export interface MarketplaceEntry {
   featured?: boolean;
   changelog?: string;
   manifest?: PluginManifest;
+  /** The Shoal versions this version runs on (its manifest's engines). */
+  engines?: { shoal?: string };
+  /**
+   * Set by the app, not the catalog: why this Shoal cannot run the plugin
+   * (its engines.shoal excludes the running version). Installing is refused.
+   */
+  incompatible?: string;
 }
 
 export interface MarketplacePlugin {

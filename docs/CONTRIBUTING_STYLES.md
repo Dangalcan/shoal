@@ -14,17 +14,35 @@ The `styles/` directory is organized by functionality:
 
 - `index.scss`: The main entry point that `@use`s all other styles.
 - `variables.scss`: Design tokens (CSS variables) and Sass variables.
-- `mixins.scss`: Shared Sass mixins (e.g., `scrollbar`, `smooth-transition`).
+- `mixins.scss`: Shared Sass mixins (e.g., `scrollbar`, `smooth-transition`), and the native page patterns (`page-title`, `stat-label`, `stat-value`, `icon-tile`, `tab-pill*`, `control-field`, `table-cell`, `empty-dashed`) that the app's pages and the K8sUI kit share. Change a value there and both follow, so plugin pages keep matching the app.
 - `components/`: Component-specific styles (e.g., `ui/Button.scss`).
 - `pages/`: Page-specific layout and styling.
 
 ### 2. Tailwind CSS
 
-Tailwind is used for:
+Tailwind 4 is set up in `styles/tailwind.css` (there is no
+`tailwind.config`). It is used for:
 
 - Standardized utility classes (spacing, alignment, etc.).
 - Rapid prototyping.
 - Animations (e.g., `animate-spin`).
+
+Tailwind writes only the utilities it finds in the app's sources, but plugin
+frames get a copy of this CSS too. So `styles/tailwind.css` also lists, with
+`@source inline`, the **plugin utility contract**: the utilities a plugin
+may use, and semantic colours (`text-secondary`, `bg-error/10`,
+`border-border`, ...) mapped onto the design tokens. `dark:` follows the
+app's `data-theme`, not the operating system. Removing a class from the
+contract breaks plugins; `src/test/styles/tailwind-contract.test.ts`
+regenerates `docs/plugin-utilities.txt`, so such a change shows in review.
+
+### 3. Cascade layers
+
+The K8sUI kit styles (`styles/components/ui/`) sit in the `components`
+cascade layer. Tailwind's own layers come first (`theme`, `base`,
+`components`, `utilities`) and the rest of the app's SCSS is unlayered, so
+page styles and utility classes override the kit without `!important`. A new
+kit component's SCSS goes inside `@layer components { ... }` too.
 
 ---
 
@@ -56,7 +74,13 @@ Tokens are scoped to `:root` (Light) and `[data-theme='dark']` (Dark).
 ### Spacing & Typography
 
 - **Spacing**: `--spacing-xs` to `--spacing-2xl`.
-- **Typography**: `--font-size-xs` to `--font-size-2xl`.
+- **Typography**: `--font-size-xs` to `--font-size-2xl`; `--font-sans` and `--font-mono` (system fonts only: the CSP allows no web fonts).
+- **Radii and shadows**: `--border-radius-sm` to `--border-radius-xl`, `--card-shadow`, `--shadow-sm` to `--shadow-xl`.
+- **Series**: `--series-1` to `--series-8`, categorical colours readable on both themes (charts, per-item colours).
+
+These tokens are also the public styling API of plugins (see the
+[plugin guide](PLUGINS_GUIDE.md#styling-and-theming)): rename or remove one
+only with a migration note.
 
 ---
 

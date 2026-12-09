@@ -1,0 +1,104 @@
+/* Page.scss — K8sUI Page and PageHeader: a plugin page laid out like the
+   Dashboard (2rem padding, 1.875rem/700 title, subtitle, actions). */
+@use '../../mixins' as *;
+
+/* Kit styles sit in the components layer: app pages (unlayered) and
+   utilities can override them without !important. */
+@layer components {
+  .ui-page {
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: var(--spacing-xl);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+
+    &--flush {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 0;
+    }
+  }
+
+  .ui-page-header {
+    margin-bottom: var(--spacing-xl);
+
+    &__row {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+    }
+
+    &__icon {
+      @include icon-tile();
+      display: flex;
+    }
+
+    &__text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &__title {
+      @include page-title();
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    &__subtitle {
+      @include page-subtitle();
+      margin-bottom: 0;
+      font-size: var(--font-size-base);
+    }
+
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--spacing-sm);
+    }
+
+    &__body {
+      margin-top: var(--spacing-lg);
+    }
+
+    /* Compact: a toolbar-sized header (log viewer, full-bleed pages). */
+    &--compact {
+      margin-bottom: 0;
+      padding: var(--spacing-md) var(--spacing-xl);
+      background-color: var(--card-bg);
+      border-bottom: 1px solid var(--border-color);
+
+      .ui-page-header__icon {
+        padding: 0.5rem;
+        border-radius: 0.625rem;
+      }
+
+      .ui-page-header__title {
+        font-size: 1.125rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .ui-page-header__subtitle {
+        margin-top: 0.125rem;
+        font-size: var(--font-size-sm);
+      }
+
+      .ui-page-header__body {
+        margin-top: var(--spacing-md);
+      }
+    }
+  }
+
+  .ui-page > .ui-page-header--compact {
+    margin: calc(-1 * var(--spacing-xl)) calc(-1 * var(--spacing-xl))
+      var(--spacing-xl);
+  }
+
+  .ui-page--flush > .ui-page-header--compact {
+    margin: 0;
+  }
+}

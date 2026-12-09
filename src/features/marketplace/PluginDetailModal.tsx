@@ -212,6 +212,16 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
                 </button>
               )}
             </div>
+          ) : entry.incompatible && !isInstalled ? (
+            // This Shoal cannot run it (engines.shoal); the install is refused.
+            <>
+              <button className="btn btn--outline btn--full" disabled>
+                <AlertTriangle size={16} /> Needs Shoal {entry.engines?.shoal}
+              </button>
+              <div className="plugin-detail-modal__license-note">
+                {entry.incompatible}
+              </div>
+            </>
           ) : ownership === 'expired' ? (
             <>
               <div className="plugin-detail-modal__license-note plugin-detail-modal__license-note--expired">

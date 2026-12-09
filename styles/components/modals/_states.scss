@@ -3,14 +3,7 @@
 
 /* Base for page-level empty states — pages override height/padding */
 .empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-  background: var(--bg-secondary);
-  border: 2px dashed var(--border-color);
-  border-radius: 1rem;
+  @include empty-dashed();
 }
 
 /* Shared loading / error states used inside modals */
