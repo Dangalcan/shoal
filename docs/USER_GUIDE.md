@@ -208,7 +208,7 @@ Plugins allow you to extend the functionality of Shoal.
 
 Shoal ships with two example plugins, **Namespace Watcher** (namespace stats and events) and **Resource Monitor** (CPU, memory and restarts per pod, needs a metrics server in the cluster). They are enabled the first time you start the app. From the **"Plugins"** section in the sidebar you can disable or enable them, change their settings (the gear on the card; saving restarts an enabled plugin so the new values apply) and reload them. Being part of the app, they cannot be uninstalled: disable them instead.
 
-Both plugins add a page to the sidebar; Resource Monitor also adds a widget to the Dashboard.
+Both plugins add a page to the sidebar, laid out like the app's own pages. Namespace Watcher's (**Namespaces**) lists the namespaces of the current context with their phase, resource counts and age; **Show system** adds `kube-system` and the other system namespaces, and clicking a row shows its labels, annotations, resource quotas and limit ranges. Resource Monitor's (**Pod Monitor**) lists the pods with their status, readiness, restarts, live CPU and memory and IP, and **Cluster Details** opens a summary. Resource Monitor also adds the **Live Pulse** widget to the Dashboard (running of total pods, unhealthy pods and the cluster CPU) and an **Inspect Pod** button to the rows of the pods table.
 
 ### Other Plugins
 
