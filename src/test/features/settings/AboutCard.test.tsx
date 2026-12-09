@@ -189,7 +189,7 @@ describe('AboutCard', () => {
     );
   });
 
-  it('sends the unsigned macOS build to the releases page', async () => {
+  it('sends the unsigned macOS build to the installation guide', async () => {
     api.checkForAppUpdates = vi
       .fn()
       .mockResolvedValue({ success: true, data: 'unsigned' });
@@ -208,10 +208,10 @@ describe('AboutCard', () => {
     const options = vi.mocked(toast.info).mock.calls[0][1] as {
       action: { label: string; onClick: () => void };
     };
-    expect(options.action.label).toBe('Open releases');
+    expect(options.action.label).toBe('How to update');
     options.action.onClick();
     expect(api.openExternal).toHaveBeenCalledWith(
-      'https://github.com/Dangalcan/shoal/releases'
+      'https://github.com/Dangalcan/shoal#-installation'
     );
   });
 

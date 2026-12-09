@@ -43,6 +43,10 @@ jobs:
     # December 2026 their jobs sat in the queue until GitHub cancelled them),
     # so only the arm64 smoke test waits for one.
     runs-on: macos-15-intel
+    # macOS minutes are free on a public repository and billed at ten times
+    # the Linux rate on a private one; the smoke job needs this one, so the
+    # whole workflow stops here if the repository goes private.
+    if: ${{ !github.event.repository.private }}
     steps:
       - name: Check out git repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,7 +54,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: 'npm'
@@ -116,7 +120,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: 'npm'

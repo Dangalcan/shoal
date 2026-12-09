@@ -245,7 +245,7 @@ Shoal updates itself automatically from GitHub Releases:
 - When a new version is found, a toast tells you it is downloading in the background.
 - Once downloaded, a persistent **"Restart"** prompt appears — click it to install the update and relaunch. You can also keep working and the update installs on the next app restart.
 - To check right away, use **Settings → About & Support → Check for updates**. The portable Windows version and the `.deb` package cannot update themselves: download the new release instead.
-- The experimental macOS build never updates itself: macOS only installs an update signed by the same Apple developer as the running app, and this build is not signed yet. **Check for updates** says so and links to the releases page.
+- The experimental macOS build never updates itself: macOS only installs an update signed by the same Apple developer as the running app, and this build is not signed yet. **Check for updates** says so and links to the README's installation guide, which says where to get the new `.dmg`.
 - On Linux the update replaces the AppImage in place (`Shoal-x86_64.AppImage` keeps its name), so desktop entries, launchers and scripts that point at it keep working. A file still named after its version (`Shoal-0.9.1.AppImage` or older) is replaced once by `Shoal-x86_64.AppImage` in the same folder, and whatever pointed at the old name needs updating that one time; to avoid even that, rename the file to a name without a version number (for example `Shoal.AppImage`) before updating, which the updater keeps.
 
 ---

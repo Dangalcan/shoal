@@ -7,8 +7,13 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { buildIssueUrl } from '../../lib/error-reporting';
 import type { AppInfo, UpdateStatus } from '../../types.d';
 
-/** Where the macOS build, which cannot update itself yet, gets new versions. */
-const RELEASES_URL = 'https://github.com/Dangalcan/shoal/releases';
+/**
+ * Where the macOS build, which cannot update itself yet, learns how to get a
+ * new version: releases do not carry the .dmg files until the build has been
+ * tried on a real Mac, and the README's Installation section says where they
+ * are meanwhile (the macOS workflow's artifact) and once they are attached.
+ */
+const MAC_INSTALL_URL = 'https://github.com/Dangalcan/shoal#-installation';
 
 /** Settings card: version, update check, logs folder and bug reports. */
 export function AboutCard() {
@@ -62,10 +67,10 @@ export function AboutCard() {
     } else if (outcome === 'unsigned') {
       toast.info('This build cannot update itself', {
         description:
-          'The macOS build is not signed yet, and macOS only installs signed updates. Download the new release from GitHub.',
+          'The macOS build is not signed yet, and macOS only installs signed updates. The installation guide says where to get the new version.',
         action: {
-          label: 'Open releases',
-          onClick: () => void api.openExternal(RELEASES_URL),
+          label: 'How to update',
+          onClick: () => void api.openExternal(MAC_INSTALL_URL),
         },
       });
     } else if (outcome === 'dev') {
