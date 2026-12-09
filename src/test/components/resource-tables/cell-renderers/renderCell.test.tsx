@@ -229,16 +229,20 @@ describe('renderCell', () => {
       { ...baseMeta, spec: { schedule: '* * * * *' } },
       'cronjobs'
     );
+    expect(screen.getByText('* * * * *')).toBeInTheDocument();
     renderCol('last-schedule', baseMeta, 'cronjobs');
+    expect(screen.getByText('Never')).toBeInTheDocument();
   });
 
   it('renders workload desired/current cells', () => {
     renderCol('desired', { ...baseMeta, spec: { replicas: 3 } }, 'deployments');
+    expect(screen.getByText('3')).toBeInTheDocument();
     renderCol(
       'current',
       { ...baseMeta, status: { replicas: 2 } },
       'deployments'
     );
+    expect(screen.getByText('2')).toBeInTheDocument();
   });
 
   it('renders job cells', () => {
@@ -247,7 +251,9 @@ describe('renderCell', () => {
       { ...baseMeta, status: { succeeded: 1 }, spec: { completions: 3 } },
       'jobs'
     );
+    expect(screen.getByText('1 / 3')).toBeInTheDocument();
     renderCol('duration', baseMeta, 'jobs');
+    expect(screen.getByText('-')).toBeInTheDocument();
   });
 
   it('renders storage PV cells', () => {
@@ -256,7 +262,9 @@ describe('renderCell', () => {
       { ...baseMeta, spec: { persistentVolumeReclaimPolicy: 'Retain' } },
       'persistentvolume'
     );
+    expect(screen.getByText('Retain')).toBeInTheDocument();
     renderCol('claim', baseMeta, 'persistentvolume');
+    expect(screen.getByText('<none>')).toBeInTheDocument();
   });
 
   it('renders storageclass cells', () => {
@@ -265,16 +273,19 @@ describe('renderCell', () => {
       { ...baseMeta, provisioner: 'kubernetes.io/aws-ebs' },
       'storageclass'
     );
+    expect(screen.getByText('kubernetes.io/aws-ebs')).toBeInTheDocument();
     renderCol(
       'binding-mode',
       { ...baseMeta, volumeBindingMode: 'Immediate' },
       'storageclass'
     );
+    expect(screen.getByText('Immediate')).toBeInTheDocument();
     renderCol(
       'allow-expansion',
       { ...baseMeta, allowVolumeExpansion: true },
       'storageclass'
     );
+    expect(screen.getByText('true')).toBeInTheDocument();
   });
 
   it('generic fallback reads top-level and spec props', () => {
