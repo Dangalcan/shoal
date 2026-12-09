@@ -1,11 +1,12 @@
 /**
  * The bundled Resource Monitor plugin's renderer (plugins/resource-monitor/
- * renderer.js): its page, the "Live Pulse" dashboard widget, the Cluster
- * Details modal and the Inspect Pod resource action, loaded as the plugin
- * frame loads them and driven through a fake window.k8sPlugin.
+ * renderer.js): its Pod Monitor page, the "Live Pulse" dashboard widget, the
+ * Cluster Details modal and the Inspect Pod resource action, loaded as the
+ * plugin frame loads them, rendered with the real K8sUI kit and driven
+ * through a fake window.k8sPlugin.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import {
@@ -40,6 +41,17 @@ const PODS = [
   pod('lost-1', 'batch', 'Unknown'),
 ];
 
+/** The figure of a stat card, found by its label. */
+const stat = (label: string) =>
+  screen.getByText(label, { selector: '.ui-stat-card__label' }).nextSibling
+    ?.textContent;
+
+/** The table row of a pod. */
+const row = (name: string) =>
+  screen.getByText(name).closest('tr') as HTMLTableRowElement;
+
+const cells = (name: string) => [...row(name).cells].map((c) => c.textContent);
+
 describe('resource-monitor renderer', () => {
   let sdk: FakePluginSdk;
   let registered: Registered;
@@ -72,73 +84,123 @@ describe('resource-monitor renderer', () => {
 
   describe('page', () => {
     const renderPage = () => render(React.createElement(registered.page!));
-    // The stat label, not the pod badge of the same phase.
-    const stat = (label: string) =>
-      screen.getByText(label, { selector: 'p' }).nextSibling?.firstChild
-        ?.textContent;
+    const searchBox = () =>
+      screen.getByRole('searchbox', { name: 'Search pods' });
 
-    it('shows the start-up screen until the first answer', async () => {
+    it('shows the page header and a loading state until the first answer', async () => {
       let answer!: (pods: unknown) => void;
       sdk.kubernetes.getPods.mockReturnValueOnce(
         new Promise((resolve) => (answer = resolve))
       );
       renderPage();
-      expect(screen.getByText('Initializing Pulse Engine')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Pod Monitor' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Loading pods…');
 
       await act(async () => answer([]));
-      expect(await screen.findByText('Clean Slate')).toBeInTheDocument();
+      expect(await screen.findByText('No pods')).toBeInTheDocument();
+      expect(
+        screen.getByText('The current context has no pods.')
+      ).toBeInTheDocument();
     });
 
-    it('counts pods by phase and shows a card per pod with its usage', async () => {
+    it('counts pods by phase and lists them like the cluster view, with their usage', async () => {
       renderPage();
       expect(await screen.findByText('web-1')).toBeInTheDocument();
 
-      expect(stat('Total Pods')).toBe('4');
+      expect(stat('Total pods')).toBe('4');
       expect(stat('Running')).toBe('1');
       expect(stat('Pending')).toBe('1');
       expect(stat('Unhealthy')).toBe('2');
       expect(screen.getByText('kind-dev')).toBeInTheDocument();
 
-      const card = screen.getByText('web-1').closest('.pm-pod-card')!;
-      expect(card.textContent).toContain('10.0.0.5');
-      expect(card.textContent).toContain('120m');
-      expect(card.textContent).toContain('64 Mi');
-      expect(card.querySelector('[title="app: Online"]')).not.toBeNull();
-      expect(card.querySelector('[title="sidecar: Offline"]')).not.toBeNull();
-      // Restarts add up across containers.
-      expect(screen.getByText('3')).toBeInTheDocument();
-
-      const pending = screen.getByText('job-1').closest('.pm-pod-card')!;
-      expect(pending.textContent).toContain('---');
-      expect(pending.textContent).toContain('—');
+      expect(
+        screen.getAllByRole('columnheader').map((th) => th.textContent)
+      ).toEqual([
+        'Name',
+        'Namespace',
+        'Status',
+        'Ready',
+        'Restarts',
+        'CPU',
+        'Memory',
+        'Network IP',
+      ]);
+      // Restarts add up across containers; memory is rounded.
+      expect(cells('web-1')).toEqual([
+        'web-1',
+        'shop',
+        'Running',
+        '1/2',
+        '3',
+        '120m',
+        '64 Mi',
+        '10.0.0.5',
+      ]);
+      expect(
+        within(row('web-1')).getByTitle('app: ready, sidecar: not ready')
+      ).toHaveTextContent('1/2');
+      expect(cells('job-1')).toEqual([
+        'job-1',
+        'batch',
+        'Pending',
+        '—',
+        '0',
+        '—',
+        '—',
+        '—',
+      ]);
       expect(sdk.kubernetes.getPodMetrics).toHaveBeenCalledWith({
         contextName: 'kind-dev',
         namespace: 'all',
       });
     });
 
-    it('filters by name, namespace or phase, and clears the filter', async () => {
+    it('colours each phase as the cluster view does', async () => {
+      sdk.kubernetes.getPods.mockResolvedValue([
+        ...PODS,
+        pod('done-1', 'batch', 'Succeeded', {
+          containerStatuses: [{ name: 'job', ready: false }],
+        }),
+      ]);
+      renderPage();
+      await screen.findByText('done-1');
+
+      const badge = (name: string, phase: string) =>
+        within(row(name)).getByText(phase);
+      expect(badge('web-1', 'Running')).toHaveClass('status-badge-success');
+      expect(badge('done-1', 'Succeeded')).toHaveClass('status-badge-success');
+      expect(badge('job-1', 'Pending')).toHaveClass('status-badge-warning');
+      expect(badge('bad-1', 'Failed')).toHaveClass('status-badge-error');
+      expect(badge('lost-1', 'Unknown')).toHaveClass('status-badge-error');
+      // A container without a restart count counts none.
+      expect(cells('done-1').slice(3, 5)).toEqual(['0/1', '0']);
+    });
+
+    it('filters by name, namespace or phase, and clears the search', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderPage();
       await screen.findByText('web-1');
-      const search = screen.getByPlaceholderText(
-        'Search by pod name, namespace, or status...'
-      );
 
-      await user.type(search, 'BATCH');
+      await user.type(searchBox(), 'BATCH');
       expect(screen.getByText('job-1')).toBeInTheDocument();
       expect(screen.queryByText('web-1')).not.toBeInTheDocument();
 
       // The placeholder promises the status too.
-      await user.clear(search);
-      await user.type(search, 'pending');
+      await user.clear(searchBox());
+      await user.type(searchBox(), 'pending');
       expect(screen.getByText('job-1')).toBeInTheDocument();
       expect(screen.queryByText('bad-1')).not.toBeInTheDocument();
 
-      await user.clear(search);
-      await user.type(search, 'no-such-pod');
-      expect(screen.getByText('No Results Found')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Clear Filters' }));
+      await user.clear(searchBox());
+      await user.type(searchBox(), 'no-such-pod');
+      expect(screen.getByText('No pods match your search')).toBeInTheDocument();
+      expect(
+        screen.getByText('Try another name, namespace or status.')
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Clear search' }));
+      expect(searchBox()).toHaveValue('');
       expect(screen.getByText('web-1')).toBeInTheDocument();
     });
 
@@ -150,20 +212,20 @@ describe('resource-monitor renderer', () => {
       renderPage();
 
       expect(await screen.findByText('fresh')).toBeInTheDocument();
-      expect(stat('Total Pods')).toBe('5');
+      expect(stat('Total pods')).toBe('5');
       expect(stat('Unhealthy')).toBe('2');
       expect(screen.getByText('web-1')).toBeInTheDocument();
-      const card = screen.getByText('fresh').closest('.pm-pod-card')!;
-      expect(card.textContent).toContain('Unknown');
+      expect(cells('fresh').slice(0, 5)).toEqual([
+        'fresh',
+        '—',
+        'Unknown',
+        '—',
+        '0',
+      ]);
 
       // A search still runs over the fields it lacks.
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      await user.type(
-        screen.getByPlaceholderText(
-          'Search by pod name, namespace, or status...'
-        ),
-        'web'
-      );
+      await user.type(searchBox(), 'web');
       expect(screen.queryByText('fresh')).not.toBeInTheDocument();
       expect(screen.getByText('web-1')).toBeInTheDocument();
     });
@@ -171,8 +233,8 @@ describe('resource-monitor renderer', () => {
     it('works without metrics-server', async () => {
       sdk.kubernetes.getPodMetrics.mockRejectedValue(new Error('not found'));
       renderPage();
-      const card = (await screen.findByText('web-1')).closest('.pm-pod-card')!;
-      expect(card.textContent).not.toContain('120m');
+      await screen.findByText('web-1');
+      expect(cells('web-1').slice(5, 7)).toEqual(['—', '—']);
     });
 
     it('treats empty answers as no pods and no metrics', async () => {
@@ -180,17 +242,24 @@ describe('resource-monitor renderer', () => {
       sdk.kubernetes.getPodMetrics.mockResolvedValue(null);
       sdk.kubernetes.getCurrentContext.mockResolvedValue(null);
       renderPage();
-      expect(await screen.findByText('Clean Slate')).toBeInTheDocument();
-      expect(screen.getByText('---')).toBeInTheDocument();
+      expect(await screen.findByText('No pods')).toBeInTheDocument();
+      expect(screen.getByText('No context')).toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'Clear Filters' })
+        screen.queryByRole('button', { name: 'Clear search' })
       ).not.toBeInTheDocument();
     });
 
-    it('shows what went wrong, with a fallback message', async () => {
+    it('shows what went wrong with a Retry, and a fallback message', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       sdk.kubernetes.getPods.mockRejectedValueOnce(new Error('forbidden'));
       const { unmount } = renderPage();
-      expect(await screen.findByText('forbidden')).toBeInTheDocument();
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Failed to load pods');
+      expect(alert).toHaveTextContent('forbidden');
+
+      await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByText('web-1')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       unmount();
 
       sdk.kubernetes.getPods.mockRejectedValueOnce({});
@@ -213,7 +282,9 @@ describe('resource-monitor renderer', () => {
         expect(sdk.kubernetes.getPods).toHaveBeenCalledTimes(2)
       );
 
-      await user.click(screen.getByRole('button', { name: 'Refresh' }));
+      const refresh = screen.getByRole('button', { name: 'Refresh' });
+      await waitFor(() => expect(refresh).toBeEnabled());
+      await user.click(refresh);
       await waitFor(() =>
         expect(sdk.kubernetes.getPods).toHaveBeenCalledTimes(3)
       );
@@ -224,7 +295,9 @@ describe('resource-monitor renderer', () => {
       renderPage();
       await screen.findByText('web-1');
 
-      await user.click(screen.getByTestId('rm-open-details'));
+      const details = screen.getByTestId('rm-open-details');
+      expect(details).toHaveTextContent('Cluster Details');
+      await user.click(details);
 
       expect(sdk.ui.showModal).toHaveBeenCalledWith('rm-details', {
         total: 4,
@@ -237,7 +310,7 @@ describe('resource-monitor renderer', () => {
     const renderWidget = () =>
       render(React.createElement(registered.widgets['pod-monitor-widget']!));
 
-    it('shows running of total pods and a CPU sparkline once it has two samples', async () => {
+    it('shows running of total and unhealthy pods, then the cluster CPU and its sparkline', async () => {
       sdk.kubernetes.getPods.mockResolvedValue([
         ...PODS,
         { metadata: { name: 'no-status' } },
@@ -247,10 +320,11 @@ describe('resource-monitor renderer', () => {
         .mockResolvedValueOnce([{ cpuMillicores: 300 }]);
       const { container } = renderWidget();
 
-      expect(await screen.findByText('/ 5')).toBeInTheDocument();
-      expect(screen.getByText('1')).toBeInTheDocument();
-      // Fewer running than total: the alert dot shows.
-      expect(container.querySelector('.animate-pulse')).not.toBeNull();
+      await waitFor(() => expect(stat('Running')).toBe('1 / 5'));
+      expect(stat('Unhealthy')).toBe('2');
+      expect(container.querySelector('.ui-tone-error')).not.toBeNull();
+      // One sample: the figure, no line yet.
+      expect(await screen.findByTitle('Cluster CPU: 100m')).toBeInTheDocument();
       expect(container.querySelector('polyline')).toBeNull();
 
       await act(async () => {
@@ -259,7 +333,7 @@ describe('resource-monitor renderer', () => {
       await waitFor(() =>
         expect(container.querySelector('polyline')).not.toBeNull()
       );
-      expect(screen.getByTitle('Cluster CPU: 300m')).toBeInTheDocument();
+      expect(screen.getByTitle('Cluster CPU: 300m')).toHaveTextContent('300m');
       const points = container
         .querySelector('polyline')!
         .getAttribute('points')!
@@ -279,19 +353,22 @@ describe('resource-monitor renderer', () => {
       expect(screen.getByTitle('Cluster CPU: 0m')).toBeInTheDocument();
     });
 
-    it('keeps the counts without metrics-server, and no alert when all run', async () => {
+    it('keeps the counts without metrics-server, and no alarm when none is unhealthy', async () => {
       sdk.kubernetes.getPods.mockResolvedValue([PODS[0]]);
       sdk.kubernetes.getPodMetrics.mockRejectedValue(new Error('no metrics'));
       const { container } = renderWidget();
 
-      expect(await screen.findByText('/ 1')).toBeInTheDocument();
-      expect(container.querySelector('.animate-pulse')).toBeNull();
+      await waitFor(() => expect(stat('Running')).toBe('1 / 1'));
+      expect(stat('Unhealthy')).toBe('0');
+      expect(container.querySelector('.ui-tone-error')).toBeNull();
+      expect(screen.queryByText('Cluster CPU')).not.toBeInTheDocument();
     });
 
     it('treats an answer that is not a list as no pods', async () => {
       sdk.kubernetes.getPods.mockResolvedValue(undefined);
       renderWidget();
-      expect(await screen.findByText('/ 0')).toBeInTheDocument();
+      await waitFor(() => expect(sdk.kubernetes.getPods).toHaveBeenCalled());
+      expect(stat('Running')).toBe('0 / 0');
     });
 
     it('logs a failed update and keeps the last counts', async () => {
@@ -305,12 +382,12 @@ describe('resource-monitor renderer', () => {
           expect.any(Error)
         )
       );
-      expect(screen.getByText('/ 0')).toBeInTheDocument();
+      expect(stat('Running')).toBe('0 / 0');
     });
 
     it('stops updating once removed', async () => {
       const { unmount } = renderWidget();
-      await screen.findByText('/ 4');
+      await waitFor(() => expect(stat('Running')).toBe('1 / 4'));
       unmount();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(60_000);
@@ -320,6 +397,10 @@ describe('resource-monitor renderer', () => {
   });
 
   describe('modals', () => {
+    /** The value next to a label in the Inspect Pod details. */
+    const detail = (label: string) =>
+      screen.getByText(label, { selector: 'dt' }).nextSibling?.textContent;
+
     it('Cluster Details shows the counts it was given and closes', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const onClose = vi.fn();
@@ -328,9 +409,18 @@ describe('resource-monitor renderer', () => {
         React.createElement(Modal, { total: 4, running: 1, onClose })
       );
 
-      expect(screen.getByText('Running 1 of 4 pods.')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Cluster Details' })
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('rm-details-modal')).toHaveTextContent(
+        'Running 1 of 4 pods.'
+      );
       await user.click(screen.getByTestId('rm-details-close'));
-      expect(onClose).toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      // The header's close button too.
+      const [headerClose] = screen.getAllByRole('button', { name: 'Close' });
+      await user.click(headerClose!);
+      expect(onClose).toHaveBeenCalledTimes(2);
       unmount();
 
       // Without props or onClose it still renders, and Close does nothing.
@@ -343,21 +433,47 @@ describe('resource-monitor renderer', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const onClose = vi.fn();
       const Inspect = registered.resourceActions['rm-inspect']!;
+      const created = '2026-06-01T10:00:00Z';
+      const resource = {
+        ...PODS[0],
+        metadata: { ...PODS[0]!.metadata, creationTimestamp: created },
+        spec: { nodeName: 'node-1' },
+      };
       const { unmount } = render(
-        React.createElement(Inspect, { resource: PODS[0], onClose })
+        React.createElement(Inspect, { resource, onClose })
       );
 
-      expect(screen.getByText('Pod: web-1')).toBeInTheDocument();
-      expect(screen.getByText('Namespace: shop')).toBeInTheDocument();
-      expect(screen.getByText('Phase: Running')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'web-1' })
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('rm-inspect-modal')).toBeInTheDocument();
+      expect(detail('Namespace')).toBe('shop');
+      expect(detail('Phase')).toBe('Running');
+      expect(screen.getByText('Running')).toHaveClass('status-badge-success');
+      expect(detail('Ready')).toBe('1/2');
+      expect(detail('Restarts')).toBe('3');
+      expect(detail('Pod IP')).toBe('10.0.0.5');
+      expect(detail('Node')).toBe('node-1');
+      expect(detail('Created')).toBe(new Date(created).toLocaleString());
       await user.click(screen.getByTestId('rm-inspect-close'));
       expect(onClose).toHaveBeenCalled();
       unmount();
 
       render(React.createElement(Inspect, {}));
-      expect(screen.getByText('Pod: unknown')).toBeInTheDocument();
-      expect(screen.getByText('Namespace: —')).toBeInTheDocument();
-      expect(screen.getByText('Phase: —')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Unknown pod' })
+      ).toBeInTheDocument();
+      for (const label of [
+        'Namespace',
+        'Phase',
+        'Ready',
+        'Pod IP',
+        'Node',
+        'Created',
+      ]) {
+        expect(detail(label)).toBe('—');
+      }
+      expect(detail('Restarts')).toBe('0');
       await user.click(screen.getByTestId('rm-inspect-close'));
     });
   });

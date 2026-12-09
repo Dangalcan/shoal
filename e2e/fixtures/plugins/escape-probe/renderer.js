@@ -8,6 +8,12 @@
  * probe reports `blocked` or `open`; the e2e spec reads the lines from the
  * frame and expects every one to be `blocked`.
  *
+ * Two buttons try what a plugin that declares `clipboard` or `downloads` may
+ * do after a click: write to the clipboard and save a file it builds. This
+ * plugin declares neither, so the spec clicks them and expects both refused
+ * (the copy prints its outcome as `copy=<outcome>`). The frame-tools-probe
+ * fixture declares both and checks that they work.
+ *
  * Navigating this frame away is tried by the spec itself, from outside,
  * because even the refused attempt replaces this document with an error
  * page, and the report with it.
@@ -201,6 +207,9 @@
     var state = useState(['done=false']);
     var lines = state[0];
     var setLines = state[1];
+    var copyState = useState('copy=none');
+    var copyOutcome = copyState[0];
+    var setCopyOutcome = copyState[1];
 
     useEffect(
       function () {
@@ -217,9 +226,52 @@
     );
 
     return React.createElement(
-      'pre',
-      { 'data-testid': 'escape-probe-results' },
-      lines.join('\n')
+      'div',
+      null,
+      React.createElement(
+        'pre',
+        { 'data-testid': 'escape-probe-results' },
+        lines.join('\n')
+      ),
+      React.createElement(
+        'pre',
+        { 'data-testid': 'escape-probe-actions' },
+        copyOutcome
+      ),
+      React.createElement(
+        'button',
+        {
+          type: 'button',
+          onClick: function () {
+            settle(navigator.clipboard.writeText('escape-probe: copied')).then(
+              function (outcome) {
+                setCopyOutcome(
+                  'copy=' + (outcome === 'blocked' ? 'blocked' : 'open')
+                );
+              }
+            );
+          },
+        },
+        'Copy'
+      ),
+      React.createElement(
+        'button',
+        {
+          type: 'button',
+          onClick: function () {
+            var blob = new Blob(['escape-probe: saved\n'], {
+              type: 'text/plain',
+            });
+            var link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'escape-probe.txt';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+          },
+        },
+        'Save'
+      )
     );
   }
 

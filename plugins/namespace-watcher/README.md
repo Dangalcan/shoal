@@ -13,7 +13,12 @@ What it shows:
 - `renderer.js` (sandboxed iframe): a page built with the injected `React`,
   `K8sUI` and `LucideIcons` globals that talks to the host only through
   `window.k8sPlugin` (`kubernetes.getCurrentContext`, `kubernetes.getResources`,
-  `settings.get`).
+  `settings.get`). It is laid out with the kit's page components (`Page`,
+  `PageHeader`, `StatGrid`, `Toolbar` with `SearchInput`, a `Table` whose
+  rows open to show a namespace's labels, annotations, quotas and limit
+  ranges), so it looks like the app's own pages in both themes.
+- `styles.css`: the few `nw-` classes the kit does not cover, written with
+  the design tokens only (see "Styling and Theming" in the plugin guide).
 
 Every file in this folder is covered by `plugin.json.sig`. After any change,
 re-sign with `node scripts/sign-plugin.js plugins/namespace-watcher` (needs the

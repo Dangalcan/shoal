@@ -1,17 +1,153 @@
 (function () {
-  var { React, K8sUI, pluginUIRegistry, LucideIcons } = window;
-  var { useState, useEffect, useMemo } = React;
-  var { Card, Badge, Spinner, Button, Animate } = K8sUI;
-  var {
+  /**
+   * Resource Monitor — Renderer
+   *
+   * The Pod Monitor page, the "Live Pulse" dashboard widget, the Cluster
+   * Details modal and the Inspect Pod resource action, built from the app's
+   * K8sUI kit so they look like Shoal's own pages in the light and the dark
+   * theme. The page lists the pods of the current context like the cluster
+   * view's pods table, with live CPU and memory when the cluster has
+   * metrics-server.
+   *
+   * Data comes from the host through window.k8sPlugin.kubernetes (resolves
+   * with plain data, throws on failure).
+   */
+
+  const { React, K8sUI, pluginUIRegistry, LucideIcons } = window;
+  const { useState, useEffect, useMemo } = React;
+  const h = React.createElement;
+  const {
+    Page,
+    PageHeader,
+    Button,
+    Chip,
+    StatGrid,
+    StatCard,
+    Toolbar,
+    SearchInput,
+    Card,
+    DataTable,
+    StatusBadge,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    ModalLayout,
+  } = K8sUI;
+  const {
     Activity,
-    Server,
-    Box,
-    RefreshCw,
-    Search,
-    ShieldCheck,
-    Zap,
     AlertCircle,
+    Box,
+    CheckCircle2,
+    Clock,
+    Info,
+    RefreshCw,
+    Server,
   } = LucideIcons;
+
+  // ---------------------------------------------------------------------------
+  // Pod helpers
+  // ---------------------------------------------------------------------------
+
+  /** A pod can come without a status (or a phase) just after it is created. */
+  const phaseOf = (pod) => pod.status?.phase ?? 'Unknown';
+
+  /** Badge colour of a phase, as in the cluster view's pods table. */
+  function phaseVariant(phase) {
+    if (phase === 'Running' || phase === 'Succeeded') return 'success';
+    if (phase === 'Pending') return 'warning';
+    return 'error';
+  }
+
+  const restartsOf = (pod) =>
+    (pod.status?.containerStatuses ?? []).reduce(
+      (sum, c) => sum + (c.restartCount ?? 0),
+      0
+    );
+
+  /** "1/2" ready containers, and which ones, as kubectl shows it. */
+  function readiness(pod) {
+    const containers = pod.status?.containerStatuses ?? [];
+    const ready = containers.filter((c) => c.ready).length;
+    return {
+      text: containers.length ? `${ready}/${containers.length}` : '—',
+      detail: containers
+        .map((c) => `${c.name}: ${c.ready ? 'ready' : 'not ready'}`)
+        .join(', '),
+    };
+  }
+
+  function podColumns(metricsByPod) {
+    const usage = (pod) =>
+      metricsByPod[`${pod.metadata?.namespace}/${pod.metadata?.name}`];
+    return [
+      {
+        key: 'name',
+        header: 'Name',
+        strong: true,
+        render: (pod) => pod.metadata?.name,
+      },
+      {
+        key: 'namespace',
+        header: 'Namespace',
+        muted: true,
+        render: (pod) => pod.metadata?.namespace ?? '—',
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        render: (pod) =>
+          h(StatusBadge, {
+            label: phaseOf(pod),
+            variant: phaseVariant(phaseOf(pod)),
+          }),
+      },
+      {
+        key: 'ready',
+        header: 'Ready',
+        render: (pod) => {
+          const { text, detail } = readiness(pod);
+          return h('span', { title: detail }, text);
+        },
+      },
+      {
+        key: 'restarts',
+        header: 'Restarts',
+        align: 'right',
+        render: restartsOf,
+      },
+      {
+        key: 'cpu',
+        header: 'CPU',
+        align: 'right',
+        mono: true,
+        render: (pod) => {
+          const u = usage(pod);
+          return u ? `${u.cpuMillicores}m` : '—';
+        },
+      },
+      {
+        key: 'memory',
+        header: 'Memory',
+        align: 'right',
+        mono: true,
+        render: (pod) => {
+          const u = usage(pod);
+          return u ? `${Math.round(u.memoryMi)} Mi` : '—';
+        },
+      },
+      {
+        key: 'ip',
+        header: 'Network IP',
+        mono: true,
+        muted: true,
+        render: (pod) => pod.status?.podIP || '—',
+      },
+    ];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Page
+  // ---------------------------------------------------------------------------
 
   function ResourceMonitorPage() {
     const [pods, setPods] = useState([]);
@@ -60,6 +196,8 @@
       return () => clearInterval(interval);
     }, [refreshCount]);
 
+    const refresh = () => setRefreshCount((c) => c + 1);
+
     // Name, namespace or phase, as the search box says. A pod can come
     // without a status (or a phase) for a moment after it is created.
     const filteredPods = useMemo(() => {
@@ -83,60 +221,29 @@
       [pods]
     );
 
-    if (loading && pods.length === 0) {
-      return React.createElement(
-        'div',
-        {
-          className:
-            'flex flex-col items-center justify-center h-full space-y-6 resource-monitor-container',
-        },
-        [
-          React.createElement(
-            'div',
-            { key: 'loader-box', className: 'relative' },
-            [
-              React.createElement(Spinner, { key: 'spinner', size: 'large' }),
-              React.createElement('div', {
-                key: 'pulse',
-                className:
-                  'absolute inset-0 bg-primary/20 rounded-full animate-ping',
-              }),
-            ]
-          ),
-          React.createElement(
-            'div',
-            { key: 'text-box', className: 'text-center' },
-            [
-              React.createElement(
-                'h3',
-                { key: 't1', className: 'text-lg font-bold' },
-                'Initializing Pulse Engine'
-              ),
-              React.createElement(
-                'p',
-                { key: 't2', className: 'text-secondary text-sm' },
-                'Fetching real-time pod telemetry...'
-              ),
-            ]
-          ),
-        ]
-      );
-    }
+    const columns = useMemo(() => podColumns(metricsByPod), [metricsByPod]);
 
-    return React.createElement(
-      'div',
-      {
-        className: 'space-y-6 h-full flex flex-col resource-monitor-container',
-      },
-      [
-        // --- Open a sandboxed modal (renders in its own iframe) ---
-        React.createElement(
+    const header = h(PageHeader, {
+      title: 'Pod Monitor',
+      subtitle: 'Pods in the current context, with live CPU and memory',
+      icon: h(Activity, { size: 20 }),
+      tone: 'success',
+      actions: h(
+        React.Fragment,
+        null,
+        h(
+          Chip,
+          { icon: h(Server, { size: 12 }), mono: true },
+          currentContext || 'No context'
+        ),
+        // Opens a sandboxed modal (rendered in its own frame).
+        h(
           Button,
           {
-            key: 'open-details',
             'data-testid': 'rm-open-details',
             variant: 'secondary',
             size: 'sm',
+            icon: h(Info, { size: 14 }),
             onClick: () =>
               window.k8sPlugin.ui.showModal('rm-details', {
                 total: stats.total,
@@ -145,471 +252,108 @@
           },
           'Cluster Details'
         ),
-        // --- Stats Row ---
-        React.createElement(
-          'div',
+        h(
+          Button,
           {
-            key: 'stats-row',
-            className: 'grid grid-cols-1 md:grid-cols-4 gap-6',
+            variant: 'secondary',
+            size: 'sm',
+            loading,
+            icon: h(RefreshCw, { size: 14 }),
+            onClick: refresh,
           },
-          [
-            {
-              label: 'Total Pods',
-              val: stats.total,
-              icon: Box,
-              color: '#3b82f6',
-              bg: 'rgba(59, 130, 246, 0.1)',
-            },
-            {
-              label: 'Running',
-              val: stats.running,
-              icon: ShieldCheck,
-              color: '#10b981',
-              bg: 'rgba(16, 185, 129, 0.1)',
-              pulse: true,
-            },
-            {
-              label: 'Pending',
-              val: stats.pending,
-              icon: Zap,
-              color: '#f59e0b',
-              bg: 'rgba(245, 158, 11, 0.1)',
-            },
-            {
-              label: 'Unhealthy',
-              val: stats.failed,
-              icon: AlertCircle,
-              color: '#ef4444',
-              bg: 'rgba(239, 68, 68, 0.1)',
-            },
-          ].map((s, i) =>
-            React.createElement(
-              Card,
-              { key: i, className: 'pm-glass-card group' },
-              React.createElement(
-                'div',
-                { className: 'p-4 flex items-center gap-4' },
-                [
-                  React.createElement(
-                    'div',
-                    {
-                      key: 'icon',
-                      className: 'pm-stat-icon-group transition-colors',
-                      style: { color: s.color, backgroundColor: s.bg },
-                    },
-                    React.createElement(s.icon, { size: 22 })
-                  ),
-                  React.createElement('div', { key: 'label-box' }, [
-                    React.createElement(
-                      'p',
-                      {
-                        className:
-                          'text-[10px] uppercase font-black text-secondary/60 tracking-widest',
-                      },
-                      s.label
-                    ),
-                    React.createElement(
-                      'div',
-                      { className: 'flex items-center gap-2' },
-                      [
-                        React.createElement(
-                          'span',
-                          { className: 'text-2xl font-black' },
-                          s.val || 0
-                        ),
-                        s.pulse &&
-                          React.createElement('div', {
-                            className: 'pm-status-indicator',
-                            style: { backgroundColor: s.color },
-                          }),
-                      ]
-                    ),
-                  ]),
-                ]
-              )
-            )
+          'Refresh'
+        )
+      ),
+    });
+
+    if (loading && pods.length === 0) {
+      return h(Page, null, header, h(LoadingState, { label: 'Loading pods…' }));
+    }
+
+    return h(
+      Page,
+      null,
+      header,
+      h(
+        StatGrid,
+        { columns: 4 },
+        h(StatCard, {
+          label: 'Total pods',
+          value: stats.total,
+          icon: h(Box, { size: 20 }),
+          tone: 'primary',
+        }),
+        h(StatCard, {
+          label: 'Running',
+          value: stats.running,
+          icon: h(CheckCircle2, { size: 20 }),
+          tone: 'success',
+        }),
+        h(StatCard, {
+          label: 'Pending',
+          value: stats.pending,
+          icon: h(Clock, { size: 20 }),
+          tone: 'warning',
+        }),
+        h(StatCard, {
+          label: 'Unhealthy',
+          value: stats.failed,
+          icon: h(AlertCircle, { size: 20 }),
+          tone: 'error',
+        })
+      ),
+      h(
+        Toolbar,
+        null,
+        h(SearchInput, {
+          value: searchTerm,
+          onChange: setSearchTerm,
+          onClear: () => setSearchTerm(''),
+          placeholder: 'Search by pod name, namespace or status…',
+          ariaLabel: 'Search pods',
+          className: 'max-w-lg',
+        })
+      ),
+      error
+        ? h(ErrorState, {
+            title: 'Failed to load pods',
+            message: error,
+            onRetry: refresh,
+          })
+        : h(
+            Card,
+            { padding: 'none' },
+            h(DataTable, {
+              columns,
+              rows: filteredPods,
+              rowKey: (pod) =>
+                `${pod.metadata?.namespace}/${pod.metadata?.name}`,
+              empty: h(EmptyState, {
+                compact: true,
+                icon: h(Box, { size: 32 }),
+                title: searchTerm ? 'No pods match your search' : 'No pods',
+                description: searchTerm
+                  ? 'Try another name, namespace or status.'
+                  : 'The current context has no pods.',
+              }),
+            })
           )
-        ),
-
-        // --- Modern Toolbar ---
-        React.createElement(
-          'div',
-          {
-            key: 'toolbar',
-            className:
-              'pm-toolbar flex flex-wrap gap-4 items-center justify-between',
-          },
-          [
-            React.createElement(
-              'div',
-              { key: 'search', className: 'relative flex-1 max-w-lg' },
-              [
-                React.createElement(Search, {
-                  className:
-                    'absolute left-4 top-1/2 -translate-y-1/2 text-secondary/50',
-                  size: 18,
-                }),
-                React.createElement('input', {
-                  className:
-                    'pm-search-input w-full pl-12 pr-4 py-3 outline-none transition-all',
-                  placeholder: 'Search by pod name, namespace, or status...',
-                  value: searchTerm,
-                  onChange: (e) => setSearchTerm(e.target.value),
-                }),
-              ]
-            ),
-            React.createElement(
-              'div',
-              { key: 'actions', className: 'flex items-center gap-3' },
-              [
-                React.createElement(
-                  'div',
-                  {
-                    key: 'ctx',
-                    className:
-                      'hidden sm:flex items-center gap-2 px-4 py-2 bg-secondary/30 rounded-full text-xs font-bold text-secondary border border-border',
-                  },
-                  [
-                    React.createElement(Server, { size: 14 }),
-                    currentContext || '---',
-                  ]
-                ),
-                React.createElement(
-                  Button,
-                  {
-                    variant: 'primary',
-                    size: 'md',
-                    onClick: () => setRefreshCount((c) => c + 1),
-                    disabled: loading,
-                    className:
-                      'rounded-full px-6 font-bold shadow-lg shadow-primary/30 transition-all hover:scale-105 active:scale-95',
-                  },
-                  [
-                    React.createElement(RefreshCw, {
-                      key: 'icon',
-                      size: 16,
-                      className: loading ? 'animate-spin' : '',
-                    }),
-                    React.createElement(
-                      'span',
-                      { key: 'text', className: 'ml-2' },
-                      'Refresh'
-                    ),
-                  ]
-                ),
-              ]
-            ),
-          ]
-        ),
-
-        // --- Error UI ---
-        error &&
-          React.createElement(
-            Animate,
-            { key: 'err', type: 'fade' },
-            React.createElement(
-              'div',
-              {
-                className:
-                  'p-4 bg-error/10 border border-error/20 text-error rounded-2xl flex items-center gap-3 font-bold text-sm',
-              },
-              [React.createElement(AlertCircle, { size: 20 }), error]
-            )
-          ),
-
-        // --- Ultra Pod Grid ---
-        React.createElement(
-          'div',
-          { key: 'grid-container', className: 'flex-1' },
-          filteredPods.length > 0
-            ? React.createElement(
-                'div',
-                {
-                  className:
-                    'grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 pb-8',
-                },
-                filteredPods.map((pod, idx) => {
-                  const status = pod.status ?? {};
-                  const phase = status.phase ?? 'Unknown';
-                  const statusColor =
-                    phase === 'Running'
-                      ? '#10b981'
-                      : phase === 'Pending'
-                        ? '#f59e0b'
-                        : '#ef4444';
-                  const usage =
-                    metricsByPod[
-                      `${pod.metadata.namespace}/${pod.metadata.name}`
-                    ];
-                  return React.createElement(
-                    Animate,
-                    {
-                      key: pod.metadata.uid,
-                      type: 'slide-up',
-                      delay: idx * 30,
-                    },
-                    React.createElement(
-                      Card,
-                      {
-                        className: 'pm-pod-card h-full group',
-                        style: { '--status-color': statusColor },
-                      },
-                      [
-                        React.createElement(
-                          'div',
-                          { key: 'pad', className: 'p-5 space-y-5' },
-                          [
-                            // Card Header
-                            React.createElement(
-                              'div',
-                              {
-                                key: 'h',
-                                className:
-                                  'flex justify-between items-start gap-3',
-                              },
-                              [
-                                React.createElement(
-                                  'div',
-                                  {
-                                    key: 'titles',
-                                    className: 'flex-1 min-w-0',
-                                  },
-                                  [
-                                    React.createElement(
-                                      'h4',
-                                      {
-                                        className:
-                                          'font-black text-sm text-secondary tracking-tight truncate mb-0.5',
-                                        title: pod.metadata.name,
-                                      },
-                                      pod.metadata.name
-                                    ),
-                                    React.createElement(
-                                      'div',
-                                      {
-                                        className: 'flex items-center gap-1.5',
-                                      },
-                                      [
-                                        React.createElement(
-                                          'span',
-                                          {
-                                            className:
-                                              'text-[10px] font-bold text-muted uppercase bg-secondary/40 px-1.5 rounded',
-                                          },
-                                          pod.metadata.namespace
-                                        ),
-                                      ]
-                                    ),
-                                  ]
-                                ),
-                                React.createElement(
-                                  Badge,
-                                  {
-                                    key: 'b',
-                                    variant:
-                                      phase === 'Running'
-                                        ? 'success'
-                                        : phase === 'Pending'
-                                          ? 'warning'
-                                          : 'error',
-                                    className:
-                                      'rounded-full px-3 py-1 font-black text-[10px] uppercase shadow-sm',
-                                  },
-                                  phase
-                                ),
-                              ]
-                            ),
-
-                            // Details Grid
-                            React.createElement(
-                              'div',
-                              {
-                                key: 'd',
-                                className:
-                                  'grid grid-cols-2 gap-4 bg-secondary/20 p-3 rounded-2xl',
-                              },
-                              [
-                                React.createElement('div', { key: 'ip-box' }, [
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      className:
-                                        'text-[9px] font-black text-muted uppercase tracking-tighter',
-                                    },
-                                    'Network IP'
-                                  ),
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      className: 'font-mono text-xs font-bold',
-                                    },
-                                    status.podIP || '---'
-                                  ),
-                                ]),
-                                React.createElement('div', { key: 'rs' }, [
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      className:
-                                        'text-[9px] font-black text-muted uppercase tracking-tighter',
-                                    },
-                                    'Restarts'
-                                  ),
-                                  React.createElement(
-                                    'p',
-                                    { className: 'font-bold text-xs' },
-                                    status.containerStatuses?.reduce(
-                                      (acc, s) => acc + s.restartCount,
-                                      0
-                                    ) || 0
-                                  ),
-                                ]),
-                                React.createElement('div', { key: 'cpu' }, [
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      className:
-                                        'text-[9px] font-black text-muted uppercase tracking-tighter',
-                                    },
-                                    'CPU'
-                                  ),
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      className: 'font-mono text-xs font-bold',
-                                    },
-                                    usage ? `${usage.cpuMillicores}m` : '—'
-                                  ),
-                                ]),
-                                React.createElement('div', { key: 'mem' }, [
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      className:
-                                        'text-[9px] font-black text-muted uppercase tracking-tighter',
-                                    },
-                                    'Memory'
-                                  ),
-                                  React.createElement(
-                                    'p',
-                                    {
-                                      className: 'font-mono text-xs font-bold',
-                                    },
-                                    usage
-                                      ? `${Math.round(usage.memoryMi)} Mi`
-                                      : '—'
-                                  ),
-                                ]),
-                              ]
-                            ),
-
-                            // Footer / Readiness
-                            React.createElement(
-                              'div',
-                              {
-                                key: 'f',
-                                className:
-                                  'flex items-center justify-between pt-2',
-                              },
-                              [
-                                React.createElement(
-                                  'div',
-                                  {
-                                    key: 'r',
-                                    className: 'flex items-center gap-2',
-                                  },
-                                  [
-                                    React.createElement(
-                                      'span',
-                                      {
-                                        className:
-                                          'text-[10px] font-black text-muted uppercase',
-                                      },
-                                      'Continuity'
-                                    ),
-                                    React.createElement(
-                                      'div',
-                                      { className: 'flex gap-1' },
-                                      (status.containerStatuses || []).map(
-                                        (s, i) =>
-                                          React.createElement('div', {
-                                            key: i,
-                                            className: `h-1.5 w-4 rounded-full transition-all ${s.ready ? 'bg-success shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-error shadow-[0_0_8px_rgba(239,68,68,0.5)]'}`,
-                                            title: `${s.name}: ${s.ready ? 'Online' : 'Offline'}`,
-                                          })
-                                      )
-                                    ),
-                                  ]
-                                ),
-                                React.createElement(
-                                  'div',
-                                  {
-                                    key: 'act',
-                                    className:
-                                      'text-primary/50 group-hover:text-primary transition-colors',
-                                  },
-                                  React.createElement(Activity, { size: 14 })
-                                ),
-                              ]
-                            ),
-                          ]
-                        ),
-                      ]
-                    )
-                  );
-                })
-              )
-            : !loading &&
-                React.createElement(
-                  'div',
-                  {
-                    className:
-                      'h-80 flex flex-col items-center justify-center text-secondary pm-glass-card m-4 border-2 border-dashed border-border/20',
-                  },
-                  [
-                    React.createElement(Box, {
-                      key: 'icon',
-                      size: 64,
-                      className: 'mb-6 opacity-5',
-                    }),
-                    React.createElement(
-                      'h3',
-                      { key: 't', className: 'text-xl font-black mb-2' },
-                      searchTerm ? 'No Results Found' : 'Clean Slate'
-                    ),
-                    React.createElement(
-                      'p',
-                      {
-                        key: 'st',
-                        className: 'text-sm mb-6 max-w-xs text-center',
-                      },
-                      'No pods match your criteria. Expand your search or refresh the cluster state.'
-                    ),
-                    searchTerm &&
-                      React.createElement(
-                        Button,
-                        {
-                          key: 'btn',
-                          variant: 'secondary',
-                          size: 'sm',
-                          className: 'rounded-full px-8',
-                          onClick: () => setSearchTerm(''),
-                        },
-                        'Clear Filters'
-                      ),
-                  ]
-                )
-        ),
-      ]
     );
   }
 
-  // --- Dynamic Widget ---
+  // ---------------------------------------------------------------------------
+  // Dashboard widget
+  // ---------------------------------------------------------------------------
 
   const SPARK_SAMPLES = 20;
+  const SPARK_WIDTH = 64;
+  const SPARK_HEIGHT = 18;
 
-  function Sparkline({ values, width = 64, height = 18, color = '#3b82f6' }) {
-    if (!values || values.length < 2) return null;
+  /** A line of the last CPU samples, in the primary colour. */
+  function Sparkline({ values }) {
+    if (values.length < 2) return null;
+    const width = SPARK_WIDTH;
+    const height = SPARK_HEIGHT;
     const max = Math.max(...values, 1);
     const step = width / (values.length - 1);
     const points = values
@@ -618,13 +362,13 @@
           `${(i * step).toFixed(1)},${(height - (v / max) * (height - 2) - 1).toFixed(1)}`
       )
       .join(' ');
-    return React.createElement(
+    return h(
       'svg',
-      { width, height, className: 'block' },
-      React.createElement('polyline', {
+      { width, height, 'aria-hidden': true, className: 'pm-sparkline' },
+      h('polyline', {
         points,
         fill: 'none',
-        stroke: color,
+        stroke: 'currentColor',
         strokeWidth: 1.5,
         strokeLinejoin: 'round',
         strokeLinecap: 'round',
@@ -633,7 +377,7 @@
   }
 
   function PodCountWidget() {
-    const [stats, setStats] = useState({ total: 0, running: 0 });
+    const [stats, setStats] = useState({ total: 0, running: 0, unhealthy: 0 });
     const [cpuHistory, setCpuHistory] = useState([]);
 
     useEffect(() => {
@@ -642,11 +386,15 @@
           const ctx = await window.k8sPlugin.kubernetes.getCurrentContext();
           const list = await window.k8sPlugin.kubernetes.getPods(ctx);
           const pods = Array.isArray(list) ? list : [];
+          // Guard status/phase: pods can momentarily lack a status.phase, and
+          // one missing field must not throw and blank the whole widget.
+          const phase = (p) => p?.status?.phase;
           setStats({
             total: pods.length,
-            // Guard status/phase: pods can momentarily lack a status.phase, and
-            // one missing field must not throw and blank the whole widget.
-            running: pods.filter((p) => p?.status?.phase === 'Running').length,
+            running: pods.filter((p) => phase(p) === 'Running').length,
+            unhealthy: pods.filter(
+              (p) => phase(p) === 'Failed' || phase(p) === 'Unknown'
+            ).length,
           });
 
           // Cluster-wide CPU sample for the sparkline (metrics-server optional)
@@ -672,110 +420,134 @@
       return () => clearInterval(inv);
     }, []);
 
-    return React.createElement(
+    // The host card draws the title and the padding: content only.
+    const cpu = `${cpuHistory[cpuHistory.length - 1]}m`;
+    const cpuTitle = `Cluster CPU: ${cpu}`;
+    return h(
       'div',
-      { className: 'flex items-center gap-4 p-2' },
-      [
-        React.createElement(
-          'div',
-          {
-            key: 'icon-box',
-            className:
-              'relative p-3 bg-primary/10 rounded-2xl text-primary transition-transform hover:scale-110',
-          },
-          [
-            React.createElement(Activity, { size: 24 }),
-            stats.running < stats.total &&
-              React.createElement('div', {
-                key: 'alert',
-                className:
-                  'absolute -top-1 -right-1 h-3.5 w-3.5 bg-error rounded-full border-2 border-primary shadow-lg animate-pulse',
-              }),
-          ]
-        ),
-        React.createElement(
-          'div',
-          { key: 'info', className: 'flex flex-col' },
-          [
-            React.createElement(
-              'div',
-              { key: 'nums', className: 'flex items-baseline gap-1.5' },
-              [
-                React.createElement(
-                  'span',
-                  {
-                    className:
-                      'text-2xl font-black text-primary leading-none tracking-tight',
-                  },
-                  stats.running
-                ),
-                React.createElement(
-                  'span',
-                  { className: 'text-xs font-bold text-secondary/30' },
-                  `/ ${stats.total}`
-                ),
-              ]
-            ),
-            React.createElement(
-              'span',
-              {
-                className:
-                  'text-[9px] uppercase font-black tracking-widest text-secondary/60',
-              },
-              'Cluster Health'
-            ),
-            cpuHistory.length > 1 &&
-              React.createElement(
-                'div',
-                {
-                  key: 'spark',
-                  className: 'mt-1',
-                  title: `Cluster CPU: ${cpuHistory[cpuHistory.length - 1]}m`,
-                },
-                React.createElement(Sparkline, { values: cpuHistory })
-              ),
-          ]
-        ),
-      ]
+      null,
+      h(
+        StatGrid,
+        { compact: true },
+        h(StatCard, {
+          compact: true,
+          label: 'Running',
+          value: `${stats.running} / ${stats.total}`,
+          icon: h(Activity, { size: 20 }),
+          tone: 'success',
+        }),
+        h(StatCard, {
+          compact: true,
+          label: 'Unhealthy',
+          value: stats.unhealthy,
+          icon: h(AlertCircle, { size: 20 }),
+          tone: stats.unhealthy > 0 ? 'error' : 'neutral',
+        })
+      ),
+      cpuHistory.length > 0
+        ? h(
+            'div',
+            { className: 'pm-widget-cpu', title: cpuTitle },
+            h('span', null, 'Cluster CPU'),
+            h('span', { className: 'pm-widget-cpu__value' }, cpu),
+            h(Sparkline, { values: cpuHistory })
+          )
+        : null
     );
   }
 
-  // --- Sandboxed modal: rendered in its own iframe, receives props +
-  // an injected onClose from the host. No host-realm code execution. ---
-  function ClusterDetailsModal(props) {
-    return React.createElement(
-      'div',
+  // ---------------------------------------------------------------------------
+  // Modals: each renders in its own sandboxed frame and gets its props plus
+  // an injected onClose from the host. No host-realm code execution.
+  // ---------------------------------------------------------------------------
+
+  const closeButton = (testId, onClose) =>
+    h(
+      Button,
       {
-        className: 'p-6 space-y-4',
-        'data-testid': 'rm-details-modal',
+        'data-testid': testId,
+        variant: 'secondary',
+        size: 'sm',
+        onClick: onClose,
       },
-      [
-        React.createElement(
-          'h2',
-          { key: 'h', className: 'text-lg font-bold text-primary' },
-          'Cluster Details'
-        ),
-        React.createElement(
-          'p',
-          { key: 'p', className: 'text-secondary' },
-          `Running ${props.running ?? 0} of ${props.total ?? 0} pods.`
-        ),
-        React.createElement(
-          Button,
-          {
-            key: 'close',
-            'data-testid': 'rm-details-close',
-            variant: 'secondary',
-            size: 'sm',
-            onClick: () => props.onClose && props.onClose(),
-          },
-          'Close'
-        ),
-      ]
+      'Close'
+    );
+
+  function ClusterDetailsModal(props) {
+    const close = () => props.onClose && props.onClose();
+    return h(
+      ModalLayout,
+      {
+        title: 'Cluster Details',
+        icon: h(Activity, { size: 20 }),
+        onClose: close,
+        footer: closeButton('rm-details-close', close),
+      },
+      h(
+        'p',
+        {
+          'data-testid': 'rm-details-modal',
+          className: 'text-sm text-secondary',
+        },
+        `Running ${props.running ?? 0} of ${props.total ?? 0} pods.`
+      )
     );
   }
 
-  // Global Registration
+  // Resource-table action: opens in a modal frame with the clicked resource
+  // passed as props. Registered by the same id the manifest declares under
+  // extensions.resourceActions.
+  function InspectPodModal(props) {
+    const pod = props.resource || {};
+    const meta = pod.metadata || {};
+    const status = pod.status || {};
+    const close = () => props.onClose && props.onClose();
+    const created = meta.creationTimestamp;
+    const rows = [
+      ['Namespace', meta.namespace || '—'],
+      [
+        'Phase',
+        status.phase
+          ? h(StatusBadge, {
+              label: status.phase,
+              variant: phaseVariant(status.phase),
+            })
+          : '—',
+      ],
+      ['Ready', readiness(pod).text],
+      ['Restarts', restartsOf(pod)],
+      ['Pod IP', status.podIP || '—'],
+      ['Node', pod.spec?.nodeName || '—'],
+      ['Created', created ? new Date(created).toLocaleString() : '—'],
+    ];
+    return h(
+      ModalLayout,
+      {
+        title: meta.name || 'Unknown pod',
+        subtitle: 'Pod',
+        icon: h(Box, { size: 20 }),
+        onClose: close,
+        footer: closeButton('rm-inspect-close', close),
+      },
+      h(
+        'dl',
+        { 'data-testid': 'rm-inspect-modal', className: 'pm-details' },
+        rows.map(([label, value]) =>
+          h(
+            'div',
+            { key: label, className: 'pm-details__row' },
+            h('dt', { className: 'pm-details__label' }, label),
+            h('dd', { className: 'pm-details__value' }, value)
+          )
+        )
+      )
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Register
+  // ---------------------------------------------------------------------------
+
   pluginUIRegistry.registerPage({
     id: 'resource-monitor',
     component: ResourceMonitorPage,
@@ -791,47 +563,6 @@
     id: 'rm-details',
     component: ClusterDetailsModal,
   });
-
-  // --- Resource-table action: opens in a sandboxed modal frame with the
-  // clicked resource passed as props. Registered by the same id the manifest
-  // declares under extensions.resourceActions. ---
-  function InspectPodModal(props) {
-    const pod = props.resource || {};
-    const meta = pod.metadata || {};
-    const status = pod.status || {};
-    return React.createElement(
-      'div',
-      { className: 'p-6 space-y-3', 'data-testid': 'rm-inspect-modal' },
-      [
-        React.createElement(
-          'h2',
-          { key: 'h', className: 'text-lg font-bold text-primary' },
-          `Pod: ${meta.name || 'unknown'}`
-        ),
-        React.createElement(
-          'p',
-          { key: 'ns', className: 'text-secondary text-sm' },
-          `Namespace: ${meta.namespace || '—'}`
-        ),
-        React.createElement(
-          'p',
-          { key: 'ph', className: 'text-secondary text-sm' },
-          `Phase: ${status.phase || '—'}`
-        ),
-        React.createElement(
-          Button,
-          {
-            key: 'close',
-            'data-testid': 'rm-inspect-close',
-            variant: 'secondary',
-            size: 'sm',
-            onClick: () => props.onClose && props.onClose(),
-          },
-          'Close'
-        ),
-      ]
-    );
-  }
   pluginUIRegistry.registerResourceAction({
     id: 'rm-inspect',
     component: InspectPodModal,

@@ -1,10 +1,10 @@
 /**
  * The bundled Namespace Watcher plugin's page (plugins/namespace-watcher/
- * renderer.js), loaded as the plugin frame loads it and driven through a
- * fake window.k8sPlugin.
+ * renderer.js), loaded as the plugin frame loads it, rendered with the real
+ * K8sUI kit and driven through a fake window.k8sPlugin.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import {
@@ -70,6 +70,20 @@ async function renderPage(sdk: FakePluginSdk) {
   return view;
 }
 
+/** The figure of a stat card, found by its label. */
+const stat = (label: string) =>
+  screen.getByText(label, { selector: '.ui-stat-card__label' }).nextSibling
+    ?.textContent;
+
+/** The table row of a namespace. */
+const row = (name: string) =>
+  screen.getByText(name).closest('tr') as HTMLTableRowElement;
+
+const age = (name: string) => row(name).cells[5]!.textContent;
+
+const searchBox = () =>
+  screen.getByRole('searchbox', { name: 'Search namespaces' });
+
 describe('namespace-watcher renderer', () => {
   let sdk: FakePluginSdk;
 
@@ -98,16 +112,20 @@ describe('namespace-watcher renderer', () => {
     expect(registered.modals).toEqual({});
   });
 
-  it('shows a spinner until the namespaces arrive', async () => {
+  it('shows the page header and a loading state until the namespaces arrive', async () => {
     let answer!: (list: unknown) => void;
     sdk.kubernetes.getResources.mockImplementationOnce(
       () => new Promise((resolve) => (answer = resolve))
     );
     await renderPage(sdk);
-    expect(screen.getByText('Loading namespaces...')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Namespace Watcher' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading namespaces…');
 
     await act(async () => answer([]));
-    expect(await screen.findByText('No namespaces found.')).toBeInTheDocument();
+    expect(await screen.findByText('No namespaces found')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('lists the namespaces that are not system ones, with phase, counts and age', async () => {
@@ -115,36 +133,50 @@ describe('namespace-watcher renderer', () => {
 
     expect(await screen.findByText('team-a')).toBeInTheDocument();
     expect(screen.queryByText('kube-system')).not.toBeInTheDocument();
-    expect(screen.getByText('kind-dev')).toBeInTheDocument();
-    expect(screen.getByText('4 namespaces')).toBeInTheDocument();
+    expect(screen.getByText('Namespaces in kind-dev')).toBeInTheDocument();
     expect(screen.getByText('4 shown')).toBeInTheDocument();
 
     // Stat cards: 6 in all, 3 Active, 1 Terminating, 2 system.
-    const card = (label: string) =>
-      screen.getByText(label, { selector: '.nw-stat-label' }).previousSibling
-        ?.textContent;
-    expect(card('Total')).toBe('6');
-    expect(card('Active')).toBe('3');
-    expect(card('Terminating')).toBe('1');
-    expect(card('System')).toBe('2');
+    expect(stat('Total')).toBe('6');
+    expect(stat('Active')).toBe('3');
+    expect(stat('Terminating')).toBe('1');
+    expect(stat('System')).toBe('2');
+
+    expect(
+      screen.getAllByRole('columnheader').map((th) => th.textContent)
+    ).toEqual(['Name', 'Phase', 'Pods', 'Deployments', 'Services', 'Age']);
 
     // Counts: team-a has 2 pods and 1 deployment; services failed (—).
-    await waitFor(() => {
-      const row = screen.getByText('team-a').closest('tr')!;
-      expect(row.textContent).toContain('2');
-    });
-    const cells = [...screen.getByText('team-a').closest('tr')!.cells].map(
-      (c) => c.textContent
-    );
+    await waitFor(() => expect(row('team-a').cells[2]).toHaveTextContent('2'));
+    const cells = [...row('team-a').cells].map((c) => c.textContent);
     expect(cells.slice(1)).toEqual(['Active', '2', '1', '—', '30s']);
 
-    const age = (name: string) =>
-      screen.getByText(name).closest('tr')!.cells[5]!.textContent;
     expect(age('team-b')).toBe('5m');
     expect(age('team-c')).toBe('2h');
     expect(age('team-d')).toBe('—');
-    expect(screen.getByText('Terminating', { selector: 'span' })).toBeVisible();
-    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expect(within(row('team-b')).getByText('Terminating')).toBeVisible();
+    expect(within(row('team-c')).getByText('Gone')).toBeVisible();
+    expect(within(row('team-d')).getByText('Unknown')).toBeVisible();
+  });
+
+  it('shows the counts as loading while they are fetched', async () => {
+    let answerPods!: (list: unknown) => void;
+    sdk.kubernetes.getResources.mockImplementation(async (args: unknown) => {
+      const { resourceType } = args as { resourceType: string };
+      if (resourceType === 'namespaces') return NAMESPACES;
+      if (resourceType === 'pods') {
+        return new Promise((resolve) => (answerPods = resolve));
+      }
+      return [];
+    });
+    await renderPage(sdk);
+
+    expect(await screen.findByText('Loading counts…')).toBeInTheDocument();
+    await act(async () => answerPods([]));
+    await waitFor(() =>
+      expect(screen.queryByText('Loading counts…')).not.toBeInTheDocument()
+    );
+    expect(row('team-a').cells[2]).toHaveTextContent('0');
   });
 
   it('toggles system namespaces, and shows their age in days and months', async () => {
@@ -152,15 +184,18 @@ describe('namespace-watcher renderer', () => {
     await renderPage(sdk);
     await screen.findByText('team-a');
 
-    await user.click(screen.getByRole('button', { name: /Show System/ }));
+    const toggle = screen.getByRole('button', { name: 'Show system' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('kube-system')).toBeInTheDocument();
     expect(screen.getAllByText('system')).toHaveLength(2);
-    const age = (name: string) =>
-      screen.getByText(name).closest('tr')!.cells[5]!.textContent;
+    expect(screen.getByText('6 shown')).toBeInTheDocument();
     expect(age('kube-system')).toBe('3d');
     expect(age('default')).toBe('1mo');
 
-    await user.click(screen.getByRole('button', { name: /Hide System/ }));
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByText('kube-system')).not.toBeInTheDocument();
   });
 
@@ -168,23 +203,30 @@ describe('namespace-watcher renderer', () => {
     sdk.settings.get.mockResolvedValue({ showSystemNamespaces: true });
     await renderPage(sdk);
     expect(await screen.findByText('kube-system')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show system' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 
-  it('filters by name and says when nothing matches', async () => {
+  it('filters by name, says when nothing matches, and clears the search', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await renderPage(sdk);
     await screen.findByText('team-a');
 
-    const search = screen.getByPlaceholderText('Search namespaces...');
-    await user.type(search, 'TEAM-B');
-    expect(screen.getByText('1 namespace')).toBeInTheDocument();
+    await user.type(searchBox(), 'TEAM-B');
+    expect(screen.getByText('1 shown')).toBeInTheDocument();
     expect(screen.queryByText('team-a')).not.toBeInTheDocument();
 
-    await user.clear(search);
-    await user.type(search, 'nothing-like-this');
+    await user.clear(searchBox());
+    await user.type(searchBox(), 'nothing-like-this');
     expect(
-      screen.getByText('No namespaces match your search.')
+      screen.getByText('No namespaces match your search')
     ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(searchBox()).toHaveValue('');
+    expect(screen.getByText('team-a')).toBeInTheDocument();
   });
 
   describe('a row opened for details', () => {
@@ -221,6 +263,7 @@ describe('namespace-watcher renderer', () => {
       await renderPage(sdk);
       await user.click(await screen.findByText('team-a'));
 
+      expect(screen.getByRole('heading', { name: 'Labels' })).toBeVisible();
       expect(screen.getByText('a=1')).toBeInTheDocument();
       expect(screen.getByText('+1')).toBeInTheDocument();
       expect(screen.getByText('owner')).toBeInTheDocument();
@@ -253,8 +296,33 @@ describe('namespace-watcher renderer', () => {
             (a as { resourceType: string }).resourceType === 'resourcequotas'
         ).length;
       await user.click(screen.getByText('team-a'));
+      expect(screen.queryByText('Quota: compute')).not.toBeInTheDocument();
       await user.click(screen.getByText('team-a'));
       expect(quotaCalls()).toBe(1);
+    });
+
+    it('opens from the keyboard and says while the quotas load', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      let answerQuotas!: (list: unknown) => void;
+      sdk.kubernetes.getResources.mockImplementation(async (args: unknown) => {
+        const { resourceType } = args as { resourceType: string };
+        if (resourceType === 'namespaces') return NAMESPACES;
+        if (resourceType === 'resourcequotas') {
+          return new Promise((resolve) => (answerQuotas = resolve));
+        }
+        return [];
+      });
+      await renderPage(sdk);
+      await screen.findByText('team-a');
+
+      row('team-a').focus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByText('Loading…')).toBeInTheDocument();
+
+      await act(async () => answerQuotas([]));
+      expect(
+        await screen.findByText('No quotas or limit ranges')
+      ).toBeInTheDocument();
     });
 
     it('lists a few labels without an overflow chip', async () => {
@@ -268,6 +336,7 @@ describe('namespace-watcher renderer', () => {
       await user.click(await screen.findByText('team-x'));
 
       expect(screen.getByText('tier=web')).toBeInTheDocument();
+      expect(screen.getByTitle('tier=web')).toBeInTheDocument();
       expect(screen.queryByText(/^\+\d/)).not.toBeInTheDocument();
       expect(
         await screen.findByText('No quotas or limit ranges')
@@ -294,6 +363,9 @@ describe('namespace-watcher renderer', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       sdk.kubernetes.getCurrentContext.mockResolvedValue(null);
       await renderPage(sdk);
+      expect(
+        await screen.findByText('Namespaces in the current context')
+      ).toBeInTheDocument();
       await user.click(await screen.findByText('team-a'));
 
       expect(screen.getByText('No quotas or limit ranges')).toBeInTheDocument();
@@ -308,12 +380,11 @@ describe('namespace-watcher renderer', () => {
     );
     await renderPage(sdk);
 
-    expect(
-      await screen.findByText('Failed to load namespaces')
-    ).toBeInTheDocument();
-    expect(screen.getByText('no kubeconfig')).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Failed to load namespaces');
+    expect(alert).toHaveTextContent('no kubeconfig');
 
-    await user.click(screen.getByRole('button', { name: /Retry/ }));
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('team-a')).toBeInTheDocument();
   });
 
@@ -327,7 +398,7 @@ describe('namespace-watcher renderer', () => {
     answerResources(sdk, {});
     sdk.kubernetes.getResources.mockResolvedValue({ items: 'nope' });
     await renderPage(sdk);
-    expect(await screen.findByText('No namespaces found.')).toBeInTheDocument();
+    expect(await screen.findByText('No namespaces found')).toBeInTheDocument();
   });
 
   it('counts nothing for namespaces without a name, and searches past them', async () => {
@@ -341,13 +412,10 @@ describe('namespace-watcher renderer', () => {
     });
     await renderPage(sdk);
     // The nameless namespace shows as "—" and is not a system one.
-    expect(await screen.findByText('2 namespaces')).toBeInTheDocument();
+    expect(await screen.findByText('2 shown')).toBeInTheDocument();
 
-    await user.type(
-      screen.getByPlaceholderText('Search namespaces...'),
-      'team'
-    );
-    expect(screen.getByText('1 namespace')).toBeInTheDocument();
+    await user.type(searchBox(), 'team');
+    expect(screen.getByText('1 shown')).toBeInTheDocument();
   });
 
   it('copes with settings that come back empty', async () => {
@@ -374,7 +442,9 @@ describe('namespace-watcher renderer', () => {
     expect(namespaceCalls()).toBe(2);
     expect(screen.getByText(/Last sync:/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Refresh/ }));
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    await waitFor(() => expect(refresh).toBeEnabled());
+    await user.click(refresh);
     await waitFor(() => expect(namespaceCalls()).toBe(3));
   });
 

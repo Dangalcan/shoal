@@ -100,6 +100,10 @@ The `plugin.json` file defines the identity and capabilities of your plugin.
   - `secrets`: the payload of Secrets in what `kubernetes` returns. Requires `kubernetes`.
   - `ui`: sidebar items, pages, modals, notifications, external links.
   - `storage`: the plugin's own persisted key-value storage.
+  - `clipboard`: write to the clipboard from the plugin's frame with `navigator.clipboard.writeText` (never read it). Without it the frame gets no clipboard writes.
+  - `downloads`: save a file the plugin builds from its frame (an `<a download>` link to a `blob:` URL); Shoal asks the user where to save it. Without it the download is dropped.
+
+  `clipboard` and `downloads` need Shoal 0.10.0 or later: older versions reject a manifest that names them, so declare `engines.shoal` as well.
 
   A manifest that names `network`, `filesystem` or `notifications` is rejected: they never gated anything (notifications are part of `ui`). Plugin frames have no network access; a gated network call is planned for 1.0.
 
@@ -579,6 +583,14 @@ permissions:
 - `events.on(name, cb)`, `ready()`
 
 Every call that reaches the main process returns a Promise; one outside the table is rejected. A page needs no permission to render; its sidebar item needs `ui`, through `context.ui.registerSidebarItem`.
+
+Two browser features work in the frame without the bridge, each behind a
+permission: with `clipboard`, copying with `navigator.clipboard.writeText(text)`
+(the frame may write the clipboard, never read it); with `downloads`, saving a
+file the plugin builds with an `<a download>` link to a `blob:` URL, for which
+Shoal asks the user where to save it. Copying works while the frame has the
+focus, so call it from the click that asks for it. The frame has no network
+access, so a download can only hold what the plugin already has.
 
 ## Publishing & Security
 

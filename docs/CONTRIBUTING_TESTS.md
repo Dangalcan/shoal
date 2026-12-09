@@ -63,9 +63,13 @@ file inside them. `electron/__tests__/plugins/plugin-test-kit.ts` loads an
 test can fire; call `deactivate()` with no arguments, as Shoal does.
 `src/test/helpers/plugin-renderer-harness.ts` loads a `renderer.js` with the
 globals the plugin frame provides (React, K8sUI, LucideIcons, `k8sPlugin`,
-`pluginUIRegistry`) and returns what it registered, ready to render. A change
-to a bundled plugin bumps its `version` and re-signs it
-(`node scripts/sign-plugin.js plugins/<id>`);
+`pluginUIRegistry`) and returns what it registered, ready to render.
+`src/test/plugins/style-contract.test.ts` keeps both renderers on the plugin
+styling rules: every class on a `className` line is in
+`docs/plugin-utilities.txt`, a `ui-` kit class or the plugin's own prefix
+(`nw-`, `pm-`) defined in its `styles.css`, which has no colour literals and
+no `!important`. A change to a bundled plugin bumps its `version` and
+re-signs it (`node scripts/sign-plugin.js plugins/<id>`);
 `electron/__tests__/bundled-plugin-signatures.test.ts` fails until it is.
 
 ---

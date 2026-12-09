@@ -17,6 +17,13 @@
  *   last-applied annotation) in what `kubernetes` returns. Needs `kubernetes`.
  * - `ui`: sidebar items, pages, modals, notifications, external links.
  * - `storage`: the plugin's own persisted key-value storage.
+ * - `clipboard`: write to the system clipboard from the plugin's frame
+ *   (`navigator.clipboard.writeText`). Reading it is never allowed.
+ * - `downloads`: save a file the plugin builds from its frame (an
+ *   `<a download>` link); Shoal asks the user where to save it.
+ *
+ * `clipboard` and `downloads` are not bridge calls: they decide the frame's
+ * `allow` and `sandbox` attributes (`PluginFrame.tsx`).
  */
 
 export const PLUGIN_PERMISSIONS = [
@@ -26,6 +33,8 @@ export const PLUGIN_PERMISSIONS = [
   'secrets',
   'ui',
   'storage',
+  'clipboard',
+  'downloads',
 ] as const;
 
 /** A permission a plugin can declare in its manifest. */
