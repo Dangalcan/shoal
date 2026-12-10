@@ -13,9 +13,15 @@ describe('PluginEventBus', () => {
   });
 
   it('should set and get main window', () => {
-    const mockWin = { id: 1 } as BrowserWindow;
+    const mockWin = { id: 1, isDestroyed: () => false } as BrowserWindow;
     bus.setMainWindow(mockWin);
     expect(bus.getMainWindow()).toBe(mockWin);
+  });
+
+  it('returns null once the main window is closed (macOS keeps the app running)', () => {
+    const mockWin = { id: 1, isDestroyed: () => true } as BrowserWindow;
+    bus.setMainWindow(mockWin);
+    expect(bus.getMainWindow()).toBeNull();
   });
 
   it('should return null if main window is not set', () => {

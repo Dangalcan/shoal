@@ -8,7 +8,7 @@ Everything needed to put a Shoal release in the package managers, kept here so i
 | [`scoop/`](scoop/)   | Windows users of Scoop                                 | `Shoal-<version>-portable.exe`, saved as `Shoal.exe` | our bucket, `Dangalcan/scoop-shoal`                                                       |
 | [`aur/`](aur/)       | Arch Linux users (`paru`, `yay`)                       | `shoal_<version>_amd64.deb`, repackaged              | the AUR, package `shoal-desktop-bin`                                                      |
 
-Not covered: the `.deb` and the AppImage are installed from the release page directly (README, Installation); Flatpak, Snap and Homebrew wait for 1.0 and the macOS build.
+Not covered: the `.deb` and the AppImage are installed from the release page directly (README, Installation); Flatpak, Snap and Homebrew wait for 1.0 (Homebrew for a signed macOS build on the release page; the current one is experimental and only a workflow artifact).
 
 All three name a stable release, with its hashes, starting at **0.9.1** (31 October 2026): 0.9.0 went out the same day without the Linux package's dependencies. Release candidates are not packaged (winget and the AUR would offer them as upgrades; Scoop's `checkver` only looks at the latest non-pre-release anyway).
 

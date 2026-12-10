@@ -34,6 +34,7 @@ import {
 } from './services/plugins/plugin-file-protocol';
 import { openExternalSafe } from './utils/url-utils';
 import { applyDesktopToolPath } from './utils/path-env';
+import { importLoginShellPath } from './utils/shell-path';
 import {
   appSettings,
   applySavedKubeconfig,
@@ -50,7 +51,11 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
 }
 
 // Desktop launchers do not read the shell profile: add the usual tool
-// directories (kubectl, kind, helm...) before any child process starts.
+// directories (kubectl, kind, helm...) before any child process starts. On
+// macOS the login shell's PATH is read as well, started first so it sees the
+// launch PATH; startApp waits for it (at most a few seconds) before the first
+// IPC handler can run a tool.
+const loginShellPath = importLoginShellPath();
 applyDesktopToolPath();
 
 const DEFAULT_WINDOW_WIDTH = 1200;
@@ -82,7 +87,11 @@ if (!isPrimaryInstance) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!win) return;
+    // On macOS the app outlives its window: open a new one.
+    if (!win) {
+      if (app.isReady()) createWindow();
+      return;
+    }
     if (win.isMinimized()) win.restore();
     win.focus();
   });
@@ -223,6 +232,11 @@ function createWindow(): void {
     },
   });
   win = mainWindow;
+  // On macOS closing the window leaves the app running (window-all-closed):
+  // nothing may keep sending to the destroyed window.
+  mainWindow.once('closed', () => {
+    if (win === mainWindow) win = null;
+  });
 
   const show = () => {
     if (mainWindow.isDestroyed() || mainWindow.isVisible()) return;
@@ -336,7 +350,10 @@ async function startApp(): Promise<void> {
     log.error('[Main] Failed to load app settings:', getErrorMessage(error));
   }
 
-  // 3. Register IPC handlers ONCE
+  // 3. The login shell's PATH (macOS), before any handler runs a tool
+  await loginShellPath;
+
+  // 4. Register IPC handlers ONCE
   log.info('[Main] Registering IPC handlers...');
   try {
     registerIpcHandlers();
@@ -345,7 +362,7 @@ async function startApp(): Promise<void> {
     return;
   }
 
-  // 4. Menu and main window. The window comes before the plugins: a plugin
+  // 5. Menu and main window. The window comes before the plugins: a plugin
   // whose activate() waits on kubectl must not delay the first paint.
   try {
     installApplicationMenu(
@@ -359,7 +376,7 @@ async function startApp(): Promise<void> {
     return;
   }
 
-  // 5. Initialize the plugin system in the background; the renderer follows
+  // 6. Initialize the plugin system in the background; the renderer follows
   // each plugin's state through plugin-state-changed events.
   log.info('[Main] Initializing plugin system...');
   pluginManager

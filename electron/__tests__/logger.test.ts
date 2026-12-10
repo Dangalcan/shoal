@@ -17,6 +17,9 @@ const h = vi.hoisted(() => {
         getFile: vi.fn(() => ({
           path: path.join('/home/ana/.config/Shoal/logs', 'main.log'),
         })),
+        resolvePathFn: undefined as
+          | ((variables: { userData: string; fileName?: string }) => string)
+          | undefined,
       },
       console: { level: '', format: '' },
     },
@@ -98,6 +101,26 @@ describe('logger', () => {
       showDialog: false,
     });
     expect(h.log.eventLogger.startLogging).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the macOS log in the profile, as on Windows and Linux', async () => {
+    setElectronVersion(undefined);
+    const { keepLogsInProfile } = await importLogger();
+    h.log.transports.file.resolvePathFn = undefined;
+
+    keepLogsInProfile('win32');
+    keepLogsInProfile('linux');
+    expect(h.log.transports.file.resolvePathFn).toBeUndefined();
+
+    keepLogsInProfile('darwin');
+    const resolve = h.log.transports.file.resolvePathFn!;
+    expect(resolve({ userData: '/profile', fileName: 'main.log' })).toBe(
+      path.join('/profile', 'logs', 'main.log')
+    );
+    expect(resolve({ userData: '/profile' })).toBe(
+      path.join('/profile', 'logs', 'main.log')
+    );
+    h.log.transports.file.resolvePathFn = undefined;
   });
 
   it('reports the folder that holds main.log', async () => {

@@ -113,6 +113,10 @@ function detectWindowsShells(): ResolvedLocalShell[] {
 
 function detectUnixShells(): ResolvedLocalShell[] {
   const shells: ResolvedLocalShell[] = [];
+  // Terminal.app opens login shells, and so does Shoal on macOS: the profile
+  // (~/.zprofile, where Homebrew's installer puts `brew shellenv`) runs too.
+  const mac = process.platform === 'darwin';
+  const args = mac ? ['-l', '-i'] : ['-i'];
 
   const bash = findInPath('bash') || firstExisting(['/bin/bash']);
   if (bash) {
@@ -121,19 +125,22 @@ function detectUnixShells(): ResolvedLocalShell[] {
       label: 'Bash',
       family: 'unix',
       file: bash,
-      args: ['-i'],
+      args,
     });
   }
 
   const zsh = findInPath('zsh') || firstExisting(['/bin/zsh']);
   if (zsh) {
-    shells.push({
+    const entry: ResolvedLocalShell = {
       id: 'zsh',
       label: 'Zsh',
       family: 'unix',
       file: zsh,
-      args: ['-i'],
-    });
+      args,
+    };
+    // zsh is the macOS default shell: first in the list there.
+    if (mac) shells.unshift(entry);
+    else shells.push(entry);
   }
 
   // /bin/sh is the POSIX fallback and guarantees a non-empty list.
@@ -162,10 +169,23 @@ export function getLocalShells(): LocalShellInfo[] {
   }));
 }
 
+/**
+ * The user's login shell: $SHELL, else the account record (an app opened
+ * from the macOS Dock may have no SHELL variable).
+ */
+function userShellName(): string {
+  if (process.env.SHELL) return path.basename(process.env.SHELL);
+  try {
+    return path.basename(os.userInfo().shell ?? '');
+  } catch {
+    return '';
+  }
+}
+
 export function getDefaultShellId(): string {
   const shells = detectLocalShells();
   if (process.platform !== 'win32') {
-    const userShell = path.basename(process.env.SHELL || '');
+    const userShell = userShellName();
     const match = shells.find((s) => s.id === userShell);
     if (match) return match.id;
   }

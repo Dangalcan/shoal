@@ -17,14 +17,18 @@ export class PluginEventBus extends EventEmitter {
     this.setMaxListeners(100); // Allow many plugins to listen
   }
 
-  /** Called once by main.ts after the window is ready. */
+  /** Called by main.ts for every main window it opens. */
   setMainWindow(win: BrowserWindow): void {
     this.mainWindow = win;
   }
 
-  /** Returns the main window, or null if not yet created. */
+  /**
+   * Returns the main window, or null if not yet created or already closed
+   * (on macOS the app keeps running without a window).
+   */
   getMainWindow(): BrowserWindow | null {
-    return this.mainWindow;
+    const win = this.mainWindow;
+    return win && !win.isDestroyed() ? win : null;
   }
 
   /**

@@ -1,0 +1,29 @@
+/* Toolbar.scss — K8sUI Toolbar: controls above a table or list. */
+
+/* Kit styles sit in the components layer: app pages (unlayered) and
+   utilities can override them without !important. */
+@layer components {
+  .ui-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm) var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+
+    &__start {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--spacing-sm);
+      min-width: 0;
+    }
+
+    &__end {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+      margin-left: auto;
+    }
+  }
+}

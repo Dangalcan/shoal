@@ -7,10 +7,84 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An experimental macOS build for Apple silicon and Intel (`.dmg` and
+  `.zip`), built and smoke-tested by CI on every change. It is ad-hoc
+  signed, not notarized and not yet attached to releases; the first start
+  needs **Open** from the context menu or **Open Anyway** in System
+  Settings, and the app does not update itself until it is signed. On
+  macOS, Shoal reads the login shell's `PATH` at start-up, so tools that
+  your shell profile finds (Homebrew, asdf, the Google Cloud SDK's
+  `gke-gcloud-auth-plugin`...) are found when Shoal is opened from the
+  Dock; terminals open zsh (or your login shell) as a login shell, like
+  Terminal does, and the application menu reads About, Hide and Quit
+  Shoal.
+- Plugins can be built to look like the rest of the app. The `K8sUI` kit a
+  plugin gets in its frame now holds the building blocks of a native page:
+  `Page`, `PageHeader`, `Toolbar`, `StatGrid` and `StatCard`, `Tabs`,
+  `SearchInput`, `TextInput`, `Select`, `TextArea`, `EmptyState`, `ErrorState`,
+  `LoadingState`, `Table` and `DataTable`, `Chip`, `ModalLayout` and
+  `CodeBlock`, styled like the Dashboard and the cluster view in both themes.
+  `Badge` gains the `neutral` and `purple` variants and `Card` a subtitle and
+  a padding option.
+- A plugin utility contract: the Tailwind classes plugins may use are now
+  always in the app's CSS (listed in `docs/plugin-utilities.txt`), with
+  semantic colours such as `text-secondary` or `bg-error/10` that follow the
+  theme. `dark:` follows the app's theme toggle.
+- `engines.shoal` in `plugin.json`: a plugin can name the Shoal versions it
+  runs on. An installed Shoal outside the range lists it with an error that
+  names both versions instead of loading it, the marketplace shows it as
+  needing a newer Shoal instead of installing it, and the update check
+  passes the app version so the backend offers only updates it can run.
+- New plugins from the template use the kit, a `styles.css` and
+  `engines.shoal`. The plugin guide has a Styling and Theming section.
+
+### Changed
+
+- Plugins can copy to the clipboard and save files they build, with two new
+  permissions: `clipboard` (write only; no plugin can read the clipboard)
+  and `downloads` (Shoal asks where to save the file). Their sandboxed frame
+  refused both, so copy buttons did nothing and exports were dropped without
+  a word. A plugin that declares neither gets neither, and Shoal 0.9 rejects
+  a manifest that names them.
+- Namespace Watcher 1.2.0 and Resource Monitor 1.2.0 are rebuilt on the
+  K8sUI kit and look like the rest of the app in both themes, with the app's
+  page header, stat cards, search box and tables in place of their own
+  glassy cards, colours and heavy type. Namespace Watcher's table lines up
+  its Age column again, and its **Show system** button shows whether it is
+  on. Resource Monitor's page is titled Pod Monitor like its sidebar entry
+  and lists the pods in a table like the cluster view's, with a Ready
+  column, and a pod that has Succeeded no longer shows in red; its Live
+  Pulse widget shows running of total pods, unhealthy pods and the cluster
+  CPU, and Inspect Pod shows the pod's readiness, restarts, IP, node and
+  creation time besides its namespace and phase.
+
 ### Fixed
 
 - Job completions now show the parallelism when `completions` is unset,
   matching the counts shown by `kubectl`.
+- **Check again** on Linux finds a tool folder created after Shoal started
+  (Homebrew installed afterwards, a first `go install`); only Windows
+  looked again before.
+- Plugin widgets on the Dashboard no longer sit in a dark box of fixed
+  height: their frame painted the page background inside the card and stayed
+  150 pixels tall whatever the plugin showed. Widget and modal frames now
+  take the height of their content on a transparent background, and a tall
+  plugin modal scrolls instead of being cut off; the modal also matches the
+  app's dialogs.
+- The Tailwind classes the marketplace plugins used were missing from the
+  app's CSS (Tailwind only writes the classes it finds in the app's own
+  code), so their stat grids stacked up, search icons sat on the text and
+  coloured banners had no colour.
+- Design tokens the app already used (`--font-mono`, `--border-radius-*`,
+  `--shadow-lg`, `--shadow-xl`, `--color-primary-subtle`) are now defined.
+- The Plugins page has the app's page header (its title rendered as body
+  text), the page background of the other pages, and plain cards, tabs and
+  state badges instead of glass, gradients and hover lifts.
+- Resource-table action buttons now announce the action and resource name to
+  screen readers; plugin actions also announce the plugin name. Tooltips and
+  visible UI are unchanged.
 - Plugin settings now reach the plugin's main-process code. The values saved
   in a plugin's Settings dialog were kept apart from the storage its
   `index.js` reads them from (`context.storage.get('settings')`), so the
@@ -20,11 +94,11 @@ All notable changes to Shoal are documented here. The format follows
   enabled plugin, so the new values apply at once.
 - A plugin manifest must carry a whole semver version: the check looked
   only at the start, so `1.0.0 extra` or `1.0.0/../x` passed.
-- Resource Monitor 1.1.2: its page no longer goes blank when the cluster
+- Resource Monitor: its page no longer goes blank when the cluster
   lists a pod that has no status yet, which happens for a moment after a pod
   is created; such a pod shows as Unknown. The search box now matches the
   pod's phase, as its placeholder says, besides its name and namespace.
-- Namespace Watcher 1.1.1: its page no longer starts a refresh timer when it
+- Namespace Watcher: its page no longer starts a refresh timer when it
   is closed before its settings have loaded; the timer kept asking the host
   for namespaces after the page was gone.
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports

@@ -3,7 +3,9 @@
  *
  * Hidden behind Alt (the window sets autoHideMenuBar), but its accelerators
  * always work: zoom, full screen, reload, and a Help menu that opens the
- * user guide, a new GitHub issue, the logs folder and the About box.
+ * user guide, a new GitHub issue, the logs folder and the About box. On
+ * macOS the menu bar is always there and starts with the application menu
+ * (About, Hide, Quit), which holds the About box instead of Help.
  */
 
 import { app, Menu, shell } from 'electron';
@@ -50,6 +52,7 @@ export function buildMenuTemplate({
   isPackaged,
   platform,
 }: MenuOptions): MenuItemConstructorOptions[] {
+  const mac = platform === 'darwin';
   const view: MenuItemConstructorOptions[] = [
     { role: 'reload' },
     { role: 'forceReload' },
@@ -73,14 +76,34 @@ export function buildMenuTemplate({
     { label: 'Shoal on GitHub', click: () => openUrl(REPO_URL) },
     { type: 'separator' },
     { label: 'Open Logs Folder', click: () => openLogsFolder() },
-    { type: 'separator' },
-    { role: 'about', label: 'About Shoal' },
+    ...(mac
+      ? []
+      : ([
+          { type: 'separator' },
+          { role: 'about', label: 'About Shoal' },
+        ] as MenuItemConstructorOptions[])),
   ];
 
+  // Spelled out: Electron's own appMenu labels use app.name, which is the
+  // package name ("shoal"), not the product name.
+  const appMenu: MenuItemConstructorOptions = {
+    label: 'Shoal',
+    role: 'appMenu',
+    submenu: [
+      { role: 'about', label: 'About Shoal' },
+      { type: 'separator' },
+      { role: 'services' },
+      { type: 'separator' },
+      { role: 'hide', label: 'Hide Shoal' },
+      { role: 'hideOthers' },
+      { role: 'unhide' },
+      { type: 'separator' },
+      { role: 'quit', label: 'Quit Shoal' },
+    ],
+  };
+
   return [
-    ...(platform === 'darwin'
-      ? [{ role: 'appMenu' } as MenuItemConstructorOptions]
-      : []),
+    ...(mac ? [appMenu] : []),
     { role: 'fileMenu' },
     { role: 'editMenu' },
     { label: 'View', submenu: view },

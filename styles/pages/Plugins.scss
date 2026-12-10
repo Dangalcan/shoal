@@ -1,5 +1,6 @@
 /**
- * Plugins Page Styles - Premium Refresh
+ * Plugins page: the app's page header, pill tabs, and plugin cards on the
+ * card surface, like the Dashboard and the cluster view.
  */
 
 /* PluginsPage.scss */
@@ -7,26 +8,32 @@
 @use '../variables' as *;
 
 .plugins {
-  padding: var(--spacing-xl);
-  max-width: 1400px; /* Wider for better grid visibility */
-  margin: 0 auto;
+  box-sizing: border-box;
+  min-height: 100%;
+  // The page background spans the whole area (as on the Dashboard); the
+  // content keeps a 1400px column in the middle.
+  padding: var(--spacing-xl) max(var(--spacing-xl), calc((100% - 1400px) / 2));
+  background-color: var(--bg-primary);
   animation: fadeIn 0.4s ease-out;
 
+  &__header,
   &__header-container {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: var(--spacing-xl);
-    padding-bottom: var(--spacing-lg);
-    border-bottom: 2px solid var(--bg-tertiary);
     gap: var(--spacing-lg);
     flex-wrap: wrap;
   }
 
+  &__title {
+    @include page-title();
+    margin: 0;
+  }
+
   &__subtitle {
-    color: var(--text-secondary);
-    font-weight: 500;
-    margin: 4px 0 0 0;
+    @include page-subtitle();
+    margin-bottom: 0;
   }
 
   &__list {
@@ -37,10 +44,9 @@
 
   &__loading,
   &__empty {
+    @include empty-dashed();
+    gap: var(--spacing-sm);
     padding: 100px 20px;
-    border: 2px dashed var(--border-color);
-    border-radius: 24px;
-    background: var(--bg-secondary);
     margin-top: var(--spacing-xl);
   }
 }
@@ -63,73 +69,29 @@
 
 .plugins-tabs {
   display: flex;
-  gap: 6px;
-  background: var(--bg-secondary);
-  padding: 6px;
-  border-radius: 14px;
-  width: fit-content;
-  border: 1px solid var(--border-color);
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
 }
 
 .tab-btn {
-  background: none;
-  border: none;
-  padding: 8px 20px;
-  color: var(--text-secondary);
+  @include tab-pill();
+  @include tab-pill-inactive();
   cursor: pointer;
-  font-weight: 700;
-  font-size: 0.9rem;
-  border-radius: 10px;
-  @include smooth-transition(all, 0.2s);
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  font-family: inherit;
 
-  &:hover {
-    color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.1);
-
-    [data-theme='light'] & {
-      background: rgba(0, 0, 0, 0.05);
-    }
-  }
-
-  &.active {
-    color: white;
-    background: var(--color-primary);
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  &.active,
+  &.active:hover {
+    @include tab-pill-active();
+    border: 1px solid var(--color-primary);
   }
 }
 
-/* Premium Button Enhancements */
-.btn--premium {
-  white-space: nowrap;
-  background: var(--bg-primary) !important;
-  border: 1px solid var(--border-color) !important;
-  font-weight: 800 !important;
-  letter-spacing: -0.01em;
-  padding: 0 24px !important;
-  height: 44px !important;
-  border-radius: 12px !important;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
-  transition: all 0.3s $ease-bounce !important;
-
-  &:hover:not(:disabled) {
-    transform: translateY(-2px) scale(1.02);
-    border-color: var(--color-primary) !important;
-    color: var(--color-primary) !important;
-    box-shadow: 0 10px 20px rgba(37, 99, 235, 0.1) !important;
-  }
-
-  &:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-}
-
-/* Plugin Card - Glassmorphism */
+/* Plugin card: the card surface of the app (ui-card) */
 .plugin-card {
-  @include glass();
-  border-radius: 20px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  box-shadow: var(--card-shadow);
   padding: var(--spacing-xl);
   display: flex;
   flex-direction: column;
@@ -150,9 +112,7 @@
   }
 
   &:hover {
-    transform: translateY(-5px);
-    border-color: var(--color-primary);
-    box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.1);
+    border-color: var(--text-muted);
   }
 
   &__header {
@@ -197,8 +157,8 @@
 
   /* Meta Section */
   &__meta {
-    background: var(--bg-tertiary);
-    border-radius: 12px;
+    background: var(--bg-secondary);
+    border-radius: 0.75rem;
     padding: var(--spacing-md);
     margin-bottom: var(--spacing-xl);
     display: grid;
@@ -234,41 +194,44 @@
   }
 }
 
-/* State Badges - Vibrancy */
+/* State badges, as the app's status badges */
 .plugin-state {
-  padding: 6px 14px;
-  border-radius: 10px;
+  flex-shrink: 0;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   font-size: var(--font-size-xs);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: white;
-  border: none;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  font-weight: 600;
 
   &--enabled {
-    background: var(--plugin-gradient-enabled);
+    background-color: var(--badge-success-bg);
+    color: var(--badge-success-text);
+    border-color: var(--badge-success-border);
   }
   &--disabled {
-    background: var(--plugin-gradient-disabled);
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+    border-color: var(--border-color);
   }
   &--error {
-    background: var(--plugin-gradient-error);
+    background-color: var(--color-error-bg);
+    color: var(--badge-error-text);
+    border-color: var(--badge-error-border);
   }
   &--loading {
-    background: var(--plugin-gradient-loading);
+    background-color: var(--color-warning-bg);
+    color: var(--badge-warning-text);
+    border-color: var(--badge-warning-border);
   }
 }
 
 .plugin-update-badge {
   background: var(--color-primary);
   color: white;
-  font-size: 0.7rem;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 800;
-  text-transform: uppercase;
-  animation: pulse 2s infinite;
+  font-size: var(--font-size-xs);
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-weight: 600;
 }
 
 .spinner {

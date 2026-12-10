@@ -64,6 +64,15 @@ newest **non** pre-release.
    `build.deb.depends` in `package.json`: 0.9.0 shipped without
    `libasound2`.
 
+   The same tag runs `.github/workflows/macos.yml`, which builds the
+   experimental macOS files (`Shoal-<version>-arm64.dmg`,
+   `Shoal-<version>-x64.dmg` and a `.zip` of each app), checks the bundles
+   (`scripts/check-mac-app.sh`) and runs the smoke specs on an Apple silicon
+   and an Intel runner. It uploads nothing to the release: the files stay a
+   7-day workflow artifact (`shoal-macos`). Without `latest-mac.yml` in the
+   release nothing on macOS looks for updates, and the macOS app does not
+   check anyway (it is ad-hoc signed, see `docs/DEPLOYMENT.md`).
+
    For a release candidate (a tag with a hyphen, such as `v0.9.0-rc.2`) the
    workflow then flags the draft as a pre-release with `gh release edit`.
    electron-builder can create a draft or a pre-release but not both, and the
@@ -90,6 +99,11 @@ Playwright needs `--inspect` for the smoke tests.
    also creates kind clusters); the deb job installs the `.deb` on a bare
    container and checks its dependencies.
 2. Download the installer of at least one platform from the draft and start it.
+   To offer the macOS build with the release (only once it has been tried on
+   a real Mac), download the `shoal-macos` artifact of the tag's macOS run
+   and drop the two `.dmg` files into the draft's assets (**Edit** in the UI;
+   `gh release upload <tag>` cannot see drafts either). Leave the `.zip`
+   files out until the app is signed: they are only for the updater.
 3. Publish by **release id**, not by tag. `gh release edit <tag>` looks the
    tag up through an endpoint that never returns drafts ("release not
    found"), and `gh release create <tag>` on a tag that already has a draft

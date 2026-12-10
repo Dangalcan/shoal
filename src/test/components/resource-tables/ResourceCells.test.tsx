@@ -76,18 +76,20 @@ describe('NameCell', () => {
       )
     );
 
-    const titles: [string, keyof typeof handlers][] = [
-      ['Describe Resource', 'onDescribe'],
-      ['View YAML', 'onYaml'],
-      ['Rollout Restart', 'onRestart'],
-      ['Scale Replicas', 'onScale'],
-      ['View Logs', 'onLogs'],
-      ['Open Shell', 'onExec'],
-      ['Forward Port', 'onForward'],
-      ['Delete Resource', 'onDelete'],
+    const actions: [string, string, keyof typeof handlers][] = [
+      ['Describe web-1', 'Describe Resource', 'onDescribe'],
+      ['View YAML for web-1', 'View YAML', 'onYaml'],
+      ['Rollout restart for web-1', 'Rollout Restart', 'onRestart'],
+      ['Scale replicas for web-1', 'Scale Replicas', 'onScale'],
+      ['View logs for web-1', 'View Logs', 'onLogs'],
+      ['Open shell for web-1', 'Open Shell', 'onExec'],
+      ['Forward port for web-1', 'Forward Port', 'onForward'],
+      ['Delete web-1', 'Delete Resource', 'onDelete'],
     ];
-    for (const [title, handler] of titles) {
-      fireEvent.click(screen.getByTitle(title));
+    for (const [accessibleName, title, handler] of actions) {
+      const button = screen.getByRole('button', { name: accessibleName });
+      expect(button).toHaveAttribute('title', title);
+      fireEvent.click(button);
       expect(handlers[handler]).toHaveBeenCalledTimes(1);
     }
     expect(

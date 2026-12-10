@@ -4,10 +4,12 @@ import path from 'path';
 
 /**
  * Directories where kubectl, kind, helm and friends usually live but that
- * desktop launchers (AppImage, .desktop entries, Finder) leave out of PATH,
- * because they do not read the user's shell profile. Windows installers add
- * themselves to the registry PATH, so nothing is added here; a tool installed
- * after start-up is picked up by windows-path.ts when a probe runs.
+ * desktop launchers (AppImage, .desktop entries, Finder, the Dock) leave out
+ * of PATH, because they do not read the user's shell profile. On macOS the
+ * login shell's own folders are added too (shell-path.ts). Windows
+ * installers add themselves to the registry PATH, so nothing is added here; a
+ * tool installed after start-up is picked up by windows-path.ts when a probe
+ * runs.
  */
 export function extraToolDirs(
   platform: NodeJS.Platform,
@@ -27,8 +29,17 @@ export function extraToolDirs(
   }
   if (platform === 'darwin') {
     return [
+      // Homebrew on Apple silicon, then on Intel (also Docker Desktop's
+      // system-wide links).
       '/opt/homebrew/bin',
       '/usr/local/bin',
+      // MacPorts.
+      '/opt/local/bin',
+      // Docker Desktop installed for the current user only.
+      path.posix.join(home, '.docker/bin'),
+      path.posix.join(home, '.local/bin'),
+      path.posix.join(home, 'bin'),
+      path.posix.join(home, 'go/bin'),
       path.posix.join(home, '.krew/bin'),
       path.posix.join(home, '.rd/bin'),
     ];

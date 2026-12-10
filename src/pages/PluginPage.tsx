@@ -75,10 +75,7 @@ export function PluginPage() {
   if (!urls) return null;
 
   return (
-    <div
-      key={pluginId}
-      className="plugin-page-container h-full overflow-hidden flex flex-col"
-    >
+    <div key={pluginId} className="plugin-page-container">
       {title && <div className="plugin-page-title">{title}</div>}
       <PluginFrame
         pluginId={plugin.manifest.id}

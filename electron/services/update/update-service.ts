@@ -22,11 +22,12 @@ export type UpdateStatus =
  * What a manual update check did: 'started' (results arrive as UpdateStatus
  * events), 'portable' (the Windows portable build cannot update itself),
  * 'package' (installed from a Linux package, which the package manager
- * updates), 'dev' (not a packaged build) or 'error' (the updater threw; an
- * 'error' status was emitted too).
+ * updates), 'unsigned' (the macOS build: not signed yet, and macOS updates
+ * only a signed app), 'dev' (not a packaged build) or 'error' (the updater
+ * threw; an 'error' status was emitted too).
  */
 export type UpdateCheckStart =
-  'started' | 'portable' | 'package' | 'dev' | 'error';
+  'started' | 'portable' | 'package' | 'unsigned' | 'dev' | 'error';
 
 /** Minimal structural view of electron-updater's autoUpdater (for testing). */
 export interface UpdaterLike {
@@ -155,8 +156,12 @@ export class UpdateService {
    * Check for updates. Says why when it does not: outside packaged builds
    * (unless forced; electron-updater cannot run against a dev build), in
    * the Windows portable build, which cannot replace itself (the updater
-   * would install a separate NSIS copy), and in a Linux install that did not
-   * come from the AppImage (the .deb), which the package manager updates.
+   * would install a separate NSIS copy), in a Linux install that did not
+   * come from the AppImage (the .deb), which the package manager updates,
+   * and on macOS: the build is not code signed yet, and electron-updater's
+   * macOS installer (Squirrel.Mac) refuses an update that is not signed by
+   * the same developer as the running app. Until the build is signed, new
+   * macOS versions are downloaded from the Releases page.
    * An updater failure is also reported through the status sink.
    */
   async checkForUpdates(force = false): Promise<UpdateCheckStart> {
@@ -175,6 +180,12 @@ export class UpdateService {
         '[UpdateService] Skipping update check (installed from a package, not the AppImage)'
       );
       return 'package';
+    }
+    if (process.platform === 'darwin') {
+      log.info(
+        '[UpdateService] Skipping update check (the macOS build is not signed)'
+      );
+      return 'unsigned';
     }
     try {
       await this.runCheck();

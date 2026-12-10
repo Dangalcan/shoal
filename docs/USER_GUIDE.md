@@ -21,7 +21,7 @@ Welcome to **Shoal**, your modern cockpit for Kubernetes management. This guide 
 
 ### Installation
 
-Shoal 0.9 is a public beta for **Windows** and **Linux** (macOS arrives with 1.0).
+Shoal 0.9 is a public beta for **Windows** and **Linux**. A **macOS** build for Apple silicon and Intel is experimental: it is not signed with an Apple Developer ID or notarized, and it has only been tested by CI so far (signed macOS builds arrive with 1.0).
 
 On Windows you can install it with [Scoop](https://scoop.sh) instead: `scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal`, then `scoop install shoal`. This is the portable build, which `scoop update shoal` keeps up to date.
 
@@ -32,6 +32,11 @@ On Windows you can install it with [Scoop](https://scoop.sh) instead: `scoop buc
      - The AppImage needs `libfuse2`, which Ubuntu 22.04 and later do not install by default: `sudo apt install libfuse2` (`libfuse2t64` on Ubuntu 24.04).
      - The AppImage also needs the system's ALSA and Mesa GBM libraries (`libasound2`, `libgbm1`), which desktop installs have and WSL, containers or other minimal systems may not; if it fails to start with `libasound.so.2` or `libgbm.so.1` missing: `sudo apt install libasound2t64 libgbm1` (`libasound2` before Ubuntu 24.04). The `.deb` declares both dependencies, so `apt install` brings them in.
      - On Ubuntu 24.04 AppArmor blocks Chromium's sandbox for AppImages, so the AppImage starts without it. The `.deb` installs an AppArmor profile and keeps the sandbox; prefer it there.
+   - **macOS 13 (Ventura) or later, experimental**: releases do not carry the macOS build yet. Each run of the [macOS workflow](https://github.com/Dangalcan/shoal/actions/workflows/macos.yml) keeps it for 7 days as the `shoal-macos` artifact (downloading needs a GitHub login): `Shoal-<version>-arm64.dmg` for Apple silicon, `Shoal-<version>-x64.dmg` for Intel. Open the `.dmg` and drag **Shoal** to **Applications**.
+     - The first start is blocked because the app is not notarized. On macOS 14 and earlier, Control-click (or right-click) Shoal in Applications, choose **Open**, then **Open** again. On macOS 15 and later, open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**. In Terminal, `xattr -dr com.apple.quarantine /Applications/Shoal.app` does the same.
+     - The macOS build does not update itself: download each new version the same way.
+     - macOS may ask whether Shoal may find devices on your local network: allow it if your clusters or port forwards use local network addresses.
+     - After an update, macOS may ask once more for access to the "Shoal Safe Storage" keychain item, where Shoal keeps plugin secrets: choose **Always Allow**. Each unsigned build counts as a new app for the keychain.
 
 ### Requirements
 
@@ -41,7 +46,7 @@ Shoal drives your clusters through the usual command-line tools, which you insta
 - **kind** or **k3d**, plus **Docker** running, to create local clusters. Create Cluster checks both and tells you what is missing.
 - **kompose** (Docker Compose migration), optional.
 
-After installing a tool, press **Check again**. On Linux Shoal also looks in the usual install locations (`/usr/local/bin`, `~/.local/bin`, `/snap/bin`, Homebrew...) even when it is started from the desktop menu. On Windows, **Check again** re-reads the user and system `PATH` from the registry, so a tool installed while Shoal was running is found without a restart; terminals that were already open keep the old `PATH` until you open a new one.
+After installing a tool, press **Check again**. On Linux Shoal also looks in the usual install locations (`/usr/local/bin`, `~/.local/bin`, `/snap/bin`, Homebrew...) even when it is started from the desktop menu. On macOS an app opened from the Dock or Finder does not get your shell's `PATH`, so Shoal asks your login shell (zsh unless you changed it) for its `PATH` at start-up, the way Terminal would, and also looks in Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), MacPorts and Docker Desktop's folders; a tool your shell profile finds is found by Shoal too, including the credential helpers a kubeconfig runs (`gke-gcloud-auth-plugin`, `aws`, `kubelogin`). On Windows, **Check again** re-reads the user and system `PATH` from the registry, so a tool installed while Shoal was running is found without a restart; terminals that were already open keep the old `PATH` until you open a new one.
 
 ### The Dashboard
 
@@ -161,7 +166,7 @@ The **Terminal** page provides direct shell access — either a local shell on y
 
 1. Click **"Terminal"** in the left sidebar.
 2. A local shell session opens automatically using your default shell.
-3. Use the **shell picker** to switch to any other shell detected on your machine — PowerShell, PowerShell 7, Command Prompt, Git Bash, or WSL on Windows; `bash`, `zsh`, or `sh` on Linux.
+3. Use the **shell picker** to switch to any other shell detected on your machine — PowerShell, PowerShell 7, Command Prompt, Git Bash, or WSL on Windows; `bash`, `zsh`, or `sh` on Linux and macOS. On macOS `zsh` and `bash` start as login shells, as in Terminal, so `~/.zprofile` (where Homebrew's installer sets up its `PATH`) runs too.
 4. Type commands as normal: the shell edits the line, keeps its history and shows its colours. Press **Ctrl+C** to interrupt a running process.
 5. Type `exit` to end the session; **New Terminal** starts a fresh one.
 
@@ -175,7 +180,7 @@ The **Terminal** page provides direct shell access — either a local shell on y
 
 ### Notes
 
-- Local shells run in a pseudo-terminal (ConPTY on Windows, a pty on Linux): the shell prints its own prompt and edits the line, **Ctrl+C** stops the running command (for example `ping` or `kubectl logs -f`) and leaves the shell open, the shell follows the window size, and full-screen programs such as `vim`, `less`, `top` or `k9s` work.
+- Local shells run in a pseudo-terminal (ConPTY on Windows, a pty on Linux and macOS): the shell prints its own prompt and edits the line, **Ctrl+C** stops the running command (for example `ping` or `kubectl logs -f`) and leaves the shell open, the shell follows the window size, and full-screen programs such as `vim`, `less`, `top` or `k9s` work.
 - Pod exec sessions run `kubectl exec -it` inside the same pseudo-terminal, so the container shell has a TTY and behaves the same way; what the container's `TERM` and image allow is up to them.
 - If the pseudo-terminal cannot start (the log says why; usually the node-pty binary is missing for the platform), the session runs over plain pipes as earlier versions did: the terminal echoes what you type, the shell is not resized and full-screen programs do not work. Pod sessions then use `kubectl exec -i` without a TTY.
 - On Windows, resizing the window while the scrollback holds output written at another width can leave lines misplaced (ConPTY repaints its own copy of the screen). `clear` or `cls` restores the display. `k9s` can also leave the bottom of its last frame on screen when you quit it in a window narrower than the one it started in: it does not use the alternate screen on Windows and its own clean-up then stops short of the last rows. `vim` and `less` are not affected, and neither is Linux.
@@ -208,11 +213,11 @@ Plugins allow you to extend the functionality of Shoal.
 
 Shoal ships with two example plugins, **Namespace Watcher** (namespace stats and events) and **Resource Monitor** (CPU, memory and restarts per pod, needs a metrics server in the cluster). They are enabled the first time you start the app. From the **"Plugins"** section in the sidebar you can disable or enable them, change their settings (the gear on the card; saving restarts an enabled plugin so the new values apply) and reload them. Being part of the app, they cannot be uninstalled: disable them instead.
 
-Both plugins add a page to the sidebar; Resource Monitor also adds a widget to the Dashboard.
+Both plugins add a page to the sidebar, laid out like the app's own pages. Namespace Watcher's (**Namespaces**) lists the namespaces of the current context with their phase, resource counts and age; **Show system** adds `kube-system` and the other system namespaces, and clicking a row shows its labels, annotations, resource quotas and limit ranges. Resource Monitor's (**Pod Monitor**) lists the pods with their status, readiness, restarts, live CPU and memory and IP, and **Cluster Details** opens a summary. Resource Monitor also adds the **Live Pulse** widget to the Dashboard (running of total pods, unhealthy pods and the cluster CPU) and an **Inspect Pod** button to the rows of the pods table.
 
 ### Other Plugins
 
-Installed builds of the 0.9 beta only run plugins signed with the Shoal key, which means the two bundled ones. **Load Unpacked Plugin** checks the signature before copying anything and refuses an unsigned plugin. A plugin folder that fails the check some other way shows **Error** with the reason and cannot be enabled, only uninstalled. To develop a plugin, run Shoal from source (`npm run dev`), which loads unsigned plugins; see the [Plugin Developer Guide](PLUGINS_GUIDE.md).
+Installed builds of the 0.9 beta only run plugins signed with the Shoal key, which means the two bundled ones. **Load Unpacked Plugin** checks the signature before copying anything and refuses an unsigned plugin. A plugin folder that fails the check some other way shows **Error** with the reason and cannot be enabled, only uninstalled. So does a plugin made for a newer Shoal: its card says which version it needs (for example `This plugin needs Shoal >=0.10.0`), and updating Shoal lets it load. To develop a plugin, run Shoal from source (`npm run dev`), which loads unsigned plugins; see the [Plugin Developer Guide](PLUGINS_GUIDE.md).
 
 > **Planned for 1.0:** the plugin marketplace (browse, install and update plugins from inside the app), signing for third-party plugins, paid plugins, trials and licenses. In the 0.9 beta the Marketplace tab is hidden.
 
@@ -240,6 +245,7 @@ Shoal updates itself automatically from GitHub Releases:
 - When a new version is found, a toast tells you it is downloading in the background.
 - Once downloaded, a persistent **"Restart"** prompt appears — click it to install the update and relaunch. You can also keep working and the update installs on the next app restart.
 - To check right away, use **Settings → About & Support → Check for updates**. The portable Windows version and the `.deb` package cannot update themselves: download the new release instead.
+- The experimental macOS build never updates itself: macOS only installs an update signed by the same Apple developer as the running app, and this build is not signed yet. **Check for updates** says so and links to the README's installation guide, which says where to get the new `.dmg`.
 - On Linux the update replaces the AppImage in place (`Shoal-x86_64.AppImage` keeps its name), so desktop entries, launchers and scripts that point at it keep working. A file still named after its version (`Shoal-0.9.1.AppImage` or older) is replaced once by `Shoal-x86_64.AppImage` in the same folder, and whatever pointed at the old name needs updating that one time; to avoid even that, rename the file to a name without a version number (for example `Shoal.AppImage`) before updating, which the updater keeps.
 
 ---
@@ -247,6 +253,6 @@ Shoal updates itself automatically from GitHub Releases:
 ## Support & Feedback
 
 - **Report a Bug**: Use **Settings → About & Support → Report a problem** (also offered on the error screen). It opens a GitHub issue prefilled with your version and OS; nothing is sent until you submit it.
-- **Logs**: Errors are written to a local `main.log` (Windows `%APPDATA%\shoal\logs`, Linux `~/.config/shoal/logs`). **Open logs folder** takes you there; attach the file to your issue if you are comfortable sharing it. Shoal sends no telemetry or crash reports.
+- **Logs**: Errors are written to a local `main.log` (Windows `%APPDATA%\shoal\logs`, Linux `~/.config/shoal/logs`, macOS `~/Library/Application Support/shoal/logs`). **Open logs folder** takes you there; attach the file to your issue if you are comfortable sharing it. Shoal sends no telemetry or crash reports.
 - **Propose a Feature**: Use our feature request template on GitHub.
 - **Discussions**: Join the community in [GitHub Discussions](https://github.com/Dangalcan/shoal/discussions).

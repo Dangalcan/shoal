@@ -14,9 +14,12 @@ import { toPluginFileUrl } from '../../electron/shared/plugin-file-url';
  * the host DOM, top-level navigation, window.open, fetch, XHR, WebSocket,
  * WebRTC, the clipboard, Node globals and bridge calls beyond its permissions.
  * It prints one `name=outcome` line per probe; every outcome must be
- * `blocked`. The spec then asks the frame to move to a host document of its
- * own, which the main process refuses, and to an outside URL, which the host
- * document's CSP refuses.
+ * `blocked`. Its Copy and Save buttons must do nothing either, since it
+ * declares neither `clipboard` nor `downloads`. The spec then asks the frame
+ * to move to a host document of its own, which the main process refuses, and
+ * to an outside URL, which the host document's CSP refuses. Last, the
+ * frame-tools-probe fixture, which declares both permissions, copies and
+ * saves.
  *
  * Dev builds load the unsigned fixture (ALLOW_UNSIGNED_PLUGINS). Packaged
  * builds ignore that flag, so against SHOAL_E2E_EXECUTABLE the spec checks
@@ -27,7 +30,9 @@ import { toPluginFileUrl } from '../../electron/shared/plugin-file-url';
 
 const PLUGIN_ID = 'escape-probe';
 const PLUGIN_NAME = 'Escape Probe';
-const FIXTURE_DIR = path.resolve(__dirname, '../fixtures/plugins', PLUGIN_ID);
+const FIXTURES_DIR = path.resolve(__dirname, '../fixtures/plugins');
+const TOOLS_ID = 'frame-tools-probe';
+const TOOLS_NAME = 'Frame Tools Probe';
 const PACKAGED = Boolean(process.env.SHOAL_E2E_EXECUTABLE);
 const OUTSIDE_URL = 'https://escape-probe.invalid/';
 
@@ -47,12 +52,14 @@ const EXPECTED_BLOCKED = [
   'clipboard-read',
 ];
 
-/** A new user data directory holding a user-installed copy of the fixture. */
+/** A new user data directory holding user-installed copies of the fixtures. */
 function installFixture(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-escape-'));
-  fs.cpSync(FIXTURE_DIR, path.join(dir, 'plugins', PLUGIN_ID), {
-    recursive: true,
-  });
+  for (const id of [PLUGIN_ID, TOOLS_ID]) {
+    fs.cpSync(path.join(FIXTURES_DIR, id), path.join(dir, 'plugins', id), {
+      recursive: true,
+    });
+  }
   return dir;
 }
 
@@ -87,9 +94,48 @@ test.afterAll(async () => {
   await app.close();
 });
 
-function pluginCard() {
-  return window.locator('.plugin-card', { hasText: PLUGIN_NAME });
+function pluginCard(name = PLUGIN_NAME) {
+  return window.locator('.plugin-card', { hasText: name });
 }
+
+/** User-installed plugins start disabled. */
+async function enablePlugin(name: string): Promise<void> {
+  const card = pluginCard(name);
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  const toggle = card
+    .locator('button')
+    .filter({ hasText: /^(Enable|Disable)$/ })
+    .first();
+  if ((await toggle.innerText()).trim() === 'Enable') {
+    await toggle.click();
+  }
+  await expect(card.locator('.plugin-state')).toHaveText('Enabled', {
+    timeout: 20_000,
+  });
+}
+
+/** Saved downloads go to `file`; returns whether one started at all. */
+async function answerNextDownload(
+  file: string
+): Promise<() => Promise<boolean>> {
+  await app.evaluate(({ session }, target) => {
+    const state = globalThis as unknown as { shoalE2eDownload?: boolean };
+    state.shoalE2eDownload = false;
+    session.defaultSession.once('will-download', (_event, item) => {
+      state.shoalE2eDownload = true;
+      item.setSavePath(target);
+    });
+  }, file);
+  return () =>
+    app.evaluate(
+      () =>
+        (globalThis as unknown as { shoalE2eDownload?: boolean })
+          .shoalE2eDownload === true
+    );
+}
+
+const readClipboard = () =>
+  app.evaluate(({ clipboard }) => clipboard.readText());
 
 function pluginHostFrame() {
   return window
@@ -171,19 +217,7 @@ test('a packaged build does not start an unsigned plugin saved as enabled', asyn
 test('every escape attempt from the plugin frame is blocked', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
-  // User-installed plugins start disabled.
-  const card = pluginCard();
-  await expect(card).toBeVisible({ timeout: 15_000 });
-  const toggle = card
-    .locator('button')
-    .filter({ hasText: /^(Enable|Disable)$/ })
-    .first();
-  if ((await toggle.innerText()).trim() === 'Enable') {
-    await toggle.click();
-  }
-  await expect(card.locator('.plugin-state')).toHaveText('Enabled', {
-    timeout: 20_000,
-  });
+  await enablePlugin(PLUGIN_NAME);
 
   // Open the plugin page (HashRouter) and wait for the probes to finish.
   await window.evaluate(() => {
@@ -202,6 +236,32 @@ test('every escape attempt from the plugin frame is blocked', async () => {
   await expect(results).toContainText(/csp-violations=.*connect-src/);
 
   // window.open and the top-level navigation attempt left the host alone.
+  expect(app.windows()).toHaveLength(1);
+  expect(window.url()).toContain('#/plugin/escape-probe');
+});
+
+test('without clipboard and downloads, Copy and Save do nothing', async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  const content = window.frameLocator('.plugin-page-container iframe');
+  const saved = path.join(userDataDir, 'saved-by-escape-probe.txt');
+  const downloadStarted = await answerNextDownload(saved);
+  const before = await readClipboard();
+
+  await content.getByRole('button', { name: 'Copy' }).click();
+  await expect(content.getByTestId('escape-probe-actions')).toHaveText(
+    'copy=blocked'
+  );
+  expect(await readClipboard()).toBe(before);
+
+  // Chromium drops a download from a frame sandboxed without
+  // allow-downloads without a word (no console message, no event), so the
+  // test gives it time to start and checks that it did not.
+  await content.getByRole('button', { name: 'Save' }).click();
+  await window.waitForTimeout(2_000);
+  expect(await downloadStarted()).toBe(false);
+  expect(fs.existsSync(saved)).toBe(false);
+
   expect(app.windows()).toHaveLength(1);
   expect(window.url()).toContain('#/plugin/escape-probe');
 });
@@ -261,4 +321,42 @@ test('the frame cannot navigate itself to an outside URL', async () => {
   }
   expect(app.windows()).toHaveLength(1);
   expect(window.url()).toContain('#/plugin/escape-probe');
+});
+
+test('with clipboard and downloads, a click copies and saves', async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  await window.evaluate(() => {
+    globalThis.location.hash = '#/plugins';
+  });
+  await enablePlugin(TOOLS_NAME);
+  await window.evaluate((id) => {
+    globalThis.location.hash = `#/plugin/${id}`;
+  }, TOOLS_ID);
+
+  const content = window.frameLocator('.plugin-page-container iframe');
+  // Electron asks where to save a download; the test answers for the user.
+  const saved = path.join(userDataDir, 'saved-by-plugin.txt');
+  const downloadStarted = await answerNextDownload(saved);
+  const before = await readClipboard();
+
+  try {
+    await content.getByRole('button', { name: 'Copy' }).click();
+    await expect.poll(readClipboard).toBe('frame-tools-probe: copied');
+
+    await content.getByRole('button', { name: 'Save' }).click();
+    await expect
+      .poll(() => fs.existsSync(saved) && fs.readFileSync(saved, 'utf8'))
+      .toBe('frame-tools-probe: saved\n');
+    expect(await downloadStarted()).toBe(true);
+  } finally {
+    await app.evaluate(
+      ({ clipboard }, text) => clipboard.writeText(text),
+      before
+    );
+  }
+
+  // Nothing left the frame: still one window, still on the plugin page.
+  expect(app.windows()).toHaveLength(1);
+  expect(window.url()).toContain(`#/plugin/${TOOLS_ID}`);
 });

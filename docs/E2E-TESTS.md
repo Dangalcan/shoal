@@ -6,9 +6,11 @@ The same specs run in two modes:
 
 - **Dev build** (default): the app compiled in this repo (`dist-electron/main.js`).
 - **Packaged app**: set `SHOAL_E2E_EXECUTABLE` to an installed or packaged
-  executable (`Shoal.exe`, the AppImage, `release/win-unpacked/Shoal.exe`).
-  Packaged builds only load signed plugins, exactly as for users. CI uses this
-  mode as the installer smoke test (`smoke` job in `.github/workflows/build.yml`).
+  executable (`Shoal.exe`, the AppImage, `release/win-unpacked/Shoal.exe`,
+  `Shoal.app/Contents/MacOS/Shoal`). Packaged builds only load signed
+  plugins, exactly as for users. CI uses this mode as the installer smoke
+  test (`smoke` jobs in `.github/workflows/build.yml` and
+  `.github/workflows/macos.yml`).
 
 ---
 
@@ -23,6 +25,7 @@ e2e/
 │   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
 │   └── plugins/
 │       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
+│       ├── frame-tools-probe/    # Unsigned plugin with `clipboard` and `downloads`
 │       └── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
@@ -39,8 +42,8 @@ e2e/
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
 │   ├── marketplace.spec.ts       # Marketplace catalogue of a dev build: list, categories, search, detail
 │   ├── terminal.spec.ts          # Local shell sessions, Ctrl+C on a running command
-│   ├── sandbox-theme.spec.ts     # Host theme toggles while a plugin frame is mounted
-│   ├── sandbox-widget.spec.ts    # Plugin dashboard widget + page frame stability
+│   ├── sandbox-theme.spec.ts     # Theme toggle with a frame mounted; theme, kit CSS and utility contract inside it
+│   ├── sandbox-widget.spec.ts    # Plugin widget and page frame stability, widget frame size and background
 │   └── sandbox-escape.spec.ts    # A hostile plugin cannot leave its frame
 ├── screenshots/
 │   ├── capture.spec.ts           # README and landing page screenshots (not auto-run)
@@ -163,6 +166,12 @@ runner cannot run Linux containers for kind. A new spec that needs no
 cluster must be added to that list. It installs `kubectl` (setup-kubectl) for the first-run
 spec. The Linux smoke job installs kompose, so the migration spec converts a
 real compose file there; the Windows one covers the "kompose not found" case.
+
+The macOS smoke jobs (`macos.yml`, on pull requests too) run the Windows
+list against the app copied out of each `.dmg`: Apple silicon on
+`macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
+Docker either, so the kind specs stay out there as well. A new spec that needs
+no cluster goes into both lists.
 
 ### Screenshots
 
@@ -414,7 +423,7 @@ all; the installed app and the AppImage make the update check, and there a
 second test checks that its `x-user-staging-id` header holds the all-zero
 value and not electron-updater's per-install id. It reads the app's own log
 to know whether an update check ran: a build that says it skips the check (a
-dev build, the portable build, a Linux package) skips the test, and any other
+dev build, the portable build, a Linux package, the macOS build) skips the test, and any other
 must have logged the check and left its requests in the net log, so the test
 cannot pass with nothing to look at. The launch passes `--lang=pl`, a display
 language Windows has no spell checker for, because that is when Chromium
@@ -483,7 +492,7 @@ there; it runs on pull requests only.
 Local shell only, no cluster. Starts a session, checks the shell picker,
 round-trips an `echo` through the real shell, and interrupts a running
 command: it starts a child process that would hold the shell for a minute
-(`ping -n 60 127.0.0.1` on Windows, `sleep 60` on Linux), presses Ctrl+C,
+(`ping -n 60 127.0.0.1` on Windows, `sleep 60` on Linux and macOS), presses Ctrl+C,
 waits a second (PowerShell drops keys typed while it is still handling the
 interrupt) and expects a following `echo` to answer within 20 seconds.
 With a pseudo-terminal the shell delivers the interrupt to its child as any
@@ -496,7 +505,9 @@ killed anything (it matched processes by name). The last test checks that
 
 ### `sandbox-theme.spec.ts`
 
-Toggles dark/light mode while a plugin dashboard widget is mounted and asserts that the host document's `data-theme` changes and the frame stays mounted. The frame itself mirrors the theme through the `host:theme` event, which the unit tests cover (the frame document is opaque-origin, so the spec reads only the host). Does not need a cluster.
+Toggles dark/light mode while a plugin dashboard widget is mounted and asserts that the host document's `data-theme` changes and the frame stays mounted (the `host:theme` event that carries the toggle into the frame is covered by the unit tests).
+
+A second test opens Resource Monitor's page and measures, inside its frame, elements a plugin could render: `grid grid-cols-4` lays out four columns (the plugin utility contract is in the CSS a frame receives, in a packaged build too), `text-secondary` has the host's `--text-secondary` colour and the frame carries the host's `data-theme`, and a `ui-page-header__title` is 30px bold like the Dashboard title (the K8sUI kit styles are there). Playwright reaches into the opaque-origin frame through its `Frame` handle. Does not need a cluster.
 
 ### `sandbox-widget.spec.ts`
 
@@ -504,12 +515,14 @@ Covers the sandboxed plugin UI surfaces (no cluster needed):
 
 - A plugin dashboard widget renders inside its iframe and stays stable (no iframe remount thrash).
 - A plugin page frame is height-bounded so long plugin pages scroll inside the frame instead of growing the app layout.
+- A widget frame paints nothing (`html`, `body` and `#root` are transparent, so the host card shows through) and is as tall as what the plugin rendered, within 2px. The widget sits below the fold, where Chromium gives a cross-origin frame no `ResizeObserver` callbacks: this is what showed that the frame must also report its height on DOM changes.
 
 ### `sandbox-escape.spec.ts`
 
 The sandbox under a hostile plugin (no cluster needed). Before launch, the
-spec copies `e2e/fixtures/plugins/escape-probe` into the user data
-directory as a user-installed plugin. The plugin declares no permissions;
+spec copies `e2e/fixtures/plugins/escape-probe` and
+`e2e/fixtures/plugins/frame-tools-probe` into the user data directory as
+user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
@@ -517,12 +530,20 @@ globals and call the bridge beyond its permissions (`k8sPlugin` and the
 legacy `window.electron` shim). It prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
-violations and the host window to be the only window. Two more tests ask the
+violations and the host window to be the only window. Then it clicks the
+page's Copy and Save buttons, which a plugin without `clipboard` and
+`downloads` may not use: the copy reports `copy=blocked` and the clipboard
+keeps its text, and Chromium refuses the download (its console message names
+`allow-downloads`) before Electron's `will-download` fires. Two more tests ask the
 frame, from outside, to leave its document. Moving to a `plugin-host/index.html`
 in the plugin's own folder is refused by the main process, and the frame keeps
 its document. Navigating to an outside URL is refused by the host document's
 CSP (`frame-src`): the frame shows an error page, nothing from outside loads and
-the host stays where it was.
+the host stays where it was. The last test enables `frame-tools-probe`, which
+declares `clipboard` and `downloads`, and clicks the same two buttons on its
+page: the text reaches the system clipboard (restored afterwards) and the
+file, saved where a stubbed `will-download` handler points, holds what the
+plugin built.
 
 Against a packaged build (`SHOAL_E2E_EXECUTABLE`) unsigned plugins never
 load, so the spec checks that instead: the bundled plugins are listed and
@@ -550,7 +571,7 @@ Two features have no spec on purpose:
   (`update-service.test.ts`, `update-ipc.test.ts`, `update-index.test.ts`)
   cover the rest with electron-updater stubbed: stable and pre-release
   channels and the fallback between them, the builds that never check
-  (portable, Linux packages), status reporting and the install.
+  (portable, Linux packages, macOS), status reporting and the install.
 
 ---
 
@@ -591,5 +612,5 @@ Other pitfalls the suite ran into:
 1. Create a new file under `e2e/features/` named after the feature area.
 2. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
 3. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
-4. A spec that needs no cluster goes into the Windows smoke list in `build.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
+4. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
 5. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.

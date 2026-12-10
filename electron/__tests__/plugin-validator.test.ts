@@ -112,6 +112,8 @@ describe('plugin permission helpers', () => {
       'secrets',
       'ui',
       'storage',
+      'clipboard',
+      'downloads',
     ]);
     for (const permission of PLUGIN_PERMISSIONS) {
       expect(isPluginPermission(permission)).toBe(true);

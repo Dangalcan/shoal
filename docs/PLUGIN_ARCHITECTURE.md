@@ -11,7 +11,7 @@ A hybrid plugin architecture that extends Shoal through sandboxed third-party ex
 Shoal uses a **hybrid plugin architecture**:
 
 - **Main Process plugins** (`index.js`): Node.js code running in the Electron main process. Executed inside a `vm` context with a built-in allowlist (`electron/services/plugins/plugin-sandbox.ts`: `path`, `util`, `url`, `events`, `stream`, `crypto`) and a permission-gated `PluginContext`. The `vm` context isolates modules and globals, it is not a security boundary (see `SECURITY.md`): trust comes from the plugin signature.
-- **Renderer plugins** (`renderer.js`): the plugin's UI, run inside an **isolated sandboxed iframe** (`sandbox="allow-scripts"`, opaque origin). The iframe has **no access** to `window.electron`, the host DOM, cookies, or other plugins. Its entire capability surface is `window.k8sPlugin`, a promise-based, permission-gated API delivered over a `MessageChannel` (see below).
+- **Renderer plugins** (`renderer.js`): the plugin's UI, run inside an **isolated sandboxed iframe** (`sandbox="allow-scripts"`, opaque origin; `allow-downloads` and `allow="clipboard-write"` only for a plugin that declares `downloads` or `clipboard`). The iframe has **no access** to `window.electron`, the host DOM, cookies, or other plugins. Its entire capability surface is `window.k8sPlugin`, a promise-based, permission-gated API delivered over a `MessageChannel` (see below).
 
 ### Monetization Model (planned for 1.0)
 
@@ -27,7 +27,7 @@ In 0.9 the marketplace is hidden (`MARKETPLACE_ENABLED`), so every plugin that r
 ### Security Model
 
 - Plugin signing via RSA over the SHA-256 of every plugin file (`electron/services/security/signature-service.ts`, `plugin-integrity.ts`)
-- Manifest-based permission declarations: `kubernetes` (reads), `kubernetes:write`, `helm`, `secrets`, `ui`, `storage` (one list in `electron/shared/plugin-permissions.ts`, checked by the validator, the main-process context, the plugin host process and the frame bridge)
+- Manifest-based permission declarations: `kubernetes` (reads), `kubernetes:write`, `helm`, `secrets`, `ui`, `storage`, and for the frame `clipboard` and `downloads` (one list in `electron/shared/plugin-permissions.ts`, checked by the validator, the main-process context, the plugin host process and the frame bridge)
 - Renderer UI runs in a sandboxed iframe with a permission-gated bridge (see below)
 - Node entry (`index.js`) of user-installed plugins runs in an isolated
   Electron utility process (see "Main-Process Isolation" below)
@@ -75,6 +75,13 @@ Plugin UI never runs in the host realm. Each plugin page is hosted by
 
 1. Creates a `sandbox="allow-scripts"` iframe pointing at the shipped host
    document `public/plugin-host/index.html` (opaque origin — no host access).
+   Two tokens depend on the manifest (`pluginFrameSandbox`,
+   `pluginFrameAllow`): `allow-downloads`, for a plugin that declares
+   `downloads`, lets a click save a file the plugin builds (Electron asks
+   where); `allow="clipboard-write"`, for one that declares `clipboard`,
+   delegates clipboard writes, which the main process grants
+   (`clipboard-sanitized-write`); reads stay refused. Never
+   `allow-same-origin`, popups or top navigation.
 2. Establishes a `MessageChannel` and transfers one port into the iframe.
 3. Runs a `PluginHostBridge` on its side that **enforces the permission gate**
    before routing any call to `window.electron`.
@@ -171,7 +178,36 @@ Plugins mount into `#root`. Before `renderer.js` runs, the frame runtime
 component kit, `LucideIcons` and the `pluginUIRegistry` shim as globals, so a
 plugin renders with React without bundling it; plain DOM works too. The
 `generatePlugin` IPC (`template-service.ts`) scaffolds a plugin directory with
-a working `renderer.js`; the Plugins page has no button for it yet.
+a working `renderer.js` built on the K8sUI kit, a `styles.css` and
+`engines.shoal`; the Plugins page has no button for it yet.
+
+**Styles in a plugin frame.** `PluginFrame.tsx` (`collectHostStyles`) hands
+the frame every stylesheet of the host document, and the frame runtime adds,
+in this order:
+
+1. the sizing rules for the frame's mode (`SIZING_CSS` in
+   `frame-runtime.tsx`): a page fills the frame and scrolls inside `#root`; a
+   widget or modal has natural height on a transparent canvas, and reports
+   its height (`getBoundingClientRect`) so the host card or dialog grows and
+   shrinks with it;
+2. the host CSS: Tailwind (`styles/tailwind.css`) and the app's SCSS
+   (`styles/index.scss`), which bring the design tokens of
+   `styles/variables.scss` and the K8sUI kit styles;
+3. the plugin's `styles` from its manifest;
+
+and mirrors the host's `data-theme` on its `<html>`, then again on every
+toggle (`host:theme`). Tailwind only writes utilities it finds in the app's
+sources, and plugins are never scanned, so `styles/tailwind.css` lists the
+utilities plugins may use with `@source inline` (the plugin utility
+contract; `docs/plugin-utilities.txt` is the generated list and
+`src/test/styles/tailwind-contract.test.ts` keeps it) and maps the semantic
+colours onto the tokens with `@theme inline reference`. Cascade layers keep
+the order predictable: Tailwind's `theme`, `base`, `components` (the K8sUI
+kit styles) and `utilities` layers, then the unlayered app and plugin CSS,
+so a utility or a plugin rule overrides the kit without `!important`.
+The plugin-facing rules are in the
+[Styling and Theming](PLUGINS_GUIDE.md#styling-and-theming) section of the
+plugin guide.
 
 ---
 
