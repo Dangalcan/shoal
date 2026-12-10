@@ -62,6 +62,12 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- The cluster view of a cluster that does not answer shows its error again
+  instead of "Loading" for good. Where a connection hangs (common on macOS
+  and Linux), kubectl gives up only after its 30-second timeout, and each
+  10-second refresh started a newer request that made the running one
+  stale, so its error was thrown away. A refresh now waits for the running
+  request.
 - **Check again** on Linux finds a tool folder created after Shoal started
   (Homebrew installed afterwards, a first `go install`); only Windows
   looked again before.

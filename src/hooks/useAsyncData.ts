@@ -53,7 +53,7 @@ function sameDependencies(a: unknown[], b: unknown[]): boolean {
  * - Automatic loading state management
  * - Error handling with toast notifications
  * - Race condition prevention
- * - Auto-refresh support
+ * - Auto-refresh support (a tick never replaces a fetch that is still running)
  * - Manual refetch capability
  * - Support for Result<T> return types
  *
@@ -69,6 +69,12 @@ export function useAsyncData<T>(
   const [loading, setLoading] = useState(!skip);
   const [error, setError] = useState<string | null>(null);
   const requestCounter = useRef(0);
+  // True while the latest request runs. Auto-refresh waits for it instead of
+  // starting another: a newer request makes the running one stale, so with a
+  // read slower than the interval (kubectl against a cluster that never
+  // answers takes its whole 30-second timeout, the interval is 10) every
+  // answer would be dropped and the view would stay "Loading" for good.
+  const inFlight = useRef(false);
 
   // Use refs for functions and options to avoid re-render loops
   const fetchFnRef = useRef(options.fetchFn);
@@ -124,6 +130,7 @@ export function useAsyncData<T>(
   // when this starts: from the initial render, the reset above or `refetch`.
   const runFetch = useCallback(async () => {
     const requestId = ++requestCounter.current;
+    inFlight.current = true;
 
     try {
       const result = await fetchFnRef.current();
@@ -154,6 +161,7 @@ export function useAsyncData<T>(
       }
     } finally {
       if (requestId === requestCounter.current) {
+        inFlight.current = false;
         setLoading(false);
       }
     }
@@ -180,7 +188,8 @@ export function useAsyncData<T>(
       const interval = setInterval(() => {
         if (
           !options.skipInitialFetch &&
-          document.visibilityState === 'visible'
+          document.visibilityState === 'visible' &&
+          !inFlight.current
         ) {
           void refetch();
         }
@@ -189,7 +198,14 @@ export function useAsyncData<T>(
       let wasHidden = document.visibilityState === 'hidden';
       const handleVisibilityChange = () => {
         const visible = document.visibilityState === 'visible';
-        if (wasHidden && visible && !options.skipInitialFetch) void refetch();
+        if (
+          wasHidden &&
+          visible &&
+          !options.skipInitialFetch &&
+          !inFlight.current
+        ) {
+          void refetch();
+        }
         wasHidden = !visible;
       };
       document.addEventListener('visibilitychange', handleVisibilityChange);
