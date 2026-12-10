@@ -128,6 +128,13 @@
     "vitest": "^5.0.3",
     "wait-on": "^9.5.1"
   },
+  "overrides": {
+    "node-gyp": "^13.2.0",
+    "tar": "^8.0.2",
+    "minimatch@^9.0.0": "^11.0.12",
+    "minimatch@^10.0.0": "^11.0.12",
+    "minimatch@^11.0.0": "^11.0.12"
+  },
   "build": {
     "appId": "com.dangalcan.shoal",
     "productName": "Shoal",
