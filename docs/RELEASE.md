@@ -265,4 +265,20 @@ be trusted:
 - **Security features**: Dependabot alerts and security updates, secret
   scanning with push protection, private vulnerability reporting (the link
   in `SECURITY.md`) and CodeQL on every push and pull request.
+- **Dependency overrides** (`overrides` in `package.json`, December 2026):
+  the build tooling's own ranges kept vulnerable versions, so npm is told
+  to use the fixed ones. `tar` ^8.0.2 for `app-builder-lib` (it only calls
+  `tar.extract({ file, cwd, strip })`, which version 8 keeps) together with
+  `node-gyp` ^13.2.0 for `@electron/rebuild`, the release that moved to tar
+  8 (`npm run rebuild:node-pty` runs it); `minimatch` ^11.0.12 only where a
+  package asked for ^9, ^10 or ^11 (`app-builder-lib`, `@electron/universal`,
+  `@typescript-eslint/typescript-estree`), which the keys by version range
+  keep away from the packages that need minimatch 3 or 5. A Windows `--dir`
+  build packed the same files with the same hashes before and after. Drop
+  each override once electron-builder and `@electron/rebuild` require those
+  versions themselves. `glob` 7.2.3 (through `@electron/asar` and `rimraf`)
+  stays: GHSA-c6wh-w8c3-cv3g lists every version up to 14.0.5, but the
+  flaw, a `root` path pasted into an ignore pattern, is in the rewrite
+  (`src/ignore.ts`, glob 9 and later); glob 7 compiles each ignore pattern
+  as given. The Dependabot alert is dismissed as inaccurate for that reason.
 - **Merges**: squash only, and branches are deleted after merge.
