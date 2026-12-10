@@ -31,9 +31,13 @@ export function formatHumanDuration(ms: number): string {
     return h === 0 ? `${days}d` : `${days}d${h}h`;
   }
   if (hours < 24 * 365 * 2) return `${Math.floor(hours / 24)}d`;
-  if (hours < 24 * 365 * 8) {
-    const days = Math.floor(hours / 24);
-    return `${Math.floor(days / 365)}y${days % 365}d`;
-  }
+  if (hours < 24 * 365 * 8) return formatYears(Math.floor(hours / 24));
   return `${Math.floor(hours / 24 / 365)}y`;
+}
+
+/** Years and leftover days, dropping the days when they are zero. */
+function formatYears(days: number): string {
+  const years = Math.floor(days / 365);
+  const remDays = days % 365;
+  return remDays === 0 ? `${years}y` : `${years}y${remDays}d`;
 }

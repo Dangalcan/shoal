@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen } from '../../../utils';
 import {
   NamespaceCell,
@@ -13,6 +13,10 @@ import { mockPods } from '../../../fixtures/resources';
 describe('CommonCells', () => {
   const style = { width: '100px' };
   const mockPod = mockPods[0]!;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('NamespaceCell renders namespace', () => {
     render(
@@ -47,7 +51,6 @@ describe('CommonCells', () => {
     const cell = container.querySelector('td');
     expect(cell).toHaveTextContent(/^5m30s$/);
     expect(cell).toHaveAttribute('title', new Date(created).toLocaleString());
-    vi.useRealTimers();
   });
 
   it('DataCountCell renders count from data', () => {
