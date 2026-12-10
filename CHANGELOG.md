@@ -102,6 +102,14 @@ All notable changes to Shoal are documented here. The format follows
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
   "Plugin imported.": nothing is imported, so nothing is said.
 
+### Security
+
+- A plugin frame loads its script and stylesheets only from plugin files
+  (`plugin-file://local/`) or, in a development build, from its own origin,
+  and drops any other URL in the message that sets it up. The frame's
+  Content Security Policy already refused other sources; the check keeps
+  them from reaching a `<script>` or `<link>` at all.
+
 ## [0.9.3] - 2026-11-17
 
 A privacy release: Shoal no longer downloads a spelling dictionary from a
