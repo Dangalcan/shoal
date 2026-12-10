@@ -371,6 +371,77 @@ describe('useAsyncData', () => {
       unmount();
     });
 
+    it('waits for a fetch slower than the interval instead of replacing it', async () => {
+      // kubectl against a cluster that never answers fails only after its
+      // timeout, several ticks of the refresh later. Each tick used to start
+      // a newer request, which made the running one stale, so the failure
+      // was dropped and the view stayed "Loading" for good.
+      const fetchFn = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('timed out')), 25_000)
+            )
+        )
+        .mockResolvedValue({ success: true, data: 1 });
+      const { result } = renderHook(() =>
+        useAsyncData({ fetchFn, autoRefreshInterval: 10_000 })
+      );
+
+      await act(async () => vi.advanceTimersByTimeAsync(24_999));
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      expect(result.current.loading).toBe(true);
+      expect(result.current.error).toBeNull();
+
+      await act(async () => vi.advanceTimersByTimeAsync(1));
+      expect(result.current.error).toBe('timed out');
+      expect(result.current.loading).toBe(false);
+
+      // Once it has settled, the next tick (30 s) refreshes again.
+      await act(async () => vi.advanceTimersByTimeAsync(5_000));
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(result.current.data).toBe(1);
+      expect(result.current.error).toBeNull();
+    });
+
+    it('does not refetch on becoming visible while a fetch still runs', async () => {
+      let finish: (value: { success: true; data: number }) => void = () => {};
+      const fetchFn = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = resolve;
+            })
+        )
+        .mockResolvedValue({ success: true, data: 2 });
+      const { result } = renderHook(() =>
+        useAsyncData({ fetchFn, autoRefreshInterval: 60_000 })
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+
+      setVisibility('hidden');
+      await act(async () => {
+        setVisibility('visible');
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        finish({ success: true, data: 1 });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.data).toBe(1);
+
+      setVisibility('hidden');
+      await act(async () => {
+        setVisibility('visible');
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
+
     it('cleans up the timer and visibility listener on unmount', async () => {
       const fetchFn = vi.fn().mockResolvedValue({ success: true, data: 1 });
       setVisibility('hidden');
