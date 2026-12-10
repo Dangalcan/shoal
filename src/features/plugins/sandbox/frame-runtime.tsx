@@ -18,6 +18,10 @@ import * as LucideIcons from 'lucide-react';
 import * as K8sUI from '../../../components/ui';
 import { createPluginSdk, type K8sPluginSdk } from './plugin-sdk';
 import type { SdkPortLike } from './plugin-sdk';
+import {
+  PLUGIN_FILE_HOST,
+  PLUGIN_FILE_SCHEME,
+} from '../../../../electron/shared/plugin-file-url';
 
 const PLUGIN_PORT_INIT = 'k8s-plugin-port-init';
 
@@ -178,11 +182,46 @@ export function makeRegistryShim(
   };
 }
 
-function loadStyles(urls: string[]): void {
+/**
+ * The URL a frame may load a script or a stylesheet from, rebuilt from its
+ * parts, or null for any other URL. A frame loads plugin files
+ * (`plugin-file://local/...`: the plugin's entry and styles, and the app's
+ * own stylesheets in a packaged build) and, in a development build, files
+ * from its own origin (the dev server). The CSP of plugin-host/index.html
+ * allows the same sources; this check keeps any other URL from reaching a
+ * <script> or a <link> at all, whatever the init message carries.
+ */
+export function frameAssetUrl(href: unknown): string | null {
+  if (typeof href !== 'string') return null;
+  let url: URL;
+  try {
+    url = new URL(href, window.location.href);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol === `${PLUGIN_FILE_SCHEME}:` &&
+    url.hostname === PLUGIN_FILE_HOST
+  ) {
+    return `${PLUGIN_FILE_SCHEME}://${PLUGIN_FILE_HOST}${url.pathname}`;
+  }
+  const own = window.location;
+  if (
+    (url.protocol === 'http:' || url.protocol === 'https:') &&
+    url.origin === own.origin
+  ) {
+    return `${own.protocol}//${own.host}${url.pathname}${url.search}`;
+  }
+  return null;
+}
+
+function loadStyles(urls: unknown[]): void {
   for (const href of urls) {
+    const safe = frameAssetUrl(href);
+    if (!safe) continue;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = href;
+    link.href = safe;
     document.head.appendChild(link);
   }
 }
@@ -231,8 +270,14 @@ function applyHostStyles(data: InitMessage): void {
 
 function loadEntry(entryUrl: string | undefined, sdk: K8sPluginSdk): void {
   if (!entryUrl) return;
+  const safe = frameAssetUrl(entryUrl);
+  if (!safe) {
+    // The notification is the report; a failure to show it has no one to tell.
+    void sdk.ui.showNotification('Failed to load plugin UI bundle', 'error');
+    return;
+  }
   const script = document.createElement('script');
-  script.src = entryUrl;
+  script.src = safe;
   script.onerror = () =>
     sdk.ui.showNotification('Failed to load plugin UI bundle', 'error');
   document.body.appendChild(script);

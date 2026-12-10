@@ -87,7 +87,11 @@ Plugin UI never runs in the host realm. Each plugin page is hosted by
    before routing any call to `window.electron`.
 
 Inside the iframe, `public/plugin-host/bootstrap.js` adopts the port, exposes
-`window.k8sPlugin`, and loads the plugin's `renderer.js` into `#root`.
+`window.k8sPlugin`, and loads the plugin's `renderer.js` into `#root`. It takes
+the init message only from its parent window, once, and loads a script or a
+stylesheet only from a `plugin-file://local/` URL or, in a development build,
+from its own origin (`frameAssetUrl()` in `frame-runtime.tsx`, the same
+sources the frame's CSP allows); any other URL in the message is dropped.
 
 **Loading assets: the `plugin-file:` protocol.** The frame has an opaque
 origin, and Chromium does not let opaque-origin documents load `file:`
