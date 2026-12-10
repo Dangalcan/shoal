@@ -164,7 +164,7 @@ describe('frame-runtime mount path', () => {
     const { received } = await bootFrame({
       view: { kind: 'widget', widgetId: 'w1' },
       sizing: 'content',
-      styleUrls: ['plugin-file:///p1/styles.css'],
+      styleUrls: ['plugin-file://local/p1/styles.css'],
     });
     act(() => {
       registry().registerWidget({ id: 'w1', component: () => <div>w</div> });
@@ -187,7 +187,7 @@ describe('frame-runtime mount path', () => {
     // A plugin stylesheet that finishes loading can change the height too.
     height = 70;
     document
-      .querySelector('link[href="plugin-file:///p1/styles.css"]')!
+      .querySelector('link[href="plugin-file://local/p1/styles.css"]')!
       .dispatchEvent(new Event('load'));
     await waitFor(() => expect(sizes()).toEqual([40, 90, 70]));
     vi.restoreAllMocks();
@@ -247,11 +247,11 @@ describe('frame-runtime mount path', () => {
   it('notifies via the SDK when the entry script fails to load', async () => {
     const { received } = await bootFrame({
       view: { kind: 'page' },
-      entryUrl: 'plugin-file:///p1/renderer.js',
+      entryUrl: 'plugin-file://local/p1/renderer.js',
     });
 
     const script = document.querySelector<HTMLScriptElement>(
-      'script[src="plugin-file:///p1/renderer.js"]'
+      'script[src="plugin-file://local/p1/renderer.js"]'
     );
     expect(script).not.toBeNull();
 
@@ -259,6 +259,35 @@ describe('frame-runtime mount path', () => {
       script!.onerror!(new Event('error'));
     });
 
+    await waitFor(() => {
+      expect(
+        received.some(
+          (m) => m.kind === 'rpc-request' && m.method === 'ui.showNotification'
+        )
+      ).toBe(true);
+    });
+  });
+
+  it('loads no script or stylesheet from a URL outside plugin files and its own origin', async () => {
+    const { received } = await bootFrame({
+      view: { kind: 'page' },
+      entryUrl: 'javascript:alert(1)',
+      styleUrls: [
+        'https://evil.invalid/x.css',
+        'plugin-file://elsewhere/p1/s.css',
+        'file:///C:/Users/x/.kube/config',
+        42,
+        'plugin-file://local/p1/ok.css',
+      ],
+      hostStyleHrefs: ['data:text/css,body{color:red}'],
+    });
+
+    expect(document.querySelectorAll('script[src]')).toHaveLength(0);
+    const hrefs = Array.from(
+      document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')
+    ).map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual(['plugin-file://local/p1/ok.css']);
+    // The plugin is told its UI could not load, as for a script that fails.
     await waitFor(() => {
       expect(
         received.some(
@@ -324,8 +353,8 @@ describe('frame-runtime mount path', () => {
 
     const { channel } = await bootFrame({
       view: { kind: 'page' },
-      entryUrl: 'plugin-file:///p1/renderer.js',
-      styleUrls: ['plugin-file:///p1/s.css'],
+      entryUrl: 'plugin-file://local/p1/renderer.js',
+      styleUrls: ['plugin-file://local/p1/s.css'],
     });
 
     expect(globals.k8sPlugin).toBeUndefined();
