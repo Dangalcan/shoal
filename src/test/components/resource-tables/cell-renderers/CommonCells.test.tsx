@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen } from '../../../utils';
 import {
   NamespaceCell,
@@ -14,6 +14,10 @@ describe('CommonCells', () => {
   const style = { width: '100px' };
   const mockPod = mockPods[0]!;
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('NamespaceCell renders namespace', () => {
     render(
       <table>
@@ -27,18 +31,26 @@ describe('CommonCells', () => {
     expect(screen.getByText(mockPod.metadata.namespace!)).toBeInTheDocument();
   });
 
-  it('AgeCell renders creation timestamp', () => {
-    // Just checking it renders something date-like or content present
-    render(
+  it('AgeCell shows age like kubectl and keeps the full date as title', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:05:30Z'));
+    const created = '2026-01-01T00:00:00Z';
+    const resource = {
+      ...mockPod,
+      metadata: { ...mockPod.metadata, creationTimestamp: created },
+    };
+    const { container } = render(
       <table>
         <tbody>
           <tr>
-            <AgeCell resource={mockPod} style={style} />
+            <AgeCell resource={resource} style={style} />
           </tr>
         </tbody>
       </table>
     );
-    expect(screen.getByText(/20/)).toBeInTheDocument(); // Assuming mock has a year or reasonable date part
+    const cell = container.querySelector('td');
+    expect(cell).toHaveTextContent(/^5m30s$/);
+    expect(cell).toHaveAttribute('title', new Date(created).toLocaleString());
   });
 
   it('DataCountCell renders count from data', () => {

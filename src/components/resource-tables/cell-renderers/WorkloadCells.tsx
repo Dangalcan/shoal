@@ -7,6 +7,7 @@ import type { K8sResource } from '../../../types/k8s-types';
 import type { ResourceType } from '../../../lib/resources/resource-definitions';
 import { formatJobCompletions } from '../../../lib/resources/job-completions';
 import { TextCell } from '../ResourceCells';
+import { formatHumanDuration } from '../../../lib/human-duration';
 
 interface CellProps {
   resource: K8sResource;
@@ -162,8 +163,7 @@ export const DurationCell: React.FC<Omit<CellProps, 'resourceType'>> = ({
     const end = status.completionTime
       ? new Date(status.completionTime).getTime()
       : now;
-    const diff = Math.floor((end - start) / 1000);
-    duration = `${diff}s`;
+    duration = formatHumanDuration(end - start);
   }
 
   return <TextCell key="duration" content={duration} style={style} />;

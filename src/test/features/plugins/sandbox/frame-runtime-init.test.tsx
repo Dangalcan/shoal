@@ -60,12 +60,12 @@ describe('frame-runtime bootstrap message handler', () => {
       {
         type: PLUGIN_PORT_INIT,
         pluginId: 'p1',
-        entryUrl: 'plugin-file:///p1/renderer.js',
-        styleUrls: ['plugin-file:///p1/s.css'],
+        entryUrl: 'plugin-file://local/p1/renderer.js',
+        styleUrls: ['plugin-file://local/p1/s.css'],
         view: { kind: 'page' },
         sizing: 'fill',
         hostStyleTexts: ['.x{color:red}'],
-        hostStyleHrefs: ['plugin-file:///host/app.css'],
+        hostStyleHrefs: ['plugin-file://local/host/app.css'],
         theme: 'dark',
       },
       [channel.port2]
@@ -97,7 +97,7 @@ describe('frame-runtime bootstrap message handler', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     // applySizing (fill) + host <style> + plugin entry <script> were injected.
     expect(
-      document.querySelector('script[src="plugin-file:///p1/renderer.js"]')
+      document.querySelector('script[src="plugin-file://local/p1/renderer.js"]')
     ).not.toBeNull();
     expect(document.head.querySelectorAll('style').length).toBeGreaterThan(0);
   });

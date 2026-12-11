@@ -42,6 +42,9 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Changed
 
+- The Age column of resource tables and the Duration column of Jobs show
+  durations the way `kubectl get` does (`45s`, `5m30s`, `3d4h`), instead of a
+  local date and a count of seconds. The exact date stays in the tooltip.
 - Plugins can copy to the clipboard and save files they build, with two new
   permissions: `clipboard` (write only; no plugin can read the clipboard)
   and `downloads` (Shoal asks where to save the file). Their sandboxed frame
@@ -64,6 +67,12 @@ All notable changes to Shoal are documented here. The format follows
 
 - Job completions now show the parallelism when `completions` is unset,
   matching the counts shown by `kubectl`.
+- The cluster view of a cluster that does not answer shows its error again
+  instead of "Loading" for good. Where a connection hangs (common on macOS
+  and Linux), kubectl gives up only after its 30-second timeout, and each
+  10-second refresh started a newer request that made the running one
+  stale, so its error was thrown away. A refresh now waits for the running
+  request.
 - **Check again** on Linux finds a tool folder created after Shoal started
   (Homebrew installed afterwards, a first `go install`); only Windows
   looked again before.
@@ -103,6 +112,14 @@ All notable changes to Shoal are documented here. The format follows
   for namespaces after the page was gone.
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
   "Plugin imported.": nothing is imported, so nothing is said.
+
+### Security
+
+- A plugin frame loads its script and stylesheets only from plugin files
+  (`plugin-file://local/`) or, in a development build, from its own origin,
+  and drops any other URL in the message that sets it up. The frame's
+  Content Security Policy already refused other sources; the check keeps
+  them from reaching a `<script>` or `<link>` at all.
 
 ## [0.9.3] - 2026-11-17
 

@@ -253,6 +253,18 @@ describe('WorkloadCells', () => {
       expect(screen.getByRole('cell')).toHaveTextContent('65s');
     });
 
+    it('shows hours like kubectl for a job that ran 26 hours', () => {
+      const resource = {
+        ...emptyResource,
+        status: {
+          startTime: '2026-01-01T00:00:00Z',
+          completionTime: '2026-01-02T02:00:00Z',
+        },
+      };
+      renderInRow(<DurationCell resource={resource} style={style} />);
+      expect(screen.getByRole('cell')).toHaveTextContent(/^26h$/);
+    });
+
     it('measures a running job up to now', () => {
       vi.spyOn(Date, 'now').mockReturnValue(
         new Date('2026-01-01T00:00:42Z').getTime()
