@@ -210,6 +210,16 @@ describe('WorkloadCells', () => {
       render(<CompletionsCell resource={emptyResource as any} style={style} />);
       expect(screen.getByText('0 / 1')).toBeInTheDocument();
     });
+
+    it('should show parallelism when completions are unspecified', () => {
+      const resource = {
+        ...emptyResource,
+        status: { succeeded: 1 },
+        spec: { parallelism: 3 },
+      };
+      render(<CompletionsCell resource={resource as any} style={style} />);
+      expect(screen.getByText('1 / 1 of 3')).toBeInTheDocument();
+    });
   });
 
   describe('DurationCell', () => {

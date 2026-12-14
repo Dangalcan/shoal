@@ -65,6 +65,8 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- Job completions now show the parallelism when `completions` is unset,
+  matching the counts shown by `kubectl`.
 - The cluster view of a cluster that does not answer shows its error again
   instead of "Loading" for good. Where a connection hangs (common on macOS
   and Linux), kubectl gives up only after its 30-second timeout, and each
