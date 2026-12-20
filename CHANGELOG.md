@@ -9,6 +9,9 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- A privacy policy ([PRIVACY.md](PRIVACY.md)): what Shoal reads, what it
+  stores on your computer and how it is protected, the connections it
+  makes, and how to delete everything. Nothing in the app changes.
 - An experimental macOS build for Apple silicon and Intel (`.dmg` and
   `.zip`), built and smoke-tested by CI on every change. It is ad-hoc
   signed, not notarized and not yet attached to releases; the first start

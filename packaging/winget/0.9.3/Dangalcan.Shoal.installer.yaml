@@ -8,6 +8,9 @@ InstallerSwitches:
   Silent: /S
   SilentWithProgress: /S
 UpgradeBehavior: install
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Kubernetes.kubectl
 ProductCode: 90e015ac-3412-5092-8824-ab2c56388eb8
 AppsAndFeaturesEntries:
 - DisplayName: Shoal 0.9.3

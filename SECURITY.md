@@ -61,6 +61,7 @@ Please include the following information in your report:
 - **Only install plugins from trusted sources:** Plugins have significant access to your system and clusters. This applies from 1.0: installed builds of the 0.9 beta only run the two bundled plugins.
 - **Review plugin permissions:** Check what a plugin asks for before installing it (from 1.0, when third-party plugins can be installed).
 - **Kubeconfig Safety:** Your `.kube/config` file contains sensitive credentials. Ensure it's stored securely and not shared.
+- **Know what stays on disk:** Manifests saved in the library are not encrypted, Secret manifests included, and uninstalling does not delete them. [PRIVACY.md](PRIVACY.md) lists what Shoal stores, where, and how to delete it.
 
 ### For Plugin Developers
 
