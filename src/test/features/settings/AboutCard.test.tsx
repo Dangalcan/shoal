@@ -23,6 +23,14 @@ describe('AboutCard', () => {
     });
   });
 
+  it('links to the application logs', () => {
+    render(<AboutCard />, { api });
+    expect(screen.getByRole('link', { name: 'View logs' })).toHaveAttribute(
+      'href',
+      '/app-logs'
+    );
+  });
+
   it('shows the version and platform', async () => {
     render(<AboutCard />, { api });
     expect(await screen.findByText(/Shoal v1\.0\.0-test/)).toBeInTheDocument();

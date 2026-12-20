@@ -11,6 +11,7 @@ import { Manifests } from './pages/Manifests';
 import { Migration } from './pages/Migration';
 import { TerminalPage } from './pages/TerminalPage';
 import { PortForwards } from './pages/PortForwards';
+import { AppLogs } from './pages/AppLogs';
 
 function App() {
   return (
@@ -28,6 +29,8 @@ function App() {
           <Route path="migration" element={<Migration />} />
           <Route path="terminal" element={<TerminalPage />} />
           <Route path="port-forwards" element={<PortForwards />} />
+          {/* Not in the sidebar: there, "logs" would read as a pod's. */}
+          <Route path="app-logs" element={<AppLogs />} />
           {/* Unknown routes (e.g. a stale hash) land on the dashboard. */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

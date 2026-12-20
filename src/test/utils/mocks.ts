@@ -73,6 +73,11 @@ export function createMockElectronAPI(
       },
     }),
     openLogsFolder: vi.fn().mockResolvedValue({ success: true, data: true }),
+    readAppLogs: vi.fn().mockResolvedValue({
+      success: true,
+      data: { entries: [], cursor: null, reset: true, truncated: false },
+    }),
+    onOpenAppLogs: vi.fn(() => vi.fn()),
     logRendererError: vi.fn().mockResolvedValue({ success: true, data: true }),
     getAppVersion: vi
       .fn()

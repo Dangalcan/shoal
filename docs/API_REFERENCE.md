@@ -173,6 +173,21 @@ Opens the logs folder in the system file manager. Fails with the file manager's 
 
 - **Returns**: `Promise<Result<boolean>>`
 
+### `readAppLogs(cursor?)`
+
+Reads Shoal's own log (`main.log`) for the Application logs page. Without a cursor it returns the newest entries, up to 5000 from the last 2 MB, going back into `main.old.log` when the log was rotated a moment ago. With the cursor of an earlier read it returns only what was written since. Every mention of the home folder is replaced with `~`. Like the rest of the bridge it answers the app's own document only; plugins have no access to it.
+
+- **Parameters**: `cursor` (optional): `{ fileId: string; offset: number }`, as returned by the previous call
+- **Returns**: `Promise<Result<AppLogChunk>>` where `AppLogChunk` is `{ entries: AppLogEntry[]; cursor: AppLogCursor | null; reset: boolean; truncated: boolean }` and `AppLogEntry` is `{ time: string; level: string; source: string; message: string; details?: string }`. `reset` means that the entries replace what the caller has (first read, rotation, or a cursor too far behind), `truncated` that older entries were left out, and `cursor` is `null` while there is no log file
+
+A failed read is itself logged, so a caller that polls must stop on an error.
+
+### `onOpenAppLogs(callback)`
+
+Subscribes to **Help → View Logs**, which asks the window to show the Application logs page (event `open-app-logs`).
+
+- **Returns**: `() => void` to unsubscribe
+
 ### `logRendererError(report)`
 
 Writes a renderer error to the main log file (`[Renderer:<source>] message` plus the stack, each field clipped to 4000 characters). Used by the ErrorBoundary and the global `error`/`unhandledrejection` listeners; nothing leaves the machine.

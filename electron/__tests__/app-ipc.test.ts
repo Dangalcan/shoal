@@ -12,7 +12,12 @@ vi.mock('electron', () => ({
   shell: { openPath: vi.fn() },
 }));
 
+vi.mock('../services/logs/app-log-service', () => ({
+  appLogService: { read: vi.fn() },
+}));
+
 import log from '../logger';
+import { appLogService } from '../services/logs/app-log-service';
 import { registerAppIpcHandlers } from '../ipc/app-ipc';
 
 type IpcHandler = (
@@ -60,6 +65,37 @@ describe('app IPC handlers', () => {
     vi.mocked(shell.openPath).mockResolvedValue('No application found');
     const result = await getHandler('open-logs-folder')(mockEvent);
     expect(result).toEqual({ success: false, error: 'No application found' });
+  });
+
+  it('app-logs:read returns the log from the cursor it is given', async () => {
+    const chunk = { entries: [], cursor: null, reset: true, truncated: false };
+    vi.mocked(appLogService.read).mockResolvedValue(chunk);
+    const read = getHandler('app-logs:read');
+
+    expect(await read(mockEvent)).toEqual({ success: true, data: chunk });
+    expect(appLogService.read).toHaveBeenLastCalledWith(undefined);
+    await read(mockEvent, null);
+    expect(appLogService.read).toHaveBeenLastCalledWith(undefined);
+    await read(mockEvent, { fileId: '7', offset: 12, path: '/etc/passwd' });
+    expect(appLogService.read).toHaveBeenLastCalledWith({
+      fileId: '7',
+      offset: 12,
+    });
+  });
+
+  it.each([
+    'main.log',
+    {},
+    { fileId: 7, offset: 0 },
+    { fileId: '7', offset: '0' },
+    { fileId: '7', offset: -1 },
+    { fileId: '7', offset: 1.5 },
+  ])('app-logs:read refuses the cursor %j', async (cursor) => {
+    expect(await getHandler('app-logs:read')(mockEvent, cursor)).toEqual({
+      success: false,
+      error: 'Invalid log cursor',
+    });
+    expect(appLogService.read).not.toHaveBeenCalled();
   });
 
   it('log-renderer-error writes a clipped report to the main log', async () => {

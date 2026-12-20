@@ -16,7 +16,13 @@ import type {
   MigrationImportResult,
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
-import type { AppInfo, RendererErrorReport } from '../electron/types/app-types';
+import type {
+  AppInfo,
+  AppLogChunk,
+  AppLogCursor,
+  AppLogEntry,
+  RendererErrorReport,
+} from '../electron/types/app-types';
 
 export type {
   PluginNotificationData,
@@ -24,7 +30,14 @@ export type {
   PluginScaffoldOptions,
   PluginStateChange,
 };
-export type { ToolStatus, AppInfo, RendererErrorReport };
+export type {
+  ToolStatus,
+  AppInfo,
+  AppLogChunk,
+  AppLogCursor,
+  AppLogEntry,
+  RendererErrorReport,
+};
 export type {
   ComposeFileSelection,
   KomposeStatus,
@@ -190,6 +203,10 @@ export interface ElectronAPI {
   getFeatureFlags: () => Promise<Result<FeatureFlags>>;
   getAppInfo: () => Promise<Result<AppInfo>>;
   openLogsFolder: () => Promise<Result<boolean>>;
+  /** Without a cursor, the newest entries; with one, what came after it. */
+  readAppLogs: (cursor?: AppLogCursor) => Promise<Result<AppLogChunk>>;
+  /** Help > View Logs was chosen. */
+  onOpenAppLogs: (callback: () => void) => () => void;
   logRendererError: (report: RendererErrorReport) => Promise<Result<boolean>>;
   getKubeconfigPath: () => Promise<Result<string>>;
   setKubeconfigPath: (path: string) => Promise<Result<boolean>>;

@@ -3,9 +3,11 @@ import { Toaster } from 'sonner';
 import { Sidebar } from '../components/Sidebar';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { AppUpdateNotifier } from '../features/updates/AppUpdateNotifier';
+import { useOpenAppLogs } from '../features/app-logs/useOpenAppLogs';
 
 export function Layout() {
   const location = useLocation();
+  useOpenAppLogs();
   return (
     <div className="layout-container">
       <Toaster position="top-right" closeButton richColors />

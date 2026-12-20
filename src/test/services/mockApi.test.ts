@@ -325,6 +325,8 @@ describe('mockApi', () => {
     });
     expect(dataOf(await mockApi.getAppInfo())?.logsPath).toBe('/mock/logs');
     expect((await mockApi.openLogsFolder()).success).toBe(true);
+    expect(dataOf(await mockApi.readAppLogs())?.entries).toEqual([]);
+    expect(mockApi.onOpenAppLogs(() => {})()).toBeUndefined();
     expect((await mockApi.logRendererError({} as never)).success).toBe(true);
     expect(
       dataOf(

@@ -32,6 +32,7 @@ e2e/
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
+│   ├── app-logs.spec.ts          # Application logs page: live entries, filters, copy, menu
 │   ├── context-switching.spec.ts # Context switcher and "Set as active context", no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
@@ -151,7 +152,7 @@ SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 
 Pull requests run a slice of the suite on the dev build (`e2e.yml`):
 `navigation`, `network`, `cluster-details`, `create-cluster-tools`,
-`plugins`, `marketplace` and `sandbox-escape`. Three of them do things only a
+`plugins`, `marketplace`, `app-logs` and `sandbox-escape`. Three of them do things only a
 development build allows: the hostile-plugin probes of `sandbox-escape` and
 the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
@@ -365,6 +366,18 @@ replaces the cluster list at once. Preferences (refresh interval through the
 slider's keyboard, auto-refresh, default namespace, theme) show **Settings
 saved.** and, together with the kubeconfig path, survive a restart even
 though the second launch gets the original `KUBECONFIG` again.
+
+### `app-logs.spec.ts`
+
+The Application logs page on the `main.log` of its own run, no cluster needed.
+It opens from Settings and from **Help → View Logs** (the menu item is clicked
+in the main process). New entries are written through the `log-renderer-error`
+IPC, as a renderer error would be: one appears on its own with its stack trace
+one click away, the three filters find it, the list follows a batch of entries
+to the newest one and stops when the mouse wheel moves it up, and with **Live**
+off nothing is read until it is turned on again. The last test logs a path in
+the home folder: the file has it, the page and the copied text show `~` (the
+clipboard is restored). Runs on pull requests and on every smoke runner.
 
 ### `migration.spec.ts`
 

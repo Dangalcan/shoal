@@ -9,6 +9,12 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- Application logs: Shoal's own log (`main.log`) inside the app, under
+  **Settings → About & Support → View logs**, **Help → View Logs** and on the
+  error screen. New entries appear as they are written; they can be filtered
+  by level, by source (a part of Shoal or a plugin) and by text, stack traces
+  open on request, and **Copy** takes what is shown. The home folder is shown
+  and copied as `~`. Until now the app could only open the folder.
 - An experimental macOS build for Apple silicon and Intel (`.dmg` and
   `.zip`), built and smoke-tested by CI on every change. It is ad-hoc
   signed, not notarized and not yet attached to releases; the first start

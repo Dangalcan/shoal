@@ -129,6 +129,14 @@
     justify-content: space-between;
   }
 
+  /* More than one button in a row */
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--spacing-sm);
+  }
+
   &__checkbox {
     width: 20px;
     height: 20px;
