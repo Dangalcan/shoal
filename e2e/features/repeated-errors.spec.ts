@@ -14,7 +14,9 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
  */
 
 const CONTEXT = 'e2e-down';
-const FAILURE = 'Unable to connect to the server';
+/** kubectl's message for people: the first on Windows, the second elsewhere. */
+const FAILURE =
+  /Unable to connect to the server|The connection to the server \S+ was refused/;
 
 let app: ElectronApplication;
 let window: Page;
@@ -29,9 +31,7 @@ const entriesOf = (tag: string) =>
     .split(/\r?\n/)
     .filter(
       (line) =>
-        line.includes(tag) &&
-        line.includes(FAILURE) &&
-        !line.includes('(repeated ')
+        line.includes(tag) && FAILURE.test(line) && !line.includes('(repeated ')
     );
 const toasts = () =>
   window.locator('[data-sonner-toast]', { hasText: 'Resource Fetch Error' });
@@ -130,9 +130,16 @@ test('an exported log says how often it came back', async () => {
   await expect(
     window.locator('[data-sonner-toast]', { hasText: 'Logs exported' })
   ).toBeVisible();
-  expect(fs.readFileSync(target, 'utf8')).toMatch(
-    /\[IPC\] \[get-resources\] ERROR: .*Unable to connect to the server.* \(repeated \d+ times in the last \d+ (seconds|minutes?)\)/
-  );
+  const counted = fs
+    .readFileSync(target, 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => FAILURE.test(line))
+    .find((line) =>
+      /\[IPC\] \[get-resources\] ERROR: .* \(repeated \d+ times in the last \d+ (seconds|minutes?)\)$/.test(
+        line
+      )
+    );
+  expect(counted).toBeDefined();
 });
 
 test('after deleting the log, the next failure is written in full', async () => {
