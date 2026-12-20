@@ -101,9 +101,18 @@ test('the page shows the debug entries and does not feed on itself', async () =>
   // The page reads the log every second. If those reads were logged, each
   // would find the one before it.
   expect(readLog()).not.toContain('app-logs:read');
-  const before = readLog();
-  await window.waitForTimeout(3_500);
-  expect(readLog().slice(before.length)).toBe('');
+  // Requests made before may still be answering (Docker is slow to look for):
+  // it is enough that at some point several reads go by and nothing is added.
+  await expect
+    .poll(
+      async () => {
+        const before = readLog();
+        await window.waitForTimeout(3_000);
+        return readLog().slice(before.length);
+      },
+      { timeout: 30_000 }
+    )
+    .toBe('');
 
   await window.getByRole('button', { name: 'Turn off' }).click();
   await expect(window.getByRole('button', { name: 'Turn off' })).toHaveCount(0);
