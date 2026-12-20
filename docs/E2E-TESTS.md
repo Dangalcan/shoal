@@ -33,6 +33,7 @@ e2e/
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
 │   ├── app-logs.spec.ts          # Application logs page: live entries, filters, copy, menu
+│   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
 │   ├── context-switching.spec.ts # Context switcher and "Set as active context", no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
@@ -152,7 +153,7 @@ SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 
 Pull requests run a slice of the suite on the dev build (`e2e.yml`):
 `navigation`, `network`, `cluster-details`, `create-cluster-tools`,
-`plugins`, `marketplace`, `app-logs` and `sandbox-escape`. Three of them do things only a
+`plugins`, `marketplace`, `app-logs`, `verbose-logging` and `sandbox-escape`. Three of them do things only a
 development build allows: the hostile-plugin probes of `sandbox-escape` and
 the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
@@ -381,6 +382,16 @@ restored). A kubeconfig path that does not exist shows an error, which is then
 in the log under **UI**. The last two tests export the log through a replaced
 save dialog (both files, in order, without the home folder) and delete it.
 Runs on pull requests and on every smoke runner.
+
+### `verbose-logging.spec.ts`
+
+No cluster needed. With **Verbose logging** turned on in Settings, the spec
+types a marker in a local terminal and saves a Secret that holds it, checks
+that both happened, and expects `main.log` to have the `save-manifest` request
+with the size of its content, and neither the marker nor any `terminal:input`
+line. With the Application logs page open the file must not grow: the page's
+own reads are not logged. The switch is off again after a restart. Runs on pull
+requests and on every smoke runner.
 
 ### `migration.spec.ts`
 

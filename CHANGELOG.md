@@ -18,6 +18,13 @@ All notable changes to Shoal are documented here. The format follows
   as `~`. Until now the app could only open the folder.
 - The log has the errors Shoal shows on screen, as warnings from `UI`. The
   ones plugins show are left out.
+- **Verbose logging**, in **Settings → About & Support**: the log also has each
+  request Shoal makes, to find out what happened before a problem. It names
+  clusters, namespaces, resources and plugins, and only gives the kind and size
+  of everything else: what you type in a terminal leaves no trace, and
+  manifests, Helm values, settings and license keys are not written. It is off
+  at every start. The console of a development build follows the same rule; it
+  used to print terminal input and the start of saved manifests.
 - A privacy policy ([PRIVACY.md](PRIVACY.md)): what Shoal reads, what it
   stores on your computer and how it is protected, the connections it
   makes, and how to delete everything. Nothing in the app changes.

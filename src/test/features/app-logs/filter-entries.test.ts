@@ -36,7 +36,7 @@ describe('filterEntries', () => {
   it('shows everything without a filter', () => {
     const { entries, counts } = filterEntries(LOG, ALL);
     expect(entries).toEqual(LOG);
-    expect(counts).toEqual({ error: 1, warn: 1, info: 2 });
+    expect(counts).toEqual({ error: 1, warn: 1, info: 2, debug: 0 });
   });
 
   it('filters by level and still counts the levels that are off', () => {
@@ -45,13 +45,13 @@ describe('filterEntries', () => {
       levels: new Set(['error'] as const),
     });
     expect(messages(entries)).toEqual(['Failed']);
-    expect(counts).toEqual({ error: 1, warn: 1, info: 2 });
+    expect(counts).toEqual({ error: 1, warn: 1, info: 2, debug: 0 });
   });
 
   it('filters by source', () => {
     const { entries, counts } = filterEntries(LOG, { ...ALL, source: 'Menu' });
     expect(messages(entries)).toEqual(['Could not open it']);
-    expect(counts).toEqual({ error: 0, warn: 1, info: 0 });
+    expect(counts).toEqual({ error: 0, warn: 1, info: 0, debug: 0 });
   });
 
   it('finds text in the source, the message and the details', () => {
@@ -75,7 +75,8 @@ describe('matchesOnlyDetails', () => {
 
 describe('levelOf', () => {
   it('shows a level the page has no filter for as info', () => {
-    expect(levelOf(entry({ level: 'debug' }))).toBe('info');
+    expect(levelOf(entry({ level: 'silly' }))).toBe('info');
+    expect(levelOf(entry({ level: 'debug' }))).toBe('debug');
     expect(levelOf(entry({ level: 'warn' }))).toBe('warn');
   });
 });

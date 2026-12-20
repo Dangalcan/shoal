@@ -6,6 +6,8 @@ vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   getLogsDirectory: vi.fn(() => '/home/ana/.config/Shoal/logs'),
   clearLogs: vi.fn(),
+  isVerbose: vi.fn(() => false),
+  setVerbose: vi.fn(),
 }));
 vi.mock('electron', () => ({
   app: { getVersion: vi.fn(() => '0.9.0') },
@@ -19,7 +21,7 @@ vi.mock('../services/logs/app-log-service', () => ({
   appLogService: { read: vi.fn(), exportTo: vi.fn() },
 }));
 
-import log, { clearLogs } from '../logger';
+import log, { clearLogs, isVerbose, setVerbose } from '../logger';
 import { appLogService } from '../services/logs/app-log-service';
 import { registerAppIpcHandlers } from '../ipc/app-ipc';
 
@@ -151,6 +153,24 @@ describe('app IPC handlers', () => {
       success: false,
       error: 'EPERM',
     });
+  });
+
+  it('reads and changes verbose logging', async () => {
+    vi.mocked(isVerbose).mockReturnValueOnce(true);
+    expect(await getHandler('app-logs:get-verbose')(mockEvent)).toEqual({
+      success: true,
+      data: true,
+    });
+
+    const change = getHandler('app-logs:set-verbose');
+    expect((await change(mockEvent, true)).success).toBe(true);
+    expect(setVerbose).toHaveBeenLastCalledWith(true);
+
+    expect(await change(mockEvent, 'debug')).toEqual({
+      success: false,
+      error: 'Verbose logging is either on or off',
+    });
+    expect(setVerbose).toHaveBeenCalledTimes(1);
   });
 
   it('log-shown-error writes what the user saw as a warning', async () => {

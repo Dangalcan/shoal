@@ -2,13 +2,18 @@
  * App IPC Handlers
  *
  * About & Support: app/runtime information, opening the logs folder, reading,
- * exporting and deleting the main log file for the Application logs page, and
- * writing to it the renderer's errors and the ones it shows.
+ * exporting and deleting the main log file for the Application logs page, how
+ * much it holds, and writing to it the renderer's errors and the ones it shows.
  */
 
 import { ipcMain, app, BrowserWindow, dialog, shell } from 'electron';
 import type { SaveDialogOptions } from 'electron';
-import log, { clearLogs, getLogsDirectory } from '../logger';
+import log, {
+  clearLogs,
+  getLogsDirectory,
+  isVerbose,
+  setVerbose,
+} from '../logger';
 import { wrapIpcHandler } from './ipc-utils';
 import { tildify } from '../utils/tildify';
 import { appLogService } from '../services/logs/app-log-service';
@@ -112,6 +117,22 @@ export function registerAppIpcHandlers(): void {
     'app-logs:clear',
     wrapIpcHandler('app-logs:clear', async () => {
       clearLogs();
+      return true;
+    })
+  );
+
+  ipcMain.handle(
+    'app-logs:get-verbose',
+    wrapIpcHandler('app-logs:get-verbose', async () => isVerbose())
+  );
+
+  ipcMain.handle(
+    'app-logs:set-verbose',
+    wrapIpcHandler('app-logs:set-verbose', async (_event, enabled: unknown) => {
+      if (typeof enabled !== 'boolean') {
+        throw new Error('Verbose logging is either on or off');
+      }
+      setVerbose(enabled);
       return true;
     })
   );

@@ -21,7 +21,7 @@ export interface AppInfo {
 export interface AppLogEntry {
   /** Local time as the file has it: "2026-12-20 14:18:16.881". */
   time: string;
-  /** "error", "warn" or "info"; the file holds nothing below info. */
+  /** "error", "warn", "info", and "debug" while verbose logging is on. */
   level: string;
   /** Who wrote it: "Main", "IPC", "Plugin:<id>"... Empty when it has no tag. */
   source: string;

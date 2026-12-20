@@ -13,8 +13,10 @@ import { AppLogActions } from '../features/app-logs/AppLogActions';
 import { AppLogList } from '../features/app-logs/AppLogList';
 import { AppLogToolbar } from '../features/app-logs/AppLogToolbar';
 import { useAppLogs } from '../features/app-logs/useAppLogs';
+import { useVerboseLogging } from '../features/app-logs/useVerboseLogging';
 import {
   filterEntries,
+  levelOf,
   listSources,
   LOG_LEVELS,
 } from '../features/app-logs/filter-entries';
@@ -32,6 +34,7 @@ export function AppLogs() {
   const { rows, truncated, loaded, error, live, setLive, retry, reload } =
     useAppLogs();
   const { info, openLogsFolder, reportProblem } = useSupportActions();
+  const { verbose, setVerbose } = useVerboseLogging();
   const [filter, setFilter] = useState(NO_FILTER);
   // Typing stays responsive with thousands of rows behind it.
   const deferred = useDeferredValue(filter);
@@ -41,6 +44,11 @@ export function AppLogs() {
     [rows, deferred]
   );
   const sources = useMemo(() => listSources(rows), [rows]);
+  // Entries of an earlier time with verbose logging on keep their filter.
+  const hasDebug = useMemo(
+    () => rows.some((row) => levelOf(row) === 'debug'),
+    [rows]
+  );
 
   const renderBody = () => {
     if (!loaded) return <LoadingState label="Reading the log…" />;
@@ -98,13 +106,30 @@ export function AppLogs() {
           onChange={setFilter}
           counts={counts}
           sources={sources}
+          showDebug={verbose || hasDebug}
           live={live}
           onLiveChange={setLive}
         />
       </PageHeader>
 
+      {verbose && (
+        <div className="app-logs__notice" role="status">
+          <span>
+            Verbose logging is on until Shoal closes: the log also has each
+            request Shoal makes.
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void setVerbose(false)}
+          >
+            Turn off
+          </Button>
+        </div>
+      )}
+
       {error && rows.length > 0 && (
-        <div className="app-logs__stopped" role="alert">
+        <div className="app-logs__notice app-logs__notice--error" role="alert">
           <span>New entries are not being read: {error}</span>
           <Button
             size="sm"
