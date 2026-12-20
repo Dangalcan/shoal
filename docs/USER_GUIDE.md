@@ -254,6 +254,7 @@ Shoal updates itself automatically from GitHub Releases:
 
 - **Report a Bug**: Use **Settings → About & Support → Report a problem** (also offered on the error screen). It opens a GitHub issue prefilled with your version and OS; nothing is sent until you submit it.
 - **Logs**: Shoal writes what it does, errors included, to a local `main.log` (Windows `%APPDATA%\shoal\logs`, Linux `~/.config/shoal/logs`, macOS `~/Library/Application Support/shoal/logs`). **View logs** shows it inside Shoal (see below) and **Open logs folder** takes you to the file; attach it to your issue if you are comfortable sharing it. Shoal sends no telemetry or crash reports.
+- **Your data**: The [privacy policy](../PRIVACY.md) says what Shoal reads, what it stores on your computer and where, and how to delete it. Uninstalling Shoal leaves your saved manifests and settings in place.
 - **Propose a Feature**: Use our feature request template on GitHub.
 - **Discussions**: Join the community in [GitHub Discussions](https://github.com/Dangalcan/shoal/discussions).
 
