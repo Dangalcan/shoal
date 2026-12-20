@@ -77,6 +77,15 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- With a cluster that cannot be reached, the error says so ("Unable to connect
+  to the server: ...") instead of showing a line of kubectl's own debugging
+  (`E1220 16:26:24.694255 15812 memcache.go:265] ...`). That line carried the
+  time, so every refresh looked like a new failure: the error popped up again
+  each time, and now it is shown once.
+- A failure that keeps coming back no longer fills the log. An error or a
+  warning is written once and then counted, with one line every five minutes
+  ("repeated 29 times in the last 5 minutes"). A cluster that was down with its
+  page open used to push everything else out of the file in half a day.
 - The cluster view of a cluster that does not answer shows its error again
   instead of "Loading" for good. Where a connection hangs (common on macOS
   and Linux), kubectl gives up only after its 30-second timeout, and each

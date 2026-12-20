@@ -101,6 +101,18 @@ describe('safeExec', () => {
     ).rejects.toThrow('kubectl: error: context "kind-dev" does not exist');
   });
 
+  it('skips what kubectl prints for its own developers', async () => {
+    failWith({
+      code: 1,
+      stderr:
+        'E1220 16:26:24.694255   15812 memcache.go:265] "Unhandled Error" err="no"\n' +
+        'Unable to connect to the server: dial tcp 127.0.0.1:1: refused\n',
+    });
+    await expect(safeExec('kubectl', ['get', 'pods'])).rejects.toThrow(
+      'kubectl: Unable to connect to the server: dial tcp 127.0.0.1:1: refused'
+    );
+  });
+
   it('names a timeout', async () => {
     failWith({ killed: true, signal: 'SIGTERM', message: 'killed' });
     await expect(

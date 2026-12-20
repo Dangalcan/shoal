@@ -217,6 +217,10 @@ context.logger.debug('Useful debug info');
 
 `context.logger` writes to Shoal's `main.log`. **Settings → About & Support → View logs** shows it live; pick `Plugin:<your id>` under **Source**. `debug` messages only reach the console of a development build. In development builds the DevTools (**Ctrl+Shift+I**) also show the renderer side, including the output of your `renderer.js`.
 
+An error or a warning that repeats is written once and then counted, like
+Shoal's own. Put what changes (an attempt number, a duration) in an `info`
+message, or each one counts as a new failure.
+
 ### Unit Testing
 
 We recommend using Vitest for plugin logic:
