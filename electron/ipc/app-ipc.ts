@@ -1,13 +1,14 @@
 /**
  * App IPC Handlers
  *
- * About & Support: app/runtime information, opening the logs folder, reading
- * the main log file for the Application logs page, and writing renderer errors
- * to it.
+ * About & Support: app/runtime information, opening the logs folder, reading,
+ * exporting and deleting the main log file for the Application logs page, and
+ * writing to it the renderer's errors and the ones it shows.
  */
 
-import { ipcMain, app, shell } from 'electron';
-import log, { getLogsDirectory } from '../logger';
+import { ipcMain, app, BrowserWindow, dialog, shell } from 'electron';
+import type { SaveDialogOptions } from 'electron';
+import log, { clearLogs, getLogsDirectory } from '../logger';
 import { wrapIpcHandler } from './ipc-utils';
 import { tildify } from '../utils/tildify';
 import { appLogService } from '../services/logs/app-log-service';
@@ -16,6 +17,7 @@ import type {
   AppLogChunk,
   AppLogCursor,
   RendererErrorReport,
+  ShownError,
 } from '../types/app-types';
 
 export { tildify };
@@ -39,6 +41,33 @@ function assertLogCursor(value: unknown): AppLogCursor | undefined {
     throw new Error('Invalid log cursor');
   }
   return { fileId, offset };
+}
+
+/** Local time as "2026-12-20 15:40:00": Swedish writes dates that way. */
+const localTime = (): string => new Date().toLocaleString('sv-SE');
+
+/** Asks where to save the log. Resolves to the file, or null if cancelled. */
+async function exportLogs(
+  window: BrowserWindow | null
+): Promise<string | null> {
+  const now = localTime();
+  const options: SaveDialogOptions = {
+    title: 'Export logs',
+    defaultPath: `shoal-logs-${now.replace(' ', '-').replaceAll(':', '')}.txt`,
+    filters: [{ name: 'Text', extensions: ['txt', 'log'] }],
+  };
+  const { canceled, filePath } = window
+    ? await dialog.showSaveDialog(window, options)
+    : await dialog.showSaveDialog(options);
+  if (canceled || !filePath) return null;
+  await appLogService.exportTo(
+    filePath,
+    [
+      `Shoal v${app.getVersion()} · ${process.platform} ${process.arch} · Electron ${process.versions.electron ?? ''}`.trimEnd(),
+      `Exported ${now}`,
+    ].join('\n')
+  );
+  return tildify(filePath);
 }
 
 export function registerAppIpcHandlers(): void {
@@ -70,6 +99,32 @@ export function registerAppIpcHandlers(): void {
       async (_event, cursor?: unknown): Promise<AppLogChunk> =>
         appLogService.read(assertLogCursor(cursor))
     )
+  );
+
+  ipcMain.handle(
+    'app-logs:export',
+    wrapIpcHandler('app-logs:export', async (event) =>
+      exportLogs(BrowserWindow.fromWebContents(event.sender))
+    )
+  );
+
+  ipcMain.handle(
+    'app-logs:clear',
+    wrapIpcHandler('app-logs:clear', async () => {
+      clearLogs();
+      return true;
+    })
+  );
+
+  ipcMain.handle(
+    'log-shown-error',
+    wrapIpcHandler('log-shown-error', async (_event, shown: ShownError) => {
+      const title = clip(shown?.title) || 'Unknown error';
+      const description = clip(shown?.description);
+      // A warning: what went wrong is usually an entry of its own already.
+      log.warn(`[UI] ${title}${description ? `: ${description}` : ''}`);
+      return true;
+    })
   );
 
   ipcMain.handle(

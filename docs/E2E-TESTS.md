@@ -375,9 +375,12 @@ in the main process). New entries are written through the `log-renderer-error`
 IPC, as a renderer error would be: one appears on its own with its stack trace
 one click away, the three filters find it, the list follows a batch of entries
 to the newest one and stops when the mouse wheel moves it up, and with **Live**
-off nothing is read until it is turned on again. The last test logs a path in
-the home folder: the file has it, the page and the copied text show `~` (the
-clipboard is restored). Runs on pull requests and on every smoke runner.
+off nothing is read until it is turned on again. A path in the home folder is
+in the file, while the page and the copied text show `~` (the clipboard is
+restored). A kubeconfig path that does not exist shows an error, which is then
+in the log under **UI**. The last two tests export the log through a replaced
+save dialog (both files, in order, without the home folder) and delete it.
+Runs on pull requests and on every smoke runner.
 
 ### `migration.spec.ts`
 

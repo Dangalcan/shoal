@@ -87,6 +87,8 @@ describe('PluginNotifications', () => {
     expect(mockToast.error).toHaveBeenCalledWith('broken', description);
     expect(mockToast.warning).toHaveBeenCalledWith('careful', description);
     expect(mockToast.info).toHaveBeenCalledWith('fyi', description);
+    // A plugin's error is not Shoal's: it must not reach the log as one.
+    expect(window.electron.logShownError).not.toHaveBeenCalled();
   });
 
   it('falls back to the plugin id when the plugin is not installed', async () => {

@@ -7,7 +7,11 @@ import type {
   PluginStateChange,
 } from './types/plugin-types';
 import type { MigrationImportArgs } from './types/migration-types';
-import type { AppLogCursor, RendererErrorReport } from './types/app-types';
+import type {
+  AppLogCursor,
+  RendererErrorReport,
+  ShownError,
+} from './types/app-types';
 
 // Plugin frames have no network, and their CSP cannot say so for WebRTC: it has
 // no directive for it, so a peer connection reaches any address over UDP and
@@ -121,6 +125,10 @@ const electronApi = {
   openLogsFolder: () => ipcRenderer.invoke('open-logs-folder'),
   readAppLogs: (cursor?: AppLogCursor) =>
     ipcRenderer.invoke('app-logs:read', cursor),
+  exportAppLogs: () => ipcRenderer.invoke('app-logs:export'),
+  clearAppLogs: () => ipcRenderer.invoke('app-logs:clear'),
+  logShownError: (shown: ShownError) =>
+    ipcRenderer.invoke('log-shown-error', shown),
   onOpenAppLogs: (callback: () => void) => {
     const handler = () => callback();
     ipcRenderer.on('open-app-logs', handler);

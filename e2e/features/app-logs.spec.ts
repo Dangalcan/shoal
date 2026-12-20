@@ -188,3 +188,63 @@ test('what is shown and copied does not name the home folder', async () => {
     );
   }
 });
+
+test('an error shown on screen is in the log', async () => {
+  await window.getByRole('link', { name: 'Back to Settings' }).click();
+  const missing = path.join(userDataDir, 'no-such-config');
+  await window.getByLabel('Kubeconfig Path').fill(missing);
+  await window.getByRole('button', { name: 'Set' }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', {
+      hasText: 'Error updating Kubeconfig',
+    })
+  ).toBeVisible();
+
+  await window.getByRole('link', { name: 'View logs' }).click();
+  await window.getByLabel('Source').selectOption('UI');
+  await expect(entry('Error updating Kubeconfig')).toContainText('warn');
+});
+
+test('exports the whole log, rotated file included', async () => {
+  const target = path.join(userDataDir, 'exported.txt');
+  const rotated = path.join(userDataDir, 'logs', 'main.old.log');
+  fs.writeFileSync(
+    rotated,
+    `[2026-01-01 10:00:00.000] [info]  [Main] from the rotated file in ${os.homedir()}\n`
+  );
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath,
+    })) as unknown as typeof dialog.showSaveDialog;
+  }, target);
+
+  await window.getByRole('button', { name: 'Export logs' }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', { hasText: 'Logs exported' })
+  ).toContainText('exported.txt');
+
+  const text = fs.readFileSync(target, 'utf8');
+  expect(text).toMatch(/^Shoal v\d+\.\d+\.\d+\S* · /);
+  expect(text.indexOf('from the rotated file in ~')).toBeGreaterThan(0);
+  expect(text.indexOf('Registering IPC handlers...')).toBeGreaterThan(
+    text.indexOf('from the rotated file')
+  );
+  expect(text.toLowerCase()).not.toContain(os.homedir().toLowerCase());
+});
+
+test('deletes the log after a confirmation and goes on with a new one', async () => {
+  await expect(entry('Registering IPC handlers...')).toHaveCount(1);
+  await window.getByRole('button', { name: 'Delete logs' }).click();
+  await window.getByRole('button', { name: 'Cancel' }).click();
+  await expect(entry('Registering IPC handlers...')).toHaveCount(1);
+
+  await window.getByRole('button', { name: 'Delete logs' }).click();
+  await window.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(entry('Registering IPC handlers...')).toHaveCount(0);
+  await expect(entries().first()).toContainText('Log deleted by the user');
+  expect(fs.readdirSync(path.join(userDataDir, 'logs'))).toEqual(['main.log']);
+
+  await writeEntries(['after the deletion']);
+  await expect(entry('after the deletion')).toBeVisible();
+});

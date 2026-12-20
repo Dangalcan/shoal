@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 
 export interface ManifestDeletion {
@@ -31,7 +32,7 @@ export function useManifestActions(
     if (result.success) {
       toast.success('Manifest applied successfully!');
     } else {
-      toast.error(`Error applying manifest: ${result.error}`);
+      errorToast(`Error applying manifest: ${result.error}`);
     }
     setApplying(null);
   };
@@ -45,7 +46,7 @@ export function useManifestActions(
       toast.success('Manifest deleted successfully');
       await onDeleted();
     } else {
-      toast.error('Failed to delete manifest', { description: result.error });
+      errorToast('Failed to delete manifest', { description: result.error });
     }
   };
 

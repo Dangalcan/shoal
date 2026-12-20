@@ -182,6 +182,25 @@ Reads Shoal's own log (`main.log`) for the Application logs page. Without a curs
 
 A failed read is itself logged, so a caller that polls must stop on an error.
 
+### `exportAppLogs()`
+
+Asks where to save the log and writes it there: `main.old.log` and `main.log`, whole, under a header with the version, the platform and the time. The home folder becomes `~` and colour codes are removed. Refuses to overwrite the log itself.
+
+- **Returns**: `Promise<Result<string | null>>`: the file, with the home folder as `~`, or `null` when the user cancels
+
+### `clearAppLogs()`
+
+Empties `main.log`, deletes `main.old.log` and writes an entry that says so.
+
+- **Returns**: `Promise<Result<boolean>>`
+
+### `logShownError(shown)`
+
+Writes an error the user saw in a toast to the log, as a warning (`[UI] title: description`, each clipped to 4000 characters). `errorToast` (`src/lib/error-toast.ts`) calls it for every error of Shoal's own; the toasts of plugins are not logged this way.
+
+- **Parameters**: `shown`: `{ title: string; description?: string }`
+- **Returns**: `Promise<Result<boolean>>`
+
 ### `onOpenAppLogs(callback)`
 
 Subscribes to **Help → View Logs**, which asks the window to show the Application logs page (event `open-app-logs`).

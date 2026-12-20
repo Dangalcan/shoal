@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Info, RefreshCw, FileText, FolderOpen, Bug } from 'lucide-react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { Card, Button } from '../../components/ui';
 import { useApi } from '../../services/api-context';
 import { useSupportActions } from './useSupportActions';
@@ -36,7 +37,7 @@ export function AboutCard() {
       if (status.state === 'not-available') {
         toast.success('You are on the latest version');
       } else if (status.state === 'error') {
-        toast.error('Could not check for updates', {
+        errorToast('Could not check for updates', {
           description: status.message,
         });
       }
@@ -73,7 +74,7 @@ export function AboutCard() {
     } else if (outcome === 'dev') {
       toast.info('Update checks only run in installed builds');
     } else if (!result.success) {
-      toast.error('Could not check for updates', {
+      errorToast('Could not check for updates', {
         description: result.error,
       });
     }

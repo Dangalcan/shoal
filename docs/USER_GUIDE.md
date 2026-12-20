@@ -266,5 +266,7 @@ Shoal updates itself automatically from GitHub Releases:
 - The arrow at the end of an entry shows the rest of it, such as a stack trace.
 - While **Live** is on, new entries appear as they are written. The list stays at the newest one until you scroll up or open an entry; **Jump to latest** goes back.
 - **Copy** copies the entries shown, in the format of the file. Your home folder is shown and copied as `~`, but entries can still name your clusters, namespaces and servers: read them before you paste them anywhere. The file itself keeps the full paths.
+- The buttons on the right **export** the whole log to a text file (both files, with your home folder as `~`), **open the folder**, and **delete** the logs. Deleting cannot be undone, and leaves an entry that says it happened.
+- Entries from **UI** are the errors Shoal showed you on screen.
 
 The page shows the newest 5,000 entries at most. The files hold more: `main.log` grows to 5 MB and is then kept once as `main.old.log`.

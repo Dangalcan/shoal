@@ -120,6 +120,9 @@ export const mockApi: ElectronAPI = {
     success: true,
     data: { entries: [], cursor: null, reset: true, truncated: false },
   }),
+  exportAppLogs: async () => ({ success: true, data: null }),
+  clearAppLogs: async () => ({ success: true, data: true }),
+  logShownError: async () => ({ success: true, data: true }),
   onOpenAppLogs: () => () => {},
   logRendererError: async () => ({ success: true, data: true }),
   getAppVersion: async () => {

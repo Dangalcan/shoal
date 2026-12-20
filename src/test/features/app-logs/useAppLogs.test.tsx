@@ -174,6 +174,19 @@ describe('useAppLogs', () => {
     expect(result.current.error).toBe('gone');
   });
 
+  it('starts over on reload, paused or not', async () => {
+    api.readAppLogs
+      .mockResolvedValueOnce(chunk(['a'], { reset: true }))
+      .mockResolvedValue(chunk(['deleted'], { reset: true }));
+    const { result } = renderLogs();
+    await pass(0);
+    act(() => result.current.setLive(false));
+    act(() => result.current.reload());
+    await pass(0);
+    expect(api.readAppLogs).toHaveBeenLastCalledWith(undefined);
+    expect(result.current.rows.map((row) => row.message)).toEqual(['deleted']);
+  });
+
   it('reads nothing while paused and catches up when live again', async () => {
     api.readAppLogs.mockResolvedValue(chunk(['a'], { reset: true }));
     const { result } = renderLogs();

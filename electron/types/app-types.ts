@@ -48,6 +48,12 @@ export interface AppLogChunk {
   truncated: boolean;
 }
 
+/** An error Shoal showed in a toast. */
+export interface ShownError {
+  title: string;
+  description?: string;
+}
+
 /** A renderer-side error to be written to the main log file. */
 export interface RendererErrorReport {
   /** Where it was caught: "error-boundary", "window-error", "unhandledrejection". */

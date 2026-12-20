@@ -18,6 +18,7 @@
  * the machine; users attach the log to a GitHub issue themselves.
  */
 
+import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import log from 'electron-log/main';
@@ -60,6 +61,16 @@ if (process.versions.electron) {
 /** Directory holding main.log (and its rotated copies). */
 export function getLogsDirectory(): string {
   return path.dirname(log.transports.file.getFile().path);
+}
+
+/** Empties main.log, deletes its rotated copy, and leaves a note of it. */
+export function clearLogs(): void {
+  const file = log.transports.file.getFile();
+  const { dir, name, ext } = path.parse(file.path);
+  // clear() reports a failure with its result, not with an exception.
+  if (!file.clear()) throw new Error(`Could not empty ${name}${ext}`);
+  fs.rmSync(path.join(dir, `${name}.old${ext}`), { force: true });
+  log.info('[AppLogs] Log deleted by the user');
 }
 
 export default log;

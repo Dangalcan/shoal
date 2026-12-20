@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { buildIssueUrl } from '../../lib/error-reporting';
@@ -15,7 +15,7 @@ export function useSupportActions() {
   const openLogsFolder = async () => {
     const result = await api.openLogsFolder();
     if (!result.success) {
-      toast.error('Could not open the logs folder', {
+      errorToast('Could not open the logs folder', {
         description: result.error,
       });
     }

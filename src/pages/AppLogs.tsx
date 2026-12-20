@@ -1,7 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bug, Copy, FolderOpen, RotateCw } from 'lucide-react';
-import { toast } from 'sonner';
+import { ArrowLeft, RotateCw } from 'lucide-react';
 import {
   Button,
   EmptyState,
@@ -10,12 +9,12 @@ import {
   Page,
   PageHeader,
 } from '../components/ui';
+import { AppLogActions } from '../features/app-logs/AppLogActions';
 import { AppLogList } from '../features/app-logs/AppLogList';
 import { AppLogToolbar } from '../features/app-logs/AppLogToolbar';
 import { useAppLogs } from '../features/app-logs/useAppLogs';
 import {
   filterEntries,
-  formatEntries,
   listSources,
   LOG_LEVELS,
 } from '../features/app-logs/filter-entries';
@@ -30,7 +29,8 @@ const NO_FILTER: LogFilter = {
 
 /** Shoal's own log (main.log), as opposed to the logs of a pod. */
 export function AppLogs() {
-  const { rows, truncated, loaded, error, live, setLive, retry } = useAppLogs();
+  const { rows, truncated, loaded, error, live, setLive, retry, reload } =
+    useAppLogs();
   const { info, openLogsFolder, reportProblem } = useSupportActions();
   const [filter, setFilter] = useState(NO_FILTER);
   // Typing stays responsive with thousands of rows behind it.
@@ -41,15 +41,6 @@ export function AppLogs() {
     [rows, deferred]
   );
   const sources = useMemo(() => listSources(rows), [rows]);
-
-  const copyEntries = async () => {
-    try {
-      await navigator.clipboard.writeText(formatEntries(entries));
-      toast.success('Logs copied to the clipboard');
-    } catch {
-      toast.error('Could not copy the logs');
-    }
-  };
 
   const renderBody = () => {
     if (!loaded) return <LoadingState label="Reading the log…" />;
@@ -92,36 +83,14 @@ export function AppLogs() {
         }
         tone="neutral"
         title="Application logs"
-        subtitle="Can name clusters and namespaces: check before you share."
+        subtitle="Can name your clusters: check before sharing."
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Copy size={14} />}
-              onClick={copyEntries}
-              disabled={entries.length === 0}
-              title="Copy the entries shown"
-            >
-              Copy
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<FolderOpen size={14} />}
-              onClick={openLogsFolder}
-            >
-              Open folder
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Bug size={14} />}
-              onClick={reportProblem}
-            >
-              Report a problem
-            </Button>
-          </>
+          <AppLogActions
+            entries={entries}
+            onOpenFolder={openLogsFolder}
+            onReport={reportProblem}
+            onDeleted={reload}
+          />
         }
       >
         <AppLogToolbar

@@ -55,6 +55,8 @@ export interface UseAppLogsResult {
   live: boolean;
   setLive: (live: boolean) => void;
   retry: () => void;
+  /** Forgets what was read and starts over (the log was deleted). */
+  reload: () => void;
 }
 
 /**
@@ -117,6 +119,10 @@ export function useAppLogs(): UseAppLogsResult {
   }, [api, live, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const reload = useCallback(() => {
+    cursorRef.current = null;
+    retry();
+  }, [retry]);
 
   return {
     rows: state.rows,
@@ -126,5 +132,6 @@ export function useAppLogs(): UseAppLogsResult {
     live,
     setLive,
     retry,
+    reload,
   };
 }

@@ -10,9 +10,10 @@
  * it to main.old.log and starts a new one (logger.ts).
  */
 
-import { open } from 'fs/promises';
+import { open, readFile, writeFile } from 'fs/promises';
 import type { FileHandle } from 'fs/promises';
 import path from 'path';
+import { stripVTControlCharacters } from 'util';
 import { getLogsDirectory } from '../../logger';
 import { tildifyText } from '../../utils/tildify';
 import { parseAppLog } from './app-log-parser';
@@ -39,9 +40,10 @@ interface Slice {
   continued: boolean;
 }
 
-async function openIfPresent(file: string): Promise<FileHandle | null> {
+/** Null when the file does not exist; any other failure is thrown. */
+async function ifPresent<T>(action: Promise<T>): Promise<T | null> {
   try {
-    return await open(file, 'r');
+    return await action;
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
@@ -54,7 +56,7 @@ async function readSlice(
   maxBytes: number,
   cursor?: AppLogCursor
 ): Promise<Slice | null> {
-  const handle = await openIfPresent(file);
+  const handle: FileHandle | null = await ifPresent(open(file, 'r'));
   if (!handle) return null;
   try {
     // bigint: an NTFS file id does not fit in a double.
@@ -115,6 +117,26 @@ export class AppLogService {
       reset: true,
       truncated: partial || entries.length > MAX_APP_LOG_ENTRIES,
     };
+  }
+
+  /**
+   * Writes the whole log, rotated file first, to a file of the user's choice,
+   * under `header` and without colour codes or the home folder.
+   */
+  async exportTo(target: string, header: string): Promise<void> {
+    const dir = getLogsDirectory();
+    const files = [ROTATED_LOG_FILE, LOG_FILE].map((name) =>
+      path.join(dir, name)
+    );
+    const chosen = path.resolve(target).toLowerCase();
+    if (files.some((file) => path.resolve(file).toLowerCase() === chosen)) {
+      throw new Error('That file is the log itself: choose another one');
+    }
+    const parts = await Promise.all(
+      files.map((file) => ifPresent(readFile(file, 'utf8')))
+    );
+    const text = stripVTControlCharacters(tildifyText(parts.join('')));
+    await writeFile(target, `${header}\n\n${text}`, 'utf8');
   }
 }
 

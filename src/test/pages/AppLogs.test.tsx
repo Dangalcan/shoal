@@ -162,6 +162,67 @@ describe('AppLogs', () => {
     );
   });
 
+  it('exports the log and says where it went', async () => {
+    await open();
+    const exportLogs = screen.getByRole('button', { name: 'Export logs' });
+
+    // Cancelled in the dialog: nothing to say.
+    fireEvent.click(exportLogs);
+    await waitFor(() => expect(exportLogs).toBeEnabled());
+    expect(mockToast.success).not.toHaveBeenCalled();
+
+    api.exportAppLogs.mockResolvedValueOnce({ success: true, data: '~/l.txt' });
+    fireEvent.click(exportLogs);
+    await waitFor(() =>
+      expect(mockToast.success).toHaveBeenCalledWith('Logs exported', {
+        description: '~/l.txt',
+      })
+    );
+
+    api.exportAppLogs.mockResolvedValueOnce({ success: false, error: 'full' });
+    fireEvent.click(exportLogs);
+    await waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledWith(
+        'Could not export the logs',
+        { description: 'full' }
+      )
+    );
+  });
+
+  it('deletes the log after a confirmation and reads it again', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete logs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(api.clearAppLogs).not.toHaveBeenCalled();
+
+    api.readAppLogs.mockResolvedValue(
+      answer({ entries: [entry({ message: 'Log deleted by the user' })] })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete logs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+    expect(
+      await screen.findByText('Log deleted by the user')
+    ).toBeInTheDocument();
+    expect(api.clearAppLogs).toHaveBeenCalledTimes(1);
+    expect(shown()).toHaveLength(1);
+    expect(mockToast.success).toHaveBeenCalledWith('Logs deleted');
+    expect(screen.queryByText('Delete the logs?')).toBeNull();
+  });
+
+  it('says when the log could not be deleted', async () => {
+    api.clearAppLogs.mockResolvedValueOnce({ success: false, error: 'EPERM' });
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete logs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledWith(
+        'Could not delete the logs',
+        { description: 'EPERM' }
+      )
+    );
+  });
+
   it('pauses and resumes', async () => {
     await open();
     const live = screen.getByRole('button', { name: 'Live' });

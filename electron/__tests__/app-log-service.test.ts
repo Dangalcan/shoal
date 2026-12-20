@@ -159,6 +159,44 @@ describe('AppLogService', () => {
     ]);
   });
 
+  describe('exportTo', () => {
+    const target = () => path.join(h.dir, 'export.txt');
+
+    it('writes both files in order, under the header', async () => {
+      fs.writeFileSync(rotated(), line('before'));
+      fs.writeFileSync(
+        current(),
+        line(`at ${path.join(os.homedir(), 'x')}`) +
+          line('\u001b[31mred\u001b[0m')
+      );
+      await service.exportTo(target(), 'Shoal v1');
+      expect(fs.readFileSync(target(), 'utf8')).toBe(
+        `Shoal v1\n\n${line('before')}${line(`at ${path.join('~', 'x')}`)}${line('red')}`
+      );
+    });
+
+    it('writes the header alone when there is no log', async () => {
+      await service.exportTo(target(), 'Shoal v1');
+      expect(fs.readFileSync(target(), 'utf8')).toBe('Shoal v1\n\n');
+    });
+
+    it('refuses to overwrite the log', async () => {
+      fs.writeFileSync(current(), line('one'));
+      for (const file of [current(), rotated(), current().toUpperCase()]) {
+        await expect(service.exportTo(file, 'Shoal v1')).rejects.toThrow(
+          'the log itself'
+        );
+      }
+      expect(fs.readFileSync(current(), 'utf8')).toBe(line('one'));
+    });
+
+    it('fails when the file cannot be written', async () => {
+      await expect(
+        service.exportTo(path.join(h.dir, 'missing', 'x.txt'), 'Shoal v1')
+      ).rejects.toThrow(/ENOENT/);
+    });
+  });
+
   it('fails when the log cannot be opened for another reason', async () => {
     // A null byte fails the same way on every platform, and not with ENOENT.
     const { dir } = h;

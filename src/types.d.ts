@@ -22,6 +22,7 @@ import type {
   AppLogCursor,
   AppLogEntry,
   RendererErrorReport,
+  ShownError,
 } from '../electron/types/app-types';
 
 export type {
@@ -37,6 +38,7 @@ export type {
   AppLogCursor,
   AppLogEntry,
   RendererErrorReport,
+  ShownError,
 };
 export type {
   ComposeFileSelection,
@@ -205,6 +207,11 @@ export interface ElectronAPI {
   openLogsFolder: () => Promise<Result<boolean>>;
   /** Without a cursor, the newest entries; with one, what came after it. */
   readAppLogs: (cursor?: AppLogCursor) => Promise<Result<AppLogChunk>>;
+  /** Asks where to save the whole log; null when the user cancels. */
+  exportAppLogs: () => Promise<Result<string | null>>;
+  clearAppLogs: () => Promise<Result<boolean>>;
+  /** Writes an error shown in a toast to the log (lib/error-toast.ts). */
+  logShownError: (shown: ShownError) => Promise<Result<boolean>>;
   /** Help > View Logs was chosen. */
   onOpenAppLogs: (callback: () => void) => () => void;
   logRendererError: (report: RendererErrorReport) => Promise<Result<boolean>>;

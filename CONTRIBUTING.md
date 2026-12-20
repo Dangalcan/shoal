@@ -224,7 +224,7 @@ Please read our architecture guides before contributing:
    - Test both happy paths and error cases
 
 4. **Error Handling:**
-   - Use `handleError()` utility for consistent error display
+   - Use `handleError()` utility for consistent error display, or `errorToast()` when there is no error object; both also write what the user sees to the log, and ESLint refuses a bare `toast.error()`
    - Provide meaningful error messages
    - Log errors appropriately
 
