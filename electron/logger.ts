@@ -36,8 +36,26 @@ export function keepLogsInProfile(
     path.join(variables.userData, 'logs', variables.fileName ?? 'main.log');
 }
 
-// Initialise file transport (must be called once in the main process)
-log.initialize();
+/** The start of an entry, as `transports.file.format` writes it below. */
+const ENTRY_START = /(\r?\n)(?=\[\d{4}-\d{2}-\d{2} )/g;
+
+/**
+ * Indents every line after the first that looks like the start of an entry.
+ * Messages carry text from elsewhere (plugins, kubectl, renderer errors): a
+ * line break followed by a made-up header would otherwise read as an entry of
+ * its own, written by whoever the header names.
+ */
+export function keepEntryTogether(text: string): string {
+  return text.replace(ENTRY_START, '$1  ');
+}
+
+// Initialise file transport (must be called once in the main process).
+// `preload: false` because electron-log's own preload script would run in every
+// frame, plugin frames included, and hand each one `__electronLog`: a plugin
+// without any permission could write entries in Shoal's name, or push the real
+// ones out of the file. The app's renderer does not use it (its errors arrive
+// through `log-renderer-error`).
+log.initialize({ preload: false });
 keepLogsInProfile();
 
 log.transports.file.level = 'info';
@@ -50,6 +68,10 @@ log.transports.console.level = isDev ? 'debug' : 'info';
 // Keep the [ServiceName] prefix format already used throughout the codebase
 log.transports.console.format = '{text}';
 log.transports.file.format = '[{y}-{m}-{d} {h}:{i}:{s}.{ms}] [{level}] {text}';
+// Runs after electron-log's own transforms, so it gets the finished text.
+log.transports.file.transforms.push(({ data }: { data: unknown }) =>
+  typeof data === 'string' ? keepEntryTogether(data) : data
+);
 
 // Only inside Electron: under Vitest these hooks would swallow test failures.
 if (process.versions.electron) {
