@@ -223,6 +223,37 @@ describe('AppLogs', () => {
     );
   });
 
+  it('has a Debug filter only when there is something for it', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: /^Debug/ })).toBeNull();
+    expect(screen.queryByText(/Verbose logging is on/)).toBeNull();
+  });
+
+  it('keeps the Debug filter for entries written before', async () => {
+    api.readAppLogs.mockResolvedValue(
+      answer({ entries: [...LOG, entry({ level: 'debug', message: 'asked' })] })
+    );
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Debug 1' }));
+    await waitFor(() => expect(shown()).toHaveLength(3));
+    expect(screen.queryByText(/Verbose logging is on/)).toBeNull();
+  });
+
+  it('says that verbose logging is on, and turns it off', async () => {
+    api.getVerboseLogging.mockResolvedValue({ success: true, data: true });
+    await open();
+    expect(
+      await screen.findByText(/Verbose logging is on until Shoal closes/)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Debug 0' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Verbose logging is on/)).toBeNull()
+    );
+    expect(api.setVerboseLogging).toHaveBeenCalledWith(false);
+  });
+
   it('pauses and resumes', async () => {
     await open();
     const live = screen.getByRole('button', { name: 'Live' });

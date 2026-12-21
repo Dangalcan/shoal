@@ -165,6 +165,30 @@ describe('logger', () => {
     h.log.transports.file.resolvePathFn = undefined;
   });
 
+  it('writes debug entries only while verbose logging is on', async () => {
+    setElectronVersion(undefined);
+    h.log.info.mockClear();
+    const { isVerbose, setVerbose } = await importLogger();
+    expect(isVerbose()).toBe(false);
+
+    setVerbose(true);
+    expect(isVerbose()).toBe(true);
+    expect(h.log.transports.file.level).toBe('debug');
+    expect(h.log.info).toHaveBeenLastCalledWith(
+      '[AppLogs] Verbose logging turned on'
+    );
+
+    // Asking for what is already so changes and says nothing.
+    setVerbose(true);
+    expect(h.log.info).toHaveBeenCalledTimes(1);
+
+    setVerbose(false);
+    expect(h.log.transports.file.level).toBe('info');
+    expect(h.log.info).toHaveBeenLastCalledWith(
+      '[AppLogs] Verbose logging turned off'
+    );
+  });
+
   describe('clearLogs', () => {
     let dir: string;
 

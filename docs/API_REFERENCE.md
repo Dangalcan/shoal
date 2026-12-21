@@ -194,6 +194,14 @@ Empties `main.log`, deletes `main.old.log` and writes an entry that says so.
 
 - **Returns**: `Promise<Result<boolean>>`
 
+### `getVerboseLogging()` / `setVerboseLogging(enabled)`
+
+Whether debug entries reach `main.log`. Off at every start: the choice is not saved. Each change leaves an entry.
+
+- **Returns**: `Promise<Result<boolean>>`
+
+With it on, `wrapIpcHandler` writes every call. `electron/ipc/describe-args.ts` decides what it may say about the arguments: the value of the fields and channels listed there (names, numbers, flags), and the kind and size of anything else (`content: string(1840)`). **A new field is hidden until it is added to that list**, so add it only if it can never hold content, a path, a URL or a secret. `terminal:input`, `terminal:ack`, `terminal:resize` and the log's own channels are not written at all.
+
 ### `logShownError(shown)`
 
 Writes an error the user saw in a toast to the log, as a warning (`[UI] title: description`, each clipped to 4000 characters). `errorToast` (`src/lib/error-toast.ts`) calls it for every error of Shoal's own; the toasts of plugins are not logged this way.

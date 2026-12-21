@@ -6,6 +6,7 @@ import { errorToast } from '../../lib/error-toast';
 import { Card, Button } from '../../components/ui';
 import { useApi } from '../../services/api-context';
 import { useSupportActions } from './useSupportActions';
+import { VerboseLoggingSetting } from '../app-logs/VerboseLoggingSetting';
 import type { UpdateStatus } from '../../types.d';
 
 /**
@@ -130,6 +131,8 @@ export function AboutCard() {
             </Button>
           </div>
         </div>
+
+        <VerboseLoggingSetting />
 
         <div className="settings-form__row">
           <div>
