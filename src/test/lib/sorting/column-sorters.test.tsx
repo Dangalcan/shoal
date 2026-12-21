@@ -162,6 +162,14 @@ const COLUMNS: [
   ],
   [
     'jobs',
+    'completions',
+    object({ spec: { completions: 0 }, status: {} }),
+    '0 / 0',
+    object({ spec: { completions: 3, parallelism: 3 }, status: {} }),
+    '0 / 3',
+  ],
+  [
+    'jobs',
     'duration',
     job('2026-01-01T00:00:00Z', '2026-01-01T00:00:09Z'),
     '9s',
