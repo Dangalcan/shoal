@@ -26,7 +26,8 @@ e2e/
 │   └── plugins/
 │       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
 │       ├── frame-tools-probe/    # Unsigned plugin with `clipboard` and `downloads`
-│       └── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
+│       ├── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
+│       └── log-flood-probe/      # Unsigned plugin that logs 5,000 messages at once
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
@@ -548,8 +549,8 @@ Covers the sandboxed plugin UI surfaces (no cluster needed):
 
 The sandbox under a hostile plugin (no cluster needed). Before launch, the
 spec copies `e2e/fixtures/plugins/escape-probe` and
-`e2e/fixtures/plugins/frame-tools-probe` into the user data directory as
-user-installed plugins. The plugin declares no permissions;
+`frame-tools-probe` and `log-flood-probe`, next to it, into the user data
+directory as user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
@@ -574,7 +575,8 @@ the host stays where it was. The last test enables `frame-tools-probe`, which
 declares `clipboard` and `downloads`, and clicks the same two buttons on its
 page: the text reaches the system clipboard (restored afterwards) and the
 file, saved where a stubbed `will-download` handler points, holds what the
-plugin built.
+plugin built. Then `log-flood-probe` logs 5,000 messages as it activates:
+`main.log` must hold the first 100 and one line that counts the other 4900.
 
 Against a packaged build (`SHOAL_E2E_EXECUTABLE`) unsigned plugins never
 load, so the spec checks that instead: the bundled plugins are listed and

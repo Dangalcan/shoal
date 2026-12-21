@@ -20,7 +20,7 @@ import { toPluginFileUrl } from '../../electron/shared/plugin-file-url';
  * to move to a host document of its own, which the main process refuses, and
  * to an outside URL, which the host document's CSP refuses. Last, the
  * frame-tools-probe fixture, which declares both permissions, copies and
- * saves.
+ * saves, and the log-flood-probe fixture logs in a loop.
  *
  * Dev builds load the unsigned fixture (ALLOW_UNSIGNED_PLUGINS). Packaged
  * builds ignore that flag, so against SHOAL_E2E_EXECUTABLE the spec checks
@@ -34,6 +34,8 @@ const PLUGIN_NAME = 'Escape Probe';
 const FIXTURES_DIR = path.resolve(__dirname, '../fixtures/plugins');
 const TOOLS_ID = 'frame-tools-probe';
 const TOOLS_NAME = 'Frame Tools Probe';
+const FLOOD_ID = 'log-flood-probe';
+const FLOOD_NAME = 'Log Flood Probe';
 const PACKAGED = Boolean(process.env.SHOAL_E2E_EXECUTABLE);
 const OUTSIDE_URL = 'https://escape-probe.invalid/';
 
@@ -57,7 +59,7 @@ const EXPECTED_BLOCKED = [
 /** A new user data directory holding user-installed copies of the fixtures. */
 function installFixture(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-escape-'));
-  for (const id of [PLUGIN_ID, TOOLS_ID]) {
+  for (const id of [PLUGIN_ID, TOOLS_ID, FLOOD_ID]) {
     fs.cpSync(path.join(FIXTURES_DIR, id), path.join(dir, 'plugins', id), {
       recursive: true,
     });
@@ -377,4 +379,21 @@ test('with clipboard and downloads, a click copies and saves', async () => {
   // Nothing left the frame: still one window, still on the plugin page.
   expect(app.windows()).toHaveLength(1);
   expect(window.url()).toContain(`#/plugin/${TOOLS_ID}`);
+});
+
+test('a plugin that logs in a loop cannot fill the log', async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  await window.evaluate(() => {
+    globalThis.location.hash = '#/plugins';
+  });
+  await enablePlugin(FLOOD_NAME);
+
+  // One line reports the rest once the plugin's ten seconds are over.
+  await expect
+    .poll(() => mainLog(userDataDir), { timeout: 20_000 })
+    .toMatch(/\[Plugin:log-flood-probe\] WARN: 4900 messages dropped in 10 s/);
+  const written = mainLog(userDataDir).match(/INFO: flood \d+/g) ?? [];
+  expect(written).toHaveLength(100);
+  expect(written.at(-1)).toBe('INFO: flood 99');
 });

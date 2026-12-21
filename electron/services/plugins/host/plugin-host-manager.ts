@@ -20,6 +20,8 @@ import type {
 } from './module-handle';
 import { getErrorMessage } from '../../../utils/error-utils';
 import log from '../../../logger';
+import { pluginLog } from '../plugin-log';
+import type { PluginLog } from '../plugin-log';
 import { hostEnvironment } from './host-environment';
 
 const LOAD_TIMEOUT_MS = 15_000;
@@ -152,6 +154,8 @@ class PluginHostHandle {
   private disposed = false;
   private onGone: (pluginId: string) => void;
   private onCrash: (pluginId: string, code: number) => void;
+  /** For what the plugin causes; the manager's own lines use `log`. */
+  private pluginLog: PluginLog;
 
   constructor(
     pluginId: string,
@@ -165,18 +169,20 @@ class PluginHostHandle {
     this.context = context;
     this.onGone = onGone;
     this.onCrash = onCrash;
+    this.pluginLog = pluginLog(pluginId);
 
     child.on('message', (message) =>
       this.handleMessage(message as HostToMainMessage)
     );
     child.on('exit', (code) => this.handleExit(code));
     // Plugin output lands in main.log, which users attach to issues: keep
-    // each chunk bounded so a chatty (or careless) plugin cannot fill it.
+    // each chunk and their number bounded so a chatty (or careless) plugin
+    // cannot fill it.
     child.stdout?.on('data', (data: Buffer) =>
-      log.info(`[PluginHost:${pluginId}]`, clipOutput(data))
+      this.pluginLog.info(`[PluginHost:${pluginId}]`, clipOutput(data))
     );
     child.stderr?.on('data', (data: Buffer) =>
-      log.error(`[PluginHost:${pluginId}]`, clipOutput(data))
+      this.pluginLog.error(`[PluginHost:${pluginId}]`, clipOutput(data))
     );
   }
 
@@ -277,7 +283,7 @@ class PluginHostHandle {
         try {
           this.callContextMethod(message.path, message.args, undefined);
         } catch (error: unknown) {
-          log.warn(
+          this.pluginLog.warn(
             `[PluginHostManager] ${this.pluginId} ${message.path} failed:`,
             getErrorMessage(error)
           );
@@ -289,7 +295,7 @@ class PluginHostHandle {
         try {
           cleanup?.();
         } catch (error: unknown) {
-          log.warn(
+          this.pluginLog.warn(
             `[PluginHostManager] Unsubscribe failed for ${this.pluginId}:`,
             getErrorMessage(error)
           );
