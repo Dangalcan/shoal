@@ -76,6 +76,18 @@ describe('ErrorBoundary', () => {
     expect(window.location.href).toBe('');
   });
 
+  it('opens the logs page from "View logs"', () => {
+    render(
+      <ErrorBoundary>
+        <ThrowError shouldThrow={true} />
+      </ErrorBoundary>
+    );
+    fireEvent.click(screen.getByText('View logs'));
+
+    expect(window.location.hash).toBe('#/app-logs');
+    expect(window.location.href).toBe('');
+  });
+
   it('writes the error to the main log', () => {
     const logRendererError = vi.mocked(window.electron.logRendererError);
     logRendererError.mockClear();

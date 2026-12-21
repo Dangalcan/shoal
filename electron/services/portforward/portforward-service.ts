@@ -17,6 +17,7 @@ import {
   assertNamespace,
   assertResourceName,
 } from '../../utils/k8s-validate';
+import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
 
 export type ForwardResourceType = 'pod' | 'service';
@@ -155,7 +156,7 @@ export class PortForwardService {
         if (!ready) {
           reject(
             new Error(
-              stderrBuf.trim() ||
+              readableLines(stderrBuf).join('\n') ||
                 `kubectl port-forward exited with code ${code}`
             )
           );
@@ -164,7 +165,7 @@ export class PortForwardService {
         // Died after being established (pod deleted, connection lost…)
         if (this.sessions.delete(id)) {
           log.info(`[PortForward] Session ${id} closed (code ${code})`);
-          onClosed?.(info, stderrBuf.trim() || undefined);
+          onClosed?.(info, readableLines(stderrBuf).join('\n') || undefined);
         }
       });
     });

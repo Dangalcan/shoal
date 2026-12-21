@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import type { Manifest } from '../../types.d';
 import type { ExampleTemplate } from './example-templates';
 import type { Result } from '../../types/result';
@@ -78,7 +79,7 @@ export function useManifestEditor({
       setIsOpen(false);
       await onSaved();
     } else {
-      toast.error('Failed to save manifest', { description: result.error });
+      errorToast('Failed to save manifest', { description: result.error });
     }
   };
 

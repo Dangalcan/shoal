@@ -33,6 +33,12 @@ describe('ElectronService', () => {
     expect(getMockApi().logRendererError).toHaveBeenCalledWith(report);
   });
 
+  it('logShownError forwards the error', async () => {
+    const shown = { title: 'Failed', description: 'why' };
+    await electronService.logShownError(shown);
+    expect(getMockApi().logShownError).toHaveBeenCalledWith(shown);
+  });
+
   it('logRendererError does not throw without the preload bridge', async () => {
     const bridge = getMockApi();
     const spy = vi

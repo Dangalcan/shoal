@@ -453,15 +453,13 @@ describe('Plugin Context', () => {
       // Invalid JSON
       stdoutCallback(Buffer.from('{invalid}'));
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to parse watch event'),
-        expect.any(Error)
+        expect.stringMatching(/Failed to parse watch event for .*: SyntaxError/)
       );
 
       // Stderr data
       stderrCallback(Buffer.from('error from kubectl'));
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Watch error'),
-        'error from kubectl'
+        expect.stringMatching(/Watch error for .* error from kubectl$/)
       );
 
       consoleErrorSpy.mockRestore();
@@ -526,8 +524,7 @@ describe('Plugin Context', () => {
       onError?.(new Error('spawn kubectl ENOENT'));
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        `[PluginContext] ${pluginId} watch of pods failed to start:`,
-        'spawn kubectl ENOENT'
+        `[PluginContext] ${pluginId} watch of pods failed to start: spawn kubectl ENOENT`
       );
       consoleErrorSpy.mockRestore();
     });

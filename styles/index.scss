@@ -47,6 +47,7 @@
 @use 'layouts/Layout';
 
 /* Pages */
+@use 'pages/AppLogs';
 @use 'pages/ClusterDetails';
 @use 'pages/Clusters';
 @use 'pages/CreateCluster';

@@ -26,12 +26,16 @@ e2e/
 │   └── plugins/
 │       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
 │       ├── frame-tools-probe/    # Unsigned plugin with `clipboard` and `downloads`
-│       └── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
+│       ├── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
+│       └── log-flood-probe/      # Unsigned plugin that logs 5,000 messages at once
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
+│   ├── repeated-errors.spec.ts   # A cluster that is down: one readable error, one toast, one log entry
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
+│   ├── app-logs.spec.ts          # Application logs page: live entries, filters, copy, menu
+│   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
 │   ├── context-switching.spec.ts # Context switcher and "Set as active context", no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
@@ -151,12 +155,12 @@ SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 
 Pull requests run a slice of the suite on the dev build (`e2e.yml`):
 `navigation`, `network`, `cluster-details`, `create-cluster-tools`,
-`plugins`, `marketplace` and `sandbox-escape`. Three of them do things only a
+`plugins`, `marketplace`, `app-logs`, `verbose-logging` and `sandbox-escape`. Three of them do things only a
 development build allows: the hostile-plugin probes of `sandbox-escape` and
 the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
 is the only place CI runs them. It allows Chromium's sandbox through a sysctl
-instead of turning the sandbox off.
+instead of turning the sandbox off. `repeated-errors` runs there as well.
 
 On Linux CI the AppImage runs under `xvfb-run -a` with
 `APPIMAGE_EXTRACT_AND_RUN=1` (no libfuse2 on the runners) and runs every
@@ -366,6 +370,31 @@ slider's keyboard, auto-refresh, default namespace, theme) show **Settings
 saved.** and, together with the kubeconfig path, survive a restart even
 though the second launch gets the original `KUBECONFIG` again.
 
+### `app-logs.spec.ts`
+
+The Application logs page on the `main.log` of its own run, no cluster needed.
+It opens from Settings and from **Help → View Logs** (the menu item is clicked
+in the main process). New entries are written through the `log-renderer-error`
+IPC, as a renderer error would be: one appears on its own with its stack trace
+one click away, the three filters find it, the list follows a batch of entries
+to the newest one and stops when the mouse wheel moves it up, and with **Live**
+off nothing is read until it is turned on again. A path in the home folder is
+in the file, while the page and the copied text show `~` (the clipboard is
+restored). A kubeconfig path that does not exist shows an error, which is then
+in the log under **UI**. The last two tests export the log through a replaced
+save dialog (both files, in order, without the home folder) and delete it.
+Runs on pull requests and on every smoke runner.
+
+### `verbose-logging.spec.ts`
+
+No cluster needed. With **Verbose logging** turned on in Settings, the spec
+types a marker in a local terminal and saves a Secret that holds it, checks
+that both happened, and expects `main.log` to have the `save-manifest` request
+with the size of its content, and neither the marker nor any `terminal:input`
+line. With the Application logs page open the file must not grow: the page's
+own reads are not logged. The switch is off again after a restart. Runs on pull
+requests and on every smoke runner.
+
 ### `migration.spec.ts`
 
 The Docker Compose migration with the real kompose, no cluster needed (the
@@ -385,6 +414,16 @@ Walks the sidebar, toggles the theme, and checks the main window's guards:
 a page script that calls `window.open` or sets `location.href` to an
 outside URL changes nothing (the main process denies new windows and
 navigation away from the app). No cluster needed.
+
+### `repeated-errors.spec.ts`
+
+A cluster that is down, with its page open and refreshing every two seconds (no
+cluster needed: the kubeconfig points at a closed port). The page and the toast
+show kubectl's message for people and not its debugging, the toast does not come
+back with the next refreshes, and `main.log` has the failure once from each
+source. An exported log says how often it came back, and after deleting the log
+the next failure is written in full. Runs on pull requests and on every smoke
+runner.
 
 ### `first-run.spec.ts`
 
@@ -521,16 +560,20 @@ Covers the sandboxed plugin UI surfaces (no cluster needed):
 
 The sandbox under a hostile plugin (no cluster needed). Before launch, the
 spec copies `e2e/fixtures/plugins/escape-probe` and
-`e2e/fixtures/plugins/frame-tools-probe` into the user data directory as
-user-installed plugins. The plugin declares no permissions;
+`frame-tools-probe` and `log-flood-probe`, next to it, into the user data
+directory as user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
-globals and call the bridge beyond its permissions (`k8sPlugin` and the
+globals, write to `main.log` through electron-log's `__electronLog` and call the
+bridge beyond its permissions (`k8sPlugin` and the
 legacy `window.electron` shim). It prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
-violations and the host window to be the only window. Then it clicks the
+violations and the host window to be the only window. `main.log` must not hold
+the probe's line, and the message the plugin logs on activation, whose second
+line imitates an entry of Shoal's, must have that line indented. Then it clicks
+the
 page's Copy and Save buttons, which a plugin without `clipboard` and
 `downloads` may not use: the copy reports `copy=blocked` and the clipboard
 keeps its text, and Chromium refuses the download (its console message names
@@ -543,7 +586,8 @@ the host stays where it was. The last test enables `frame-tools-probe`, which
 declares `clipboard` and `downloads`, and clicks the same two buttons on its
 page: the text reaches the system clipboard (restored afterwards) and the
 file, saved where a stubbed `will-download` handler points, holds what the
-plugin built.
+plugin built. Then `log-flood-probe` logs 5,000 messages as it activates:
+`main.log` must hold the first 100 and one line that counts the other 4900.
 
 Against a packaged build (`SHOAL_E2E_EXECUTABLE`) unsigned plugins never
 load, so the spec checks that instead: the bundled plugins are listed and

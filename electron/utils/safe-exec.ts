@@ -11,6 +11,7 @@
 
 import { execFile } from 'child_process';
 import util from 'util';
+import { readableLines } from './tool-output';
 
 const execFileAsync = util.promisify(execFile);
 
@@ -80,8 +81,8 @@ export async function safeExec(
 /**
  * Turns execFile's error into one a user can read in a toast: a missing
  * binary says so instead of "spawn kubectl ENOENT", and a failed command
- * keeps the tool's own message (first line of stderr) instead of the full
- * command line followed by the whole stderr.
+ * keeps the tool's own message (the first line of stderr that is not debugging
+ * output) instead of the full command line followed by the whole stderr.
  */
 export function describeExecError(tool: string, err: unknown): Error {
   const e = err as {
@@ -97,8 +98,8 @@ export function describeExecError(tool: string, err: unknown): Error {
   if (e?.killed && e.signal === 'SIGTERM') {
     return new Error(`${tool} did not answer in time`);
   }
-  const stderr = typeof e?.stderr === 'string' ? e.stderr.trim() : '';
-  const firstLine = stderr.split(/\r?\n/)[0] ?? '';
-  if (firstLine) return new Error(`${tool}: ${firstLine}`);
+  const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
+  const [message] = readableLines(stderr);
+  if (message) return new Error(`${tool}: ${message}`);
   return err instanceof Error ? err : new Error(String(err));
 }

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Info, RefreshCw, FolderOpen, Bug } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Info, RefreshCw, FileText, FolderOpen, Bug } from 'lucide-react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { Card, Button } from '../../components/ui';
 import { useApi } from '../../services/api-context';
-import { useAsyncData } from '../../hooks/useAsyncData';
-import { buildIssueUrl } from '../../lib/error-reporting';
-import type { AppInfo, UpdateStatus } from '../../types.d';
+import { useSupportActions } from './useSupportActions';
+import { VerboseLoggingSetting } from '../app-logs/VerboseLoggingSetting';
+import type { UpdateStatus } from '../../types.d';
 
 /**
  * Where the macOS build, which cannot update itself yet, learns how to get a
@@ -15,13 +17,10 @@ import type { AppInfo, UpdateStatus } from '../../types.d';
  */
 const MAC_INSTALL_URL = 'https://github.com/Dangalcan/shoal#-installation';
 
-/** Settings card: version, update check, logs folder and bug reports. */
+/** Settings card: version, update check, logs and bug reports. */
 export function AboutCard() {
   const api = useApi();
-  const { data: info } = useAsyncData<AppInfo>({
-    fetchFn: () => api.getAppInfo(),
-    errorTitle: 'Failed to load app information',
-  });
+  const { info, openLogsFolder, reportProblem } = useSupportActions();
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
 
@@ -39,7 +38,7 @@ export function AboutCard() {
       if (status.state === 'not-available') {
         toast.success('You are on the latest version');
       } else if (status.state === 'error') {
-        toast.error('Could not check for updates', {
+        errorToast('Could not check for updates', {
           description: status.message,
         });
       }
@@ -76,25 +75,12 @@ export function AboutCard() {
     } else if (outcome === 'dev') {
       toast.info('Update checks only run in installed builds');
     } else if (!result.success) {
-      toast.error('Could not check for updates', {
+      errorToast('Could not check for updates', {
         description: result.error,
       });
     }
     // 'error' from a started check: the updater already reported it through
     // the status listener.
-  };
-
-  const handleOpenLogs = async () => {
-    const result = await api.openLogsFolder();
-    if (!result.success) {
-      toast.error('Could not open the logs folder', {
-        description: result.error,
-      });
-    }
-  };
-
-  const handleReport = () => {
-    void api.openExternal(buildIssueUrl(info));
   };
 
   return (
@@ -130,15 +116,23 @@ export function AboutCard() {
               Errors are written to a local log file. Nothing is sent anywhere.
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={handleOpenLogs}
-            icon={<FolderOpen size={16} />}
-          >
-            Open logs folder
-          </Button>
+          <div className="settings-form__actions">
+            <Link to="/app-logs" className="btn btn--secondary btn--sm">
+              <FileText size={16} aria-hidden="true" />
+              View logs
+            </Link>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={openLogsFolder}
+              icon={<FolderOpen size={16} />}
+            >
+              Open logs folder
+            </Button>
+          </div>
         </div>
+
+        <VerboseLoggingSetting />
 
         <div className="settings-form__row">
           <div>
@@ -150,7 +144,7 @@ export function AboutCard() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={handleReport}
+            onClick={reportProblem}
             icon={<Bug size={16} />}
           >
             Report a problem

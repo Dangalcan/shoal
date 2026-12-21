@@ -30,6 +30,8 @@ Everything is in your user profile: `%APPDATA%\shoal` on Windows, `~/.config/sho
 | Browser engine files (caches and similar)                                                                                                          | `Cache`, `GPUCache` and similar folders   | Not encrypted                                                                                              |
 | Downloaded updates (Windows installer and AppImage)                                                                                                | `shoal-updater`, in the user cache folder | Public release files, nothing of yours                                                                     |
 
+**Verbose logging** (from 0.10, off at every start) adds to the log which requests you made and when, with the names of the clusters, namespaces, resources and plugins involved. What you type in a terminal, your manifests, Helm values, plugin settings and license keys are never written to it.
+
 "Not encrypted" means protected by your operating system account and by disk encryption if you use it, and by nothing else.
 
 To apply a manifest or install a chart with custom values, Shoal writes the content to a temporary file with a random name, restricted to your user where the system supports file modes, and deletes it as soon as the command ends. If the app is killed in between, the file can stay in the system's temporary folder.
@@ -62,7 +64,7 @@ Shoal does not sell, share or send your data to anyone. Nothing above reaches th
 Data stays on your computer until you delete it; Shoal has no copy elsewhere and cannot delete or recover it for you.
 
 - **One manifest or folder:** delete it on the Manifests page.
-- **Logs:** **Settings → About & Support → Open logs folder**, then delete the files.
+- **Logs:** **Settings → About & Support → View logs**, then the **Delete logs** button (from 0.10). In earlier versions, **Open logs folder**, then delete the files.
 - **Everything:** quit Shoal and delete the profile folder named above, and `shoal-updater` in `%LOCALAPPDATA%` (Windows) or `~/.cache` (Linux).
 
 **Uninstalling Shoal does not delete the profile folder**, so that reinstalling keeps your manifests. Delete it by hand if you want the data gone. Your kubeconfig and your clusters are not part of Shoal, and deleting its data does not touch them.
