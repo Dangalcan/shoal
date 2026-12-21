@@ -8,12 +8,13 @@ import type {
   PluginStateChange,
 } from '../electron/types/plugin-types';
 import type {
-  ComposeFileSelection,
-  KomposeStatus,
   ComposeConversion,
   ConvertedManifest,
+  MigrationConversion,
   MigrationImportArgs,
   MigrationImportResult,
+  MigrationSelection,
+  MigrationSource,
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
 import type {
@@ -41,12 +42,13 @@ export type {
   ShownError,
 };
 export type {
-  ComposeFileSelection,
-  KomposeStatus,
   ComposeConversion,
   ConvertedManifest,
+  MigrationConversion,
   MigrationImportArgs,
   MigrationImportResult,
+  MigrationSelection,
+  MigrationSource,
 };
 
 export interface Manifest {
@@ -317,14 +319,11 @@ export interface ElectronAPI {
     parentId: number | null
   ) => Promise<Result<boolean>>;
 
-  // Migration (Docker Compose → Kubernetes)
-  migrationCheckKompose: () => Promise<Result<KomposeStatus>>;
-  migrationSelectComposeFile: () => Promise<
-    Result<ComposeFileSelection | null>
-  >;
-  migrationConvertCompose: (
-    token: string
-  ) => Promise<Result<ComposeConversion>>;
+  // Migration (to Kubernetes, by source)
+  migrationSelectFiles: (
+    source: MigrationSource
+  ) => Promise<Result<MigrationSelection | null>>;
+  migrationConvert: (token: string) => Promise<Result<MigrationConversion>>;
   migrationImportManifests: (
     args: MigrationImportArgs
   ) => Promise<Result<MigrationImportResult>>;

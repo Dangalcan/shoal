@@ -164,20 +164,22 @@ export function createMockElectronAPI(
     helmRepoList: vi.fn().mockResolvedValue({ success: true, data: [] }),
 
     // Migration
-    migrationCheckKompose: vi.fn().mockResolvedValue({
-      success: true,
-      data: { available: true, version: '1.34.0' },
-    }),
-    migrationSelectComposeFile: vi.fn().mockResolvedValue({
+    migrationSelectFiles: vi.fn().mockResolvedValue({
       success: true,
       data: {
         token: 'mock-compose-token',
-        filePath: 'C:/project/docker-compose.yml',
+        source: 'compose',
+        filePaths: ['C:/project/docker-compose.yml'],
       },
     }),
-    migrationConvertCompose: vi.fn().mockResolvedValue({
+    migrationConvert: vi.fn().mockResolvedValue({
       success: true,
-      data: { manifests: [], warnings: [], locallyBuiltImages: [] },
+      data: {
+        source: 'compose',
+        manifests: [],
+        warnings: [],
+        locallyBuiltImages: [],
+      },
     }),
     migrationImportManifests: vi.fn().mockResolvedValue({
       success: true,

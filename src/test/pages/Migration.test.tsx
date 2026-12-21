@@ -12,6 +12,7 @@ function CurrentPath() {
 }
 
 const conversion: ComposeConversion = {
+  source: 'compose',
   manifests: [
     {
       fileName: 'web-deployment.yaml',
@@ -31,7 +32,7 @@ describe('Migration Page', () => {
       getCurrentContext: vi
         .fn()
         .mockResolvedValue({ success: true, data: 'kind-test' }),
-      migrationConvertCompose: vi
+      migrationConvert: vi
         .fn()
         .mockResolvedValue({ success: true, data: conversion }),
     });
@@ -48,20 +49,42 @@ describe('Migration Page', () => {
   });
 
   it('shows install instructions when kompose is missing', async () => {
-    mockApi.migrationCheckKompose = vi
-      .fn()
-      .mockResolvedValue({ success: true, data: { available: false } });
+    mockApi.getToolStatus = vi.fn().mockResolvedValue({
+      success: true,
+      data: { tool: 'kompose', installed: false },
+    });
 
     render(<Migration />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('kompose not found')).toBeInTheDocument();
     });
+    expect(mockApi.getToolStatus).toHaveBeenCalledWith('kompose');
+    expect(screen.queryByText('Select compose file')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Install instructions'));
     expect(mockApi.openExternal).toHaveBeenCalledWith(
       'https://kompose.io/installation/'
     );
+  });
+
+  it('looks for kompose again on request', async () => {
+    mockApi.getToolStatus = vi
+      .fn()
+      .mockResolvedValueOnce({
+        success: true,
+        data: { tool: 'kompose', installed: false },
+      })
+      .mockResolvedValue({
+        success: true,
+        data: { tool: 'kompose', installed: true, version: '1.38.0' },
+      });
+    render(<Migration />, { api: mockApi });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+
+    expect(await screen.findByText('Select compose file')).toBeInTheDocument();
+    expect(screen.queryByText('kompose not found')).not.toBeInTheDocument();
   });
 
   it('shows the select step when kompose is available', async () => {
@@ -83,6 +106,10 @@ describe('Migration Page', () => {
     await waitFor(() => {
       expect(screen.getByText('web-deployment.yaml')).toBeInTheDocument();
     });
+    expect(mockApi.migrationSelectFiles).toHaveBeenCalledWith('compose');
+    expect(
+      screen.getByText('C:/project/docker-compose.yml')
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Restart policy "unless-stopped" is not supported')
     ).toBeInTheDocument();
@@ -115,7 +142,7 @@ describe('Migration Page', () => {
   });
 
   it('shows the conversion in progress on the select button', async () => {
-    mockApi.migrationConvertCompose = vi.fn(() => new Promise<never>(() => {}));
+    mockApi.migrationConvert = vi.fn(() => new Promise<never>(() => {}));
     render(<Migration />, { api: mockApi });
 
     fireEvent.click(await screen.findByText('Select compose file'));
@@ -124,9 +151,7 @@ describe('Migration Page', () => {
       name: 'Converting...',
     });
     expect(converting).toBeDisabled();
-    expect(mockApi.migrationConvertCompose).toHaveBeenCalledWith(
-      'mock-compose-token'
-    );
+    expect(mockApi.migrationConvert).toHaveBeenCalledWith('mock-compose-token');
   });
 
   it('opens the Manifests page from the done step', async () => {

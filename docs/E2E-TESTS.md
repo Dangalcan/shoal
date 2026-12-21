@@ -160,7 +160,10 @@ development build allows: the hostile-plugin probes of `sandbox-escape` and
 the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
 is the only place CI runs them. It allows Chromium's sandbox through a sysctl
-instead of turning the sandbox off. `repeated-errors` runs there as well.
+instead of turning the sandbox off. `repeated-errors` runs there as well, and
+so does `migration`, with kompose installed (the version and checksum of the
+Linux smoke job), so a change to the Migrate page converts a real compose file
+before it is merged.
 
 On Linux CI the AppImage runs under `xvfb-run -a` with
 `APPIMAGE_EXTRACT_AND_RUN=1` (no libfuse2 on the runners) and runs every

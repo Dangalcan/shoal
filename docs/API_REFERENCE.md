@@ -747,39 +747,43 @@ Lists configured chart repositories.
 
 ## Migration API
 
-Converts a docker-compose file into Kubernetes manifests using the
-[kompose](https://kompose.io) CLI (Apache 2.0). The binary must be on
-PATH; conversion never writes to disk (`--stdout`), and the result is
-imported into the manifest library for review before applying.
+Turns something that is not Kubernetes into manifests the user reviews and
+imports into the manifest library before applying. Each **source** has its
+own converter in `electron/services/migration/`; the calls below are the
+same for all of them. Conversion never writes to disk and never reaches a
+cluster.
 
-### `migrationCheckKompose()`
+| Source    | Converter                                                                              | Files                         |
+| --------- | -------------------------------------------------------------------------------------- | ----------------------------- |
+| `compose` | the [kompose](https://kompose.io) CLI (Apache 2.0), which must be on PATH (`--stdout`) | one `.yml`/`.yaml`, max 1 MiB |
 
-Probes for the kompose binary. Absence is a valid state, not an error.
+Whether a source's CLI is installed is asked with
+[`getToolStatus`](#gettoolstatustool) (`getToolStatus('kompose')`).
 
-- **Returns**: `Promise<Result<KomposeStatus>>`
-  - `KomposeStatus`: `{ available: boolean; version?: string }`
+### `migrationSelectFiles(source)`
 
-### `migrationSelectComposeFile()`
+Opens the native file picker of a source.
 
-Opens a native file picker filtered to `.yml`/`.yaml` files.
-
-- **Returns**: `Promise<Result<ComposeFileSelection | null>>` — `null` when
+- **Parameters**: `source`: `MigrationSource` (`'compose'`); any other value
+  is refused before a dialog opens
+- **Returns**: `Promise<Result<MigrationSelection | null>>` — `null` when
   cancelled
-  - `ComposeFileSelection`: `{ token: string; filePath: string }`. The
-    `token` names the chosen file in `migrationConvertCompose`; the
-    `filePath` is for display only. The main process keeps the last eight
+  - `MigrationSelection`: `{ token, source, filePaths }`. The `token`
+    (`string`) names the selection in `migrationConvert`; the `filePaths`
+    (`string[]`) are for display only. The main process keeps the last eight
     selections.
 
-### `migrationConvertCompose(token)`
+### `migrationConvert(token)`
 
-Runs `kompose convert` on a file chosen with `migrationSelectComposeFile`.
-The renderer never passes a path: a token the dialog did not issue (or one
-older than the last eight) is refused. The file must exist, have a
-`.yml`/`.yaml` extension, and be at most 1 MiB.
+Converts a selection made with `migrationSelectFiles`, with the converter of
+the source it was picked for. The renderer never passes a path or a source
+here: a token the dialog did not issue (or one older than the last eight) is
+refused.
 
 - **Parameters**: `token`: `string`
-- **Returns**: `Promise<Result<ComposeConversion>>`
-  - `ComposeConversion`:
+- **Returns**: `Promise<Result<MigrationConversion>>`, a union told apart by
+  `source`
+  - `ComposeConversion` (`source: 'compose'`):
     - `manifests`: `ConvertedManifest[]` — one entry per Kubernetes resource
       (`{ fileName, kind, name, content }`)
     - `warnings`: `string[]` — kompose warnings for keys it could not convert

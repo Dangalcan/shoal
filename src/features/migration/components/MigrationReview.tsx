@@ -1,12 +1,15 @@
 import { AlertTriangle, Download, Loader2 } from 'lucide-react';
 import { ManifestEditor } from './ManifestEditor';
-import type { ComposeConversion } from '../../../types';
+import type { MigrationConversion } from '../../../types';
 
 export interface MigrationReviewProps {
-  composePath: string | null;
-  conversion: ComposeConversion;
+  /** The files that were converted, as picked in the dialog. */
+  filePaths: string[];
+  conversion: MigrationConversion;
   currentContext: string | null;
   projectName: string;
+  /** Folder name used when the field is left empty. */
+  defaultProjectName: string;
   importing: boolean;
   onProjectNameChange: (value: string) => void;
   onUpdateManifest: (index: number, content: string) => void;
@@ -60,10 +63,11 @@ function LocalImagesBox({ images }: { images: string[] }) {
 
 /** Review step: warnings, generated manifests, and the import form. */
 export function MigrationReview({
-  composePath,
+  filePaths,
   conversion,
   currentContext,
   projectName,
+  defaultProjectName,
   importing,
   onProjectNameChange,
   onUpdateManifest,
@@ -75,7 +79,7 @@ export function MigrationReview({
     <div className="migration-page__review">
       <div className="migration-page__review-summary">
         <p className="migration-page__review-source">
-          Converted <code>{composePath}</code> into{' '}
+          Converted <code>{filePaths.join(', ')}</code> into{' '}
           {conversion.manifests.length} Kubernetes resources.
         </p>
       </div>
@@ -109,7 +113,7 @@ export function MigrationReview({
             className="migration-page__input"
             value={projectName}
             onChange={(event) => onProjectNameChange(event.target.value)}
-            placeholder="compose-migration"
+            placeholder={defaultProjectName}
             maxLength={100}
           />
         </div>

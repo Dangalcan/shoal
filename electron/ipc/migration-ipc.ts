@@ -1,9 +1,10 @@
 /**
  * Migration IPC Handlers
  *
- * Covers: kompose availability check, compose file selection, compose →
- * Kubernetes conversion, and importing the converted manifests into the
- * manifest library.
+ * Covers: picking the files of a migration source, converting them to
+ * Kubernetes manifests, and importing the converted manifests into the
+ * manifest library. Whether a source's CLI tool is installed is asked
+ * through `get-tool-status`.
  */
 
 import { randomUUID } from 'crypto';
@@ -13,34 +14,49 @@ import { migrationService } from '../services/migration/migration-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { manifestDb } from '../database';
 import type {
-  ComposeFileSelection,
   MigrationImportArgs,
   MigrationImportResult,
   MigrationManifestEntry,
+  MigrationSelection,
+  MigrationSource,
 } from '../types/migration-types';
 
 /**
- * Files the user picked in the native dialog, by token. `migration:convert`
+ * What the user picked in the native dialog, by token. `migration:convert`
  * accepts one of these tokens, so the renderer never names a filesystem
- * path; the newest selections are kept so a retry after an error works.
+ * path or pairs a file with another source; the newest selections are kept
+ * so a retry after an error works.
  */
-const MAX_SELECTED_COMPOSE_FILES = 8;
-const selectedComposeFiles = new Map<string, string>();
+const MAX_SELECTIONS = 8;
+const selections = new Map<string, MigrationSelection>();
 
-function rememberComposeFile(filePath: string): ComposeFileSelection {
-  const token = randomUUID();
-  selectedComposeFiles.set(token, filePath);
-  while (selectedComposeFiles.size > MAX_SELECTED_COMPOSE_FILES) {
-    const oldest = selectedComposeFiles.keys().next().value;
-    if (oldest === undefined) break;
-    selectedComposeFiles.delete(oldest);
+function rememberSelection(
+  source: MigrationSource,
+  filePaths: string[]
+): MigrationSelection {
+  const selection: MigrationSelection = {
+    token: randomUUID(),
+    source,
+    filePaths,
+  };
+  selections.set(selection.token, selection);
+  // A Map keeps insertion order: the first keys are the oldest selections.
+  for (const oldest of selections.keys()) {
+    if (selections.size <= MAX_SELECTIONS) break;
+    selections.delete(oldest);
   }
-  return { token, filePath };
+  return selection;
+}
+
+function assertSource(value: unknown): asserts value is MigrationSource {
+  if (!migrationService.isSource(value)) {
+    throw new Error('Unknown migration source');
+  }
 }
 
 const MAX_PROJECT_NAME_LENGTH = 100;
 const MAX_MANIFEST_NAME_LENGTH = 200;
-/** Same ceiling the compose input has; a single manifest never exceeds it. */
+/** Same ceiling a source file has; a single manifest never exceeds it. */
 const MAX_MANIFEST_CONTENT_SIZE = 1024 * 1024;
 
 function assertProjectName(value: unknown): asserts value is string {
@@ -84,44 +100,47 @@ function assertManifestEntries(
 
 export function registerMigrationIpcHandlers(): void {
   ipcMain.handle(
-    'migration:check-kompose',
-    wrapIpcHandler('migration:check-kompose', async () => {
-      return await migrationService.checkKompose();
-    })
-  );
+    'migration:select-files',
+    wrapIpcHandler(
+      'migration:select-files',
+      async (_event, source: unknown) => {
+        assertSource(source);
+        const win = pluginEventBus.getMainWindow();
+        if (!win) throw new Error('No window available');
 
-  ipcMain.handle(
-    'migration:select-compose-file',
-    wrapIpcHandler('migration:select-compose-file', async () => {
-      const win = pluginEventBus.getMainWindow();
-      if (!win) throw new Error('No window available');
+        const picker = migrationService.picker(source);
+        const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+          title: picker.title,
+          properties: picker.multiple
+            ? ['openFile', 'multiSelections']
+            : ['openFile'],
+          buttonLabel: picker.buttonLabel,
+          filters: [
+            ...picker.filters,
+            { name: 'All Files', extensions: ['*'] },
+          ],
+        });
 
-      const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-        title: 'Select Docker Compose File',
-        properties: ['openFile'],
-        buttonLabel: 'Convert',
-        filters: [
-          { name: 'Docker Compose', extensions: ['yml', 'yaml'] },
-          { name: 'All Files', extensions: ['*'] },
-        ],
-      });
-
-      if (canceled || filePaths.length === 0) return null;
-      return rememberComposeFile(filePaths[0]);
-    })
+        if (canceled || filePaths.length === 0) return null;
+        return rememberSelection(source, filePaths);
+      }
+    )
   );
 
   ipcMain.handle(
     'migration:convert',
     wrapIpcHandler('migration:convert', async (_event, token: unknown) => {
       if (typeof token !== 'string' || !token.trim()) {
-        throw new Error('Compose file token is required');
+        throw new Error('Selection token is required');
       }
-      const filePath = selectedComposeFiles.get(token);
-      if (!filePath) {
-        throw new Error('Compose file selection expired: pick the file again');
+      const selection = selections.get(token);
+      if (!selection) {
+        throw new Error('File selection expired: pick the file again');
       }
-      return await migrationService.convertComposeFile(filePath);
+      return await migrationService.convert(
+        selection.source,
+        selection.filePaths
+      );
     })
   );
 
