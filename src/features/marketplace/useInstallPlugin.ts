@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { usePlugins } from '../plugins/PluginProvider';
 
 export function useInstallPlugin(pluginId: string, pluginName: string) {
@@ -19,7 +20,7 @@ export function useInstallPlugin(pluginId: string, pluginName: string) {
       toast.success(`${pluginName} installed successfully!`, { id: toastId });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Installation failed';
-      toast.error(msg, { id: toastId });
+      errorToast(msg, { id: toastId });
     } finally {
       setInstalling(false);
     }

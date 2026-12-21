@@ -134,6 +134,13 @@ open:
 neither `X-DNS-Prefetch-Control` nor `--dns-prefetch-disable` stops it in
 Electron. It has to be closed before third-party plugins (1.0).
 
+`preload.ts` is the only preload script there is. electron-log registers one of
+its own for every frame by default, which would give a plugin `__electronLog`
+and with it entries in `main.log` under any name; `electron/logger.ts` turns it
+off (`log.initialize({ preload: false })`). A plugin logs through
+`context.logger`, which puts `[Plugin:<id>]` in front, and `keepEntryTogether`
+indents a line of a message that imitates the start of an entry.
+
 The complete method allowlist lives in
 `src/features/plugins/sandbox/protocol.ts` (`METHOD_TABLE`). To grant a new
 capability, add it there deliberately. Notable rules:

@@ -215,7 +215,7 @@ Use `context.logger` to output information:
 context.logger.debug('Useful debug info');
 ```
 
-`context.logger` writes to Shoal's `main.log` (**Settings → About & Support → Open logs folder**). In development builds the DevTools (**Ctrl+Shift+I**) also show the renderer side, including the output of your `renderer.js`.
+`context.logger` writes to Shoal's `main.log`. **Settings → About & Support → View logs** shows it live; pick `Plugin:<your id>` under **Source**. `debug` messages only reach the console of a development build. In development builds the DevTools (**Ctrl+Shift+I**) also show the renderer side, including the output of your `renderer.js`.
 
 A plugin can write 100 messages every 10 seconds, counting what it prints and the
 lines that its notifications, subscriptions and watches leave. The rest are

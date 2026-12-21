@@ -33,6 +33,7 @@ e2e/
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
+│   ├── app-logs.spec.ts          # Application logs page: live entries, filters, copy, menu
 │   ├── context-switching.spec.ts # Context switcher and "Set as active context", no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
@@ -152,7 +153,7 @@ SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 
 Pull requests run a slice of the suite on the dev build (`e2e.yml`):
 `navigation`, `network`, `cluster-details`, `create-cluster-tools`,
-`plugins`, `marketplace` and `sandbox-escape`. Three of them do things only a
+`plugins`, `marketplace`, `app-logs` and `sandbox-escape`. Three of them do things only a
 development build allows: the hostile-plugin probes of `sandbox-escape` and
 the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
@@ -367,6 +368,21 @@ slider's keyboard, auto-refresh, default namespace, theme) show **Settings
 saved.** and, together with the kubeconfig path, survive a restart even
 though the second launch gets the original `KUBECONFIG` again.
 
+### `app-logs.spec.ts`
+
+The Application logs page on the `main.log` of its own run, no cluster needed.
+It opens from Settings and from **Help → View Logs** (the menu item is clicked
+in the main process). New entries are written through the `log-renderer-error`
+IPC, as a renderer error would be: one appears on its own with its stack trace
+one click away, the three filters find it, the list follows a batch of entries
+to the newest one and stops when the mouse wheel moves it up, and with **Live**
+off nothing is read until it is turned on again. A path in the home folder is
+in the file, while the page and the copied text show `~` (the clipboard is
+restored). A kubeconfig path that does not exist shows an error, which is then
+in the log under **UI**. The last two tests export the log through a replaced
+save dialog (both files, in order, without the home folder) and delete it.
+Runs on pull requests and on every smoke runner.
+
 ### `migration.spec.ts`
 
 The Docker Compose migration with the real kompose, no cluster needed (the
@@ -527,11 +543,15 @@ directory as user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
-globals and call the bridge beyond its permissions (`k8sPlugin` and the
+globals, write to `main.log` through electron-log's `__electronLog` and call the
+bridge beyond its permissions (`k8sPlugin` and the
 legacy `window.electron` shim). It prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
-violations and the host window to be the only window. Then it clicks the
+violations and the host window to be the only window. `main.log` must not hold
+the probe's line, and the message the plugin logs on activation, whose second
+line imitates an entry of Shoal's, must have that line indented. Then it clicks
+the
 page's Copy and Save buttons, which a plugin without `clipboard` and
 `downloads` may not use: the copy reports `copy=blocked` and the clipboard
 keeps its text, and Chromium refuses the download (its console message names

@@ -7,6 +7,7 @@
 
 import { useApi } from '../../services/api-context';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import type {
   Plugin,
   PluginScaffoldOptions,
@@ -144,7 +145,7 @@ export function usePluginActions(
       if (result.success && result.data) return result.data;
       return [];
     } catch (err: unknown) {
-      toast.error('Failed to load plugin extensions', {
+      errorToast('Failed to load plugin extensions', {
         description: err instanceof Error ? err.message : undefined,
       });
       return [];
@@ -159,7 +160,7 @@ export function usePluginActions(
       if (result.success && result.data) return result.data;
       return {};
     } catch (err: unknown) {
-      toast.error('Failed to load plugin settings', {
+      errorToast('Failed to load plugin settings', {
         description: err instanceof Error ? err.message : undefined,
       });
       return {};
@@ -171,7 +172,7 @@ export function usePluginActions(
       await api.checkForPluginUpdates();
       await refreshPlugins();
     } catch (err: unknown) {
-      toast.error('Failed to check for plugin updates', {
+      errorToast('Failed to check for plugin updates', {
         description: err instanceof Error ? err.message : undefined,
       });
     }

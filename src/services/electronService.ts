@@ -1,10 +1,11 @@
 import type { Result } from '../types/result';
-import type { AppInfo, RendererErrorReport } from '../types.d';
+import type { AppInfo, RendererErrorReport, ShownError } from '../types.d';
 
 /**
  * The few bridge calls made outside the ApiProvider: the error boundary and
  * the global error listeners run before, or without, the React tree that
- * provides `useApi()`. Everything else goes through `useApi()`.
+ * provides `useApi()`, and error toasts are shown from plain functions.
+ * Everything else goes through `useApi()`.
  */
 export class ElectronService {
   private static instance: ElectronService;
@@ -24,6 +25,11 @@ export class ElectronService {
    */
   async logRendererError(report: RendererErrorReport): Promise<void> {
     await window.electron?.logRendererError?.(report);
+  }
+
+  /** Best effort, like logRendererError. */
+  async logShownError(shown: ShownError): Promise<void> {
+    await window.electron?.logShownError?.(shown);
   }
 
   async getAppInfo(): Promise<Result<AppInfo>> {

@@ -120,6 +120,10 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 
 - ⬆️ In-app auto-update via `electron-updater` and GitHub Releases (Windows installer and AppImage; not the macOS build until it is signed)
 
+### Application Logs
+
+- 🧾 Shoal's own log inside the app: live, filtered by level, source or text, and ready to copy into a bug report with your home folder hidden
+
 ### Developer Tools
 
 - 🧪 Test suite with coverage thresholds enforced in CI (97% lines, 95% branches)
@@ -163,7 +167,7 @@ shoal/
 │   ├── services/          # Business logic
 │   │   ├── cluster/       # Kind/K3d cluster management
 │   │   ├── kubernetes/    # kubectl API wrapper and read cache
-│   │   ├── logs/          # kubectl logs -f streams (log viewer Follow mode)
+│   │   ├── logs/          # kubectl logs -f streams (log viewer Follow mode), main.log reader
 │   │   ├── helm/          # helm CLI wrapper (used by the plugin SDK)
 │   │   ├── plugins/       # Plugin manager, loader, registry, context, events, sandbox, utility-process host
 │   │   ├── marketplace/   # Marketplace HTTP client (hidden in 0.9)
@@ -182,10 +186,10 @@ shoal/
 │   └── tsconfig.json      # Main process TS config
 ├── src/                    # ⚛️ Renderer Source (React)
 │   ├── components/        # Reusable UI components (tables, modals, sidebar, terminal)
-│   ├── features/          # Feature modules (clusters, logs, manifests, migration, marketplace, plugins, portforward, settings, terminal, updates)
+│   ├── features/          # Feature modules (app-logs, clusters, logs, manifests, migration, marketplace, plugins, portforward, settings, terminal, updates)
 │   ├── hooks/             # Custom React hooks
 │   ├── layouts/           # Page layouts
-│   ├── pages/             # Route-level components (Dashboard, Clusters, ClusterDetails, CreateCluster, PluginPage, Manifests, Migration, Plugins, PortForwards, Terminal, Settings)
+│   ├── pages/             # Route-level components (AppLogs, Dashboard, Clusters, ClusterDetails, CreateCluster, PluginPage, Manifests, Migration, Plugins, PortForwards, Terminal, Settings)
 │   ├── services/          # Frontend API service layer
 │   ├── types/             # Frontend TypeScript interfaces
 │   ├── lib/               # Utilities and resource definitions
@@ -447,7 +451,7 @@ The experimental macOS build is not signed with an Apple Developer ID or notariz
 
 **Issue: Where are the logs, and which version is this?**
 
-- `main.log` is in `%APPDATA%\shoal\logs` on Windows, `~/.config/shoal/logs` on Linux and `~/Library/Application Support/shoal/logs` on macOS; **Settings → About & Support → Open logs folder** takes you there
+- `main.log` is in `%APPDATA%\shoal\logs` on Windows, `~/.config/shoal/logs` on Linux and `~/Library/Application Support/shoal/logs` on macOS; **Settings → About & Support** has **View logs**, which shows it inside Shoal, and **Open logs folder**
 - **Settings → About & Support** shows the version and platform, and `shoal --version` (the installed executable with `--version`) prints it on the console
 
 **Issue: Electron window doesn't open**
@@ -469,7 +473,7 @@ npm run dev
 
 - Check plugin manifest (`plugin.json`) is valid
 - Verify plugin permissions
-- Open **Settings → About & Support → Open logs folder** and check `main.log`
+- Open **Settings → About & Support → View logs** and pick the plugin under **Source**
 - In development builds (`npm run dev`), open DevTools with Ctrl+Shift+I
 - Packaged builds only load signed plugins whose files still match the signature (re-sign after any change with `node scripts/sign-plugin.js <dir>`). During the beta only the bundled plugins are signed; develop third-party plugins against `npm run dev`
 - Try disabling and re-enabling the plugin, or **Reload Plugin** on its card after editing its files

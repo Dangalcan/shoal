@@ -230,11 +230,11 @@ Click on **"Settings"** in the sidebar to customize your experience:
 - **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts.
 - **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context).
 - **Auto-Refresh Data** and **Refresh Interval**: Whether the UI polls for resource changes, and how often.
-- **About & Support**: Shows your Shoal version and platform, and lets you check for updates, open the logs folder, or report a problem.
+- **About & Support**: Shows your Shoal version and platform, and lets you check for updates, view the application logs, open their folder, or report a problem.
 
 The light or dark theme is switched with the sun or moon button at the bottom of the sidebar.
 
-Shoal remembers the window's size, position and maximized state. Press **Alt** to show the menu bar: **View** has zoom (Ctrl +, Ctrl −, and Ctrl 0 to reset), full screen (F11) and reload; **Help** opens this guide, a new GitHub issue, the logs folder and the About box.
+Shoal remembers the window's size, position and maximized state. Press **Alt** to show the menu bar: **View** has zoom (Ctrl +, Ctrl −, and Ctrl 0 to reset), full screen (F11) and reload; **Help** opens this guide, a new GitHub issue, the application logs, their folder and the About box.
 
 ---
 
@@ -253,7 +253,20 @@ Shoal updates itself automatically from GitHub Releases:
 ## Support & Feedback
 
 - **Report a Bug**: Use **Settings → About & Support → Report a problem** (also offered on the error screen). It opens a GitHub issue prefilled with your version and OS; nothing is sent until you submit it.
-- **Logs**: Errors are written to a local `main.log` (Windows `%APPDATA%\shoal\logs`, Linux `~/.config/shoal/logs`, macOS `~/Library/Application Support/shoal/logs`). **Open logs folder** takes you there; attach the file to your issue if you are comfortable sharing it. Shoal sends no telemetry or crash reports.
+- **Logs**: Shoal writes what it does, errors included, to a local `main.log` (Windows `%APPDATA%\shoal\logs`, Linux `~/.config/shoal/logs`, macOS `~/Library/Application Support/shoal/logs`). **View logs** shows it inside Shoal (see below) and **Open logs folder** takes you to the file; attach it to your issue if you are comfortable sharing it. Shoal sends no telemetry or crash reports.
 - **Your data**: The [privacy policy](../PRIVACY.md) says what Shoal reads, what it stores on your computer and where, and how to delete it. Uninstalling Shoal leaves your saved manifests and settings in place.
 - **Propose a Feature**: Use our feature request template on GitHub.
 - **Discussions**: Join the community in [GitHub Discussions](https://github.com/Dangalcan/shoal/discussions).
+
+### Application Logs
+
+**Settings → About & Support → View logs** opens Shoal's own log; so do **Help → View Logs** (press **Alt** for the menu) and the **View logs** button of the error screen. These are the messages of the app and its plugins, not the logs of your pods, which are in the cluster view.
+
+- **Errors**, **Warnings** and **Info** turn each level on or off and show how many entries it has. **Source** narrows the list to one part of Shoal or one plugin, and the filter box searches the text, stack traces included.
+- The arrow at the end of an entry shows the rest of it, such as a stack trace.
+- While **Live** is on, new entries appear as they are written. The list stays at the newest one until you scroll up or open an entry; **Jump to latest** goes back.
+- **Copy** copies the entries shown, in the format of the file. Your home folder is shown and copied as `~`, but entries can still name your clusters, namespaces and servers: read them before you paste them anywhere. The file itself keeps the full paths.
+- The buttons on the right **export** the whole log to a text file (both files, with your home folder as `~`), **open the folder**, and **delete** the logs. Deleting cannot be undone, and leaves an entry that says it happened.
+- Entries from **UI** are the errors Shoal showed you on screen.
+
+The page shows the newest 5,000 entries at most. The files hold more: `main.log` grows to 5 MB and is then kept once as `main.old.log`.

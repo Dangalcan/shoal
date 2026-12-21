@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
-import { render, screen, fireEvent, createMockElectronAPI } from '../utils';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  createMockElectronAPI,
+} from '../utils';
 import { Layout } from '../../layouts/Layout';
 
 function BrokenPage(): never {
@@ -13,6 +19,7 @@ function renderLayout(route: string, api = createMockElectronAPI()) {
       <Route element={<Layout />}>
         <Route path="/" element={<p>Dashboard page</p>} />
         <Route path="/clusters" element={<BrokenPage />} />
+        <Route path="/app-logs" element={<p>Logs page</p>} />
       </Route>
     </Routes>,
     { initialEntries: [route], api }
@@ -38,6 +45,21 @@ describe('Layout', () => {
 
     await screen.findByText('Dashboard page');
     expect(api.onUpdateStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the logs page when the menu asks for it', async () => {
+    const api = createMockElectronAPI();
+    let choose = () => {};
+    const unsubscribe = vi.fn();
+    api.onOpenAppLogs.mockImplementation((callback: () => void) => {
+      choose = callback;
+      return unsubscribe;
+    });
+    renderLayout('/', api);
+    await screen.findByText('Dashboard page');
+
+    act(() => choose());
+    expect(await screen.findByText('Logs page')).toBeInTheDocument();
   });
 
   it('keeps the sidebar usable when a page throws, and recovers on navigation', async () => {
