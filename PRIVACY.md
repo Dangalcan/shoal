@@ -30,7 +30,7 @@ Everything is in your user profile: `%APPDATA%\shoal` on Windows, `~/.config/sho
 | Browser engine files (caches and similar)                                                                                                          | `Cache`, `GPUCache` and similar folders   | Not encrypted                                                                                              |
 | Downloaded updates (Windows installer and AppImage)                                                                                                | `shoal-updater`, in the user cache folder | Public release files, nothing of yours                                                                     |
 
-**Verbose logging** (from 0.11, off at every start) adds to the log which requests you made and when, with the names of the clusters, namespaces, resources and plugins involved. What you type in a terminal, your manifests, Helm values, plugin settings and license keys are never written to it.
+**Verbose logging** (from 0.10, off at every start) adds to the log which requests you made and when, with the names of the clusters, namespaces, resources and plugins involved. What you type in a terminal, your manifests, Helm values, plugin settings and license keys are never written to it.
 
 "Not encrypted" means protected by your operating system account and by disk encryption if you use it, and by nothing else.
 
