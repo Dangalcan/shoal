@@ -21,6 +21,12 @@ let kubeconfig: KubeconfigFile;
 const entries = () => window.getByTestId('app-log-entry');
 const entry = (text: string) => entries().filter({ hasText: text });
 const jumpButton = () => window.getByRole('button', { name: 'Jump to latest' });
+/**
+ * The list keeps the newest entry in view, whichever it is: an installed build
+ * goes on writing (the update check, its plugins), so an entry a test wrote is
+ * not always the last one by the time the test looks.
+ */
+const newestInView = () => expect(entries().last()).toBeInViewport();
 
 async function writeEntries(messages: string[], stack?: string): Promise<void> {
   await window.evaluate(
@@ -93,55 +99,8 @@ test('a new entry appears on its own, with its stack trace one click away', asyn
   await writeEntries(['Error: live entry'], '    at e2e (app-logs.spec.ts)');
 
   const added = entry('live entry');
-  // TEMPORARY diagnostics for the Windows smoke job.
-  try {
-    await expect(added).toBeInViewport();
-  } catch (error) {
-    const state = await window.evaluate(() => {
-      const box = document.querySelector('.app-logs__scroll');
-      const row = [
-        ...document.querySelectorAll('[data-testid="app-log-entry"]'),
-      ].find((el) => el.textContent?.includes('live entry'));
-      const rect = (el: Element | null | undefined) => {
-        const r = el?.getBoundingClientRect();
-        return r && { top: r.top, bottom: r.bottom, height: r.height };
-      };
-      return {
-        scroll: box && {
-          top: box.scrollTop,
-          height: box.scrollHeight,
-          client: box.clientHeight,
-        },
-        box: rect(box),
-        row: rect(row),
-        rows: document.querySelectorAll('[data-testid="app-log-entry"]').length,
-        jump: Boolean(
-          [...document.querySelectorAll('button')].find((b) =>
-            b.textContent?.includes('Jump to latest')
-          )
-        ),
-        main: rect(document.querySelector('.layout-main')),
-        mainScroll: document.querySelector('.layout-main')?.scrollTop,
-        inner: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio },
-        hidden: document.hidden,
-        focus: document.hasFocus(),
-      };
-    });
-    const bounds = await app.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows().map((w) => ({
-        bounds: w.getBounds(),
-        visible: w.isVisible(),
-        minimized: w.isMinimized(),
-        focused: w.isFocused(),
-      }))
-    );
-    console.log('APP-LOGS-DIAG', JSON.stringify({ state, bounds }));
-    await test.info().attach('diag.png', {
-      body: await window.screenshot(),
-      contentType: 'image/png',
-    });
-    throw error;
-  }
+  await expect(added).toHaveCount(1);
+  await newestInView();
   await expect(added).toContainText('Renderer:e2e');
   await expect(added).not.toContainText('at e2e');
 
@@ -176,7 +135,8 @@ test('follows the newest entry until the user scrolls up', async () => {
     Array.from({ length: 60 }, (_, i) => `${name} ${i}.`);
 
   await writeEntries(many('first batch'));
-  await expect(entry('first batch 59.')).toBeInViewport();
+  await expect(entry('first batch 59.')).toHaveCount(1);
+  await newestInView();
   await expect(jumpButton()).toHaveCount(0);
 
   await window.getByRole('region', { name: 'Log entries' }).hover();
@@ -188,7 +148,7 @@ test('follows the newest entry until the user scrolls up', async () => {
   await expect(entry('second batch 59.')).not.toBeInViewport();
 
   await jumpButton().click();
-  await expect(entry('second batch 59.')).toBeInViewport();
+  await newestInView();
   await expect(jumpButton()).toHaveCount(0);
 });
 
@@ -204,7 +164,8 @@ test('reads nothing while Live is off', async () => {
   await expect(entry('written while paused')).toHaveCount(0);
 
   await live.click();
-  await expect(entry('written while paused')).toBeInViewport();
+  await expect(entry('written while paused')).toHaveCount(1);
+  await newestInView();
 });
 
 test('what is shown and copied does not name the home folder', async () => {
