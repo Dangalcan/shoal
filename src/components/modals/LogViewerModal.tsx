@@ -19,6 +19,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { BaseModal } from './BaseModal';
 import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
@@ -261,7 +262,7 @@ function LogViewerDialog({
       await navigator.clipboard.writeText(filteredLogs);
       toast.success('Logs copied to the clipboard');
     } catch {
-      toast.error('Could not copy the logs');
+      errorToast('Could not copy the logs');
     }
   };
 

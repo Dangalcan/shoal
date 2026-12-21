@@ -101,6 +101,24 @@
       }
     },
     {
+      "files": ["src/**/*.{ts,tsx}"],
+      "excludedFiles": [
+        "src/test/**",
+        "src/lib/error-toast.ts",
+        "src/features/plugins/PluginNotifications.tsx",
+        "src/features/plugins/sandbox/PluginFrame.tsx"
+      ],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.object.name='toast'][callee.property.name='error']",
+            "message": "Use errorToast (src/lib/error-toast.ts): it also writes the error to the log."
+          }
+        ]
+      }
+    },
+    {
       "files": ["electron/**"],
       "rules": {
         "no-restricted-imports": [

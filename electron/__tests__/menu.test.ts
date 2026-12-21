@@ -7,6 +7,9 @@ vi.mock('electron', () => ({
     isPackaged: true,
     setAboutPanelOptions: vi.fn(),
   },
+  BrowserWindow: class {
+    webContents = { send: vi.fn() };
+  },
   Menu: {
     buildFromTemplate: vi.fn((template: unknown) => template),
     setApplicationMenu: vi.fn(),
@@ -21,7 +24,7 @@ vi.mock('../utils/url-utils', () => ({
   openExternalSafe: vi.fn(async () => undefined),
 }));
 
-import { app, Menu, shell } from 'electron';
+import { app, BrowserWindow, Menu, shell } from 'electron';
 import log from '../logger';
 import { openExternalSafe } from '../utils/url-utils';
 import {
@@ -41,10 +44,10 @@ function submenu(template: Item[], match: (item: Item) => boolean): Item[] {
   return item.submenu;
 }
 
-function click(items: Item[], label: string): void {
+function click(items: Item[], label: string, window?: BrowserWindow): void {
   const item = items.find((i) => i.label === label);
   if (!item?.click) throw new Error(`no clickable item "${label}"`);
-  item.click(undefined as never, undefined as never, undefined as never);
+  item.click(undefined as never, window, undefined as never);
 }
 
 describe('buildMenuTemplate', () => {
@@ -134,6 +137,20 @@ describe('buildMenuTemplate', () => {
       '[Menu] Could not open the logs folder:',
       'no file manager'
     );
+  });
+
+  it('shows the logs page in the window, or the folder without one', () => {
+    const help = submenu(
+      buildMenuTemplate({ isPackaged: true, platform: 'darwin' }),
+      (i) => i.role === 'help'
+    );
+    const window = new BrowserWindow();
+    click(help, 'View Logs', window);
+    expect(window.webContents.send).toHaveBeenCalledWith('open-app-logs');
+    expect(shell.openPath).not.toHaveBeenCalled();
+
+    click(help, 'View Logs');
+    expect(shell.openPath).toHaveBeenCalledWith('/logs/dir');
   });
 
   it('logs when the browser cannot be opened', async () => {

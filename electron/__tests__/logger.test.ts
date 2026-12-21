@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
 /**
@@ -17,6 +19,7 @@ const h = vi.hoisted(() => {
         transforms: [] as Array<(options: { data: unknown }) => unknown>,
         getFile: vi.fn(() => ({
           path: path.join('/home/ana/.config/Shoal/logs', 'main.log'),
+          clear: (): boolean => true,
         })),
         resolvePathFn: undefined as
           | ((variables: { userData: string; fileName?: string }) => string)
@@ -26,6 +29,7 @@ const h = vi.hoisted(() => {
     },
     errorHandler: { startCatching: vi.fn() },
     eventLogger: { startLogging: vi.fn() },
+    info: vi.fn(),
   };
   return { log, isPackaged: false };
 });
@@ -161,9 +165,60 @@ describe('logger', () => {
     h.log.transports.file.resolvePathFn = undefined;
   });
 
+  describe('clearLogs', () => {
+    let dir: string;
+
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-logger-'));
+      fs.writeFileSync(path.join(dir, 'main.old.log'), 'older');
+      h.log.info.mockClear();
+    });
+
+    afterEach(() => {
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('empties the log, deletes the rotated copy and says so', async () => {
+      setElectronVersion(undefined);
+      const { clearLogs } = await importLogger();
+      const clear = vi.fn(() => true);
+      h.log.transports.file.getFile.mockReturnValue({
+        path: path.join(dir, 'main.log'),
+        clear,
+      });
+
+      clearLogs();
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(fs.readdirSync(dir)).toEqual([]);
+      expect(h.log.info).toHaveBeenCalledWith(
+        '[AppLogs] Log deleted by the user'
+      );
+
+      // Nothing was ever rotated: not a problem.
+      expect(() => clearLogs()).not.toThrow();
+    });
+
+    it('fails when the log cannot be emptied, and keeps the copy', async () => {
+      setElectronVersion(undefined);
+      const { clearLogs } = await importLogger();
+      h.log.transports.file.getFile.mockReturnValue({
+        path: path.join(dir, 'main.log'),
+        clear: () => false,
+      });
+
+      expect(() => clearLogs()).toThrow('Could not empty main.log');
+      expect(fs.readdirSync(dir)).toEqual(['main.old.log']);
+      expect(h.log.info).not.toHaveBeenCalled();
+    });
+  });
+
   it('reports the folder that holds main.log', async () => {
     setElectronVersion(undefined);
     const { getLogsDirectory } = await importLogger();
+    h.log.transports.file.getFile.mockReturnValue({
+      path: path.join('/home/ana/.config/Shoal/logs', 'main.log'),
+      clear: () => true,
+    });
 
     expect(getLogsDirectory()).toBe(
       path.dirname(path.join('/home/ana/.config/Shoal/logs', 'main.log'))

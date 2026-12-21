@@ -9,6 +9,15 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- Application logs: Shoal's own log (`main.log`) inside the app, under
+  **Settings → About & Support → View logs**, **Help → View Logs** and on the
+  error screen. New entries appear as they are written; they can be filtered
+  by level, by source (a part of Shoal or a plugin) and by text, stack traces
+  open on request, and **Copy** takes what is shown. The whole log can be
+  exported to a file or deleted. The home folder is shown, copied and exported
+  as `~`. Until now the app could only open the folder.
+- The log has the errors Shoal shows on screen, as warnings from `UI`. The
+  ones plugins show are left out.
 - A privacy policy ([PRIVACY.md](PRIVACY.md)): what Shoal reads, what it
   stores on your computer and how it is protected, the connections it
   makes, and how to delete everything. Nothing in the app changes.
