@@ -88,6 +88,9 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- Jobs that set `parallelism` but not `completions` (work queues) now show it
+  in Completions, as `0 / 1 of 3`, like `kubectl get jobs`. A Job with
+  `completions: 0` shows `0 / 0`, as kubectl does, instead of `0 / 1`.
 - With a cluster that cannot be reached, the error says so ("Unable to connect
   to the server: ...") instead of showing a line of kubectl's own debugging
   (`E1220 16:26:24.694255 15812 memcache.go:265] ...`). That line carried the

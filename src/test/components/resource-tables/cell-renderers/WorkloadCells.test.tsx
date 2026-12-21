@@ -210,6 +210,41 @@ describe('WorkloadCells', () => {
       render(<CompletionsCell resource={emptyResource as any} style={style} />);
       expect(screen.getByText('0 / 1')).toBeInTheDocument();
     });
+
+    it('should show parallelism when completions are unspecified', () => {
+      const resource = {
+        ...emptyResource,
+        status: { succeeded: 1 },
+        spec: { parallelism: 3 },
+      };
+      render(<CompletionsCell resource={resource as any} style={style} />);
+      expect(screen.getByText('1 / 1 of 3')).toBeInTheDocument();
+    });
+
+    // The Job specs of kubectl's printJob cases.
+    it.each([
+      [
+        'a fixed count, as many at once (fixed-3)',
+        { completions: 3, parallelism: 3 },
+        '0 / 3',
+      ],
+      [
+        'a work queue of one at a time (queue-par1)',
+        { parallelism: 1 },
+        '0 / 1',
+      ],
+      ['no pods to complete', { completions: 0 }, '0 / 0'],
+      [
+        'completions given as null',
+        { completions: null, parallelism: 3 },
+        '0 / 1 of 3',
+      ],
+    ])('should show %s like kubectl', (_case, spec, text) => {
+      const resource = { ...emptyResource, status: {}, spec };
+      render(<CompletionsCell resource={resource as any} style={style} />);
+      // The whole text: `0 / 3` with nothing after it.
+      expect(screen.getByText(text)).toBeInTheDocument();
+    });
   });
 
   describe('DurationCell', () => {
