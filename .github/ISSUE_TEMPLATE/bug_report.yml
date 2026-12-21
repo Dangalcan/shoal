@@ -68,7 +68,7 @@ body:
       description: >-
         The logs folder is %APPDATA%\shoal\logs on Windows and
         ~/.config/shoal/logs on Linux ("Open logs folder" in Settings, About &
-        Support takes you there; from 0.11, "View logs" next to it shows and
+        Support takes you there; from 0.10, "View logs" next to it shows and
         copies them). Attach main.log, or paste the relevant lines,
         only if you are comfortable sharing them; they can contain cluster and
         namespace names.
