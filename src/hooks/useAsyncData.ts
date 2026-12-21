@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useId, useRef } from 'react';
 import { handleError } from '../lib/error-handler';
 import { Result, isResult } from '../types/result';
+import { messageKey } from '../../electron/shared/same-message';
 
 /**
  * Options for the useAsyncData hook.
@@ -111,16 +112,18 @@ export function useAsyncData<T>(
 
   // One toast per distinct failure: an auto-refresh that keeps failing the
   // same way (cluster down, kubectl missing) must not stack a toast every
-  // interval. The id also lets a new failure replace the previous toast.
+  // interval, even when the message carries the time of each attempt. The id
+  // also lets a new failure replace the previous toast.
   const lastToastedError = useRef<string | null>(null);
   const toastId = `async-data-${useId()}`;
   const reportError = useCallback(
     (err: unknown, message: string) => {
-      if (!errorTitleRef.current || lastToastedError.current === message) {
+      const key = messageKey(message);
+      if (!errorTitleRef.current || lastToastedError.current === key) {
         return;
       }
       if (shouldReportRef.current?.(message) === false) return;
-      lastToastedError.current = message;
+      lastToastedError.current = key;
       handleError(err, errorTitleRef.current, { id: toastId });
     },
     [toastId]

@@ -134,6 +134,13 @@ open:
 neither `X-DNS-Prefetch-Control` nor `--dns-prefetch-disable` stops it in
 Electron. It has to be closed before third-party plugins (1.0).
 
+`preload.ts` is the only preload script there is. electron-log registers one of
+its own for every frame by default, which would give a plugin `__electronLog`
+and with it entries in `main.log` under any name; `electron/logger.ts` turns it
+off (`log.initialize({ preload: false })`). A plugin logs through
+`context.logger`, which puts `[Plugin:<id>]` in front, and `keepEntryTogether`
+indents a line of a message that imitates the start of an entry.
+
 The complete method allowlist lives in
 `src/features/plugins/sandbox/protocol.ts` (`METHOD_TABLE`). To grant a new
 capability, add it there deliberately. Notable rules:
@@ -229,6 +236,7 @@ plugin guide.
 | `host/host-protocol.ts`       | Typed message contract between main and plugin host processes.                                                                                                                                                                                    |
 | `plugin-registry.ts`          | Persists plugin state and settings in `plugin-config.json`.                                                                                                                                                                                       |
 | `plugin-context.ts`           | Creates the scoped API surface (`kubernetes`, `ui`, `storage`, `logger`, `events`) injected into each plugin.                                                                                                                                     |
+| `plugin-log.ts`               | The only way to `main.log` for what a plugin causes (its logger, its process output, the lines its calls leave): 100 messages every 10 seconds per plugin, the rest counted in one line, 8,000 characters each.                                   |
 | `plugin-events.ts`            | Global event bus used by `context.events`. Supports `on`, `once`, `off`, `emit` and app-level events.                                                                                                                                             |
 | `dependency-resolver.ts`      | Topological sort for activation order; detects circular dependencies; cascades disable to dependents.                                                                                                                                             |
 | `path-service.ts`             | Platform-aware path resolution for the plugins directory (`<userData>/plugins/`, i.e. `%APPDATA%\shoal\plugins\` on Windows and `~/.config/shoal/plugins/` on Linux) and the bundled plugins directory (`resources/plugins/` in packaged builds). |

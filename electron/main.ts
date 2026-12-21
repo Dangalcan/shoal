@@ -39,7 +39,7 @@ import {
   appSettings,
   applySavedKubeconfig,
 } from './services/settings/app-settings';
-import log from './logger';
+import log, { flushRepeatedMessages } from './logger';
 import { installApplicationMenu } from './menu';
 import { trackWindowState, usableBounds } from './window-state';
 
@@ -318,6 +318,10 @@ app.on('window-all-closed', () => {
 // Tear down plugin utility processes cleanly before Electron force-kills them
 app.on('before-quit', () => {
   pluginHostManager.disposeAll();
+});
+
+app.on('will-quit', () => {
+  flushRepeatedMessages();
 });
 
 app.on('activate', () => {

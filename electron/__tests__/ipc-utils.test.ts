@@ -6,39 +6,7 @@ vi.mock('../logger', () => ({
 }));
 
 import log from '../logger';
-import { redactForLog, wrapIpcHandler } from '../ipc/ipc-utils';
-
-describe('redactForLog', () => {
-  it('hides values under sensitive keys at any depth', () => {
-    expect(
-      redactForLog([
-        'my-plugin',
-        {
-          pluginId: 'my-plugin',
-          licenseKey: 'KD-SECRET',
-          settings: { githubToken: 'ghp_x', refreshInterval: 30 },
-          release: { values: 'password: hunter2' },
-        },
-      ])
-    ).toEqual([
-      'my-plugin',
-      {
-        pluginId: 'my-plugin',
-        licenseKey: '[redacted]',
-        settings: { githubToken: '[redacted]', refreshInterval: 30 },
-        release: { values: '[redacted]' },
-      },
-    ]);
-  });
-
-  it('truncates long strings and very deep structures', () => {
-    const long = 'x'.repeat(500);
-    expect(redactForLog(long)).toBe(`${'x'.repeat(200)}... (500 chars)`);
-    expect(redactForLog({ a: { b: { c: { d: { e: { f: 1 } } } } } })).toEqual({
-      a: { b: { c: { d: { e: '[...]' } } } },
-    });
-  });
-});
+import { wrapIpcHandler } from '../ipc/ipc-utils';
 
 describe('wrapIpcHandler', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -55,7 +23,29 @@ describe('wrapIpcHandler', () => {
       .mock.calls.map((call) => call.join(' '))
       .join('\n');
     expect(logged).not.toContain('KD-SECRET-123');
-    expect(logged).toContain('[redacted]');
+    expect(logged).toContain('licenseKey: string(13)');
+  });
+
+  it('leaves no trace of what is typed in a terminal, only of a failure', async () => {
+    const input = { sessionId: 's', data: 'hunter2' };
+    await wrapIpcHandler('terminal:input', async () => true)(
+      {} as IpcMainInvokeEvent,
+      input
+    );
+    expect(log.debug).not.toHaveBeenCalled();
+
+    const failing = wrapIpcHandler('terminal:input', async () => {
+      throw new Error('No terminal session: s');
+    });
+    expect(await failing({} as IpcMainInvokeEvent, input)).toEqual({
+      success: false,
+      error: 'No terminal session: s',
+    });
+    expect(log.debug).not.toHaveBeenCalled();
+    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(log.error).mock.calls[0].join(' ')).not.toContain(
+      'hunter2'
+    );
   });
 });
 

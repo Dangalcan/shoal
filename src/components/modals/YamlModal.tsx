@@ -3,6 +3,7 @@ import { BaseModal } from './BaseModal';
 import { useApi } from '../../services/api-context';
 import { useResourceModal } from '../../hooks/useResourceModal';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { useState } from 'react';
 
 interface YamlModalProps {
@@ -62,10 +63,10 @@ function YamlDialog({
       if (result.success) {
         toast.success(`Manifest "${resourceName}" saved to database`);
       } else {
-        toast.error(`Failed to save manifest: ${result.error}`);
+        errorToast(`Failed to save manifest: ${result.error}`);
       }
     } catch (err: unknown) {
-      toast.error(
+      errorToast(
         `Error saving manifest: ${err instanceof Error ? err.message : String(err)}`
       );
     } finally {

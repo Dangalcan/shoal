@@ -9,6 +9,7 @@
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 import { getErrorMessage } from '../utils/error-utils';
 import log from '../logger';
+import { describeArgs, isSilentChannel } from './describe-args';
 
 export const DEFAULT_LOG_TAIL_LINES = 200;
 
@@ -19,34 +20,6 @@ export {
   assertNamespace,
   assertResourceName,
 } from '../utils/k8s-validate';
-
-/** Object keys whose values never reach the logs (licenses, tokens, helm values...). */
-const SENSITIVE_KEY = /key|token|secret|password|credential|license|values/i;
-const MAX_LOGGED_STRING = 200;
-const MAX_LOGGED_DEPTH = 4;
-
-/**
- * Copy of IPC arguments that is safe to log: values under sensitive keys are
- * replaced, long strings truncated and deep structures cut off.
- */
-export function redactForLog(value: unknown, depth = 0): unknown {
-  if (depth > MAX_LOGGED_DEPTH) return '[...]';
-  if (Array.isArray(value)) {
-    return value.map((item) => redactForLog(item, depth + 1));
-  }
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        SENSITIVE_KEY.test(key) ? '[redacted]' : redactForLog(item, depth + 1),
-      ])
-    );
-  }
-  if (typeof value === 'string' && value.length > MAX_LOGGED_STRING) {
-    return `${value.slice(0, MAX_LOGGED_STRING)}... (${value.length} chars)`;
-  }
-  return value;
-}
 
 /**
  * Calls `stop` whenever the renderer behind `sender` goes away: a reload, a
@@ -71,10 +44,13 @@ export const wrapIpcHandler = <T>(
 ) => {
   return async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     const timestamp = new Date().toISOString();
-    log.debug(
-      `[${timestamp}] [IPC] [${name}] REQUEST:`,
-      JSON.stringify(redactForLog(args))
-    );
+    const traced = !isSilentChannel(name);
+    if (traced) {
+      log.debug(
+        `[${timestamp}] [IPC] [${name}] REQUEST:`,
+        describeArgs(name, args)
+      );
+    }
 
     try {
       // Only the app's own document may call IPC. The preload exposes the
@@ -90,7 +66,7 @@ export const wrapIpcHandler = <T>(
           ? result
           : { success: true, data: result };
 
-      log.debug(`[${timestamp}] [IPC] [${name}] SUCCESS`);
+      if (traced) log.debug(`[${timestamp}] [IPC] [${name}] SUCCESS`);
       return formattedResult;
     } catch (error: unknown) {
       const msg = getErrorMessage(error);

@@ -1,5 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
-import { AlertCircle, RefreshCcw, Home, Bug } from 'lucide-react';
+import { AlertCircle, RefreshCcw, Home, Bug, FileText } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { electronService } from '../../services/electronService';
@@ -44,11 +44,11 @@ export class ErrorBoundary extends Component<Props, State> {
     }, 500);
   };
 
-  private handleGoHome = () => {
+  private goTo(route: string) {
     this.setState({ hasError: false, error: null });
     // HashRouter: changing href to "/" would load file:/// in packaged builds.
-    window.location.hash = '#/';
-  };
+    window.location.hash = `#${route}`;
+  }
 
   private handleReport = async () => {
     const info = await electronService.getAppInfo().catch(() => null);
@@ -85,10 +85,17 @@ export class ErrorBoundary extends Component<Props, State> {
               </Button>
               <Button
                 variant="outline"
-                onClick={this.handleGoHome}
+                onClick={() => this.goTo('/')}
                 icon={<Home size={18} />}
               >
                 Back to Dashboard
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => this.goTo('/app-logs')}
+                icon={<FileText size={18} />}
+              >
+                View logs
               </Button>
               <Button
                 variant="outline"

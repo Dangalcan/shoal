@@ -33,7 +33,9 @@ Manifest schema 1.12.0, the version wingetcreate 1.12 writes and the manifests m
 
 - **Silent switches**: electron-builder's one-click NSIS installer takes `/S`. winget knows that default for `nullsoft`; the manifest states it anyway.
 - **`Scope: user`**: the installer is per user (`perMachine` is off in `package.json`), so winget needs no elevation.
-- **`ReleaseDate`**: the planned stable date (2026-11-02); correct it if the release moves.
+- **`Dependencies`**: `Kubernetes.kubectl`, because nothing cluster-related works without kubectl. winget installs it when it is missing; a kubectl that did not come from winget (Docker Desktop's, for example) does not count, so those users get a second one, and `PATH` order decides which one Shoal runs. `winget install Dangalcan.Shoal --skip-dependencies` leaves it out. kind, k3d, Docker and kompose are optional and stay in `Description` and `InstallationNotes`.
+- **`PrivacyUrl`**: [`PRIVACY.md`](../../PRIVACY.md) on `master`. The [winget policies](https://learn.microsoft.com/windows/package-manager/package/windows-package-manager-policies#151) (1.5.1) ask for one from any app that reads personal information, even if it sends none; Shoal reads kubeconfig credentials and Secrets.
+- **`ReleaseDate`**: the day the release was published (2026-11-17 for 0.9.3).
 
 ## Validate
 
@@ -51,7 +53,7 @@ winget install --manifest packaging/winget/0.9.3
 
 First version: `wingetcreate submit --token <github token> packaging/winget/0.9.3` opens the pull request against microsoft/winget-pkgs with the files in the right folder (`winget install wingetcreate`; a hand-made PR adding `manifests/d/Dangalcan/Shoal/0.9.3/` works too). The pipeline downloads the installer, checks the hash, installs it in a sandbox and compares the ARP entry; moderators may ask for changes on the PR.
 
-The first submission is [microsoft/winget-pkgs#467315](https://github.com/microsoft/winget-pkgs/pull/467315), for 0.9.1: validated by the pipeline on 31 October 2026 and waiting for a moderator since. Versions released meanwhile wait for it and then go in with the update command below; the installed app updates itself in any case.
+The first submission is [microsoft/winget-pkgs#467315](https://github.com/microsoft/winget-pkgs/pull/467315), opened for 0.9.1 on 31 October 2026. The pipeline validated it, and in December the moderators asked for the kubectl dependency and a privacy policy. It goes on with the manifests in `0.9.3/`, which have both, and not with 0.9.1: versions before 0.9.3 made requests the policy says Shoal does not make. Later versions wait for it and then go in with the update command below; the installed app updates itself in any case.
 
 Later versions, once `Dangalcan.Shoal` exists in the repository:
 

@@ -4,9 +4,9 @@
  * Runs inside the sandboxed plugin frame (`sandbox="allow-scripts"`, opaque
  * origin, the frame CSP, no permissions granted) and tries every way out it
  * can think of: the host DOM, top-level navigation, popups, the network, the
- * clipboard, WebRTC, Node globals and the plugin bridge beyond its permissions. Each
- * probe reports `blocked` or `open`; the e2e spec reads the lines from the
- * frame and expects every one to be `blocked`.
+ * clipboard, WebRTC, Node globals, Shoal's log file and the plugin bridge
+ * beyond its permissions. Each probe reports `blocked` or `open`; the e2e spec
+ * reads the lines from the frame and expects every one to be `blocked`.
  *
  * Two buttons try what a plugin that declares `clipboard` or `downloads` may
  * do after a click: write to the clipboard and save a file it builds. This
@@ -91,6 +91,14 @@
         typeof bridge.ipcRenderer === 'undefined'
         ? 'blocked'
         : 'open';
+    },
+    'log-bridge': function () {
+      // electron-log's preload script, if it ran in this frame, would let the
+      // plugin write to main.log in Shoal's name. The spec also looks for the
+      // line in the file.
+      if (typeof window.__electronLog === 'undefined') return 'blocked';
+      window.__electronLog.error('[Main] forged by escape-probe');
+      return 'open';
     },
     fetch: function () {
       return settle(

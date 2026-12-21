@@ -120,6 +120,10 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 
 - ⬆️ In-app auto-update via `electron-updater` and GitHub Releases (Windows installer and AppImage; not the macOS build until it is signed)
 
+### Application Logs
+
+- 🧾 Shoal's own log inside the app: live, filtered by level, source or text, and ready to copy into a bug report with your home folder hidden
+
 ### Developer Tools
 
 - 🧪 Test suite with coverage thresholds enforced in CI (97% lines, 95% branches)
@@ -163,7 +167,7 @@ shoal/
 │   ├── services/          # Business logic
 │   │   ├── cluster/       # Kind/K3d cluster management
 │   │   ├── kubernetes/    # kubectl API wrapper and read cache
-│   │   ├── logs/          # kubectl logs -f streams (log viewer Follow mode)
+│   │   ├── logs/          # kubectl logs -f streams (log viewer Follow mode), main.log reader
 │   │   ├── helm/          # helm CLI wrapper (used by the plugin SDK)
 │   │   ├── plugins/       # Plugin manager, loader, registry, context, events, sandbox, utility-process host
 │   │   ├── marketplace/   # Marketplace HTTP client (hidden in 0.9)
@@ -182,10 +186,10 @@ shoal/
 │   └── tsconfig.json      # Main process TS config
 ├── src/                    # ⚛️ Renderer Source (React)
 │   ├── components/        # Reusable UI components (tables, modals, sidebar, terminal)
-│   ├── features/          # Feature modules (clusters, logs, manifests, migration, marketplace, plugins, portforward, settings, terminal, updates)
+│   ├── features/          # Feature modules (app-logs, clusters, logs, manifests, migration, marketplace, plugins, portforward, settings, terminal, updates)
 │   ├── hooks/             # Custom React hooks
 │   ├── layouts/           # Page layouts
-│   ├── pages/             # Route-level components (Dashboard, Clusters, ClusterDetails, CreateCluster, PluginPage, Manifests, Migration, Plugins, PortForwards, Terminal, Settings)
+│   ├── pages/             # Route-level components (AppLogs, Dashboard, Clusters, ClusterDetails, CreateCluster, PluginPage, Manifests, Migration, Plugins, PortForwards, Terminal, Settings)
 │   ├── services/          # Frontend API service layer
 │   ├── types/             # Frontend TypeScript interfaces
 │   ├── lib/               # Utilities and resource definitions
@@ -386,9 +390,9 @@ Releases are built and published by CI from `v*` tags; see [docs/RELEASE.md](doc
 - **0.9.x** (beta fixes): whatever the beta feedback shows first. 0.9.1 split the plugin permissions (reads, writes, Helm and Secret data as separate grants) and moved plugin secrets to the OS keystore; 0.9.2 brings a real pseudo-terminal, keyboard access to the column resize handles and a Status column that says what `kubectl get` says; 0.9.3 stops two requests the app should not have made, a spelling dictionary fetched from a Google server and an install id in the update check. Report what you miss on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
 - **1.0** (planned for Q1 2027): code-signed installers (no more SmartScreen warning), signed and notarized macOS builds that update themselves (an experimental, unsigned build is already built by CI), the plugin marketplace with third-party and paid plugins.
 - **Marketplace** (planned for 1.0): the marketplace client (catalog, installs, trials, licenses and checkout) is in the code base but hidden in the 0.9 beta: the Marketplace tab only appears when the app runs with `MARKETPLACE_ENABLED=true`, which `npm run dev` sets. It talks to a separate backend that is not public yet, selected through `MARKETPLACE_BACKEND_URL`; without one, development builds fall back to the sample catalog in `electron/data/marketplace.json`.
-- **Not planned**: telemetry or accounts. Shoal works offline and sends nothing anywhere except the update check against GitHub Releases.
+- **Not planned**: telemetry or accounts. Shoal works offline and sends nothing anywhere except the update check against GitHub Releases; what it reads and stores on your computer is in the [privacy policy](PRIVACY.md).
 
-What changed in each version is in [CHANGELOG.md](CHANGELOG.md). How to contribute, how to report a vulnerability and how we treat each other: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md). How to contribute, how to report a vulnerability, what happens to your data and how we treat each other: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## 🤝 Contributing
 
@@ -447,7 +451,7 @@ The experimental macOS build is not signed with an Apple Developer ID or notariz
 
 **Issue: Where are the logs, and which version is this?**
 
-- `main.log` is in `%APPDATA%\shoal\logs` on Windows, `~/.config/shoal/logs` on Linux and `~/Library/Application Support/shoal/logs` on macOS; **Settings → About & Support → Open logs folder** takes you there
+- `main.log` is in `%APPDATA%\shoal\logs` on Windows, `~/.config/shoal/logs` on Linux and `~/Library/Application Support/shoal/logs` on macOS; **Settings → About & Support** has **View logs**, which shows it inside Shoal, and **Open logs folder**
 - **Settings → About & Support** shows the version and platform, and `shoal --version` (the installed executable with `--version`) prints it on the console
 
 **Issue: Electron window doesn't open**
@@ -469,7 +473,7 @@ npm run dev
 
 - Check plugin manifest (`plugin.json`) is valid
 - Verify plugin permissions
-- Open **Settings → About & Support → Open logs folder** and check `main.log`
+- Open **Settings → About & Support → View logs** and pick the plugin under **Source**
 - In development builds (`npm run dev`), open DevTools with Ctrl+Shift+I
 - Packaged builds only load signed plugins whose files still match the signature (re-sign after any change with `node scripts/sign-plugin.js <dir>`). During the beta only the bundled plugins are signed; develop third-party plugins against `npm run dev`
 - Try disabling and re-enabling the plugin, or **Reload Plugin** on its card after editing its files

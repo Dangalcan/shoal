@@ -23,6 +23,49 @@ describe('AboutCard', () => {
     });
   });
 
+  describe('verbose logging', () => {
+    const toggle = () => screen.getByLabelText('Verbose logging');
+
+    it('shows whether it is on, and changes it', async () => {
+      api.getVerboseLogging.mockResolvedValue({ success: true, data: true });
+      render(<AboutCard />, { api });
+      await waitFor(() => expect(toggle()).toBeChecked());
+
+      fireEvent.click(toggle());
+      await waitFor(() => expect(toggle()).not.toBeChecked());
+      expect(api.setVerboseLogging).toHaveBeenCalledWith(false);
+    });
+
+    it('stays as it was when it cannot be changed', async () => {
+      api.setVerboseLogging.mockResolvedValue({ success: false, error: 'no' });
+      render(<AboutCard />, { api });
+      fireEvent.click(toggle());
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Could not change verbose logging',
+          { description: 'no' }
+        )
+      );
+      expect(toggle()).not.toBeChecked();
+    });
+
+    it('is shown as off when the answer does not come', async () => {
+      api.getVerboseLogging.mockRejectedValue(new Error('ipc closed'));
+      const { unmount } = render(<AboutCard />, { api });
+      await waitFor(() => expect(api.getVerboseLogging).toHaveBeenCalled());
+      expect(toggle()).not.toBeChecked();
+      unmount();
+    });
+  });
+
+  it('links to the application logs', () => {
+    render(<AboutCard />, { api });
+    expect(screen.getByRole('link', { name: 'View logs' })).toHaveAttribute(
+      'href',
+      '/app-logs'
+    );
+  });
+
   it('shows the version and platform', async () => {
     render(<AboutCard />, { api });
     expect(await screen.findByText(/Shoal v1\.0\.0-test/)).toBeInTheDocument();

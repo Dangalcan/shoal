@@ -116,6 +116,16 @@ export const mockApi: ElectronAPI = {
     },
   }),
   openLogsFolder: async () => ({ success: true, data: true }),
+  readAppLogs: async () => ({
+    success: true,
+    data: { entries: [], cursor: null, reset: true, truncated: false },
+  }),
+  exportAppLogs: async () => ({ success: true, data: null }),
+  clearAppLogs: async () => ({ success: true, data: true }),
+  getVerboseLogging: async () => ({ success: true, data: false }),
+  setVerboseLogging: async () => ({ success: true, data: true }),
+  logShownError: async () => ({ success: true, data: true }),
+  onOpenAppLogs: () => () => {},
   logRendererError: async () => ({ success: true, data: true }),
   getAppVersion: async () => {
     console.log('[MockAPI] getAppVersion');

@@ -7,7 +7,11 @@ import type {
   PluginStateChange,
 } from './types/plugin-types';
 import type { MigrationImportArgs } from './types/migration-types';
-import type { RendererErrorReport } from './types/app-types';
+import type {
+  AppLogCursor,
+  RendererErrorReport,
+  ShownError,
+} from './types/app-types';
 
 // Plugin frames have no network, and their CSP cannot say so for WebRTC: it has
 // no directive for it, so a peer connection reaches any address over UDP and
@@ -119,6 +123,20 @@ const electronApi = {
   getFeatureFlags: () => ipcRenderer.invoke('get-feature-flags'),
   getAppInfo: () => ipcRenderer.invoke('get-app-info'),
   openLogsFolder: () => ipcRenderer.invoke('open-logs-folder'),
+  readAppLogs: (cursor?: AppLogCursor) =>
+    ipcRenderer.invoke('app-logs:read', cursor),
+  exportAppLogs: () => ipcRenderer.invoke('app-logs:export'),
+  clearAppLogs: () => ipcRenderer.invoke('app-logs:clear'),
+  getVerboseLogging: () => ipcRenderer.invoke('app-logs:get-verbose'),
+  setVerboseLogging: (enabled: boolean) =>
+    ipcRenderer.invoke('app-logs:set-verbose', enabled),
+  logShownError: (shown: ShownError) =>
+    ipcRenderer.invoke('log-shown-error', shown),
+  onOpenAppLogs: (callback: () => void) => {
+    const handler = () => callback();
+    ipcRenderer.on('open-app-logs', handler);
+    return () => ipcRenderer.off('open-app-logs', handler);
+  },
   logRendererError: (report: RendererErrorReport) =>
     ipcRenderer.invoke('log-renderer-error', report),
   getKubeconfigPath: () => ipcRenderer.invoke('get-kubeconfig-path'),

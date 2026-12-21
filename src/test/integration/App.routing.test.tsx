@@ -49,6 +49,16 @@ describe('App routing', () => {
     );
   });
 
+  it('has a page for the application logs, outside the sidebar', async () => {
+    renderApp('#/app-logs');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Application logs' })
+    ).toBeInTheDocument();
+    expect(await screen.findByText('The log is empty')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Application logs' })).toBeNull();
+  });
+
   it('opens a known route inside the layout', async () => {
     renderApp('#/clusters');
 

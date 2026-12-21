@@ -22,6 +22,7 @@ import {
   assertNamespace,
   assertResourceName,
 } from '../../utils/k8s-validate';
+import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
 
 /** Lines of history kubectl sends before following (same as get-logs). */
@@ -257,10 +258,7 @@ export class LogStreamService {
  * repeated lines are collapsed and only the last two distinct ones kept.
  */
 function stderrReason(stderr: string): string {
-  const lines = stderr
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const lines = readableLines(stderr);
   const distinct = lines.filter((line, i) => line !== lines[i - 1]);
   return distinct.slice(-2).join(' · ');
 }

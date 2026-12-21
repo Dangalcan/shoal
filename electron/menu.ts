@@ -3,13 +3,14 @@
  *
  * Hidden behind Alt (the window sets autoHideMenuBar), but its accelerators
  * always work: zoom, full screen, reload, and a Help menu that opens the
- * user guide, a new GitHub issue, the logs folder and the About box. On
- * macOS the menu bar is always there and starts with the application menu
- * (About, Hide, Quit), which holds the About box instead of Help.
+ * user guide, a new GitHub issue, the Application logs page, the logs folder
+ * and the About box. On macOS the menu bar is always there and starts with the
+ * application menu (About, Hide, Quit), which holds the About box instead of
+ * Help.
  */
 
-import { app, Menu, shell } from 'electron';
-import type { MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, Menu, shell } from 'electron';
+import type { BaseWindow, MenuItemConstructorOptions } from 'electron';
 import log, { getLogsDirectory } from './logger';
 import { openExternalSafe } from './utils/url-utils';
 import { getErrorMessage } from './utils/error-utils';
@@ -48,6 +49,18 @@ export function openLogsFolder(): void {
     );
 }
 
+/**
+ * Shows the Application logs page in `window`. On macOS the menu outlives the
+ * window; without one the folder is the next best thing.
+ */
+export function openLogsPage(window: BaseWindow | undefined): void {
+  if (window instanceof BrowserWindow) {
+    window.webContents.send('open-app-logs');
+  } else {
+    openLogsFolder();
+  }
+}
+
 export function buildMenuTemplate({
   isPackaged,
   platform,
@@ -75,6 +88,7 @@ export function buildMenuTemplate({
     { label: 'Report an Issue', click: () => openUrl(NEW_ISSUE_URL) },
     { label: 'Shoal on GitHub', click: () => openUrl(REPO_URL) },
     { type: 'separator' },
+    { label: 'View Logs', click: (_item, window) => openLogsPage(window) },
     { label: 'Open Logs Folder', click: () => openLogsFolder() },
     ...(mac
       ? []

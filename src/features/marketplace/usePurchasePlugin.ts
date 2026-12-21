@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import { usePlugins } from '../plugins/PluginProvider';
 
@@ -118,13 +119,13 @@ export function usePurchasePlugin(
           { id: toastId }
         );
       } else if (err instanceof PurchaseTimeoutError) {
-        toast.error(
+        errorToast(
           `Payment was not confirmed after ${timeoutMinutes} minute${timeoutMinutes === 1 ? '' : 's'}. If you completed it, contact support; otherwise try again.`,
           { id: toastId }
         );
       } else {
         const msg = err instanceof Error ? err.message : 'Purchase failed';
-        toast.error(msg, { id: toastId });
+        errorToast(msg, { id: toastId });
       }
     } finally {
       inFlight.current = false;
