@@ -8,6 +8,7 @@ const LEVEL_LABEL: Record<LogLevel, string> = {
   error: 'Errors',
   warn: 'Warnings',
   info: 'Info',
+  debug: 'Debug',
 };
 
 interface AppLogToolbarProps {
@@ -15,6 +16,8 @@ interface AppLogToolbarProps {
   onChange: (filter: LogFilter) => void;
   counts: Record<LogLevel, number>;
   sources: string[];
+  /** Without verbose logging there is nothing for a Debug filter to do. */
+  showDebug: boolean;
   live: boolean;
   onLiveChange: (live: boolean) => void;
 }
@@ -25,6 +28,7 @@ export function AppLogToolbar({
   onChange,
   counts,
   sources,
+  showDebug,
   live,
   onLiveChange,
 }: AppLogToolbarProps) {
@@ -55,20 +59,22 @@ export function AppLogToolbar({
         </button>
       }
     >
-      {LOG_LEVELS.map((level) => (
-        <button
-          key={level}
-          type="button"
-          className={cn('app-logs__chip', `app-logs__chip--${level}`)}
-          aria-pressed={levels.has(level)}
-          onClick={() => toggleLevel(level)}
-        >
-          {LEVEL_LABEL[level]}{' '}
-          <span className="app-logs__chip-count">
-            {counts[level].toLocaleString('en-US')}
-          </span>
-        </button>
-      ))}
+      {LOG_LEVELS.filter((level) => level !== 'debug' || showDebug).map(
+        (level) => (
+          <button
+            key={level}
+            type="button"
+            className={cn('app-logs__chip', `app-logs__chip--${level}`)}
+            aria-pressed={levels.has(level)}
+            onClick={() => toggleLevel(level)}
+          >
+            {LEVEL_LABEL[level]}{' '}
+            <span className="app-logs__chip-count">
+              {counts[level].toLocaleString('en-US')}
+            </span>
+          </button>
+        )
+      )}
       <Select
         ariaLabel="Source"
         value={source}

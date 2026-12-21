@@ -26,7 +26,8 @@ e2e/
 │   └── plugins/
 │       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
 │       ├── frame-tools-probe/    # Unsigned plugin with `clipboard` and `downloads`
-│       └── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
+│       ├── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
+│       └── log-flood-probe/      # Unsigned plugin that logs 5,000 messages at once
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
@@ -34,6 +35,7 @@ e2e/
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
 │   ├── app-logs.spec.ts          # Application logs page: live entries, filters, copy, menu
+│   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
 │   ├── context-switching.spec.ts # Context switcher and "Set as active context", no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
@@ -153,7 +155,7 @@ SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 
 Pull requests run a slice of the suite on the dev build (`e2e.yml`):
 `navigation`, `network`, `cluster-details`, `create-cluster-tools`,
-`plugins`, `marketplace`, `app-logs` and `sandbox-escape`. Three of them do things only a
+`plugins`, `marketplace`, `app-logs`, `verbose-logging` and `sandbox-escape`. Three of them do things only a
 development build allows: the hostile-plugin probes of `sandbox-escape` and
 the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
@@ -383,6 +385,16 @@ in the log under **UI**. The last two tests export the log through a replaced
 save dialog (both files, in order, without the home folder) and delete it.
 Runs on pull requests and on every smoke runner.
 
+### `verbose-logging.spec.ts`
+
+No cluster needed. With **Verbose logging** turned on in Settings, the spec
+types a marker in a local terminal and saves a Secret that holds it, checks
+that both happened, and expects `main.log` to have the `save-manifest` request
+with the size of its content, and neither the marker nor any `terminal:input`
+line. With the Application logs page open the file must not grow: the page's
+own reads are not logged. The switch is off again after a restart. Runs on pull
+requests and on every smoke runner.
+
 ### `migration.spec.ts`
 
 The Docker Compose migration with the real kompose, no cluster needed (the
@@ -548,8 +560,8 @@ Covers the sandboxed plugin UI surfaces (no cluster needed):
 
 The sandbox under a hostile plugin (no cluster needed). Before launch, the
 spec copies `e2e/fixtures/plugins/escape-probe` and
-`e2e/fixtures/plugins/frame-tools-probe` into the user data directory as
-user-installed plugins. The plugin declares no permissions;
+`frame-tools-probe` and `log-flood-probe`, next to it, into the user data
+directory as user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
@@ -574,7 +586,8 @@ the host stays where it was. The last test enables `frame-tools-probe`, which
 declares `clipboard` and `downloads`, and clicks the same two buttons on its
 page: the text reaches the system clipboard (restored afterwards) and the
 file, saved where a stubbed `will-download` handler points, holds what the
-plugin built.
+plugin built. Then `log-flood-probe` logs 5,000 messages as it activates:
+`main.log` must hold the first 100 and one line that counts the other 4900.
 
 Against a packaged build (`SHOAL_E2E_EXECUTABLE`) unsigned plugins never
 load, so the spec checks that instead: the bundled plugins are listed and

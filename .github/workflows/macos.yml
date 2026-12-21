@@ -165,6 +165,7 @@ jobs:
           e2e/features/network.spec.ts
           e2e/features/settings.spec.ts
           e2e/features/app-logs.spec.ts
+          e2e/features/verbose-logging.spec.ts
           e2e/features/context-switching.spec.ts
           e2e/features/create-cluster-tools.spec.ts
           e2e/features/terminal.spec.ts

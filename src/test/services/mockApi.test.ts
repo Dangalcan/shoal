@@ -329,6 +329,8 @@ describe('mockApi', () => {
     expect(mockApi.onOpenAppLogs(() => {})()).toBeUndefined();
     expect(dataOf(await mockApi.exportAppLogs())).toBeNull();
     expect((await mockApi.clearAppLogs()).success).toBe(true);
+    expect(dataOf(await mockApi.getVerboseLogging())).toBe(false);
+    expect((await mockApi.setVerboseLogging(true)).success).toBe(true);
     expect((await mockApi.logShownError({ title: 'x' })).success).toBe(true);
     expect((await mockApi.logRendererError({} as never)).success).toBe(true);
     expect(

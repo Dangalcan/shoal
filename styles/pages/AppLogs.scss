@@ -66,16 +66,21 @@
     font-weight: 400;
   }
 
-  &__stopped {
+  &__notice {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--spacing-md);
     padding: var(--spacing-sm) var(--spacing-xl);
-    background-color: var(--color-error-bg);
+    background-color: var(--color-info-bg);
     border-bottom: 1px solid var(--border-color);
     font-size: var(--font-size-sm);
-    color: var(--badge-error-text);
+    color: var(--text-primary);
+
+    &--error {
+      background-color: var(--color-error-bg);
+      color: var(--badge-error-text);
+    }
   }
 
   &__body {

@@ -1,6 +1,6 @@
 import type { AppLogEntry } from '../../types.d';
 
-export const LOG_LEVELS = ['error', 'warn', 'info'] as const;
+export const LOG_LEVELS = ['error', 'warn', 'info', 'debug'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
 export interface LogFilter {
@@ -10,11 +10,9 @@ export interface LogFilter {
   query: string;
 }
 
-/** The file holds info and above; anything else is shown as info. */
+/** A level the page has no filter for is shown as info. */
 export function levelOf(entry: AppLogEntry): LogLevel {
-  return entry.level === 'error' || entry.level === 'warn'
-    ? entry.level
-    : 'info';
+  return LOG_LEVELS.find((level) => level === entry.level) ?? 'info';
 }
 
 const includes = (text: string, query: string): boolean =>
@@ -40,7 +38,7 @@ export function filterEntries<T extends AppLogEntry>(
   entries: T[],
   { levels, source, query }: LogFilter
 ): FilteredLog<T> {
-  const counts = { error: 0, warn: 0, info: 0 };
+  const counts = { error: 0, warn: 0, info: 0, debug: 0 };
   const shown = entries.filter((entry) => {
     if (source && entry.source !== source) return false;
     const text = `${entry.source} ${entry.message}\n${entry.details ?? ''}`;

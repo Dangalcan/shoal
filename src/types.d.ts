@@ -210,6 +210,9 @@ export interface ElectronAPI {
   /** Asks where to save the whole log; null when the user cancels. */
   exportAppLogs: () => Promise<Result<string | null>>;
   clearAppLogs: () => Promise<Result<boolean>>;
+  /** Debug entries in the log. Off at every start. */
+  getVerboseLogging: () => Promise<Result<boolean>>;
+  setVerboseLogging: (enabled: boolean) => Promise<Result<boolean>>;
   /** Writes an error shown in a toast to the log (lib/error-toast.ts). */
   logShownError: (shown: ShownError) => Promise<Result<boolean>>;
   /** Help > View Logs was chosen. */

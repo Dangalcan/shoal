@@ -79,6 +79,10 @@ export function createMockElectronAPI(
     }),
     exportAppLogs: vi.fn().mockResolvedValue({ success: true, data: null }),
     clearAppLogs: vi.fn().mockResolvedValue({ success: true, data: true }),
+    getVerboseLogging: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: false }),
+    setVerboseLogging: vi.fn().mockResolvedValue({ success: true, data: true }),
     logShownError: vi.fn().mockResolvedValue({ success: true, data: true }),
     onOpenAppLogs: vi.fn(() => vi.fn()),
     logRendererError: vi.fn().mockResolvedValue({ success: true, data: true }),

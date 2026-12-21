@@ -8,8 +8,8 @@
  * that is, <userData>/logs on every system (see keepLogsInProfile).
  *
  * Log levels in order of severity: error > warn > info > verbose > debug > silly
- * The file gets info and above (dev and packaged); the console also gets
- * debug output outside packaged builds.
+ * The file gets info and above (dev and packaged), and debug too while verbose
+ * logging is on; the console also gets debug output outside packaged builds.
  *
  * Crash capture (Electron runtime only): uncaught exceptions and unhandled
  * rejections in the main process, and render/child process crashes, failed
@@ -111,6 +111,18 @@ if (process.versions.electron) {
 /** Directory holding main.log (and its rotated copies). */
 export function getLogsDirectory(): string {
   return path.dirname(log.transports.file.getFile().path);
+}
+
+/** Whether debug entries reach the file. */
+export function isVerbose(): boolean {
+  return log.transports.file.level === 'debug';
+}
+
+/** Lasts until Shoal closes: the level is not saved anywhere. */
+export function setVerbose(enabled: boolean): void {
+  if (enabled === isVerbose()) return;
+  log.transports.file.level = enabled ? 'debug' : 'info';
+  log.info(`[AppLogs] Verbose logging turned ${enabled ? 'on' : 'off'}`);
 }
 
 /** Empties main.log, deletes its rotated copy, and leaves a note of it. */
