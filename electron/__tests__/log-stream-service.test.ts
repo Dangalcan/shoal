@@ -196,6 +196,24 @@ describe('LogStreamService', () => {
     });
   });
 
+  it('leaves kubectl debugging out of the end reason', () => {
+    const { child, onEnded } = startStream(service);
+    child.stderr.emit(
+      'data',
+      Buffer.from(
+        'E1220 16:26:24.694255   15812 memcache.go:265] "Unhandled Error"\n' +
+          'E1220 16:26:24.729824   15812 memcache.go:265] "Unhandled Error"\n' +
+          'Unable to connect to the server: refused\n'
+      )
+    );
+    child.emit('close', 1, null);
+
+    expect(onEnded).toHaveBeenCalledWith({
+      reason: 'Unable to connect to the server: refused',
+      exitCode: 1,
+    });
+  });
+
   it('keeps the last two distinct stderr lines of a container that never started', () => {
     const { child, onEnded } = startStream(service);
     const waiting = (why: string) =>

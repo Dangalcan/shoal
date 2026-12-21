@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { isFileDrag } from './manifest-dnd';
 import {
   readManifestFile,
@@ -69,7 +70,7 @@ export function useManifestImport({
     }
 
     if (failCount > 0) {
-      toast.error(
+      errorToast(
         `Failed to import ${failCount} file${failCount > 1 ? 's' : ''}: ${errors.join(', ')}`
       );
     }

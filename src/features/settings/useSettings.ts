@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useApi } from '../../services/api-context';
 import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { handleError } from '../../lib/error-handler';
 import { useClusterContext } from '../clusters/ClusterContext';
 import { UseSettingsResult } from './types';
@@ -87,7 +88,7 @@ export function useSettings(): UseSettingsResult {
         // cluster list and current context right away.
         await fetchClusters();
       } else {
-        toast.error(`Error updating Kubeconfig: ${result.error}`);
+        errorToast(`Error updating Kubeconfig: ${result.error}`);
       }
     } finally {
       setSaving(false);

@@ -24,7 +24,7 @@ import { storageService } from './storage-service';
 import { getPluginExtensions, savePluginExtensions } from './plugin-extensions';
 import { getErrorMessage } from '../../utils/error-utils';
 import { kubernetesService } from '../kubernetes/kubernetes-service';
-import log from '../../logger';
+import { pluginLog } from './plugin-log';
 import { withoutSecretData } from '../../shared/secret-redaction';
 import {
   KUBERNETES_METHOD_PERMISSION,
@@ -83,6 +83,8 @@ export function createPluginContext(
 ): PluginContext {
   const subscriptions = new Set<{ event: string; listener: BusListener }>();
   const activeWatches = new Set<() => void>();
+  // Everything below is something the plugin did, as often as it likes.
+  const log = pluginLog(pluginId);
 
   /** Listens on the event bus; the result stops listening. */
   const subscribe = (event: string, listener: BusListener): (() => void) => {

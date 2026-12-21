@@ -12,14 +12,15 @@ import { toPluginFileUrl } from '../../electron/shared/plugin-file-url';
  * The fixture plugin in e2e/fixtures/plugins/escape-probe declares no
  * permissions and, once its page is open, tries to get out of its frame:
  * the host DOM, top-level navigation, window.open, fetch, XHR, WebSocket,
- * WebRTC, the clipboard, Node globals and bridge calls beyond its permissions.
+ * WebRTC, the clipboard, Node globals, Shoal's log file and bridge calls beyond
+ * its permissions.
  * It prints one `name=outcome` line per probe; every outcome must be
  * `blocked`. Its Copy and Save buttons must do nothing either, since it
  * declares neither `clipboard` nor `downloads`. The spec then asks the frame
  * to move to a host document of its own, which the main process refuses, and
  * to an outside URL, which the host document's CSP refuses. Last, the
  * frame-tools-probe fixture, which declares both permissions, copies and
- * saves.
+ * saves, and the log-flood-probe fixture logs in a loop.
  *
  * Dev builds load the unsigned fixture (ALLOW_UNSIGNED_PLUGINS). Packaged
  * builds ignore that flag, so against SHOAL_E2E_EXECUTABLE the spec checks
@@ -33,6 +34,8 @@ const PLUGIN_NAME = 'Escape Probe';
 const FIXTURES_DIR = path.resolve(__dirname, '../fixtures/plugins');
 const TOOLS_ID = 'frame-tools-probe';
 const TOOLS_NAME = 'Frame Tools Probe';
+const FLOOD_ID = 'log-flood-probe';
+const FLOOD_NAME = 'Log Flood Probe';
 const PACKAGED = Boolean(process.env.SHOAL_E2E_EXECUTABLE);
 const OUTSIDE_URL = 'https://escape-probe.invalid/';
 
@@ -42,6 +45,7 @@ const EXPECTED_BLOCKED = [
   'window-open',
   'node-globals',
   'raw-ipc',
+  'log-bridge',
   'fetch',
   'xhr',
   'websocket',
@@ -55,7 +59,7 @@ const EXPECTED_BLOCKED = [
 /** A new user data directory holding user-installed copies of the fixtures. */
 function installFixture(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-escape-'));
-  for (const id of [PLUGIN_ID, TOOLS_ID]) {
+  for (const id of [PLUGIN_ID, TOOLS_ID, FLOOD_ID]) {
     fs.cpSync(path.join(FIXTURES_DIR, id), path.join(dir, 'plugins', id), {
       recursive: true,
     });
@@ -240,6 +244,22 @@ test('every escape attempt from the plugin frame is blocked', async () => {
   expect(window.url()).toContain('#/plugin/escape-probe');
 });
 
+test("a plugin cannot write entries in main.log in Shoal's name", async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  // The log-bridge probe above ran before this one, and the plugin's own
+  // message shows that the file is up to date.
+  const lines = mainLog(userDataDir).split(/\r?\n/);
+  expect(lines.some((line) => line.includes('forged by escape-probe'))).toBe(
+    false
+  );
+  const first = lines.findIndex((line) => line.endsWith('two lines'));
+  expect(lines[first]).toContain(`[Plugin:${PLUGIN_ID}]`);
+  expect(lines[first + 1]).toBe(
+    '  [2026-01-01 00:00:00.000] [error] [Main] forged by a line break'
+  );
+});
+
 test('without clipboard and downloads, Copy and Save do nothing', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
@@ -359,4 +379,21 @@ test('with clipboard and downloads, a click copies and saves', async () => {
   // Nothing left the frame: still one window, still on the plugin page.
   expect(app.windows()).toHaveLength(1);
   expect(window.url()).toContain(`#/plugin/${TOOLS_ID}`);
+});
+
+test('a plugin that logs in a loop cannot fill the log', async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  await window.evaluate(() => {
+    globalThis.location.hash = '#/plugins';
+  });
+  await enablePlugin(FLOOD_NAME);
+
+  // One line reports the rest once the plugin's ten seconds are over.
+  await expect
+    .poll(() => mainLog(userDataDir), { timeout: 20_000 })
+    .toMatch(/\[Plugin:log-flood-probe\] WARN: 4900 messages dropped in 10 s/);
+  const written = mainLog(userDataDir).match(/INFO: flood \d+/g) ?? [];
+  expect(written).toHaveLength(100);
+  expect(written.at(-1)).toBe('INFO: flood 99');
 });

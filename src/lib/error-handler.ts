@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { errorToast } from './error-toast';
 
 /**
  * Options for error toast notifications.
@@ -59,7 +59,7 @@ export const handleError = (
     }
   }
 
-  toast.error(title, {
+  errorToast(title, {
     description,
     duration: options?.duration ?? 5000,
     id: options?.id,

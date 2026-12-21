@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { toast } from 'sonner';
+import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
@@ -70,7 +70,7 @@ export function useMigration(): UseMigrationResult {
   const selectAndConvert = useCallback(async () => {
     const selected = await api.migrationSelectComposeFile();
     if (!selected.success) {
-      toast.error(selected.error ?? 'Failed to open the file picker');
+      errorToast(selected.error ?? 'Failed to open the file picker');
       return;
     }
     if (!selected.data) return; // dialog cancelled
@@ -118,11 +118,11 @@ export function useMigration(): UseMigrationResult {
   const importManifests = useCallback(
     async (projectName: string) => {
       if (!conversion || conversion.manifests.length === 0) {
-        toast.error('Nothing to import');
+        errorToast('Nothing to import');
         return { success: false };
       }
       if (!currentContext || currentContext === NO_CONTEXT) {
-        toast.error(
+        errorToast(
           'No active cluster context. Create or select a cluster first.'
         );
         return { success: false };
