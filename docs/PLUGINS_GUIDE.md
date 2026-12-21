@@ -217,6 +217,11 @@ context.logger.debug('Useful debug info');
 
 `context.logger` writes to Shoal's `main.log`. **Settings → About & Support → View logs** shows it live; pick `Plugin:<your id>` under **Source**. `debug` messages only reach the console of a development build. In development builds the DevTools (**Ctrl+Shift+I**) also show the renderer side, including the output of your `renderer.js`.
 
+A plugin can write 100 messages every 10 seconds, counting what it prints and the
+lines that its notifications, subscriptions and watches leave. The rest are
+dropped, and one line says how many. A message is cut at 8,000 characters. `debug`
+messages have an allowance of their own. Log what changed, not every poll.
+
 ### Unit Testing
 
 We recommend using Vitest for plugin logic:

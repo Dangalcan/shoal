@@ -140,12 +140,10 @@ describe('PluginHostManager branches', () => {
       stderr.emit('data', Buffer.from('x'.repeat(2500)));
 
       expect(log.info).toHaveBeenCalledWith(
-        '[PluginHost:p1]',
-        'hello from the plugin'
+        '[PluginHost:p1] hello from the plugin'
       );
       expect(log.error).toHaveBeenCalledWith(
-        '[PluginHost:p1]',
-        `${'x'.repeat(2000)}... (2500 chars)`
+        `[PluginHost:p1] ${'x'.repeat(2000)}... (2500 chars)`
       );
     });
   });
@@ -286,8 +284,7 @@ describe('PluginHostManager branches', () => {
       });
 
       expect(log.warn).toHaveBeenCalledWith(
-        '[PluginHostManager] p1 process.exit failed:',
-        'Context method not allowed: process.exit'
+        '[PluginHostManager] p1 process.exit failed: Context method not allowed: process.exit'
       );
     });
 
@@ -410,8 +407,7 @@ describe('PluginHostManager branches', () => {
       child.emitHostMessage({ type: 'unsubscribe', cbId: 2 });
 
       expect(log.warn).toHaveBeenCalledWith(
-        '[PluginHostManager] Unsubscribe failed for p1:',
-        'cleanup boom'
+        '[PluginHostManager] Unsubscribe failed for p1: cleanup boom'
       );
     });
 

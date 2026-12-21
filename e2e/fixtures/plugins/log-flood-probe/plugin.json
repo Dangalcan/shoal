@@ -1,0 +1,14 @@
+{
+  "id": "log-flood-probe",
+  "name": "Log Flood Probe",
+  "version": "1.0.0",
+  "description": "Test plugin that logs 5,000 messages at once. Shoal must keep 100 and count the rest.",
+  "author": "Shoal end-to-end tests",
+  "main": "index.js",
+  "permissions": [],
+  "category": "Testing",
+  "license": {
+    "type": "free",
+    "spdx": "LGPL-3.0-or-later"
+  }
+}
