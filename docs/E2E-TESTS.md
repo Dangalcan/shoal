@@ -526,11 +526,15 @@ user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
-globals and call the bridge beyond its permissions (`k8sPlugin` and the
+globals, write to `main.log` through electron-log's `__electronLog` and call the
+bridge beyond its permissions (`k8sPlugin` and the
 legacy `window.electron` shim). It prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
-violations and the host window to be the only window. Then it clicks the
+violations and the host window to be the only window. `main.log` must not hold
+the probe's line, and the message the plugin logs on activation, whose second
+line imitates an entry of Shoal's, must have that line indented. Then it clicks
+the
 page's Copy and Save buttons, which a plugin without `clipboard` and
 `downloads` may not use: the copy reports `copy=blocked` and the clipboard
 keeps its text, and Chromium refuses the download (its console message names

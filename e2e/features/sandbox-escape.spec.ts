@@ -12,7 +12,8 @@ import { toPluginFileUrl } from '../../electron/shared/plugin-file-url';
  * The fixture plugin in e2e/fixtures/plugins/escape-probe declares no
  * permissions and, once its page is open, tries to get out of its frame:
  * the host DOM, top-level navigation, window.open, fetch, XHR, WebSocket,
- * WebRTC, the clipboard, Node globals and bridge calls beyond its permissions.
+ * WebRTC, the clipboard, Node globals, Shoal's log file and bridge calls beyond
+ * its permissions.
  * It prints one `name=outcome` line per probe; every outcome must be
  * `blocked`. Its Copy and Save buttons must do nothing either, since it
  * declares neither `clipboard` nor `downloads`. The spec then asks the frame
@@ -42,6 +43,7 @@ const EXPECTED_BLOCKED = [
   'window-open',
   'node-globals',
   'raw-ipc',
+  'log-bridge',
   'fetch',
   'xhr',
   'websocket',
@@ -238,6 +240,22 @@ test('every escape attempt from the plugin frame is blocked', async () => {
   // window.open and the top-level navigation attempt left the host alone.
   expect(app.windows()).toHaveLength(1);
   expect(window.url()).toContain('#/plugin/escape-probe');
+});
+
+test("a plugin cannot write entries in main.log in Shoal's name", async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  // The log-bridge probe above ran before this one, and the plugin's own
+  // message shows that the file is up to date.
+  const lines = mainLog(userDataDir).split(/\r?\n/);
+  expect(lines.some((line) => line.includes('forged by escape-probe'))).toBe(
+    false
+  );
+  const first = lines.findIndex((line) => line.endsWith('two lines'));
+  expect(lines[first]).toContain(`[Plugin:${PLUGIN_ID}]`);
+  expect(lines[first + 1]).toBe(
+    '  [2026-01-01 00:00:00.000] [error] [Main] forged by a line break'
+  );
 });
 
 test('without clipboard and downloads, Copy and Save do nothing', async () => {
