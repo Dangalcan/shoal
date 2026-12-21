@@ -77,6 +77,7 @@ jobs:
           e2e/features/plugins.spec.ts
           e2e/features/marketplace.spec.ts
           e2e/features/create-cluster-tools.spec.ts
+          e2e/features/repeated-errors.spec.ts
           e2e/features/cluster-details.spec.ts
 
       - name: Upload Playwright report

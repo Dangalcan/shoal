@@ -267,6 +267,7 @@ Shoal updates itself automatically from GitHub Releases:
 - While **Live** is on, new entries appear as they are written. The list stays at the newest one until you scroll up or open an entry; **Jump to latest** goes back.
 - **Copy** copies the entries shown, in the format of the file. Your home folder is shown and copied as `~`, but entries can still name your clusters, namespaces and servers: read them before you paste them anywhere. The file itself keeps the full paths.
 - The buttons on the right **export** the whole log to a text file (both files, with your home folder as `~`), **open the folder**, and **delete** the logs. Deleting cannot be undone, and leaves an entry that says it happened.
+- An error that keeps coming back, such as a cluster that does not answer, is written once. While it lasts, one line every five minutes says how often it did: `(repeated 29 times in the last 5 minutes)`. Exporting the log and closing Shoal write the count so far.
 - Entries from **UI** are the errors Shoal showed you on screen.
 - **Verbose logging**, in **Settings → About & Support**, adds each request Shoal makes, under a **Debug** filter. Turn it on, repeat the problem, and export or copy the log for your report. It turns off when Shoal closes. What you type in a terminal, your manifests, Helm values and plugin settings are never written.
 

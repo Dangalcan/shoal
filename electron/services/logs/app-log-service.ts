@@ -14,7 +14,7 @@ import { open, readFile, writeFile } from 'fs/promises';
 import type { FileHandle } from 'fs/promises';
 import path from 'path';
 import { stripVTControlCharacters } from 'util';
-import { getLogsDirectory } from '../../logger';
+import { flushRepeatedMessages, getLogsDirectory } from '../../logger';
 import { tildifyText } from '../../utils/tildify';
 import { parseAppLog } from './app-log-parser';
 import type {
@@ -132,6 +132,7 @@ export class AppLogService {
     if (files.some((file) => path.resolve(file).toLowerCase() === chosen)) {
       throw new Error('That file is the log itself: choose another one');
     }
+    flushRepeatedMessages();
     const parts = await Promise.all(
       files.map((file) => ifPresent(readFile(file, 'utf8')))
     );

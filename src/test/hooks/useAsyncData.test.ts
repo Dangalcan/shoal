@@ -69,6 +69,26 @@ describe('useAsyncData', () => {
     expect(new Set(ids).size).toBe(1);
   });
 
+  it('takes a failure that carries the time for the same one', async () => {
+    const expired = (second: number) => ({
+      success: false,
+      error: `certificate has expired: current time 2026-12-20T16:26:${second}Z`,
+    });
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(expired(10))
+      .mockResolvedValue(expired(20));
+    const { result } = renderHook(() =>
+      useAsyncData({ fetchFn, errorTitle: 'Load Failed' })
+    );
+    await waitFor(() => expect(result.current.error).toContain('16:26:10'));
+    await result.current.refetch();
+
+    // The text on screen follows the failure; the toast does not come back.
+    await waitFor(() => expect(result.current.error).toContain('16:26:20'));
+    expect(mockedHandleError).toHaveBeenCalledTimes(1);
+  });
+
   it('sets error without reporting when no title is given', async () => {
     const fetchFn = vi.fn().mockResolvedValue({ success: false, error: 'bad' });
     const { result } = renderHook(() => useAsyncData({ fetchFn }));

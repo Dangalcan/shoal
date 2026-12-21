@@ -2,17 +2,24 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { inspect } from 'util';
 
 /**
  * The main-process logger configures electron-log once on import: file and
  * console levels, formats, and (only inside Electron) the crash capture.
  */
 
+type Message = { level: string; data: unknown[] };
+
 const h = vi.hoisted(() => {
   const log = {
     initialize: vi.fn(),
+    hooks: [] as Array<
+      (message: Message, transport: unknown, name: string) => Message | false
+    >,
     transports: {
-      file: {
+      // The transport is a function with its settings as properties.
+      file: Object.assign(vi.fn(), {
         level: '',
         maxSize: 0,
         format: '',
@@ -24,7 +31,7 @@ const h = vi.hoisted(() => {
         resolvePathFn: undefined as
           | ((variables: { userData: string; fileName?: string }) => string)
           | undefined,
-      },
+      }),
       console: { level: '', format: '' },
     },
     errorHandler: { startCatching: vi.fn() },
@@ -62,6 +69,8 @@ async function importLogger() {
 
 describe('logger', () => {
   beforeEach(() => {
+    h.log.hooks = [];
+    h.log.transports.file.mockClear();
     h.log.initialize.mockClear();
     h.log.errorHandler.startCatching.mockClear();
     h.log.eventLogger.startLogging.mockClear();
@@ -233,6 +242,72 @@ describe('logger', () => {
       expect(() => clearLogs()).toThrow('Could not empty main.log');
       expect(fs.readdirSync(dir)).toEqual(['main.old.log']);
       expect(h.log.info).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('repeated messages', () => {
+    const error = (...data: unknown[]): Message => ({ level: 'error', data });
+    /** What a message becomes on its way to a transport. */
+    const pass = (message: Message, transport = 'file') =>
+      h.log.hooks[0](message, {}, transport);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      setElectronVersion(undefined);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('writes an error once to the file, then its count', async () => {
+      const { flushRepeatedMessages } = await importLogger();
+      const message = error('[K8s] failed:', new Error('no answer'));
+      expect(pass(message)).toBe(message);
+      expect(pass(error('[K8s] failed:', message.data[1]))).toBe(false);
+
+      flushRepeatedMessages();
+      expect(h.log.transports.file).toHaveBeenCalledTimes(1);
+      expect(h.log.transports.file).toHaveBeenCalledWith({
+        level: 'error',
+        data: [
+          '[K8s] failed: Error: no answer (repeated once in the last 1 second)',
+        ],
+        date: expect.any(Date),
+      });
+    });
+
+    it('leaves the console, info and debug messages alone', async () => {
+      await importLogger();
+      const message = error('a');
+      const info = { level: 'info', data: ['a'] };
+      for (let i = 0; i < 2; i++) {
+        expect(pass(message, 'console')).toBe(message);
+        expect(pass(info)).toBe(info);
+      }
+    });
+
+    it('lets through what it cannot print, every time', async () => {
+      await importLogger();
+      const broken = error({
+        [inspect.custom]: () => {
+          throw new Error('no');
+        },
+      });
+      expect(pass(broken)).toBe(broken);
+      expect(pass(broken)).toBe(broken);
+    });
+
+    it('starts afresh when the log is deleted', async () => {
+      const { clearLogs } = await importLogger();
+      h.log.transports.file.getFile.mockReturnValue({
+        path: path.join(os.tmpdir(), 'shoal-no-such-folder', 'main.log'),
+        clear: () => true,
+      });
+      pass(error('a'));
+      expect(pass(error('a'))).toBe(false);
+      clearLogs();
+      expect(pass(error('a'))).not.toBe(false);
     });
   });
 

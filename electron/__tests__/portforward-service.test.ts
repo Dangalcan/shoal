@@ -94,10 +94,16 @@ describe('PortForwardService', () => {
       child as unknown as ReturnType<typeof spawn>
     );
     const promise = service.startForward(validArgs);
-    child.stderr.emit('data', Buffer.from('error: pods "my-pod" not found\n'));
+    child.stderr.emit(
+      'data',
+      Buffer.from(
+        'E1220 16:26:24.694255   15812 memcache.go:265] "Unhandled Error"\n' +
+          'error: pods "my-pod" not found\n'
+      )
+    );
     child.emit('exit', 1);
 
-    await expect(promise).rejects.toThrow('pods "my-pod" not found');
+    await expect(promise).rejects.toThrow(/^error: pods "my-pod" not found$/);
     expect(service.listForwards()).toEqual([]);
   });
 

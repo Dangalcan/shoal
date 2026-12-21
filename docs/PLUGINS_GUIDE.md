@@ -222,6 +222,10 @@ lines that its notifications, subscriptions and watches leave. The rest are
 dropped, and one line says how many. A message is cut at 8,000 characters. `debug`
 messages have an allowance of their own. Log what changed, not every poll.
 
+An error or a warning that repeats is written once and then counted, like
+Shoal's own. Put what changes (an attempt number, a duration) in an `info`
+message, or each one counts as a new failure.
+
 ### Unit Testing
 
 We recommend using Vitest for plugin logic:

@@ -5,10 +5,11 @@ import path from 'path';
 
 /** Against real files: what matters here is what the file system answers. */
 
-const h = vi.hoisted(() => ({ dir: '' }));
+const h = vi.hoisted(() => ({ dir: '', flush: vi.fn() }));
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   getLogsDirectory: () => h.dir,
+  flushRepeatedMessages: h.flush,
 }));
 
 import {
@@ -173,6 +174,15 @@ describe('AppLogService', () => {
       expect(fs.readFileSync(target(), 'utf8')).toBe(
         `Shoal v1\n\n${line('before')}${line(`at ${path.join('~', 'x')}`)}${line('red')}`
       );
+    });
+
+    it('writes the counts of repeated messages before reading', async () => {
+      fs.writeFileSync(current(), line('failed'));
+      h.flush.mockImplementationOnce(() =>
+        fs.appendFileSync(current(), line('failed (repeated 3 times)'))
+      );
+      await service.exportTo(target(), 'Shoal v1');
+      expect(fs.readFileSync(target(), 'utf8')).toContain('repeated 3 times');
     });
 
     it('writes the header alone when there is no log', async () => {

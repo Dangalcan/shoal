@@ -31,6 +31,7 @@ e2e/
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
+│   ├── repeated-errors.spec.ts   # A cluster that is down: one readable error, one toast, one log entry
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
 │   ├── app-logs.spec.ts          # Application logs page: live entries, filters, copy, menu
@@ -159,7 +160,7 @@ development build allows: the hostile-plugin probes of `sandbox-escape` and
 the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
 is the only place CI runs them. It allows Chromium's sandbox through a sysctl
-instead of turning the sandbox off.
+instead of turning the sandbox off. `repeated-errors` runs there as well.
 
 On Linux CI the AppImage runs under `xvfb-run -a` with
 `APPIMAGE_EXTRACT_AND_RUN=1` (no libfuse2 on the runners) and runs every
@@ -413,6 +414,16 @@ Walks the sidebar, toggles the theme, and checks the main window's guards:
 a page script that calls `window.open` or sets `location.href` to an
 outside URL changes nothing (the main process denies new windows and
 navigation away from the app). No cluster needed.
+
+### `repeated-errors.spec.ts`
+
+A cluster that is down, with its page open and refreshing every two seconds (no
+cluster needed: the kubeconfig points at a closed port). The page and the toast
+show kubectl's message for people and not its debugging, the toast does not come
+back with the next refreshes, and `main.log` has the failure once from each
+source. An exported log says how often it came back, and after deleting the log
+the next failure is written in full. Runs on pull requests and on every smoke
+runner.
 
 ### `first-run.spec.ts`
 

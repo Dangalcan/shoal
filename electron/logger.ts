@@ -20,8 +20,10 @@
 
 import fs from 'fs';
 import path from 'path';
+import { format } from 'util';
 import { app } from 'electron';
 import log from 'electron-log/main';
+import { RepeatedMessages } from './utils/log-repeats';
 
 /**
  * electron-log writes to <userData>/logs on Windows and Linux but to
@@ -74,6 +76,32 @@ log.transports.file.transforms.push(({ data }: { data: unknown }) =>
   typeof data === 'string' ? keepEntryTogether(data) : data
 );
 
+// Straight to the file transport: the count is no message for the hook below.
+const repeats = new RepeatedMessages((level, text) =>
+  log.transports.file({ level, data: [text], date: new Date() })
+);
+
+// In the file, an error or a warning that keeps coming back is written once and
+// then counted. The console keeps showing every message: it is a live view.
+log.hooks.push((message, _transport, transportName) => {
+  const { level, data } = message;
+  if (transportName !== 'file') return message;
+  if (level !== 'error' && level !== 'warn') return message;
+  let text: string;
+  try {
+    text = format(...data);
+  } catch {
+    // Something that cannot be printed cannot be compared either.
+    return message;
+  }
+  return repeats.admit(level, text) ? message : false;
+});
+
+/** Writes how often each message came back so far. */
+export function flushRepeatedMessages(): void {
+  repeats.flush();
+}
+
 // Only inside Electron: under Vitest these hooks would swallow test failures.
 if (process.versions.electron) {
   log.errorHandler.startCatching({ showDialog: false });
@@ -104,6 +132,8 @@ export function clearLogs(): void {
   // clear() reports a failure with its result, not with an exception.
   if (!file.clear()) throw new Error(`Could not empty ${name}${ext}`);
   fs.rmSync(path.join(dir, `${name}.old${ext}`), { force: true });
+  // A count would refer to a message that is gone: start afresh.
+  repeats.forget();
   log.info('[AppLogs] Log deleted by the user');
 }
 
