@@ -64,7 +64,7 @@ Shoal does not sell, share or send your data to anyone. Nothing above reaches th
 Data stays on your computer until you delete it; Shoal has no copy elsewhere and cannot delete or recover it for you.
 
 - **One manifest or folder:** delete it on the Manifests page.
-- **Logs:** **Settings → About & Support → View logs**, then the **Delete logs** button (from 0.11). In earlier versions, **Open logs folder**, then delete the files.
+- **Logs:** **Settings → About & Support → View logs**, then the **Delete logs** button (from 0.10). In earlier versions, **Open logs folder**, then delete the files.
 - **Everything:** quit Shoal and delete the profile folder named above, and `shoal-updater` in `%LOCALAPPDATA%` (Windows) or `~/.cache` (Linux).
 
 **Uninstalling Shoal does not delete the profile folder**, so that reinstalling keeps your manifests. Delete it by hand if you want the data gone. Your kubeconfig and your clusters are not part of Shoal, and deleting its data does not touch them.

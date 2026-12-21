@@ -16,6 +16,7 @@ const h = vi.hoisted(() => {
         level: '',
         maxSize: 0,
         format: '',
+        transforms: [] as Array<(options: { data: unknown }) => unknown>,
         getFile: vi.fn(() => ({
           path: path.join('/home/ana/.config/Shoal/logs', 'main.log'),
           clear: (): boolean => true,
@@ -64,6 +65,7 @@ describe('logger', () => {
     h.log.initialize.mockClear();
     h.log.errorHandler.startCatching.mockClear();
     h.log.eventLogger.startLogging.mockClear();
+    h.log.transports.file.transforms = [];
     h.isPackaged = false;
   });
 
@@ -83,6 +85,42 @@ describe('logger', () => {
     expect(h.log.transports.file.maxSize).toBe(5 * 1024 * 1024);
     expect(h.log.transports.console.level).toBe('debug');
     expect(h.log.transports.file.format).toContain('{level}');
+  });
+
+  it("does not inject electron-log's preload script into the frames", async () => {
+    setElectronVersion(undefined);
+    await importLogger();
+
+    // With it, a plugin frame could write entries in Shoal's name.
+    expect(h.log.initialize).toHaveBeenCalledWith({ preload: false });
+  });
+
+  it('indents a line of a message that imitates the start of an entry', async () => {
+    setElectronVersion(undefined);
+    const { keepEntryTogether } = await importLogger();
+    const header = '[2026-12-20 14:18:16.881] [info]  ';
+    const forged = '[2026-12-20 14:18:16.881] [error] [Main] forged';
+
+    expect(
+      keepEntryTogether(`${header}[Plugin:x] hello\n${forged}\r\n${forged}`)
+    ).toBe(`${header}[Plugin:x] hello\n  ${forged}\r\n  ${forged}`);
+
+    // Stack traces, objects and bracketed text stay as they are.
+    const stack = `${header}[Main] Error: no\n    at run (main.js:1:1)\n[1, 2]`;
+    expect(keepEntryTogether(stack)).toBe(stack);
+  });
+
+  it('runs that check on the finished text of the file transport', async () => {
+    setElectronVersion(undefined);
+    await importLogger();
+
+    expect(h.log.transports.file.transforms).toHaveLength(1);
+    const [transform] = h.log.transports.file.transforms;
+    expect(transform({ data: 'a\n[2026-12-20 14:18:16.881] b' })).toBe(
+      'a\n  [2026-12-20 14:18:16.881] b'
+    );
+    const parts = ['not', 'formatted'];
+    expect(transform({ data: parts })).toBe(parts);
   });
 
   it('keeps the console at info in packaged builds', async () => {

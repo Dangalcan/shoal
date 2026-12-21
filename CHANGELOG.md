@@ -137,6 +137,13 @@ All notable changes to Shoal are documented here. The format follows
   and drops any other URL in the message that sets it up. The frame's
   Content Security Policy already refused other sources; the check keeps
   them from reaching a `<script>` or `<link>` at all.
+- A plugin frame can no longer write to Shoal's log file. The logging library
+  ran a preload script of its own in every frame, so the page of a plugin
+  without any permission could add entries to `main.log` in Shoal's name, or
+  enough of them to push the real ones out. A plugin could also imitate an
+  entry with a line break in a message it logged; such a line is now indented
+  under the message it belongs to. Installed builds only run plugins signed
+  with the Shoal key, so this needed a signed plugin.
 
 ## [0.9.3] - 2026-11-17
 
