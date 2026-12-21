@@ -21,6 +21,12 @@ let kubeconfig: KubeconfigFile;
 const entries = () => window.getByTestId('app-log-entry');
 const entry = (text: string) => entries().filter({ hasText: text });
 const jumpButton = () => window.getByRole('button', { name: 'Jump to latest' });
+/**
+ * The list keeps the newest entry in view, whichever it is: an installed build
+ * goes on writing (the update check, its plugins), so an entry a test wrote is
+ * not always the last one by the time the test looks.
+ */
+const newestInView = () => expect(entries().last()).toBeInViewport();
 
 async function writeEntries(messages: string[], stack?: string): Promise<void> {
   await window.evaluate(
@@ -93,7 +99,8 @@ test('a new entry appears on its own, with its stack trace one click away', asyn
   await writeEntries(['Error: live entry'], '    at e2e (app-logs.spec.ts)');
 
   const added = entry('live entry');
-  await expect(added).toBeInViewport();
+  await expect(added).toHaveCount(1);
+  await newestInView();
   await expect(added).toContainText('Renderer:e2e');
   await expect(added).not.toContainText('at e2e');
 
@@ -128,7 +135,8 @@ test('follows the newest entry until the user scrolls up', async () => {
     Array.from({ length: 60 }, (_, i) => `${name} ${i}.`);
 
   await writeEntries(many('first batch'));
-  await expect(entry('first batch 59.')).toBeInViewport();
+  await expect(entry('first batch 59.')).toHaveCount(1);
+  await newestInView();
   await expect(jumpButton()).toHaveCount(0);
 
   await window.getByRole('region', { name: 'Log entries' }).hover();
@@ -140,7 +148,7 @@ test('follows the newest entry until the user scrolls up', async () => {
   await expect(entry('second batch 59.')).not.toBeInViewport();
 
   await jumpButton().click();
-  await expect(entry('second batch 59.')).toBeInViewport();
+  await newestInView();
   await expect(jumpButton()).toHaveCount(0);
 });
 
@@ -156,7 +164,8 @@ test('reads nothing while Live is off', async () => {
   await expect(entry('written while paused')).toHaveCount(0);
 
   await live.click();
-  await expect(entry('written while paused')).toBeInViewport();
+  await expect(entry('written while paused')).toHaveCount(1);
+  await newestInView();
 });
 
 test('what is shown and copied does not name the home folder', async () => {
