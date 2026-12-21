@@ -93,7 +93,55 @@ test('a new entry appears on its own, with its stack trace one click away', asyn
   await writeEntries(['Error: live entry'], '    at e2e (app-logs.spec.ts)');
 
   const added = entry('live entry');
-  await expect(added).toBeInViewport();
+  // TEMPORARY diagnostics for the Windows smoke job.
+  try {
+    await expect(added).toBeInViewport();
+  } catch (error) {
+    const state = await window.evaluate(() => {
+      const box = document.querySelector('.app-logs__scroll');
+      const row = [
+        ...document.querySelectorAll('[data-testid="app-log-entry"]'),
+      ].find((el) => el.textContent?.includes('live entry'));
+      const rect = (el: Element | null | undefined) => {
+        const r = el?.getBoundingClientRect();
+        return r && { top: r.top, bottom: r.bottom, height: r.height };
+      };
+      return {
+        scroll: box && {
+          top: box.scrollTop,
+          height: box.scrollHeight,
+          client: box.clientHeight,
+        },
+        box: rect(box),
+        row: rect(row),
+        rows: document.querySelectorAll('[data-testid="app-log-entry"]').length,
+        jump: Boolean(
+          [...document.querySelectorAll('button')].find((b) =>
+            b.textContent?.includes('Jump to latest')
+          )
+        ),
+        main: rect(document.querySelector('.layout-main')),
+        mainScroll: document.querySelector('.layout-main')?.scrollTop,
+        inner: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio },
+        hidden: document.hidden,
+        focus: document.hasFocus(),
+      };
+    });
+    const bounds = await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((w) => ({
+        bounds: w.getBounds(),
+        visible: w.isVisible(),
+        minimized: w.isMinimized(),
+        focused: w.isFocused(),
+      }))
+    );
+    console.log('APP-LOGS-DIAG', JSON.stringify({ state, bounds }));
+    await test.info().attach('diag.png', {
+      body: await window.screenshot(),
+      contentType: 'image/png',
+    });
+    throw error;
+  }
   await expect(added).toContainText('Renderer:e2e');
   await expect(added).not.toContainText('at e2e');
 
