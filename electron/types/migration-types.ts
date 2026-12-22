@@ -1,27 +1,27 @@
 /**
  * Migration Types
  *
- * Shared shapes for the Docker Compose → Kubernetes migration feature.
+ * Shared shapes for the migrations to Kubernetes (the Migrate page). Every
+ * source has its own converter; picking the files, reviewing the manifests
+ * and importing them work the same for all of them.
  * Imported by both the main process (service + IPC) and the renderer
  * (src/types.d.ts), so keep this file free of Electron/Node imports.
  */
 
-/** Result of probing for the kompose CLI. */
-export interface KomposeStatus {
-  available: boolean;
-  version?: string;
-}
+/** What a migration starts from. */
+export type MigrationSource = 'compose';
 
 /**
- * A compose file picked in the native dialog. The renderer converts it by
- * token, never by path; the path is only shown to the user.
+ * Files picked in the native dialog for one migration. The renderer converts
+ * them by token, never by path; the paths are only shown to the user.
  */
-export interface ComposeFileSelection {
+export interface MigrationSelection {
   token: string;
-  filePath: string;
+  source: MigrationSource;
+  filePaths: string[];
 }
 
-/** A single Kubernetes resource produced by kompose. */
+/** A single Kubernetes resource produced by a conversion. */
 export interface ConvertedManifest {
   /** Suggested file/manifest name, e.g. "web-deployment.yaml". */
   fileName: string;
@@ -32,8 +32,9 @@ export interface ConvertedManifest {
   content: string;
 }
 
-/** Full output of a compose file conversion. */
+/** Output of a Docker Compose conversion (kompose). */
 export interface ComposeConversion {
+  source: 'compose';
   manifests: ConvertedManifest[];
   /** Warnings kompose emitted for keys it could not convert. */
   warnings: string[];
@@ -43,6 +44,9 @@ export interface ComposeConversion {
    */
   locallyBuiltImages: string[];
 }
+
+/** Output of a conversion; `source` says which converter produced it. */
+export type MigrationConversion = ComposeConversion;
 
 /** One manifest to import into the manifest library. */
 export interface MigrationManifestEntry {

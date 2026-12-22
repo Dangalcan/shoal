@@ -38,6 +38,7 @@ const SHOWN_FIELDS = new Set([
 /** Channels whose argument is the name of a context, a cluster, a plugin... */
 const NAME_CHANNELS = new Set([
   'get-tool-status',
+  'migration:select-files',
   'delete-cluster',
   'switch-context',
   'get-pods',

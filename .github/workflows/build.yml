@@ -219,6 +219,7 @@ jobs:
 
       # The migration spec converts a real compose file where kompose is there.
       # The Windows runner stays without it, for the "kompose not found" case.
+      # Same version and checksum as the pull request job of e2e.yml: change both.
       - name: Install kompose (Linux)
         if: runner.os == 'Linux'
         env:

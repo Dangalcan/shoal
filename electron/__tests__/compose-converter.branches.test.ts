@@ -1,5 +1,5 @@
 /**
- * Branch coverage for MigrationService: input validation, unusual kompose
+ * Branch coverage for ComposeConverter: input validation, unusual kompose
  * output (empty documents, List items that are not objects, resources
  * without kind or name), logfmt-style warnings and compose services that
  * are declared without a body.
@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'fs/promises';
 import { safeExec } from '../utils/safe-exec';
-import { MigrationService } from '../services/migration/migration-service';
+import { ComposeConverter } from '../services/migration/compose-converter';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -44,12 +44,12 @@ function komposeAnswers(stdout: string, stderr = '') {
   vi.mocked(safeExec).mockResolvedValue({ stdout, stderr });
 }
 
-describe('MigrationService (branches)', () => {
-  let service: MigrationService;
+describe('ComposeConverter (branches)', () => {
+  let service: ComposeConverter;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new MigrationService();
+    service = new ComposeConverter();
   });
 
   describe('compose file validation', () => {
@@ -58,7 +58,7 @@ describe('MigrationService (branches)', () => {
       ['a blank path', '   '],
       ['a non-string path', 42 as unknown as string],
     ])('rejects %s before touching the disk', async (_label, filePath) => {
-      await expect(service.convertComposeFile(filePath)).rejects.toThrow(
+      await expect(service.convert([filePath])).rejects.toThrow(
         'Compose file path is required'
       );
       expect(fs.stat).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe('MigrationService (branches)', () => {
       mockFile();
       komposeAnswers(DEPLOYMENT);
 
-      const result = await service.convertComposeFile('/project/COMPOSE.YML');
+      const result = await service.convert(['/project/COMPOSE.YML']);
 
       expect(result.manifests).toHaveLength(1);
     });
@@ -80,7 +80,7 @@ describe('MigrationService (branches)', () => {
         size: 0,
       } as Awaited<ReturnType<typeof fs.stat>>);
 
-      await expect(service.convertComposeFile(COMPOSE_PATH)).rejects.toThrow(
+      await expect(service.convert([COMPOSE_PATH])).rejects.toThrow(
         `Not a file: ${COMPOSE_PATH}`
       );
       expect(safeExec).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ describe('MigrationService (branches)', () => {
       mockFile();
       komposeAnswers(`---\n---\njust a string\n---\n42\n---${DEPLOYMENT}`);
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.manifests.map((m) => m.fileName)).toEqual([
         'web-deployment.yaml',
@@ -114,7 +114,7 @@ describe('MigrationService (branches)', () => {
         ].join('\n')
       );
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.manifests).toHaveLength(1);
       expect(result.manifests[0]).toMatchObject({
@@ -127,7 +127,7 @@ describe('MigrationService (branches)', () => {
       mockFile();
       komposeAnswers('kind: List\nmetadata:\n  name: odd\n');
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.manifests).toEqual([
         expect.objectContaining({
@@ -156,7 +156,7 @@ describe('MigrationService (branches)', () => {
         ].join('\n')
       );
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(
         result.manifests.map(({ kind, name, fileName }) => ({
@@ -200,7 +200,7 @@ describe('MigrationService (branches)', () => {
         ].join('\r\n')
       );
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.warnings).toEqual([
         'Volume mount on the host is not supported',
@@ -217,7 +217,7 @@ describe('MigrationService (branches)', () => {
       );
       komposeAnswers(DEPLOYMENT);
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.locallyBuiltImages).toEqual(['api']);
     });
@@ -226,7 +226,7 @@ describe('MigrationService (branches)', () => {
       mockFile('services:\n  api:\n    build: .\n    image: ""\n');
       komposeAnswers(DEPLOYMENT);
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.locallyBuiltImages).toEqual(['api']);
     });
@@ -235,7 +235,7 @@ describe('MigrationService (branches)', () => {
       mockFile('services: web\n');
       komposeAnswers(DEPLOYMENT);
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.locallyBuiltImages).toEqual([]);
     });
@@ -244,7 +244,7 @@ describe('MigrationService (branches)', () => {
       mockFile('version: "3"\n');
       komposeAnswers(DEPLOYMENT);
 
-      const result = await service.convertComposeFile(COMPOSE_PATH);
+      const result = await service.convert([COMPOSE_PATH]);
 
       expect(result.locallyBuiltImages).toEqual([]);
     });

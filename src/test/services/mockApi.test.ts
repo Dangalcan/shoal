@@ -367,16 +367,15 @@ describe('mockApi', () => {
   });
 
   it('walks through a migration', async () => {
-    expect(dataOf(await mockApi.migrationCheckKompose())?.available).toBe(true);
-    const file = await mockApi.migrationSelectComposeFile();
-    expect(dataOf(file)).toEqual({
+    const selection = await mockApi.migrationSelectFiles('compose');
+    expect(dataOf(selection)).toEqual({
       token: 'mock-compose-token',
-      filePath: '/mock/docker-compose.yml',
+      source: 'compose',
+      filePaths: ['/mock/docker-compose.yml'],
     });
 
-    const conversion = await mockApi.migrationConvertCompose(
-      dataOf(file)!.token
-    );
+    const conversion = await mockApi.migrationConvert(dataOf(selection)!.token);
+    expect(dataOf(conversion).source).toBe('compose');
     expect(dataOf(conversion).manifests.map((m) => m.kind)).toEqual([
       'Deployment',
       'Service',

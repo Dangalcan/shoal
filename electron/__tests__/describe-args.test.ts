@@ -37,6 +37,13 @@ describe('describeArgs', () => {
     expect(describeArgs('enable-plugin', ['namespace-watcher'])).toBe(
       '"namespace-watcher"'
     );
+    // The source of a migration is a name; the token of what was picked is not.
+    expect(describeArgs('migration:select-files', ['compose'])).toBe(
+      '"compose"'
+    );
+    expect(describeArgs('migration:convert', ['0b9f-token'])).toBe(
+      'string(10)'
+    );
     expect(describeArgs('move-manifest', [4, null])).toBe('4, null');
     expect(describeArgs('get-clusters', [])).toBe('');
   });

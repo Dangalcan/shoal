@@ -9,6 +9,7 @@ import type { ComposeConversion } from '../../../types';
  */
 
 const conversion: ComposeConversion = {
+  source: 'compose',
   manifests: [
     {
       fileName: 'web-deployment.yaml',
@@ -31,10 +32,11 @@ function renderReview(
   overrides: Partial<Parameters<typeof MigrationReview>[0]> = {}
 ) {
   const props = {
-    composePath: 'C:/project/docker-compose.yml',
+    filePaths: ['C:/project/docker-compose.yml'],
     conversion,
     currentContext: 'kind-dev',
     projectName: 'shop',
+    defaultProjectName: 'compose-migration',
     importing: false,
     onProjectNameChange: vi.fn(),
     onUpdateManifest: vi.fn(),
@@ -61,6 +63,21 @@ describe('MigrationReview', () => {
     expect(
       screen.getByRole('button', { name: /web-service\.yaml/ })
     ).toBeInTheDocument();
+  });
+
+  it('names the converted files and the folder an empty field gives', () => {
+    renderReview({
+      filePaths: ['C:/project/a.yml', 'C:/project/b.yml'],
+      projectName: '',
+    });
+
+    expect(
+      screen.getByText('C:/project/a.yml, C:/project/b.yml')
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Manifest folder name')).toHaveAttribute(
+      'placeholder',
+      'compose-migration'
+    );
   });
 
   it('reports folder name edits and the two actions', () => {
