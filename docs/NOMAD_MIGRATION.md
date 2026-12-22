@@ -1,9 +1,10 @@
 # Nomad to Kubernetes: what the converter does
 
 Shoal turns [Nomad](https://developer.hashicorp.com/nomad) jobs into Kubernetes
-manifests that you review before anything is applied. This page says what
-becomes what, what is left out and what every warning means. The code is in
-`electron/services/migration/nomad/`.
+manifests that you review before anything is applied: choose **Nomad** on the
+Migrate page ([User Guide](USER_GUIDE.md#from-nomad-beta)). This page says
+what becomes what, what is left out and what every warning means. The code is
+in `electron/services/migration/nomad/`.
 
 The converter is a function: the JSON of some jobs in, manifests and warnings
 out. It reads no file, starts no process and opens no connection. Reading the

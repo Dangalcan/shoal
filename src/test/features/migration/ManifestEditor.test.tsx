@@ -10,6 +10,39 @@ const manifest = {
 };
 
 describe('ManifestEditor', () => {
+  it.each([
+    [1, '1 warning'],
+    [3, '3 warnings'],
+  ])('says that %i of the warnings are about it', (count, text) => {
+    render(
+      <ManifestEditor
+        manifest={manifest}
+        index={0}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        canRemove
+        warningCount={count}
+      />
+    );
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('says nothing about warnings when it has none', () => {
+    render(
+      <ManifestEditor
+        manifest={manifest}
+        index={0}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        canRemove
+        warningCount={0}
+      />
+    );
+
+    expect(screen.queryByText(/warning/)).not.toBeInTheDocument();
+  });
+
   it('expands to edit the YAML and collapses again', () => {
     const onChange = vi.fn();
     render(

@@ -1,6 +1,8 @@
 import { AlertTriangle, Download, Loader2 } from 'lucide-react';
+import { FailuresBox } from './FailuresBox';
 import { ManifestEditor } from './ManifestEditor';
-import type { MigrationConversion } from '../../../types';
+import { WarningsPanel } from './WarningsPanel';
+import type { MigrationConversion, NomadConversion } from '../../../types';
 
 export interface MigrationReviewProps {
   /** The files that were converted, as picked in the dialog. */
@@ -16,6 +18,8 @@ export interface MigrationReviewProps {
   onRemoveManifest: (index: number) => void;
   onImport: () => void;
   onReset: () => void;
+  /** Opens the page that explains the warnings of a converter. */
+  onOpenWarningDocs: () => void;
 }
 
 function WarningsBox({ warnings }: { warnings: string[] }) {
@@ -61,6 +65,43 @@ function LocalImagesBox({ images }: { images: string[] }) {
   );
 }
 
+/** What was converted: the file of a compose project, or the jobs of Nomad. */
+function Summary({
+  filePaths,
+  conversion,
+}: Pick<MigrationReviewProps, 'filePaths' | 'conversion'>) {
+  const resources = `${conversion.manifests.length} Kubernetes resources`;
+  if (conversion.source === 'compose') {
+    return (
+      <p className="migration-page__review-source">
+        Converted <code>{filePaths.join(', ')}</code> into {resources}.
+      </p>
+    );
+  }
+  const { jobs } = conversion;
+  return (
+    <p className="migration-page__review-source">
+      Converted {jobs.length === 1 ? 'the job' : `${jobs.length} jobs`}{' '}
+      {jobs.map((job, index) => (
+        <span key={`${job.fileName}-${job.id}`}>
+          {index > 0 && ', '}
+          <code title={job.fileName}>{job.id}</code>
+        </span>
+      ))}{' '}
+      into {resources}.
+    </p>
+  );
+}
+
+/** How many warnings of a Nomad conversion are about each manifest. */
+function countByManifest(conversion: NomadConversion): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const { manifest } of conversion.warnings) {
+    if (manifest) counts.set(manifest, (counts.get(manifest) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /**
  * Review step: what the converter says about the conversion, the generated
  * manifests, and the import form.
@@ -77,20 +118,29 @@ export function MigrationReview({
   onRemoveManifest,
   onImport,
   onReset,
+  onOpenWarningDocs,
 }: MigrationReviewProps) {
+  const warningCounts =
+    conversion.source === 'nomad' ? countByManifest(conversion) : undefined;
+
   return (
     <div className="migration-page__review">
       <div className="migration-page__review-summary">
-        <p className="migration-page__review-source">
-          Converted <code>{filePaths.join(', ')}</code> into{' '}
-          {conversion.manifests.length} Kubernetes resources.
-        </p>
+        <Summary filePaths={filePaths} conversion={conversion} />
       </div>
 
-      {conversion.source === 'compose' && (
+      {conversion.source === 'compose' ? (
         <>
           <WarningsBox warnings={conversion.warnings} />
           <LocalImagesBox images={conversion.locallyBuiltImages} />
+        </>
+      ) : (
+        <>
+          <FailuresBox failures={conversion.failures} />
+          <WarningsPanel
+            warnings={conversion.warnings}
+            onOpenDocs={onOpenWarningDocs}
+          />
         </>
       )}
 
@@ -103,6 +153,7 @@ export function MigrationReview({
             onChange={onUpdateManifest}
             onRemove={onRemoveManifest}
             canRemove={conversion.manifests.length > 1}
+            warningCount={warningCounts?.get(manifest.fileName)}
           />
         ))}
       </div>

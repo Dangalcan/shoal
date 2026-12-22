@@ -19,7 +19,7 @@ test('sidebar navigates to every page', async ({ window }) => {
 
   await window.getByRole('link', { name: 'Migrate' }).click();
   await expect(window.locator('.migration-page__title-text')).toHaveText(
-    'Migrate from Docker Compose'
+    'Migrate to Kubernetes'
   );
 
   await window.getByRole('link', { name: 'Terminal' }).click();

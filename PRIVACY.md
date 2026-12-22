@@ -6,13 +6,13 @@ Shoal is a desktop app that runs on your computer and manages your Kubernetes cl
 
 ## What Shoal reads
 
-Shoal does its work by running command-line tools you have installed (`kubectl`, `helm`, `kind`, `k3d`, `docker`, `kompose`) as your user, so it can reach what those tools can reach:
+Shoal does its work by running command-line tools you have installed (`kubectl`, `helm`, `kind`, `k3d`, `docker`, `kompose`, `nomad`) as your user, so it can reach what those tools can reach:
 
 - **Your kubeconfig.** `kubectl` and `helm` read it to connect to your clusters, with the certificates, tokens and login helpers it names. Shoal shows the names of its contexts and clusters. It does not copy the credentials in it to its own files. Switching context, and creating or deleting a local cluster, changes the kubeconfig through those tools, as running them in a terminal does.
 - **Cluster resources, events, metrics and container logs.** They are read when you open a view, while it refreshes, and while a plugin that uses them is enabled. They are held in memory to be displayed and are not written to disk, apart from the plugin data described below.
 - **Kubernetes Secrets.** Listing Secrets, or opening the YAML of one, reads it from your cluster with your permissions, and the YAML shows its data the way the Kubernetes API returns it (base64, which is not encryption). Shoal does not save it. Plugins receive Secrets without their data unless they declare the `secrets` permission; the two plugins bundled with Shoal do not.
 - **Terminals.** Local shells and pod shells run inside the app. Shoal does not record what you type or what they print. The shell itself may keep its own history, as in any terminal.
-- **Files you choose**, such as a manifest to upload or a Docker Compose file to convert.
+- **Files you choose**, such as a manifest to upload, or a Docker Compose file or Nomad job files to convert. A Nomad job file can tell Nomad to read other files of your computer while it parses it (`file("...")`), and what it read ends up in the manifests; the Migrate page says so when a job file does that.
 
 ## What Shoal stores on your computer
 
@@ -48,6 +48,7 @@ Other connections happen because of what you do, and go where you point them:
 
 - `kubectl` and `helm` connect to your clusters and to the chart repositories you add, with the credentials in your own configuration. A login helper named in your kubeconfig may contact your identity or cloud provider.
 - `kind`, `k3d` and `docker` download images from container registries.
+- `kompose` and `nomad` connect to nothing: they turn the files you pick on the Migrate page into Kubernetes manifests, on your computer. `nomad` is only asked to print a job file as JSON (`nomad job run -output`), which does not contact a Nomad server; Shoal runs it without your Vault, Consul and Nomad settings and tokens, because older versions of it copy those tokens into what they print.
 - Commands you type in a terminal do what they do anywhere else.
 - Links open in your web browser, and the site you visit has its own policy. **Report a problem** opens a GitHub issue form with your Shoal version, operating system, Electron version and logs folder path filled in (the path can contain your user name), and the error message when it is opened from an error screen. Those values are part of the address, so GitHub receives them when the page opens. The issue is published only if you submit it, and the log is never attached for you.
 

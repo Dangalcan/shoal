@@ -43,6 +43,7 @@ function renderReview(
     onRemoveManifest: vi.fn(),
     onImport: vi.fn(),
     onReset: vi.fn(),
+    onOpenWarningDocs: vi.fn(),
     ...overrides,
   };
   render(<MigrationReview {...props} />);
@@ -114,7 +115,7 @@ describe('MigrationReview', () => {
     expect(screen.getByText('web-deployment.yaml')).toBeInTheDocument();
   });
 
-  it('shows the manifests of a Nomad conversion without the notices of kompose', () => {
+  describe('of a Nomad conversion', () => {
     const nomad: NomadConversion = {
       source: 'nomad',
       manifests: conversion.manifests,
@@ -126,17 +127,86 @@ describe('MigrationReview', () => {
           origin: 'job web › group main › task app',
           manifest: 'web-deployment.yaml',
         },
+        {
+          code: 'nomad.registry-auth',
+          category: 'security',
+          message: 'The task had registry credentials',
+          origin: 'job web › group main › task app',
+          manifest: 'web-deployment.yaml',
+        },
+        {
+          code: 'nomad.namespace',
+          category: 'approximated',
+          message: 'The job is in the namespace "shop"',
+          origin: 'job web',
+        },
       ],
-      jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
-      failures: [],
+      jobs: [
+        { id: 'web', type: 'service', fileName: 'web.nomad.hcl' },
+        { id: 'report', type: 'batch', fileName: 'report.json' },
+      ],
+      failures: [{ fileName: 'notes.json', error: 'it has no ID' }],
     };
 
-    renderReview({ conversion: nomad, filePaths: ['C:/jobs/web.nomad.hcl'] });
+    it('names the jobs, the files left out and the warnings by category', () => {
+      const props = renderReview({ conversion: nomad });
 
-    expect(screen.getByText('C:/jobs/web.nomad.hcl')).toBeInTheDocument();
-    expect(screen.getByText('web-deployment.yaml')).toBeInTheDocument();
-    expect(screen.queryByText('kompose warnings')).not.toBeInTheDocument();
-    expect(screen.queryByText('Locally built images')).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/Converted 2 jobs/).closest('p')
+      ).toHaveTextContent(
+        'Converted 2 jobs web, report into 2 Kubernetes resources.'
+      );
+      expect(screen.getByText('web')).toHaveAttribute('title', 'web.nomad.hcl');
+      expect(
+        screen.getByRole('region', { name: 'Files left out (1)' })
+      ).toHaveTextContent('notes.json: it has no ID');
+      expect(
+        screen.getByRole('region', { name: 'Security (1)' })
+      ).toHaveTextContent('The task had registry credentials');
+      expect(
+        screen.getByRole('region', { name: 'Converted with an assumption (2)' })
+      ).toBeInTheDocument();
+      // None of what belongs to a Compose conversion.
+      expect(screen.queryByText('kompose warnings')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Locally built images')
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'What every warning means' })
+      );
+      expect(props.onOpenWarningDocs).toHaveBeenCalledTimes(1);
+    });
+
+    it('says how many warnings are about each manifest', () => {
+      renderReview({ conversion: nomad });
+
+      expect(
+        screen.getByRole('button', { name: /web-deployment\.yaml/ })
+      ).toHaveTextContent('2 warnings');
+      expect(
+        screen.getByRole('button', { name: /web-service\.yaml/ })
+      ).not.toHaveTextContent('warning');
+    });
+
+    it('names a single job as one', () => {
+      renderReview({
+        conversion: {
+          ...nomad,
+          jobs: [nomad.jobs[0]],
+          failures: [],
+          warnings: [],
+        },
+      });
+
+      expect(
+        screen.getByText(/Converted the job/).closest('p')
+      ).toHaveTextContent('Converted the job web into 2 Kubernetes resources.');
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'What every warning means' })
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('shows a placeholder context while it is still loading', () => {

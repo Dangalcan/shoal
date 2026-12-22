@@ -1,53 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Container, FileUp, Loader2 } from 'lucide-react';
+import { CheckCircle2, Container, Loader2 } from 'lucide-react';
 import { useApi } from '../services/api-context';
 import { useToolStatus } from '../hooks/useToolStatus';
 import { useMigration } from '../features/migration/useMigration';
-import { MIGRATION_SOURCES } from '../features/migration/sources';
 import {
-  KomposeMissingPanel,
-  KOMPOSE_INSTALL_URL,
-} from '../features/migration/components/KomposeMissingPanel';
+  MIGRATION_SOURCES,
+  NOMAD_WARNINGS_URL,
+} from '../features/migration/sources';
 import { MigrationReview } from '../features/migration/components/MigrationReview';
+import { MigrationToolNotice } from '../features/migration/components/MigrationToolNotice';
+import { SelectStep } from '../features/migration/components/SelectStep';
+import { SourcePicker } from '../features/migration/components/SourcePicker';
 import type { MigrationSource } from '../types';
-
-/** The one source the page offers for now. */
-const SOURCE: MigrationSource = 'compose';
-
-function SelectStep({
-  converting,
-  onSelect,
-}: {
-  converting: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <div className="migration-page__select">
-      <FileUp size={48} className="migration-page__select-icon" />
-      <p className="migration-page__select-title">
-        Convert a docker-compose file to Kubernetes manifests
-      </p>
-      <p className="migration-page__select-subtitle">
-        Pick a <code>docker-compose.yml</code> and kompose will generate
-        Deployments, Services and PersistentVolumeClaims you can review before
-        importing.
-      </p>
-      <button
-        className="migration-page__primary-btn"
-        onClick={onSelect}
-        disabled={converting}
-      >
-        {converting ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : (
-          <FileUp size={14} />
-        )}
-        {converting ? 'Converting...' : 'Select compose file'}
-      </button>
-    </div>
-  );
-}
 
 function DoneStep({
   onReset,
@@ -82,13 +47,18 @@ function DoneStep({
 export function Migration() {
   const api = useApi();
   const navigate = useNavigate();
-  const { tool, defaultFolderName } = MIGRATION_SOURCES[SOURCE];
-  const kompose = useToolStatus(tool);
-  const migration = useMigration(SOURCE);
+  const [source, setSource] = useState<MigrationSource>('compose');
+  const { tool, installUrl, toolRequired, defaultFolderName } =
+    MIGRATION_SOURCES[source];
+  const toolStatus = useToolStatus(tool);
+  const migration = useMigration(source);
   const [projectName, setProjectName] = useState('');
 
   const { step, conversion } = migration;
-  const komposeReady = !kompose.checking && kompose.status?.installed === true;
+  // A source that only needs its tool for some files can start without it.
+  const canSelect =
+    !toolRequired ||
+    (!toolStatus.checking && toolStatus.status?.installed === true);
 
   return (
     <div className="migration-page">
@@ -96,31 +66,43 @@ export function Migration() {
         <div className="migration-page__title">
           <Container size={18} color="var(--color-primary)" />
           <span className="migration-page__title-text">
-            Migrate from Docker Compose
+            Migrate to Kubernetes
           </span>
         </div>
       </div>
 
       <div className="migration-page__body">
-        {kompose.checking && (
-          <div className="migration-page__status">
-            <Loader2 size={20} className="animate-spin" />
-            <span>Checking for kompose...</span>
-          </div>
-        )}
+        {step === 'select' && (
+          <>
+            <SourcePicker
+              value={source}
+              onChange={setSource}
+              disabled={migration.converting}
+            />
 
-        {kompose.missing && (
-          <KomposeMissingPanel
-            onOpenInstallDocs={() => api.openExternal(KOMPOSE_INSTALL_URL)}
-            onRecheck={kompose.recheck}
-          />
-        )}
+            {toolRequired && toolStatus.checking && (
+              <div className="migration-page__status">
+                <Loader2 size={20} className="animate-spin" />
+                <span>Checking for {tool}...</span>
+              </div>
+            )}
 
-        {komposeReady && step === 'select' && (
-          <SelectStep
-            converting={migration.converting}
-            onSelect={migration.selectAndConvert}
-          />
+            {toolStatus.missing && (
+              <MigrationToolNotice
+                source={source}
+                onOpenInstallDocs={() => api.openExternal(installUrl)}
+                onRecheck={toolStatus.recheck}
+              />
+            )}
+
+            {canSelect && (
+              <SelectStep
+                source={source}
+                converting={migration.converting}
+                onSelect={migration.selectAndConvert}
+              />
+            )}
+          </>
         )}
 
         {step === 'review' && conversion && (
@@ -138,6 +120,7 @@ export function Migration() {
               migration.importManifests(projectName.trim() || defaultFolderName)
             }
             onReset={migration.reset}
+            onOpenWarningDocs={() => api.openExternal(NOMAD_WARNINGS_URL)}
           />
         )}
 

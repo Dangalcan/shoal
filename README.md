@@ -7,7 +7,7 @@
 [![Electron](https://img.shields.io/badge/electron-44-blue.svg)](https://electronjs.org)
 [![React](https://img.shields.io/badge/react-19-blue.svg)](https://react.dev)
 
-An open-source desktop workbench for local Kubernetes. Create kind or k3d clusters, move a Docker Compose project to Kubernetes, browse resources, follow logs, port-forward and run kubectl or k9s in the built-in terminal, all in one window. It is a free alternative to Lens and the retired Kubernetes Dashboard for day-to-day local work. Built with Electron, React, TypeScript and Vite.
+An open-source desktop workbench for local Kubernetes. Create kind or k3d clusters, move a Docker Compose project or Nomad jobs to Kubernetes, browse resources, follow logs, port-forward and run kubectl or k9s in the built-in terminal, all in one window. It is a free alternative to Lens and the retired Kubernetes Dashboard for day-to-day local work. Built with Electron, React, TypeScript and Vite.
 
 Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
 
@@ -42,7 +42,7 @@ scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal
 scoop install shoal
 ```
 
-Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, and **kompose** (optional) for the Docker Compose migration. The [User Guide](docs/USER_GUIDE.md) covers the rest.
+Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. The [User Guide](docs/USER_GUIDE.md) covers the rest.
 
 ## Table of Contents
 
@@ -95,6 +95,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 ### Migration
 
 - 🚚 Convert `docker-compose.yml` files into Kubernetes manifests via [kompose](https://kompose.io)
+- 🧭 Convert [Nomad](https://developer.hashicorp.com/nomad) jobs into Kubernetes manifests (beta): job files or jobs exported as JSON, several at a time, with what could not be converted listed by how much it matters ([what becomes what](docs/NOMAD_MIGRATION.md))
 - 📥 Import the converted resources into the manifest library for review before applying
 
 ### Terminal

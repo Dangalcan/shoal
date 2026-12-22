@@ -59,8 +59,24 @@ All notable changes to Shoal are documented here. The format follows
 - New plugins from the template use the kit, a `styles.css` and
   `engines.shoal`. The plugin guide has a Styling and Theming section.
 
+- **Migrate Nomad jobs to Kubernetes (beta).** The Migrate page has a
+  second source beside Docker Compose. Pick Nomad job files (`.nomad.hcl`,
+  read on your computer with the `nomad` CLI, which contacts no server) or
+  jobs exported as JSON with `nomad job inspect` (nothing to install),
+  several at a time. Every group becomes a Deployment, a StatefulSet, a
+  DaemonSet, a Job or a CronJob with its tasks as containers, plus the
+  Services, ConfigMaps, Secrets and volume claims it needs. What could not
+  be carried over is listed by how much it matters: security first (registry
+  credentials and Vault or Consul tokens are never copied), then what was
+  not converted, then what was converted with an assumption to check. A file
+  that is not a job is reported and the others are still converted.
+  [docs/NOMAD_MIGRATION.md](docs/NOMAD_MIGRATION.md) has what becomes what
+  and what every warning means.
+
 ### Changed
 
+- The Migrate page is titled **Migrate to Kubernetes** and asks what to
+  migrate from. Docker Compose works as before.
 - A plugin can write 100 messages to Shoal's log every 10 seconds, of up to
   8,000 characters each. One that logs in a loop no longer pushes everything
   else out of the file: the rest of its messages are dropped, and one line says
