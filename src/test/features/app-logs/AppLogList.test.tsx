@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within, act } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+  act,
+} from '@testing-library/react';
 import { AppLogList } from '../../../features/app-logs/AppLogList';
 import type { AppLogRow } from '../../../features/app-logs/useAppLogs';
 
@@ -37,6 +44,9 @@ describe('AppLogList', () => {
   });
 
   afterEach(() => {
+    // Unmount first: React may still have effects of the last render to run,
+    // and the list makes a ResizeObserver in one (see AppLogs.test.tsx).
+    cleanup();
     vi.unstubAllGlobals();
   });
 

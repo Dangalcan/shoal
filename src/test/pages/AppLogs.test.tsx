@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup } from '@testing-library/react';
 import { fireEvent, render, screen, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
@@ -55,6 +56,11 @@ describe('AppLogs', () => {
   });
 
   afterEach(() => {
+    // Unmount first. React may still have the effects of the last render to
+    // run, and AppLogList makes a ResizeObserver in one: with the stub gone
+    // before the cleanup of the setup file, a test that ended right after a
+    // render failed with "ResizeObserver is not defined".
+    cleanup();
     vi.unstubAllGlobals();
   });
 
