@@ -171,7 +171,7 @@ shoal/
 │   │   ├── helm/          # helm CLI wrapper (used by the plugin SDK)
 │   │   ├── plugins/       # Plugin manager, loader, registry, context, events, sandbox, utility-process host
 │   │   ├── marketplace/   # Marketplace HTTP client (hidden in 0.9)
-│   │   ├── migration/     # Migrations to Kubernetes, one converter per source (Docker Compose via kompose)
+│   │   ├── migration/     # Migrations to Kubernetes, one converter per source (Docker Compose via kompose, Nomad jobs)
 │   │   ├── portforward/   # kubectl port-forward tunnel manager
 │   │   ├── settings/      # app-settings.json (kubeconfig path)
 │   │   ├── terminal/      # Local & pod-exec shell sessions

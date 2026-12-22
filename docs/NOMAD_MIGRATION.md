@@ -6,7 +6,9 @@ becomes what, what is left out and what every warning means. The code is in
 `electron/services/migration/nomad/`.
 
 The converter is a function: the JSON of some jobs in, manifests and warnings
-out. It reads no file, starts no process and opens no connection.
+out. It reads no file, starts no process and opens no connection. Reading the
+files and asking Nomad for the JSON of a job file is the part around it
+(`nomad-converter.ts`, `nomad-cli.ts`).
 
 ```
 JSON of a job ──read──▶ model ──convert──▶ Kubernetes objects ──▶ YAML
@@ -15,7 +17,22 @@ JSON of a job ──read──▶ model ──convert──▶ Kubernetes object
 
 ## What goes in
 
-The JSON form of a job, with or without the `{ "Job": ... }` wrapper:
+Job files, up to 50 at a time and 1 MiB each:
+
+- A **`.json`** file holds the JSON form of a job (below). Nothing else is
+  needed to convert it.
+- A **`.nomad.hcl`**, **`.hcl`** or **`.nomad`** file is a job file. Its
+  language (variables, functions, blocks) is Nomad's to parse, so Shoal runs
+  `nomad job run -output` on it, which prints the JSON form and stops there:
+  nothing is submitted and no server is contacted. The `nomad` binary has to
+  be on the PATH for these files; [Security](#security) says how it is run.
+  Variables are not given values (`-var`, `-var-file`, `NOMAD_VAR_*`): a
+  variable without a default is an error of the file.
+
+A file that cannot be read or converted is reported with its reason and the
+others are still converted.
+
+The JSON form of a job, with or without the `{ "Job": ... }` wrapper, is:
 
 - what `nomad job run -output web.nomad.hcl` prints for a job file (no server
   is involved: the command only parses the file), or
@@ -133,6 +150,20 @@ the mount is in place and the review shows what is left to fill in.
 
 ## Security
 
+- `nomad` is run without a shell, with a fixed command line, and:
+  - the job goes in through **standard input**, never as a path: Nomad takes
+    a path for an address it may download, and what is parsed is exactly the
+    bytes Shoal read;
+  - with a **minimal environment** (the PATH, the home and temporary folders,
+    the locale). Up to Nomad 1.9, `nomad job run -output` copies
+    `VAULT_TOKEN` and `CONSUL_HTTP_TOKEN` from the environment into the JSON,
+    and every version reads `NOMAD_VAR_*`;
+  - in the **folder of the job file**, where `file("nginx.conf")` looks.
+- A job file can read any file of this computer while it is parsed (`file`,
+  `fileset`, `filebase64`, `templatefile`), and what it reads ends up in the
+  manifests. Nomad has no switch for that, so a job file that calls one of
+  them raises `nomad.local-files`: look before applying a job you did not
+  write.
 - Registry credentials (`auth`) are never copied (`nomad.registry-auth`).
 - A Vault or Consul token in the job (`VaultToken`, `ConsulToken`) is never
   copied (`nomad.embedded-token`).
@@ -153,6 +184,7 @@ them.
 | Code                   | What it means                                                                                                                                                                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nomad.registry-auth`  | The task had registry credentials (`auth`). They are never copied: create an image pull secret and name it in `imagePullSecrets`.                                                  |
+| `nomad.local-files`    | The job file calls functions that read files of this computer while it is parsed (`file`, `fileset`, `filebase64`, `templatefile`). What they hold is in the manifests.            |
 | `nomad.embedded-token` | The job file carries a Vault or Consul token. It is not copied; treat it as exposed and revoke it.                                                                                 |
 | `nomad.secret-env`     | An environment variable whose name looks like a secret is in the manifest in plain text. Move it to a Secret.                                                                      |
 | `nomad.privileged`     | The task asked for more than a container normally gets (privileged mode, added capabilities, or the network, PID or IPC namespace of the host) and the manifest asks for the same. |
@@ -254,8 +286,8 @@ counterpart in a cluster:
   type, so a value of `0`, `""` or `false` cannot be told from no value. Where
   zero means something (`count = 0`, `max_parallel = 0`) it is read; in the
   `restart` and `reschedule` blocks, `attempts = 0` goes unnoticed.
-- A job file with HCL variables is converted with the values the command that
-  made the JSON was given.
+- A job exported as JSON was parsed by whoever exported it, with the values
+  of its variables at that time.
 - Health checks: a container has one readiness probe, so the first check of a
   service is used and the others are reported.
 - Only the `docker` and `podman` drivers have an image. A task of any other

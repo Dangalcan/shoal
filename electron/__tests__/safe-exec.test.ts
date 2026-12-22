@@ -4,29 +4,32 @@ const mocks = vi.hoisted(() => ({
   execFile: vi.fn(),
 }));
 
-// execFile is promisified inside safe-exec; the promisified form invokes the
-// callback style. Provide a callback-style mock.
+// safe-exec calls execFile in its callback form and writes to the standard
+// input of the child it returns.
 vi.mock('child_process', () => ({
   execFile: mocks.execFile,
   default: { execFile: mocks.execFile },
 }));
 
-import { safeExec, ALLOWED_TOOLS, describeExecError } from '../utils/safe-exec';
+import {
+  safeExec,
+  ALLOWED_TOOLS,
+  describeExecError,
+  stderrOf,
+} from '../utils/safe-exec';
+
+type ExecCallback = (err: Error | null, stdout: string, stderr: string) => void;
+
+/** The standard input of the last child, as safe-exec used it. */
+const stdin = { on: vi.fn(), end: vi.fn() };
 
 describe('safeExec', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.execFile.mockImplementation(
-      (
-        _file: string,
-        _args: string[],
-        _opts: unknown,
-        cb: (
-          err: Error | null,
-          result: { stdout: string; stderr: string }
-        ) => void
-      ) => {
-        cb(null, { stdout: 'ok', stderr: '' });
+      (_file: string, _args: string[], _opts: unknown, cb: ExecCallback) => {
+        cb(null, 'ok', '');
+        return { stdin };
       }
     );
   });
@@ -67,20 +70,92 @@ describe('safeExec', () => {
     expect(mocks.execFile).not.toHaveBeenCalled();
   });
 
-  const failWith = (error: Record<string, unknown>) =>
+  it('runs the tool in the app’s folder and environment unless told otherwise', async () => {
+    await safeExec('kubectl', ['version']);
+    expect(mocks.execFile.mock.calls[0][2]).toMatchObject({
+      cwd: undefined,
+      env: undefined,
+    });
+
+    await safeExec('nomad', ['version'], {
+      cwd: 'C:/jobs',
+      env: { PATH: 'C:/bin' },
+      timeout: 5,
+      maxBuffer: 64,
+    });
+    expect(mocks.execFile.mock.calls[1][2]).toMatchObject({
+      cwd: 'C:/jobs',
+      env: { PATH: 'C:/bin' },
+      timeout: 5,
+      maxBuffer: 64,
+      shell: false,
+    });
+    expect(stdin.end).not.toHaveBeenCalled();
+  });
+
+  it('writes the input to the tool and closes it', async () => {
+    await safeExec('nomad', ['job', 'run', '-output', '-'], {
+      input: 'job "web" {}',
+    });
+
+    expect(stdin.end).toHaveBeenCalledWith('job "web" {}');
+    expect(stdin.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes an empty input too', async () => {
+    await safeExec('nomad', ['job', 'run', '-output', '-'], { input: '' });
+
+    expect(stdin.end).toHaveBeenCalledWith('');
+  });
+
+  it('survives a tool that closes its input before reading it', async () => {
+    await safeExec('nomad', ['job', 'run', '-output', '-'], { input: 'x' });
+
+    // The broken pipe arrives as an 'error' event of the stream: without a
+    // listener it would bring the main process down.
+    const [event, listener] = stdin.on.mock.calls[0];
+    expect(event).toBe('error');
+    expect(() => listener(new Error('write EPIPE'))).not.toThrow();
+  });
+
+  it('does not need a child with an input to write to', async () => {
     mocks.execFile.mockImplementation(
-      (
-        _file: string,
-        _args: string[],
-        _opts: unknown,
-        cb: (err: Error | null, result: unknown) => void
-      ) => {
-        cb(Object.assign(new Error(String(error.message ?? 'failed')), error), {
-          stdout: '',
-          stderr: String(error.stderr ?? ''),
-        });
+      (_file: string, _args: string[], _opts: unknown, cb: ExecCallback) => {
+        cb(null, 'ok', '');
+        return { stdin: null };
       }
     );
+
+    await expect(
+      safeExec('nomad', ['version'], { input: 'ignored' })
+    ).resolves.toEqual({ stdout: 'ok', stderr: '' });
+  });
+
+  const failWith = (error: Record<string, unknown>) =>
+    mocks.execFile.mockImplementation(
+      (_file: string, _args: string[], _opts: unknown, cb: ExecCallback) => {
+        cb(
+          Object.assign(new Error(String(error.message ?? 'failed')), {
+            ...error,
+            stderr: undefined,
+          }),
+          '',
+          String(error.stderr ?? '')
+        );
+        return { stdin };
+      }
+    );
+
+  it('keeps the whole standard error of a failed tool for who wants more', async () => {
+    failWith({ code: 1, stderr: 'first line\nsecond line\n' });
+
+    const error = await safeExec('nomad', ['job', 'run']).catch(
+      (caught: unknown) => caught
+    );
+
+    expect((error as Error).message).toBe('nomad: first line');
+    expect(stderrOf(error)).toBe('first line\nsecond line\n');
+  });
 
   it('says a tool is missing instead of "spawn ENOENT"', async () => {
     failWith({ code: 'ENOENT', message: 'spawn kubectl ENOENT' });
@@ -130,6 +205,18 @@ describe('safeExec', () => {
   it('exposes the shared tool allowlist', () => {
     expect(ALLOWED_TOOLS.has('kubectl')).toBe(true);
     expect(ALLOWED_TOOLS.has('bash')).toBe(false);
+  });
+});
+
+describe('stderrOf', () => {
+  it.each([
+    [null],
+    [undefined],
+    ['text'],
+    [new Error('plain')],
+    [{ stderr: 7 }],
+  ])('has nothing for %j', (value) => {
+    expect(stderrOf(value)).toBe('');
   });
 });
 

@@ -61,7 +61,10 @@ function LocalImagesBox({ images }: { images: string[] }) {
   );
 }
 
-/** Review step: warnings, generated manifests, and the import form. */
+/**
+ * Review step: what the converter says about the conversion, the generated
+ * manifests, and the import form.
+ */
 export function MigrationReview({
   filePaths,
   conversion,
@@ -84,8 +87,12 @@ export function MigrationReview({
         </p>
       </div>
 
-      <WarningsBox warnings={conversion.warnings} />
-      <LocalImagesBox images={conversion.locallyBuiltImages} />
+      {conversion.source === 'compose' && (
+        <>
+          <WarningsBox warnings={conversion.warnings} />
+          <LocalImagesBox images={conversion.locallyBuiltImages} />
+        </>
+      )}
 
       <div className="migration-page__manifest-list">
         {conversion.manifests.map((manifest, index) => (

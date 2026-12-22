@@ -10,6 +10,7 @@ import { group, job, task } from './helpers';
 describe('convertNomadJobs', () => {
   it('converts nothing into nothing', () => {
     expect(convertNomadJobs([])).toEqual({
+      source: 'nomad',
       manifests: [],
       warnings: [],
       jobs: [],
@@ -19,13 +20,13 @@ describe('convertNomadJobs', () => {
 
   it('says what it converted and gives each manifest a file name', () => {
     const result = convertNomadJobs([
-      { label: 'web.nomad.hcl', json: job({ ID: 'web' }) },
-      { label: 'report.json', json: job({ ID: 'report', Type: 'batch' }) },
+      { fileName: 'web.nomad.hcl', json: job({ ID: 'web' }) },
+      { fileName: 'report.json', json: job({ ID: 'report', Type: 'batch' }) },
     ]);
 
     expect(result.jobs).toEqual([
-      { id: 'web', type: 'service', label: 'web.nomad.hcl' },
-      { id: 'report', type: 'batch', label: 'report.json' },
+      { id: 'web', type: 'service', fileName: 'web.nomad.hcl' },
+      { id: 'report', type: 'batch', fileName: 'report.json' },
     ]);
     expect(
       result.manifests.map(({ fileName, kind, name }) => ({
@@ -45,14 +46,17 @@ describe('convertNomadJobs', () => {
 
   it('reports what is not a job and converts the rest', () => {
     const result = convertNomadJobs([
-      { label: 'notes.json', json: { hello: 'world' } },
-      { label: 'web.json', json: job({ ID: 'web' }) },
-      { label: 'empty.json', json: job({ ID: 'empty' }, []) },
+      { fileName: 'notes.json', json: { hello: 'world' } },
+      { fileName: 'web.json', json: job({ ID: 'web' }) },
+      { fileName: 'empty.json', json: job({ ID: 'empty' }, []) },
     ]);
 
     expect(result.failures).toEqual([
-      { label: 'notes.json', error: 'This is not a Nomad job: it has no ID' },
-      { label: 'empty.json', error: 'job empty has no task groups' },
+      {
+        fileName: 'notes.json',
+        error: 'This is not a Nomad job: it has no ID',
+      },
+      { fileName: 'empty.json', error: 'job empty has no task groups' },
     ]);
     expect(result.jobs.map((item) => item.id)).toEqual(['web']);
     expect(result.manifests).toHaveLength(1);
@@ -67,7 +71,7 @@ describe('convertNomadJobs', () => {
       },
     });
 
-    expect(() => convertNomadJobs([{ label: 'x', json: hostile }])).toThrow(
+    expect(() => convertNomadJobs([{ fileName: 'x', json: hostile }])).toThrow(
       'not a reader error'
     );
   });
@@ -76,7 +80,7 @@ describe('convertNomadJobs', () => {
     const long = `echo ${'word '.repeat(60)}`;
     const result = convertNomadJobs([
       {
-        label: 'x',
+        fileName: 'x',
         json: job({}, [
           group({}, [
             task({ Config: { image: 'busybox', args: ['-c', long] } }),
@@ -94,7 +98,7 @@ describe('convertNomadJobs', () => {
   it('points the warnings of a group, its tasks and its services at its workload', () => {
     const result = convertNomadJobs([
       {
-        label: 'x',
+        fileName: 'x',
         json: job({ Namespace: 'shop', Affinities: [{}] }, [
           group(
             {
@@ -123,10 +127,38 @@ describe('convertNomadJobs', () => {
     ]);
   });
 
+  it('says when a job file read files of this computer', () => {
+    const result = convertNomadJobs([
+      {
+        fileName: 'web.nomad.hcl',
+        json: job({ ID: 'web' }),
+        fileFunctions: ['file', 'fileset'],
+      },
+      {
+        fileName: 'api.nomad.hcl',
+        json: job({ ID: 'api' }),
+        fileFunctions: [],
+      },
+      { fileName: 'db.json', json: job({ ID: 'db' }) },
+    ]);
+
+    expect(
+      result.warnings.filter((warning) => warning.code === 'nomad.local-files')
+    ).toEqual([
+      {
+        code: 'nomad.local-files',
+        category: 'security',
+        origin: 'job web',
+        message:
+          'web.nomad.hcl reads files of this computer while it is parsed (file, fileset). What they hold is in the manifests: check that nothing private came along.',
+      },
+    ]);
+  });
+
   it('does not take a group for another whose name starts the same', () => {
     const result = convertNomadJobs([
       {
-        label: 'x',
+        fileName: 'x',
         json: job({}, [
           group({ Name: 'api' }),
           group({ Name: 'api-admin', Scaling: { Max: 2 } }),

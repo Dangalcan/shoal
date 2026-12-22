@@ -75,7 +75,7 @@ const WORKLOADS = ['Deployment', 'StatefulSet', 'DaemonSet', 'Job', 'CronJob'];
 /** Converts jobs and reads the manifests back. */
 export function convert(...inputs: unknown[]): Converted {
   const result = convertNomadJobs(
-    inputs.map((json, index) => ({ label: `job-${index + 1}.json`, json }))
+    inputs.map((json, index) => ({ fileName: `job-${index + 1}.json`, json }))
   );
   if (result.failures.length > 0) {
     throw new Error(`Not converted: ${JSON.stringify(result.failures)}`);

@@ -753,19 +753,22 @@ own converter in `electron/services/migration/`; the calls below are the
 same for all of them. Conversion never writes to disk and never reaches a
 cluster.
 
-| Source    | Converter                                                                              | Files                         |
-| --------- | -------------------------------------------------------------------------------------- | ----------------------------- |
-| `compose` | the [kompose](https://kompose.io) CLI (Apache 2.0), which must be on PATH (`--stdout`) | one `.yml`/`.yaml`, max 1 MiB |
+| Source    | Converter                                                                                                                                           | Files                                                         |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `compose` | the [kompose](https://kompose.io) CLI (Apache 2.0), which must be on PATH (`--stdout`)                                                              | one `.yml`/`.yaml`, max 1 MiB                                 |
+| `nomad`   | Shoal's own (see [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md)); job files go through `nomad job run -output` first, which needs the `nomad` CLI on PATH | up to 50 `.nomad.hcl`/`.hcl`/`.nomad`/`.json`, max 1 MiB each |
 
 Whether a source's CLI is installed is asked with
-[`getToolStatus`](#gettoolstatustool) (`getToolStatus('kompose')`).
+[`getToolStatus`](#gettoolstatustool) (`getToolStatus('kompose')`,
+`getToolStatus('nomad')`). A Nomad job exported as `.json` needs no CLI.
 
 ### `migrationSelectFiles(source)`
 
 Opens the native file picker of a source.
 
-- **Parameters**: `source`: `MigrationSource` (`'compose'`); any other value
-  is refused before a dialog opens
+- **Parameters**: `source`: `MigrationSource` (`'compose'` or `'nomad'`); any
+  other value is refused before a dialog opens. The dialog of a source that
+  takes several files (`nomad`) lets several be picked
 - **Returns**: `Promise<Result<MigrationSelection | null>>` — `null` when
   cancelled
   - `MigrationSelection`: `{ token, source, filePaths }`. The `token`
@@ -790,6 +793,16 @@ refused.
     - `locallyBuiltImages`: `string[]` — images from `build:` sections that a
       cluster cannot pull (load into kind or k3d, or push to a registry,
       first)
+  - `NomadConversion` (`source: 'nomad'`):
+    - `manifests`: `ConvertedManifest[]`, of every job that could be read
+    - `warnings`: `MigrationWarning[]`, each with a `code`, a `category`
+      (`'security'`, `'not-converted'` or `'approximated'`), a `message`, an
+      `origin` (the part of the job it comes from, `"job web › group api"`)
+      and, when there is one, the `manifest` it is about (a `fileName`). The
+      codes are listed in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md#warnings)
+    - `jobs`: `{ id, type, fileName }[]` — the jobs that were converted
+    - `failures`: `{ fileName, error }[]` — the files that were left out, and
+      why. The call itself fails only when no file gives a job
 
 ### `migrationImportManifests(args)`
 
