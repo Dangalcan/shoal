@@ -11,7 +11,7 @@ import {
   fakeContext,
   loadBundledPlugin,
 } from './plugin-test-kit';
-import type { PluginModule } from './plugin-test-kit';
+import type { FakeContext, PluginModule } from './plugin-test-kit';
 
 const DEFAULT_CONFIG = JSON.parse(
   fs.readFileSync(
@@ -45,6 +45,28 @@ describe('namespace-watcher plugin', () => {
     vi.restoreAllMocks();
   });
 
+  /**
+   * activate() starts the first read of the cluster and does not wait for
+   * it; this also lets that read finish.
+   */
+  const activateAndLoad = async (context: FakeContext) => {
+    await plugin.activate(context);
+    await vi.advanceTimersByTimeAsync(0);
+  };
+
+  /** A read of the cluster the test answers when it wants to. */
+  function pendingRead(context: FakeContext) {
+    let answer!: (namespaces: unknown[]) => void;
+    let fail!: (error: Error) => void;
+    context.kubernetes.getResources.mockReturnValue(
+      new Promise<unknown[]>((resolve, reject) => {
+        answer = resolve;
+        fail = reject;
+      })
+    );
+    return { answer, fail };
+  }
+
   describe('beforeActivate', () => {
     it('logs the bundled default configuration when it was loaded', async () => {
       const { context } = fakeContext({
@@ -70,7 +92,7 @@ describe('namespace-watcher plugin', () => {
         resources: { namespaces: NAMESPACES },
       });
 
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       // Without a data file only "default" and the kube- prefix are system.
       expect(context.kubernetes.getResources).toHaveBeenCalledWith(
@@ -107,7 +129,7 @@ describe('namespace-watcher plugin', () => {
         resources: { namespaces: NAMESPACES },
       });
 
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       expect(context.ui.registerSidebarItem).toHaveBeenCalledWith({
         id: 'custom',
@@ -125,7 +147,7 @@ describe('namespace-watcher plugin', () => {
         resources: { namespaces: NAMESPACES },
       });
 
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       expect(stored.lastNamespaceCount).toBe(NAMESPACES.length);
     });
@@ -136,7 +158,7 @@ describe('namespace-watcher plugin', () => {
         resources: { namespaces: NAMESPACES },
       });
 
-      await plugin.activate(context);
+      await activateAndLoad(context);
       expect(context.kubernetes.getResources).toHaveBeenCalledTimes(1);
 
       await vi.advanceTimersByTimeAsync(5_000);
@@ -145,11 +167,39 @@ describe('namespace-watcher plugin', () => {
       expect(context.kubernetes.getResources).toHaveBeenCalledTimes(3);
     });
 
+    it('does not wait for a cluster that takes its time to answer', async () => {
+      const { context, stored } = fakeContext();
+      const { answer } = pendingRead(context);
+
+      // kubectl against a cluster that never answers takes 30 seconds, as
+      // long as Shoal gives activate(): waiting for it ended in Error.
+      await plugin.activate(context);
+
+      expect(context.ui.registerSidebarItem).toHaveBeenCalledExactlyOnceWith({
+        id: 'ns-watcher-summary',
+        label: 'Namespaces',
+        icon: 'eye',
+        route: '/plugin/namespace-watcher',
+        order: 100,
+      });
+      expect(context.logger.info).toHaveBeenCalledWith(
+        'Refresh interval set to 30 seconds'
+      );
+
+      answer(NAMESPACES);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(context.ui.registerSidebarItem).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: 'Namespaces (3)' })
+      );
+      expect(stored.lastNamespaceCount).toBe(3);
+    });
+
     it('logs a refresh of the interval that throws past its own handling', async () => {
       const { context } = fakeContext({
         resources: { namespaces: new Error('unreachable') },
       });
-      await plugin.activate(context);
+      await activateAndLoad(context);
       context.ui.notifyOnce!.mockImplementation(() => {
         throw new Error('notify failed');
       });
@@ -172,7 +222,7 @@ describe('namespace-watcher plugin', () => {
         resources: { namespaces: many },
       });
 
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       expect(context.ui.notifyOnce).toHaveBeenCalledWith(
         'ns-threshold:3',
@@ -189,7 +239,7 @@ describe('namespace-watcher plugin', () => {
         withoutNotifyOnce: true,
       });
 
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       expect(context.ui.showNotification).toHaveBeenCalledWith(
         'Alert: 3 namespaces detected (threshold: 3)',
@@ -199,7 +249,7 @@ describe('namespace-watcher plugin', () => {
 
     it('stays quiet below the threshold or with notifications off', async () => {
       const below = fakeContext({ resources: { namespaces: many } });
-      await plugin.activate(below.context);
+      await activateAndLoad(below.context);
       expect(below.context.ui.notifyOnce).not.toHaveBeenCalled();
 
       await plugin.deactivate!();
@@ -207,7 +257,7 @@ describe('namespace-watcher plugin', () => {
         stored: { settings: { alertThreshold: 3, notificationLevel: 'none' } },
         resources: { namespaces: many },
       });
-      await plugin.activate(off.context);
+      await activateAndLoad(off.context);
       expect(off.context.ui.notifyOnce).not.toHaveBeenCalled();
       expect(off.context.ui.showNotification).not.toHaveBeenCalled();
     });
@@ -219,7 +269,7 @@ describe('namespace-watcher plugin', () => {
         resources: { namespaces: new Error('connection refused') },
       });
 
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       expect(context.logger.error).toHaveBeenCalledWith(
         'Failed to fetch namespaces:',
@@ -230,7 +280,10 @@ describe('namespace-watcher plugin', () => {
         'Namespace Watcher cannot reach the cluster',
         'warning'
       );
-      expect(context.ui.registerSidebarItem).not.toHaveBeenCalled();
+      // The entry is there all the same, without a count.
+      expect(context.ui.registerSidebarItem).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ label: 'Namespaces' })
+      );
     });
 
     it('falls back to a plain notification, and says nothing at level none', async () => {
@@ -238,7 +291,7 @@ describe('namespace-watcher plugin', () => {
         resources: { namespaces: new Error('down') },
         withoutNotifyOnce: true,
       });
-      await plugin.activate(old.context);
+      await activateAndLoad(old.context);
       expect(old.context.ui.showNotification).toHaveBeenCalledWith(
         'Namespace Watcher cannot reach the cluster',
         'warning'
@@ -249,7 +302,7 @@ describe('namespace-watcher plugin', () => {
         stored: { settings: { notificationLevel: 'none' } },
         resources: { namespaces: new Error('down') },
       });
-      await plugin.activate(quiet.context);
+      await activateAndLoad(quiet.context);
       expect(quiet.context.ui.notifyOnce).not.toHaveBeenCalled();
       expect(quiet.context.ui.showNotification).not.toHaveBeenCalled();
     });
@@ -260,7 +313,7 @@ describe('namespace-watcher plugin', () => {
       const { context, fire } = fakeContext({
         resources: { namespaces: [] },
       });
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       await fire('cluster:connected', { name: 'kind-dev' });
       await fire('cluster:connected', {});
@@ -278,7 +331,7 @@ describe('namespace-watcher plugin', () => {
 
     it('announces a disconnected cluster', async () => {
       const { context, fire } = fakeContext();
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       await fire('cluster:disconnected', { name: 'kind-dev' });
       await fire('cluster:disconnected', {});
@@ -296,7 +349,7 @@ describe('namespace-watcher plugin', () => {
       const { context, fire } = fakeContext({
         stored: { settings: { notificationLevel: 'none' } },
       });
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       await fire('cluster:connected', { name: 'a' });
       await fire('cluster:disconnected', { name: 'a' });
@@ -308,7 +361,7 @@ describe('namespace-watcher plugin', () => {
   describe('resource events', () => {
     it('reports a created namespace and refreshes, ignoring other kinds', async () => {
       const { context, fire } = fakeContext();
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       await fire('resource:created', { kind: 'Pod', metadata: { name: 'p' } });
       expect(context.kubernetes.getResources).toHaveBeenCalledTimes(1);
@@ -326,7 +379,7 @@ describe('namespace-watcher plugin', () => {
 
     it('reports a deleted namespace and refreshes, ignoring other types', async () => {
       const { context, fire } = fakeContext();
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       await fire('resource:deleted', { type: 'pods', name: 'p' });
       expect(context.kubernetes.getResources).toHaveBeenCalledTimes(1);
@@ -345,7 +398,7 @@ describe('namespace-watcher plugin', () => {
         const { context, fire } = fakeContext({
           stored: { settings: { notificationLevel } },
         });
-        await plugin.activate(context);
+        await activateAndLoad(context);
 
         await fire('resource:created', { kind: 'Namespace' });
         await fire('resource:deleted', { type: 'namespaces', name: 'x' });
@@ -359,7 +412,7 @@ describe('namespace-watcher plugin', () => {
       const { context, fire } = fakeContext({
         stored: { settings: { notificationLevel: 'all' } },
       });
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       await fire('resource:created', {
         kind: 'Namespace',
@@ -385,13 +438,44 @@ describe('namespace-watcher plugin', () => {
 
     it('stops the refresh with no arguments, as Shoal calls it', async () => {
       const { context } = fakeContext();
-      await plugin.activate(context);
+      await activateAndLoad(context);
 
       await plugin.deactivate!();
       await vi.advanceTimersByTimeAsync(120_000);
 
       expect(context.kubernetes.getResources).toHaveBeenCalledTimes(1);
       expect(console.log).toHaveBeenCalledWith('Refresh interval cleared');
+    });
+
+    it('drops the answer of a read that was still running when it stopped', async () => {
+      const { context, stored } = fakeContext({
+        stored: { settings: { alertThreshold: 1 } },
+      });
+      const { answer } = pendingRead(context);
+      await plugin.activate(context);
+
+      await plugin.deactivate!();
+      answer(NAMESPACES);
+      await vi.advanceTimersByTimeAsync(0);
+
+      // No count in the sidebar, no alert and no stored figure for a plugin
+      // that was stopped: Shoal has already removed its sidebar entry.
+      expect(context.ui.registerSidebarItem).toHaveBeenCalledTimes(1);
+      expect(context.ui.notifyOnce).not.toHaveBeenCalled();
+      expect(stored.lastNamespaceCount).toBeUndefined();
+    });
+
+    it('says nothing about a read that fails after it stopped', async () => {
+      const { context } = fakeContext();
+      const { fail } = pendingRead(context);
+      await plugin.activate(context);
+
+      await plugin.deactivate!();
+      fail(new Error('kubectl did not answer in time'));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(context.logger.error).not.toHaveBeenCalled();
+      expect(context.ui.notifyOnce).not.toHaveBeenCalled();
     });
 
     it('deactivates cleanly when nothing was started', async () => {

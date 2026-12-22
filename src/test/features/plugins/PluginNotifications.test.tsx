@@ -91,6 +91,81 @@ describe('PluginNotifications', () => {
     expect(window.electron.logShownError).not.toHaveBeenCalled();
   });
 
+  it('subscribes once the plugin list has arrived, not before', async () => {
+    type PluginList = Awaited<ReturnType<typeof window.electron.getPlugins>>;
+    let finishList!: (value: PluginList) => void;
+    mockElectronAPI.getPlugins.mockReturnValueOnce(
+      new Promise<PluginList>((resolve) => {
+        finishList = resolve;
+      })
+    );
+    render(<PluginNotifications />);
+    await waitFor(() => expect(mockElectronAPI.getPlugins).toHaveBeenCalled());
+
+    // Subscribing makes the main process hand over what plugins said while
+    // the window loaded; without the list they would be named by their id.
+    expect(mockElectronAPI.onPluginNotification).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishList({ success: true, data: [installed] });
+    });
+    await waitFor(() => expect(listener).not.toBeNull());
+
+    notify({ message: 'held at start-up', type: 'warning' });
+    expect(mockToast.warning).toHaveBeenCalledWith('held at start-up', {
+      description: 'From: Namespace Watcher',
+    });
+  });
+
+  it('subscribes all the same when the plugin list cannot be read', async () => {
+    mockElectronAPI.getPlugins.mockResolvedValue({
+      success: false,
+      error: 'no plugins today',
+    });
+    render(<PluginNotifications />);
+    await waitFor(() => expect(listener).not.toBeNull());
+
+    notify({ message: 'still shown', type: 'info' });
+    expect(mockToast.info).toHaveBeenCalledWith('still shown', {
+      description: 'From: namespace-watcher',
+    });
+  });
+
+  it('keeps its one subscription when the plugin list changes', async () => {
+    let stateChanged: (() => void) | undefined;
+    mockElectronAPI.onPluginStateChanged.mockImplementation((cb) => {
+      stateChanged = () =>
+        cb({ pluginId: 'namespace-watcher', state: 'enabled' });
+      return () => {};
+    });
+    await renderAndSettle();
+
+    // A plugin changes state: the list is read again, with another name.
+    mockElectronAPI.getPlugins.mockResolvedValue({
+      success: true,
+      data: [
+        { ...installed, manifest: { ...installed.manifest, name: 'Renamed' } },
+      ],
+    });
+    const reads = mockElectronAPI.getPlugins.mock.calls.length;
+    act(() => stateChanged?.());
+    await waitFor(() =>
+      expect(mockElectronAPI.getPlugins.mock.calls.length).toBeGreaterThan(
+        reads
+      )
+    );
+    await act(async () => {});
+
+    // Unsubscribing and subscribing again would leave a moment in which the
+    // main process sends to nobody.
+    expect(mockElectronAPI.onPluginNotification).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    notify({ message: 'after the change', type: 'info' });
+    expect(mockToast.info).toHaveBeenCalledWith('after the change', {
+      description: 'From: Renamed',
+    });
+  });
+
   it('falls back to the plugin id when the plugin is not installed', async () => {
     await renderAndSettle();
 

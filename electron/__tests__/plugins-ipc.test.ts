@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
 import { ipcMain, dialog } from 'electron';
+import { EventEmitter } from 'events';
 import fs from 'fs';
 
 const mocks = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ vi.mock('../services/plugins/path-service', () => ({
 }));
 
 import { registerPluginsIpcHandlers } from '../ipc/plugins-ipc';
+import { pluginNotifications } from '../services/plugins/plugin-notifications';
 import { templateService } from '../services/plugins/template-service';
 
 type IpcHandler = (
@@ -82,6 +84,56 @@ describe('plugins IPC handlers', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  describe('plugin-notifications:listen', () => {
+    const note = (message: string) => ({
+      pluginId: 'namespace-watcher',
+      message,
+      type: 'warning' as const,
+    });
+
+    it('hands over what plugins said before the page listened, and again after a reload', async () => {
+      const send = vi.fn();
+      const page = Object.assign(new EventEmitter(), {
+        send,
+        isDestroyed: () => false,
+      });
+      const event = { sender: page } as unknown as IpcMainInvokeEvent;
+      const listen = getHandler('plugin-notifications:listen');
+
+      // A plugin alerts while the window is still loading its page.
+      expect(pluginNotifications.deliver(note('at start-up'))).toBe(false);
+
+      expect(await listen(event)).toEqual({ success: true, data: undefined });
+      expect(send).toHaveBeenCalledWith(
+        'plugin-notification',
+        note('at start-up')
+      );
+
+      // A hash route change is the same page; a reload is not.
+      page.emit('did-start-navigation', {
+        isMainFrame: true,
+        isSameDocument: true,
+      });
+      expect(pluginNotifications.deliver(note('same page'))).toBe(true);
+      page.emit('did-start-navigation', {
+        isMainFrame: true,
+        isSameDocument: false,
+      });
+      expect(pluginNotifications.deliver(note('while reloading'))).toBe(false);
+
+      await listen(event);
+      expect(send).toHaveBeenLastCalledWith(
+        'plugin-notification',
+        note('while reloading')
+      );
+      // The page subscribed twice; its unload is followed once.
+      expect(page.listenerCount('did-start-navigation')).toBe(1);
+
+      page.emit('destroyed');
+      expect(pluginNotifications.deliver(note('window closed'))).toBe(false);
+    });
   });
 
   describe('pass-through handlers', () => {

@@ -65,6 +65,7 @@ export function ClusterDetails() {
           <ClusterResourceDisplay
             loading={view.loading}
             error={view.error}
+            updatedAt={view.updatedAt}
             items={view.items}
             sortedItems={view.sortedItems}
             activeTab={view.activeTab}

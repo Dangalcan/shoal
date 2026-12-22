@@ -9,8 +9,9 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
 
 /**
  * A cluster that is down, with its page open and refreshing every two seconds:
- * one problem, however often it is met. No cluster needed: the kubeconfig
- * points at a closed port, which refuses at once.
+ * one problem, however often it is met, and a page that never passes an old
+ * list for the cluster's state. No cluster needed: the kubeconfig points at a
+ * closed port, which refuses at once.
  */
 
 const CONTEXT = 'e2e-down';
@@ -160,4 +161,62 @@ test('after deleting the log, the next failure is written in full', async () => 
   await expect
     .poll(() => entriesOf('[IPC] [get-resources]'), { timeout: 15_000 })
     .toHaveLength(1);
+});
+
+test('a list that was loaded stays, under a notice that says it is old', async () => {
+  // The cluster "answers" once: the next request gets a pod, and the ones
+  // after it go back to the real handler, which fails as before.
+  await app.evaluate(({ ipcMain }) => {
+    const handlers = (
+      ipcMain as unknown as {
+        _invokeHandlers: Map<string, (...args: unknown[]) => unknown>;
+      }
+    )._invokeHandlers;
+    const original = handlers.get('get-resources')!;
+    handlers.set('get-resources', async () => {
+      handlers.set('get-resources', original);
+      return {
+        success: true,
+        data: [
+          {
+            metadata: {
+              name: 'web-e2e',
+              namespace: 'default',
+              uid: 'web-e2e-uid',
+              creationTimestamp: new Date().toISOString(),
+            },
+            spec: {
+              nodeName: 'node-a',
+              containers: [{ name: 'web', image: 'nginx' }],
+            },
+            status: {
+              phase: 'Running',
+              podIP: '10.0.0.1',
+              containerStatuses: [
+                { name: 'web', ready: true, restartCount: 0, image: 'nginx' },
+              ],
+            },
+          },
+        ],
+      };
+    });
+  });
+
+  const row = window.locator('table.resource-table tbody tr', {
+    hasText: 'web-e2e',
+  });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  // The next refresh fails again. The row stays, "Running" and all, so the
+  // page has to say that this is what the cluster answered a while ago.
+  const notice = window.locator('.stale-notice');
+  await expect(notice).toBeVisible({ timeout: 15_000 });
+  await expect(notice).toContainText('Could not refresh pods');
+  await expect(notice).toContainText(/was read at .+ and may be out of date/);
+  await expect(notice).toContainText(FAILURE);
+  await expect(row).toBeVisible();
+
+  await refreshes(2);
+  await expect(notice).toBeVisible();
+  await expect(row).toBeVisible();
 });

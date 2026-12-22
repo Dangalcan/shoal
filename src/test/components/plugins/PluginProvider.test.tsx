@@ -1111,6 +1111,51 @@ describe('PluginProvider', () => {
       );
     });
 
+    it('usePluginExtensions reads them again when a running plugin changes them', async () => {
+      let changed: (() => void) | undefined;
+      const unsubscribe = vi.fn();
+      const api = {
+        ...mockApi,
+        onPluginExtensionsChanged: vi.fn((cb: () => void) => {
+          changed = cb;
+          return unsubscribe;
+        }),
+      };
+      vi.mocked(useApi).mockReturnValue(api as any);
+      mockApi.getPluginExtensions.mockResolvedValue({
+        success: true,
+        data: [{ id: 'ns', label: 'Namespaces' }],
+      });
+      const HookTest = () => {
+        const exts = usePluginExtensions('sidebar') as { label: string }[];
+        return <div data-testid="labels">{exts.map((e) => e.label)}</div>;
+      };
+      const { unmount } = render(
+        <PluginProvider>
+          <HookTest />
+        </PluginProvider>
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('labels').textContent).toBe('Namespaces')
+      );
+
+      // The plugin registers its sidebar item again, now with a count. The
+      // plugin list has not changed, so only this signal says so.
+      mockApi.getPluginExtensions.mockResolvedValue({
+        success: true,
+        data: [{ id: 'ns', label: 'Namespaces (6)' }],
+      });
+      const listReads = mockApi.getPlugins.mock.calls.length;
+      act(() => changed?.());
+      await waitFor(() =>
+        expect(screen.getByTestId('labels').textContent).toBe('Namespaces (6)')
+      );
+      expect(mockApi.getPlugins).toHaveBeenCalledTimes(listReads);
+
+      unmount();
+      expect(unsubscribe).toHaveBeenCalled();
+    });
+
     it('usePlugins should throw outside provider', () => {
       const HookTest = () => {
         usePlugins();

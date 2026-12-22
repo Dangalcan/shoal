@@ -23,6 +23,11 @@ interface PluginContextType {
   plugins: Plugin[];
   loading: boolean;
   error: string | null;
+  /**
+   * Goes up whenever a running plugin changes its extensions (a sidebar
+   * label with a new count, say); usePluginExtensions reads them again.
+   */
+  extensionsRevision: number;
   refreshPlugins: () => Promise<void>;
   enablePlugin: (pluginId: string) => Promise<void>;
   disablePlugin: (pluginId: string) => Promise<void>;
@@ -60,6 +65,7 @@ export function PluginProvider({ children }: PluginProviderProps) {
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [extensionsRevision, setExtensionsRevision] = useState(0);
   // Set once the first list has arrived. Later refreshes (plugin state
   // events, enable/disable, reload) update the list in place: showing the
   // loading state again would swap the list for a spinner and remount every
@@ -114,10 +120,20 @@ export function PluginProvider({ children }: PluginProviderProps) {
     return () => unsubscribe?.();
   }, []);
 
+  // A running plugin registers its sidebar item again with a new label; the
+  // plugin list does not change then, so the extensions have their own signal.
+  useEffect(() => {
+    const unsubscribe = api.onPluginExtensionsChanged?.(() => {
+      setExtensionsRevision((revision) => revision + 1);
+    });
+    return () => unsubscribe?.();
+  }, [api]);
+
   const value: PluginContextType = {
     plugins,
     loading,
     error,
+    extensionsRevision,
     refreshPlugins,
     ...actions,
   };
@@ -150,13 +166,13 @@ export function useEnabledPlugins(): Plugin[] {
  * Hook to get plugin extensions for a specific extension point
  */
 export function usePluginExtensions(extensionPoint: string) {
-  const { getPluginExtensions, plugins } = usePlugins();
+  const { getPluginExtensions, plugins, extensionsRevision } = usePlugins();
   const [extensions, setExtensions] = useState<unknown[]>([]);
 
   // getPluginExtensions toasts its failures and resolves to [] on them.
   useEffect(() => {
     void getPluginExtensions(extensionPoint).then(setExtensions);
-  }, [extensionPoint, plugins]);
+  }, [extensionPoint, plugins, extensionsRevision]);
 
   return extensions;
 }

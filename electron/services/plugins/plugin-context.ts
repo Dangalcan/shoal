@@ -20,6 +20,7 @@ import type {
 import { spawn } from 'child_process';
 import { EventEmitter } from 'events';
 import { pluginEventBus } from './plugin-events';
+import { pluginNotifications } from './plugin-notifications';
 import { storageService } from './storage-service';
 import { getPluginExtensions, savePluginExtensions } from './plugin-extensions';
 import { getErrorMessage } from '../../utils/error-utils';
@@ -37,6 +38,31 @@ async function wrapK8sCall<T>(fn: () => Promise<T>, label: string): Promise<T> {
   } catch (error: unknown) {
     throw new Error(`Failed to ${label}: ${getErrorMessage(error)}`);
   }
+}
+
+/**
+ * Puts `entry` in `list`, in place of the one with its id if there is one.
+ * False when the list already held exactly that entry: plugins register their
+ * sidebar item again on every refresh, and only a real change is worth a
+ * write and a word to the renderer.
+ *
+ * Entries are compared as they are stored, as JSON. A plugin's objects come
+ * from its own realm (the vm sandbox), where an identical one still has
+ * another Object.prototype, which a deep-equality check takes for a
+ * difference.
+ */
+function upsertExtension<T extends { id: string }>(
+  list: T[],
+  entry: T
+): boolean {
+  const index = list.findIndex((existing) => existing.id === entry.id);
+  if (index < 0) {
+    list.push(entry);
+    return true;
+  }
+  if (JSON.stringify(list[index]) === JSON.stringify(entry)) return false;
+  list[index] = entry;
+  return true;
 }
 
 /**
@@ -238,25 +264,26 @@ export function createPluginContext(
     },
   };
 
-  // Deliver a notification to the main window (shared by showNotification
-  // and notifyOnce).
+  // Deliver a notification to the window (shared by showNotification and
+  // notifyOnce). One raised before the window listens is held for it.
   const sendNotification = (
     message: string,
     type: 'success' | 'error' | 'info' | 'warning'
   ): void => {
-    const win = pluginEventBus.getMainWindow();
-    if (win) {
-      win.webContents.send('plugin-notification', {
-        pluginId,
-        message,
-        type,
-      });
-    }
+    const sent = pluginNotifications.deliver({ pluginId, message, type });
     log.info(
-      `[PluginContext] Notification sent from ${pluginId}:`,
+      `[PluginContext] Notification ${sent ? 'sent' : 'held for the window'} from ${pluginId}:`,
       type,
       message
     );
+  };
+
+  /** Stores the plugin's extensions and tells the renderer they changed. */
+  const saveExtensions = (
+    extensions: ReturnType<typeof getPluginExtensions>
+  ): void => {
+    savePluginExtensions(pluginId, extensions);
+    pluginEventBus.emitPluginExtensionsChanged(pluginId);
   };
 
   // Per-plugin notifyOnce cooldown ledger (reset when the plugin reloads)
@@ -269,21 +296,10 @@ export function createPluginContext(
         registerSidebarItem: (item: SidebarExtension) => {
           // Store extension registration for retrieval by renderer
           const extensions = getPluginExtensions(pluginId);
-          if (!extensions.sidebar) {
-            extensions.sidebar = [];
-          }
+          extensions.sidebar ??= [];
+          if (!upsertExtension(extensions.sidebar, item)) return;
 
-          // Update existing or add new
-          const existingIndex = extensions.sidebar.findIndex(
-            (i: SidebarExtension) => i.id === item.id
-          );
-          if (existingIndex >= 0) {
-            extensions.sidebar[existingIndex] = item;
-          } else {
-            extensions.sidebar.push(item);
-          }
-
-          savePluginExtensions(pluginId, extensions);
+          saveExtensions(extensions);
           log.info(
             `[PluginContext] Registered/Updated sidebar item for ${pluginId}:`,
             item.label
@@ -292,9 +308,7 @@ export function createPluginContext(
 
         registerPage: (route: string, component: unknown) => {
           const extensions = getPluginExtensions(pluginId);
-          if (!extensions.pages) {
-            extensions.pages = [];
-          }
+          extensions.pages ??= [];
 
           // `component` must be a string — either a renderer-relative module path
           // (e.g. "./pages/MyPage") or a named export identifier.  Passing an
@@ -308,24 +322,14 @@ export function createPluginContext(
             );
           }
 
-          const pageId = `${pluginId}-page`;
-          const existingIndex = extensions.pages.findIndex(
-            (p: PageExtension) => p.id === pageId
-          );
-
           const newPage: PageExtension = {
-            id: pageId,
+            id: `${pluginId}-page`,
             route,
             component,
           };
+          if (!upsertExtension(extensions.pages, newPage)) return;
 
-          if (existingIndex >= 0) {
-            extensions.pages[existingIndex] = newPage;
-          } else {
-            extensions.pages.push(newPage);
-          }
-
-          savePluginExtensions(pluginId, extensions);
+          saveExtensions(extensions);
           log.info(
             `[PluginContext] Registered/Updated page for ${pluginId}:`,
             route
@@ -337,27 +341,16 @@ export function createPluginContext(
           action: ResourceActionExtension
         ) => {
           const extensions = getPluginExtensions(pluginId);
-          if (!extensions.resourceActions) {
-            extensions.resourceActions = [];
-          }
+          extensions.resourceActions ??= [];
 
           // Add resource type to action
           const fullAction = {
             ...action,
             resourceTypes: [resourceType],
           };
+          if (!upsertExtension(extensions.resourceActions, fullAction)) return;
 
-          const existingIndex = extensions.resourceActions.findIndex(
-            (a: ResourceActionExtension) => a.id === action.id
-          );
-
-          if (existingIndex >= 0) {
-            extensions.resourceActions[existingIndex] = fullAction;
-          } else {
-            extensions.resourceActions.push(fullAction);
-          }
-
-          savePluginExtensions(pluginId, extensions);
+          saveExtensions(extensions);
           log.info(
             `[PluginContext] Registered/Updated resource action for ${pluginId}:`,
             action.label

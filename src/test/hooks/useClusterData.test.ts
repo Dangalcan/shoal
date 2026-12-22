@@ -57,6 +57,8 @@ describe('useClusterData', () => {
       resourceType: 'pods',
       namespace: 'default',
     });
+    // The page says how old a list is when its refresh fails.
+    expect(result.current.updatedAt).toEqual(expect.any(Number));
 
     expect(result.current.items).toEqual([{ metadata: { name: 'pod1' } }]);
   });

@@ -175,6 +175,79 @@
   }
 }
 
+/* Stale data: the table stays on screen while its refresh keeps failing. */
+.stale-notice {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
+  padding: var(--spacing-md) var(--spacing-lg);
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--badge-warning-border);
+  border-left: 4px solid var(--color-warning);
+  border-radius: var(--border-radius-lg);
+}
+
+.stale-notice__icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--color-warning);
+}
+
+.stale-notice__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.stale-notice__title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stale-notice__detail {
+  margin-top: 0.125rem;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.stale-notice__error {
+  margin-top: var(--spacing-sm);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  /* A kubectl failure can run to many lines; the title holds all of it. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.stale-notice__retry {
+  flex-shrink: 0;
+  align-self: center;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--border-radius-md);
+  background-color: transparent;
+  color: var(--badge-warning-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  @include smooth-transition(background-color, 150ms);
+
+  &:hover:not(:disabled) {
+    background-color: var(--badge-warning-border);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
 /* Empty State */
 .empty-state {
   height: 20rem;

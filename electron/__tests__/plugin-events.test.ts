@@ -96,6 +96,28 @@ describe('PluginEventBus', () => {
     expect(send).toHaveBeenCalledWith('plugin-state-changed', change);
   });
 
+  it('tells the bus and the window that a plugin changed its extensions', () => {
+    const send = vi.fn();
+    bus.setMainWindow({
+      isDestroyed: () => false,
+      webContents: { send },
+    } as unknown as BrowserWindow);
+    const spy = vi.fn();
+    bus.on('plugin:extensions-changed', spy);
+
+    bus.emitPluginExtensionsChanged('namespace-watcher');
+
+    expect(spy).toHaveBeenCalledWith('namespace-watcher');
+    expect(send).toHaveBeenCalledWith('plugin-extensions-changed', {
+      pluginId: 'namespace-watcher',
+    });
+    // Without a window (start-up, macOS with the window closed) the page
+    // reads the extensions when it loads.
+    expect(() =>
+      new PluginEventBus().emitPluginExtensionsChanged('p')
+    ).not.toThrow();
+  });
+
   it('does not touch a destroyed or missing window', () => {
     const send = vi.fn();
     bus.setMainWindow({

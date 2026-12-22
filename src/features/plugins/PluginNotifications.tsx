@@ -11,21 +11,34 @@
  * executes in the host realm anymore.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { usePlugins } from './PluginProvider';
 import type { PluginNotificationData } from '../../types';
 
 export function PluginNotifications() {
-  const { plugins } = usePlugins();
+  const { plugins, loading } = usePlugins();
+
+  // The subscription lasts as long as the window, whatever happens to the
+  // plugin list; the handler reads the names through this ref.
+  const pluginsRef = useRef(plugins);
+  useEffect(() => {
+    pluginsRef.current = plugins;
+  });
+
+  // Subscribing makes the main process hand over what plugins said while the
+  // window was loading, so it waits for the list that gives them their names.
+  // A latch, not `!loading`: a later reload of the list keeps the subscription.
+  const [listArrived, setListArrived] = useState(false);
+  if (!loading && !listArrived) setListArrived(true);
 
   useEffect(() => {
     const electron = window.electron;
-    if (!electron) return;
+    if (!electron || !listArrived) return;
 
     return electron.onPluginNotification((data: PluginNotificationData) => {
       const { message, type, pluginId } = data;
-      const plugin = plugins.find((p) => p.manifest.id === pluginId);
+      const plugin = pluginsRef.current.find((p) => p.manifest.id === pluginId);
       const description = `From: ${plugin ? plugin.manifest.name : pluginId}`;
 
       switch (type) {
@@ -42,7 +55,7 @@ export function PluginNotifications() {
           toast.info(message, { description });
       }
     });
-  }, [plugins]);
+  }, [listArrived]);
 
   return null;
 }

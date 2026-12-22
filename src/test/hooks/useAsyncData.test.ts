@@ -152,6 +152,47 @@ describe('useAsyncData', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('says when the data on screen was read, through refreshes that fail', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce({ success: true, data: 'a' })
+      .mockResolvedValueOnce({ success: false, error: 'down' })
+      .mockResolvedValueOnce('b')
+      .mockReturnValue(new Promise(() => {}));
+    try {
+      const { result, rerender } = renderHook(
+        ({ id }: { id: string }) =>
+          useAsyncData({ fetchFn, dependencies: [id] }),
+        { initialProps: { id: 'x' } }
+      );
+      expect(result.current.updatedAt).toBeNull();
+      await waitFor(() => expect(result.current.data).toBe('a'));
+      expect(result.current.updatedAt).toBe(1_000);
+
+      // A failed refresh leaves the data, and its age, as they were.
+      now.mockReturnValue(2_000);
+      await act(async () => {
+        await result.current.refetch();
+      });
+      expect(result.current.error).toBe('down');
+      expect(result.current.updatedAt).toBe(1_000);
+
+      now.mockReturnValue(3_000);
+      await act(async () => {
+        await result.current.refetch();
+      });
+      expect(result.current.data).toBe('b');
+      expect(result.current.updatedAt).toBe(3_000);
+
+      // Other inputs: nothing has been read for them yet.
+      rerender({ id: 'y' });
+      expect(result.current.updatedAt).toBeNull();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('keeps the error on screen while a retry is in flight', async () => {
     let resolveSecond: (value: unknown) => void = () => {};
     const fetchFn = vi

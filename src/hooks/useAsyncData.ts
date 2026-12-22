@@ -38,6 +38,11 @@ export interface UseAsyncDataResult<T> {
   loading: boolean;
   /** Message of the last failed fetch; cleared by the next success */
   error: string | null;
+  /**
+   * When `data` was fetched (epoch milliseconds); null until the first
+   * success. With `error` set it says how old the data on screen is.
+   */
+  updatedAt: number | null;
   /** Function to manually trigger a refetch */
   refetch: () => Promise<void>;
 }
@@ -69,6 +74,7 @@ export function useAsyncData<T>(
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(!skip);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const requestCounter = useRef(0);
   // True while the latest request runs. Auto-refresh waits for it instead of
   // starting another: a newer request makes the running one stale, so with a
@@ -105,6 +111,7 @@ export function useAsyncData<T>(
       setLoading(false);
     } else {
       setData(null);
+      setUpdatedAt(null);
       setError(null);
       setLoading(true);
     }
@@ -129,6 +136,13 @@ export function useAsyncData<T>(
     [toastId]
   );
 
+  const storeData = useCallback((value: T) => {
+    lastToastedError.current = null;
+    setData(value);
+    setUpdatedAt(Date.now());
+    setError(null);
+  }, []);
+
   // Runs one fetch and stores its outcome. The loading state is already on
   // when this starts: from the initial render, the reset above or `refetch`.
   const runFetch = useCallback(async () => {
@@ -143,17 +157,13 @@ export function useAsyncData<T>(
 
       if (isResult(result)) {
         if (result.success) {
-          lastToastedError.current = null;
-          setData(result.data);
-          setError(null);
+          storeData(result.data);
         } else {
           setError(result.error);
           reportError(new Error(result.error), result.error);
         }
       } else {
-        lastToastedError.current = null;
-        setData(result as T);
-        setError(null);
+        storeData(result as T);
       }
     } catch (err) {
       if (requestId === requestCounter.current) {
@@ -168,7 +178,7 @@ export function useAsyncData<T>(
         setLoading(false);
       }
     }
-  }, [reportError]); // stable: the options are read through refs
+  }, [reportError, storeData]); // stable: the options are read through refs
 
   // A refresh keeps the current data and error on screen until it has a
   // result of its own: an unreachable cluster must not turn the page into a
@@ -227,6 +237,7 @@ export function useAsyncData<T>(
     data,
     loading,
     error,
+    updatedAt,
     refetch,
   };
 }

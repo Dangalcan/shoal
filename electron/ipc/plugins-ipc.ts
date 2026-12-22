@@ -6,23 +6,43 @@
  */
 
 import { ipcMain, dialog } from 'electron';
+import type { WebContents } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import { pluginManager } from '../services/plugins/plugin-manager';
 import { pluginEventBus } from '../services/plugins/plugin-events';
+import { pluginNotifications } from '../services/plugins/plugin-notifications';
 import { templateService } from '../services/plugins/template-service';
 import { pathService } from '../services/plugins/path-service';
 import { assertValidPluginId } from '../services/plugins/plugin-validator';
 import { licenseManager } from '../services/security/license-manager';
 import type { PluginScaffoldOptions } from '../types/plugin-types';
-import { wrapIpcHandler } from './ipc-utils';
+import { onRendererUnload, wrapIpcHandler } from './ipc-utils';
 import { assertMarketplaceEnabled } from '../utils/env-utils';
+
+// Pages that subscribed to plugin notifications. A page subscribes again
+// after every reload; what follows its unload is attached once.
+const notificationPages = new WeakSet<WebContents>();
 
 export function registerPluginsIpcHandlers(): void {
   ipcMain.handle(
     'get-plugins',
     wrapIpcHandler('get-plugins', async () => {
       return pluginManager.getPlugins();
+    })
+  );
+
+  // The page listens for plugin notifications from now on (the preload calls
+  // this when the renderer subscribes): it receives those held meanwhile.
+  ipcMain.handle(
+    'plugin-notifications:listen',
+    wrapIpcHandler('plugin-notifications:listen', async (event) => {
+      const page = event.sender;
+      if (!notificationPages.has(page)) {
+        notificationPages.add(page);
+        onRendererUnload(page, () => pluginNotifications.stopListening(page));
+      }
+      pluginNotifications.startListening(page);
     })
   );
 

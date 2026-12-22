@@ -2,6 +2,7 @@ import React from 'react';
 import { Loader2, AlertCircle, Box } from 'lucide-react';
 import { ResourceTable } from '../resource-tables/ResourceTable';
 import { ResourceRow } from '../resource-tables/ResourceRows';
+import { StaleDataNotice } from './StaleDataNotice';
 import {
   COLUMN_DEFINITIONS,
   ResourceType,
@@ -12,6 +13,8 @@ import { SortConfig } from '../../lib/sorting/types';
 interface ClusterResourceDisplayProps {
   loading: boolean;
   error: string | null;
+  /** When `items` was read (epoch milliseconds). */
+  updatedAt: number | null;
   items: K8sResource[];
   sortedItems: K8sResource[];
   activeTab: ResourceType;
@@ -34,9 +37,36 @@ interface ClusterResourceDisplayProps {
   selectedNamespace: string;
 }
 
+/** A load that failed with nothing to show: the failure takes the page. */
+function LoadError({
+  error,
+  retrying,
+  onRetry,
+}: {
+  error: string;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="error-state">
+      <AlertCircle size={48} className="error-icon" />
+      <h3 className="error-title">Error Loading Resources</h3>
+      <p className="error-message">{error}</p>
+      <button
+        onClick={onRetry}
+        className="error-retry-button"
+        disabled={retrying}
+      >
+        {retrying ? 'Retrying…' : 'Try Again'}
+      </button>
+    </div>
+  );
+}
+
 export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
   loading,
   error,
+  updatedAt,
   items,
   sortedItems,
   activeTab,
@@ -59,23 +89,10 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
   selectedNamespace,
 }) => {
   // With nothing to show yet, a failure stays on screen while the next
-  // attempt runs; once a table exists it stays too (the toast reported the
-  // failure), so an unreachable cluster never flips between states.
+  // attempt runs; once a table exists it stays too, under a notice that says
+  // how old it is, so an unreachable cluster never flips between states.
   if (error && items.length === 0) {
-    return (
-      <div className="error-state">
-        <AlertCircle size={48} className="error-icon" />
-        <h3 className="error-title">Error Loading Resources</h3>
-        <p className="error-message">{error}</p>
-        <button
-          onClick={onRetry}
-          className="error-retry-button"
-          disabled={loading}
-        >
-          {loading ? 'Retrying…' : 'Try Again'}
-        </button>
-      </div>
-    );
+    return <LoadError error={error} retrying={loading} onRetry={onRetry} />;
   }
 
   if (loading && items.length === 0) {
@@ -89,34 +106,45 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
 
   if (items.length > 0) {
     return (
-      <ResourceTable
-        columns={COLUMN_DEFINITIONS[activeTab]}
-        visibleColumns={visibleColumns}
-        sortConfig={sortConfig}
-        onSort={onSort}
-        getColumnWidth={getColumnWidth}
-        onResize={onResize}
-        onResizeTo={onResizeTo}
-        resizingId={resizingId}
-      >
-        {sortedItems.map((item, idx) => (
-          <ResourceRow
-            key={`${item.metadata.uid || idx}`}
-            item={item}
-            activeTab={activeTab}
-            visibleColumns={visibleColumns}
-            getColumnWidth={getColumnWidth}
-            onDescribe={onDescribe}
-            onYaml={onYaml}
-            onRestart={onRestart}
-            onLogs={onLogs}
-            onExec={onExec}
-            onForward={onForward}
-            onScale={onScale}
-            onDelete={onDelete}
+      <>
+        {error && (
+          <StaleDataNotice
+            what={activeTab}
+            error={error}
+            updatedAt={updatedAt}
+            retrying={loading}
+            onRetry={onRetry}
           />
-        ))}
-      </ResourceTable>
+        )}
+        <ResourceTable
+          columns={COLUMN_DEFINITIONS[activeTab]}
+          visibleColumns={visibleColumns}
+          sortConfig={sortConfig}
+          onSort={onSort}
+          getColumnWidth={getColumnWidth}
+          onResize={onResize}
+          onResizeTo={onResizeTo}
+          resizingId={resizingId}
+        >
+          {sortedItems.map((item, idx) => (
+            <ResourceRow
+              key={`${item.metadata.uid || idx}`}
+              item={item}
+              activeTab={activeTab}
+              visibleColumns={visibleColumns}
+              getColumnWidth={getColumnWidth}
+              onDescribe={onDescribe}
+              onYaml={onYaml}
+              onRestart={onRestart}
+              onLogs={onLogs}
+              onExec={onExec}
+              onForward={onForward}
+              onScale={onScale}
+              onDelete={onDelete}
+            />
+          ))}
+        </ResourceTable>
+      </>
     );
   }
 
