@@ -366,6 +366,26 @@ describe('mockApi', () => {
     expect(dataOf(await mockApi.helmRepoList())).toEqual([]);
   });
 
+  it('walks through a Nomad migration', async () => {
+    const selection = await mockApi.migrationSelectFiles('nomad');
+    expect(dataOf(selection)).toMatchObject({
+      token: 'mock-nomad-token',
+      source: 'nomad',
+    });
+
+    const conversion = dataOf(
+      await mockApi.migrationConvert(dataOf(selection)!.token)
+    );
+    expect(conversion.source).toBe('nomad');
+    if (conversion.source !== 'nomad') return;
+    expect(conversion.jobs.map((job) => job.id)).toEqual(['web']);
+    expect(conversion.failures).toHaveLength(1);
+    expect(conversion.warnings.map((warning) => warning.category)).toEqual([
+      'security',
+      'approximated',
+    ]);
+  });
+
   it('walks through a migration', async () => {
     const selection = await mockApi.migrationSelectFiles('compose');
     expect(dataOf(selection)).toEqual({

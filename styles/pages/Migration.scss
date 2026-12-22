@@ -150,6 +150,83 @@
   }
 }
 
+/* ── Source picker ──────────────────────────────────────────────────── */
+
+.migration-page__sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  flex-shrink: 0;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto 8px;
+}
+
+.migration-page__source {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-primary);
+  }
+
+  // The radio button is the card: show where the focus is on the card.
+  &:focus-within {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.migration-page__source--selected {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+// The radio button covers the card, unseen: a click anywhere on the card is
+// a click on it.
+.migration-page__source-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.migration-page__source-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+
+.migration-page__source-description {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.migration-page__badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-info-bg);
+  color: var(--color-info);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+}
+
 /* ── Review step ────────────────────────────────────────────────────── */
 
 .migration-page__review {
@@ -199,6 +276,45 @@
   color: var(--text-muted);
 }
 
+/* What a converter says, by how much it matters. */
+.migration-page__warning-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  li + li {
+    margin-top: 6px;
+  }
+}
+
+.migration-page__warnings--security,
+.migration-page__warnings--failures {
+  border-color: var(--color-error);
+
+  .migration-page__warnings-title {
+    color: var(--color-error);
+  }
+}
+
+.migration-page__warnings--approximated {
+  border-color: var(--color-info);
+
+  .migration-page__warnings-title {
+    color: var(--color-info);
+  }
+}
+
+.migration-page__warning-origin {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.migration-page__warnings-docs {
+  align-self: flex-start;
+  font-size: var(--font-size-sm);
+}
+
 .migration-page__manifest-list {
   display: flex;
   flex-direction: column;
@@ -242,6 +358,14 @@
   color: var(--text-muted);
   background: var(--bg-tertiary);
   padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.migration-page__manifest-warnings {
+  font-size: var(--font-size-xs);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning);
+  padding: 1px 8px;
   border-radius: 4px;
 }
 

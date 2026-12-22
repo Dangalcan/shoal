@@ -3,7 +3,8 @@ import { Migration } from '../../pages/Migration';
 import { render, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import type { ComposeConversion } from '../../types.d';
+import { NOMAD_WARNINGS_URL } from '../../features/migration/sources';
+import type { ComposeConversion, NomadConversion } from '../../types.d';
 
 let mockApi: ReturnType<typeof createMockElectronAPI>;
 
@@ -42,9 +43,7 @@ describe('Migration Page', () => {
     render(<Migration />, { api: mockApi });
 
     await waitFor(() => {
-      expect(
-        screen.getByText('Migrate from Docker Compose')
-      ).toBeInTheDocument();
+      expect(screen.getByText('Migrate to Kubernetes')).toBeInTheDocument();
     });
   });
 
@@ -66,6 +65,17 @@ describe('Migration Page', () => {
     expect(mockApi.openExternal).toHaveBeenCalledWith(
       'https://kompose.io/installation/'
     );
+  });
+
+  it('offers Docker Compose first, and Nomad beside it', async () => {
+    render(<Migration />, { api: mockApi });
+
+    expect(
+      await screen.findByRole('radio', { name: 'Docker Compose' })
+    ).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Nomad' })).not.toBeChecked();
+    expect(mockApi.getToolStatus).toHaveBeenCalledWith('kompose');
+    expect(mockApi.getToolStatus).not.toHaveBeenCalledWith('nomad');
   });
 
   it('looks for kompose again on request', async () => {
@@ -152,6 +162,157 @@ describe('Migration Page', () => {
     });
     expect(converting).toBeDisabled();
     expect(mockApi.migrationConvert).toHaveBeenCalledWith('mock-compose-token');
+  });
+
+  describe('from Nomad', () => {
+    const nomad: NomadConversion = {
+      source: 'nomad',
+      manifests: [
+        {
+          fileName: 'web-deployment.yaml',
+          kind: 'Deployment',
+          name: 'web',
+          content: 'kind: Deployment',
+        },
+        {
+          fileName: 'web-service.yaml',
+          kind: 'Service',
+          name: 'web',
+          content: 'kind: Service',
+        },
+      ],
+      warnings: [
+        {
+          code: 'nomad.registry-auth',
+          category: 'security',
+          message: 'The task had registry credentials (auth).',
+          origin: 'job web › group main › task app',
+          manifest: 'web-deployment.yaml',
+        },
+      ],
+      jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
+      failures: [{ fileName: 'notes.json', error: 'it has no ID' }],
+    };
+
+    /** Every tool is there but the ones named. */
+    const without = (...missing: string[]) =>
+      vi.fn().mockImplementation(async (tool: string) => ({
+        success: true,
+        data: { tool, installed: !missing.includes(tool) },
+      }));
+
+    beforeEach(() => {
+      mockApi.migrationSelectFiles = vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          token: 'mock-nomad-token',
+          source: 'nomad',
+          filePaths: ['C:/jobs/web.nomad.hcl', 'C:/jobs/notes.json'],
+        },
+      });
+      mockApi.migrationConvert = vi
+        .fn()
+        .mockResolvedValue({ success: true, data: nomad });
+    });
+
+    const chooseNomad = async () => {
+      fireEvent.click(await screen.findByRole('radio', { name: 'Nomad' }));
+      return await screen.findByRole('button', { name: 'Select job files' });
+    };
+
+    it('converts the picked job files and shows what the converter says', async () => {
+      render(<Migration />, { api: mockApi });
+
+      fireEvent.click(await chooseNomad());
+
+      expect(
+        await screen.findByText('web-deployment.yaml')
+      ).toBeInTheDocument();
+      expect(mockApi.migrationSelectFiles).toHaveBeenCalledWith('nomad');
+      expect(mockApi.migrationConvert).toHaveBeenCalledWith('mock-nomad-token');
+      expect(
+        screen.getByRole('region', { name: 'Security (1)' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('region', { name: 'Files left out (1)' })
+      ).toHaveTextContent('notes.json');
+      // The picker is for before the conversion.
+      expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'What every warning means' })
+      );
+      expect(mockApi.openExternal).toHaveBeenCalledWith(NOMAD_WARNINGS_URL);
+    });
+
+    it('imports into a folder named after the source', async () => {
+      render(<Migration />, { api: mockApi });
+      fireEvent.click(await chooseNomad());
+
+      fireEvent.click(await screen.findByText('Import 2 manifests'));
+
+      expect(await screen.findByText('Migration imported')).toBeInTheDocument();
+      expect(mockApi.migrationImportManifests).toHaveBeenCalledWith(
+        expect.objectContaining({ projectName: 'nomad-migration' })
+      );
+
+      // Back to the start, still on Nomad.
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Migrate another project' })
+      );
+      expect(await screen.findByRole('radio', { name: 'Nomad' })).toBeChecked();
+    });
+
+    it('works without the nomad CLI, and says what the CLI is for', async () => {
+      mockApi.getToolStatus = without('nomad');
+      render(<Migration />, { api: mockApi });
+
+      const select = await chooseNomad();
+
+      expect(await screen.findByText('nomad not found')).toBeInTheDocument();
+      expect(select).toBeEnabled();
+      expect(mockApi.getToolStatus).toHaveBeenCalledWith('nomad');
+      fireEvent.click(screen.getByText('Install instructions'));
+      expect(mockApi.openExternal).toHaveBeenCalledWith(
+        'https://developer.hashicorp.com/nomad/install'
+      );
+    });
+
+    it('says nothing about a nomad CLI that is there', async () => {
+      render(<Migration />, { api: mockApi });
+
+      await chooseNomad();
+
+      await waitFor(() =>
+        expect(mockApi.getToolStatus).toHaveBeenCalledWith('nomad')
+      );
+      expect(screen.queryByText('nomad not found')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Checking for/)).not.toBeInTheDocument();
+    });
+
+    it('does not need kompose', async () => {
+      mockApi.getToolStatus = without('kompose');
+      render(<Migration />, { api: mockApi });
+      expect(await screen.findByText('kompose not found')).toBeInTheDocument();
+      expect(screen.queryByText('Select compose file')).not.toBeInTheDocument();
+
+      await chooseNomad();
+
+      expect(screen.queryByText('kompose not found')).not.toBeInTheDocument();
+    });
+
+    it('keeps the source while a conversion runs', async () => {
+      mockApi.migrationConvert = vi.fn(() => new Promise<never>(() => {}));
+      render(<Migration />, { api: mockApi });
+
+      fireEvent.click(await chooseNomad());
+
+      await screen.findByRole('button', { name: 'Converting...' });
+      expect(
+        screen.getByRole('radio', { name: 'Docker Compose' })
+      ).toBeDisabled();
+      expect(screen.getByRole('radio', { name: 'Nomad' })).toBeDisabled();
+    });
   });
 
   it('opens the Manifests page from the done step', async () => {

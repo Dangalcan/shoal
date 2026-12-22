@@ -7,8 +7,8 @@ name: E2E
 # sandbox-escape.spec.ts and the import steps of plugins.spec.ts need
 # unsigned plugins, which a packaged build refuses to load, and
 # marketplace.spec.ts needs the development catalogue fallback. The migration
-# spec is here so that a change to the Migrate page converts a real file
-# before it is merged.
+# specs are here so that a change to the Migrate page converts real files,
+# and Kubernetes is asked about the manifests, before it is merged.
 
 on:
   pull_request:
@@ -73,6 +73,21 @@ jobs:
           echo "$KOMPOSE_SHA256  kompose" | sha256sum -c -
           sudo install -m 755 kompose /usr/local/bin/kompose
 
+      # The migration spec converts a real Nomad job file where nomad is there
+      # (a job exported as JSON converts everywhere). HashiCorp's own build,
+      # used here and not shipped. Same version and checksum as the smoke job
+      # of build.yml: change both.
+      - name: Install nomad
+        env:
+          NOMAD_VERSION: 2.1.1
+          NOMAD_SHA256: 073084f7690fdaea756ff1eff8b669b25c3a6c17778f19ae0c47606973ed3f39
+        run: |
+          curl -fsSL -o nomad.zip "https://releases.hashicorp.com/nomad/$NOMAD_VERSION/nomad_${NOMAD_VERSION}_linux_amd64.zip"
+          echo "$NOMAD_SHA256  nomad.zip" | sha256sum -c -
+          unzip -q nomad.zip nomad
+          sudo install -m 755 nomad /usr/local/bin/nomad
+          rm nomad.zip nomad
+
       # Ubuntu 24.04 restricts the unprivileged user namespaces Chromium's
       # sandbox needs. A dev build has no AppArmor profile or SUID helper, and
       # the sandbox specs must not run with the sandbox turned off.
@@ -93,6 +108,7 @@ jobs:
           e2e/features/repeated-errors.spec.ts
           e2e/features/cluster-details.spec.ts
           e2e/features/migration.spec.ts
+          e2e/features/nomad-manifests.spec.ts
 
       - name: Upload Playwright report
         if: failure()

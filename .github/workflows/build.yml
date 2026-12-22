@@ -230,6 +230,22 @@ jobs:
           echo "$KOMPOSE_SHA256  kompose" | sha256sum -c -
           sudo install -m 755 kompose /usr/local/bin/kompose
 
+      # Likewise for a real Nomad job file (a job exported as JSON converts
+      # everywhere, the Windows runner included). HashiCorp's own build, used
+      # here and not shipped. Same version and checksum as the pull request
+      # job of e2e.yml: change both.
+      - name: Install nomad (Linux)
+        if: runner.os == 'Linux'
+        env:
+          NOMAD_VERSION: 2.1.1
+          NOMAD_SHA256: 073084f7690fdaea756ff1eff8b669b25c3a6c17778f19ae0c47606973ed3f39
+        run: |
+          curl -fsSL -o nomad.zip "https://releases.hashicorp.com/nomad/$NOMAD_VERSION/nomad_${NOMAD_VERSION}_linux_amd64.zip"
+          echo "$NOMAD_SHA256  nomad.zip" | sha256sum -c -
+          unzip -q nomad.zip nomad
+          sudo install -m 755 nomad /usr/local/bin/nomad
+          rm nomad.zip nomad
+
       - name: Install kubectl (Windows)
         if: runner.os == 'Windows'
         # The first-run spec needs kubectl on the PATH. Third-party action in

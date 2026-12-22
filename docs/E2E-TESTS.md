@@ -42,7 +42,8 @@ e2e/
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply, exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, templates, folders, move, upload
-│   ├── migration.spec.ts         # Docker Compose → manifests with kompose (or its missing notice)
+│   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
+│   ├── nomad-manifests.spec.ts   # The manifests the Nomad converter must give, put to a real API server (dry run)
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
 │   ├── marketplace.spec.ts       # Marketplace catalogue of a dev build: list, categories, search, detail
 │   ├── terminal.spec.ts          # Local shell sessions, Ctrl+C on a running command
@@ -161,9 +162,10 @@ the import, license and uninstall steps of `plugins` need unsigned plugins,
 and `marketplace` needs the local catalogue fallback, so the pull request job
 is the only place CI runs them. It allows Chromium's sandbox through a sysctl
 instead of turning the sandbox off. `repeated-errors` runs there as well, and
-so does `migration`, with kompose installed (the version and checksum of the
-Linux smoke job), so a change to the Migrate page converts a real compose file
-before it is merged.
+so do `migration` and `nomad-manifests`, with kompose and nomad installed (the
+versions and checksums of the Linux smoke job), so a change to the Migrate
+page converts a real compose file and a real Nomad job file before it is
+merged.
 
 On Linux CI the AppImage runs under `xvfb-run -a` with
 `APPIMAGE_EXTRACT_AND_RUN=1` (no libfuse2 on the runners) and runs every
@@ -171,8 +173,10 @@ spec. The Windows smoke job lists the specs it runs (`build.yml`) and leaves
 out `cluster-lifecycle`, `cluster-details` and `cluster-workloads`: the
 runner cannot run Linux containers for kind. A new spec that needs no
 cluster must be added to that list. It installs `kubectl` (setup-kubectl) for the first-run
-spec. The Linux smoke job installs kompose, so the migration spec converts a
-real compose file there; the Windows one covers the "kompose not found" case.
+spec. The Linux smoke job installs kompose and nomad, so the migration spec
+converts a real compose file and a real Nomad job file there; the Windows one
+covers the "kompose not found" and "nomad not found" cases, and Nomad jobs
+exported as JSON, which need nothing installed.
 
 The macOS smoke jobs (`macos.yml`, on pull requests too) run the Windows
 list against the app copied out of each `.dmg`: Apple silicon on
@@ -400,16 +404,44 @@ requests and on every smoke runner.
 
 ### `migration.spec.ts`
 
-The Docker Compose migration with the real kompose, no cluster needed (the
-import only labels the manifests with the current context, which points at
-a closed local port). On a machine without kompose (the CI runners) it checks
-the **kompose not found** notice and **Check again**; with kompose it skips
-that and replaces the native file picker instead: a cancelled pick changes
-nothing, **Start over** drops a conversion under review, and a compose file
-with a published service and a locally built one is converted, reviewed
-(kinds, the locally built image warning, the target context), trimmed (the
-built service is excluded) and imported, after which the library holds a
-folder named after the project with the remaining manifests.
+The Migrate page from both of its sources, no cluster needed (the import only
+labels the manifests with the current context, which points at a closed local
+port). The native file picker is replaced by one that answers with the files
+the spec names.
+
+**Docker Compose**, with the real kompose. On a machine without kompose it
+checks the **kompose not found** notice and **Check again**; with kompose it
+skips that: a cancelled pick changes nothing, **Start over** drops a
+conversion under review, and a compose file with a published service and a
+locally built one is converted, reviewed (kinds, the locally built image
+warning, the target context), trimmed (the built service is excluded) and
+imported, after which the library holds a folder named after the project with
+the remaining manifests.
+
+**Nomad.** A job exported as JSON (`web.json` of the converter's fixtures) is
+picked together with a file that is not a job, on every machine: the review
+names the job, lists the file left out with its reason, shows the warnings by
+category (the registry credentials that were not copied among the security
+ones) and how many are about the workload, has the six manifests and none of
+the job's registry credentials, and the import leaves them in a folder of the
+library. Without the `nomad` CLI the page shows **nomad not found** as a
+notice and still lets job files be picked. With it (the Linux jobs), a job
+file that reads another file with `file()` is converted by the real CLI, with
+the warning that says so and the content of that file in the ConfigMap, and a
+job file with a brace missing is refused with the line Nomad names.
+
+### `nomad-manifests.spec.ts`
+
+Does not start the app. It creates a kind cluster with a kubeconfig of its
+own and puts every `<job>.expected.yaml` of
+`electron/__tests__/fixtures/nomad` to its API server with
+`kubectl apply --dry-run=server`: nothing is created, and the server says
+whether it would take the manifests. Kubernetes must take all of them but
+three, which it must refuse for the reason their warning gives the user: two
+jobs with a task that runs no container image (`image: Required value`) and
+one with a seconds field in its schedule (`expected exactly 5 fields`).
+Skipped where there is no kind or no container engine (the Windows and macOS
+jobs).
 
 ### `navigation.spec.ts`
 

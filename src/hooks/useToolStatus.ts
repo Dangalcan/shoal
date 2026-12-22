@@ -11,6 +11,7 @@ export const TOOL_INSTALL_URLS: Record<string, string> = {
   docker: 'https://docs.docker.com/get-started/get-docker/',
   podman: 'https://podman.io/docs/installation',
   kompose: 'https://kompose.io/installation/',
+  nomad: 'https://developer.hashicorp.com/nomad/install',
 };
 
 export interface UseToolStatusResult {

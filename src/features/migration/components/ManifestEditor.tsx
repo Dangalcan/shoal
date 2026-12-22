@@ -8,6 +8,8 @@ export interface ManifestEditorProps {
   onChange: (index: number, content: string) => void;
   onRemove: (index: number) => void;
   canRemove: boolean;
+  /** How many warnings of the conversion are about this manifest. */
+  warningCount?: number;
 }
 
 /** Collapsible, editable YAML block for one converted resource. */
@@ -17,6 +19,7 @@ export function ManifestEditor({
   onChange,
   onRemove,
   canRemove,
+  warningCount = 0,
 }: ManifestEditorProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -33,6 +36,11 @@ export function ManifestEditor({
             {manifest.fileName}
           </span>
           <span className="migration-page__manifest-kind">{manifest.kind}</span>
+          {warningCount > 0 && (
+            <span className="migration-page__manifest-warnings">
+              {warningCount === 1 ? '1 warning' : `${warningCount} warnings`}
+            </span>
+          )}
         </button>
         {canRemove && (
           <button

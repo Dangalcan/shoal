@@ -237,34 +237,76 @@ export const mockApi: ElectronAPI = {
     console.log('[MockAPI] migrationSelectFiles:', source);
     return {
       success: true,
-      data: {
-        token: 'mock-compose-token',
-        source,
-        filePaths: ['/mock/docker-compose.yml'],
-      },
+      data:
+        source === 'nomad'
+          ? {
+              token: 'mock-nomad-token',
+              source,
+              filePaths: ['/mock/web.nomad.hcl', '/mock/notes.json'],
+            }
+          : {
+              token: 'mock-compose-token',
+              source,
+              filePaths: ['/mock/docker-compose.yml'],
+            },
     };
   },
   migrationConvert: async (token: string) => {
     console.log('[MockAPI] migrationConvert:', token);
+    const manifests = [
+      {
+        fileName: 'web-deployment.yaml',
+        kind: 'Deployment',
+        name: 'web',
+        content:
+          'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web',
+      },
+      {
+        fileName: 'web-service.yaml',
+        kind: 'Service',
+        name: 'web',
+        content: 'apiVersion: v1\nkind: Service\nmetadata:\n  name: web',
+      },
+    ];
+    if (token === 'mock-nomad-token') {
+      return {
+        success: true,
+        data: {
+          source: 'nomad',
+          manifests,
+          warnings: [
+            {
+              code: 'nomad.registry-auth',
+              category: 'security',
+              message:
+                'The task had registry credentials (auth). They were not copied: create an image pull secret and name it in imagePullSecrets.',
+              origin: 'job web › group main › task app',
+              manifest: 'web-deployment.yaml',
+            },
+            {
+              code: 'nomad.cpu',
+              category: 'approximated',
+              message:
+                '500 MHz of CPU became a request of 250m, at 2000 MHz per core, with no limit. Check it against the cores of your nodes.',
+              origin: 'job web › group main › task app',
+              manifest: 'web-deployment.yaml',
+            },
+          ],
+          jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
+          failures: [
+            {
+              fileName: 'notes.json',
+              error: 'This is not a Nomad job: it has no ID',
+            },
+          ],
+        },
+      };
+    }
     return {
       success: true,
       data: {
         source: 'compose',
-        manifests: [
-          {
-            fileName: 'web-deployment.yaml',
-            kind: 'Deployment',
-            name: 'web',
-            content:
-              'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web',
-          },
-          {
-            fileName: 'web-service.yaml',
-            kind: 'Service',
-            name: 'web',
-            content: 'apiVersion: v1\nkind: Service\nmetadata:\n  name: web',
-          },
-        ],
+        manifests,
         warnings: ['Mock warning: restart policy ignored'],
         locallyBuiltImages: ['api'],
       },

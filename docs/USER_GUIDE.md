@@ -8,7 +8,7 @@ Welcome to **Shoal**, your modern cockpit for Kubernetes management. This guide 
 - [Cluster Management](#cluster-management)
 - [Managing Resources](#managing-resources)
 - [Manifests](#manifests)
-- [Migrating from Docker Compose](#migrating-from-docker-compose)
+- [Migrating to Kubernetes](#migrating-to-kubernetes)
 - [Terminal](#terminal)
 - [Port Forwarding](#port-forwarding)
 - [Using Plugins](#using-plugins)
@@ -45,6 +45,7 @@ Shoal drives your clusters through the usual command-line tools, which you insta
 - **kubectl** (required for everything cluster-related). If it is missing, the Dashboard and Clusters pages say so and link to the install guide.
 - **kind** or **k3d**, plus **Docker** running, to create local clusters. Create Cluster checks both and tells you what is missing.
 - **kompose** (Docker Compose migration), optional.
+- **nomad** (Nomad migration, only to read job files), optional.
 
 After installing a tool, press **Check again**. On Linux Shoal also looks in the usual install locations (`/usr/local/bin`, `~/.local/bin`, `/snap/bin`, Homebrew...) even when it is started from the desktop menu. On macOS an app opened from the Dock or Finder does not get your shell's `PATH`, so Shoal asks your login shell (zsh unless you changed it) for its `PATH` at start-up, the way Terminal would, and also looks in Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), MacPorts and Docker Desktop's folders; a tool your shell profile finds is found by Shoal too, including the credential helpers a kubeconfig runs (`gke-gcloud-auth-plugin`, `aws`, `kubelogin`). On Windows, **Check again** re-reads the user and system `PATH` from the registry, so a tool installed while Shoal was running is found without a restart; terminals that were already open keep the old `PATH` until you open a new one.
 
@@ -144,9 +145,13 @@ Click the **trash** icon and confirm the deletion.
 
 ---
 
-## Migrating from Docker Compose
+## Migrating to Kubernetes
 
-The **Migrate** page converts a `docker-compose.yml` file into Kubernetes manifests using the [kompose](https://kompose.io) CLI.
+The **Migrate** page turns what you run somewhere else into Kubernetes manifests that you review before anything is applied. Pick what you are coming from at the top of the page: **Docker Compose** or **Nomad**. Nothing reaches a cluster from this page: the manifests go to a folder of the manifest library, and you apply them from there.
+
+### From Docker Compose
+
+A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) CLI.
 
 1. Install kompose and make sure it is on your `PATH` (the page shows install instructions if it is not detected).
 2. Click **"Migrate"** in the sidebar, then **"Select compose file"** and pick your `.yml`/`.yaml` file (up to 1 MiB).
@@ -155,6 +160,29 @@ The **Migrate** page converts a `docker-compose.yml` file into Kubernetes manife
    - **Warnings** for compose keys kompose could not convert.
    - A list of **locally built images** (services with a `build:` key) — a cluster cannot pull these, so load or push them to a registry first.
 4. Import the manifests. They are saved into a new **manifest folder** named after your project, tied to the selected cluster context, and you are taken to the Manifests page to review and apply them.
+
+### From Nomad (beta)
+
+[Nomad](https://developer.hashicorp.com/nomad) jobs are converted by Shoal itself. A job and a manifest do not say the same things, so the result is a starting point that tells you what is left to do, not a finished migration: read the warnings.
+
+1. Choose **Nomad** and click **"Select job files"**. Pick one or several files, up to 50 at a time and 1 MiB each:
+   - **Job files** (`.nomad.hcl`, `.hcl`, `.nomad`). Their language is Nomad's to read, so Shoal runs `nomad job run -output` on each one, which prints the job as JSON and stops: nothing is submitted and no Nomad server is contacted. The `nomad` CLI has to be on your `PATH` for these; the page says so when it is not.
+   - **Jobs exported as JSON** (`nomad job inspect web > web.json`). These need nothing installed.
+2. Review the result:
+   - **Files left out**, each with its reason (a file that is not a job, a job file Nomad does not accept...). The others are still converted.
+   - **Security** warnings: read these first. Registry credentials and Vault or Consul tokens of a job are never copied; privileged tasks, mounts of the host's file system and variables that look like secrets are carried over as the job has them, and listed here. A job file can read other files of your computer while it is parsed (`file("...")`); when it does, a warning says so, because what it read is in the manifests.
+   - **Not converted**: parts of the job with no manifest (Vault, Consul Connect, artifacts, canaries, constraints on node attributes...). Do these by hand.
+   - **Converted with an assumption**: what you should check (CPU in MHz turned into a request, ports, the size of a volume claim, a namespace that is not carried over...).
+   - One manifest per Kubernetes resource, which you can edit or leave out. A manifest says how many warnings are about it.
+3. Import the manifests, as with Docker Compose.
+
+What becomes what, and what every warning means, is in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md) (**What every warning means** on the page opens it). The short version: every group of a job becomes one workload (a Deployment, a StatefulSet, a DaemonSet, a Job or a CronJob) with its tasks as containers, its services as Services, its templates as ConfigMaps or Secrets and its volumes as claims. The manifests name no namespace: they go to the namespace of the context you apply them to.
+
+Things to know:
+
+- A task that does not run a container image (`exec`, `raw_exec`, `java`...) becomes a container without one. Kubernetes rejects that manifest until you build an image and set it.
+- Templates that Nomad renders when a task starts (values from Consul, Vault or Nomad variables) are kept as their text, unrendered. Write the final content, or the workload starts with the template itself as its configuration.
+- Job files with variables are converted with their defaults. A variable without a default is reported as an error of the file; export the job as JSON from a Nomad that has it instead.
 
 ---
 

@@ -8,15 +8,21 @@ import { unreachableKubeconfig, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
 
 /**
- * Docker Compose migration: the page either explains that kompose is
- * missing or converts a real compose file with the real kompose, lets the
- * user review it and imports the result into the manifest library. Which of
- * the two runs depends on the machine (the Linux smoke job has kompose, the
- * Windows one does not); the other one is skipped. No cluster is needed: the
+ * The Migrate page, from both of its sources. No cluster is needed: the
  * import only needs a current context to label the manifests with.
  *
+ * Docker Compose: the page either explains that kompose is missing or
+ * converts a real compose file with the real kompose, lets the user review
+ * it and imports the result into the manifest library. Which of the two runs
+ * depends on the machine (the Linux jobs have kompose, the Windows one does
+ * not); the other one is skipped.
+ *
+ * Nomad: a job exported as JSON converts everywhere, with nothing installed.
+ * A job file needs the real nomad CLI, which the Linux jobs have; without it
+ * the page says what the CLI is for and JSON still works.
+ *
  * The native file picker is replaced in the main process by one that answers
- * with the compose file written here.
+ * with the files named here.
  */
 
 const RUN_ID = Date.now().toString(36);
@@ -42,14 +48,52 @@ let kubeconfig: KubeconfigFile;
 let app: ElectronApplication;
 let window: Page;
 
-/** Makes the next "Select compose file" answer with `filePath` (or cancel). */
-async function answerFilePicker(filePath: string | null): Promise<void> {
-  await app.evaluate(({ dialog }, picked) => {
-    dialog.showOpenDialog = async () =>
-      picked === null
-        ? { canceled: true, filePaths: [] }
-        : { canceled: false, filePaths: [picked] };
-  }, filePath);
+/** The jobs the converter's own tests use, as Nomad 2.1.1 wrote them. */
+const NOMAD_FIXTURES = path.join(
+  __dirname,
+  '../../electron/__tests__/fixtures/nomad'
+);
+const NOMAD_PROJECT = `e2e-nomad-${RUN_ID}`;
+
+/** Makes the next file picker answer with these files (or cancel). */
+async function answerFilePicker(
+  picked: string | string[] | null
+): Promise<void> {
+  await app.evaluate(
+    ({ dialog }, files) => {
+      dialog.showOpenDialog = async () =>
+        files === null
+          ? { canceled: true, filePaths: [] }
+          : { canceled: false, filePaths: files };
+    },
+    picked === null || Array.isArray(picked) ? picked : [picked]
+  );
+}
+
+/** Whether the app finds the nomad CLI on this machine. */
+async function nomadFound(): Promise<boolean> {
+  return await window.evaluate(async () => {
+    const api = (
+      window as unknown as {
+        electron: {
+          getToolStatus: (
+            tool: string
+          ) => Promise<{ data?: { installed: boolean } }>;
+        };
+      }
+    ).electron;
+    return (await api.getToolStatus('nomad')).data?.installed === true;
+  });
+}
+
+/** Opens the Migrate page afresh, on the Nomad source. */
+async function openNomad(): Promise<void> {
+  await window.getByRole('link', { name: 'Dashboard' }).click();
+  await window.getByRole('link', { name: 'Migrate' }).click();
+  await window.getByRole('radio', { name: 'Nomad' }).check();
+  await expect(
+    window.getByRole('button', { name: 'Select job files' })
+  ).toBeVisible();
 }
 
 /** Resolves once the kompose check is over: true when kompose was found. */
@@ -80,7 +124,7 @@ test.beforeAll(async () => {
   window = await mainWindow(app);
   await window.getByRole('link', { name: 'Migrate' }).click();
   await expect(window.locator('.migration-page__title-text')).toHaveText(
-    'Migrate from Docker Compose'
+    'Migrate to Kubernetes'
   );
 });
 
@@ -202,4 +246,118 @@ test('converts a compose file and imports the reviewed manifests', async () => {
   const titles = await cards.locator('h3').allInnerTexts();
   expect(titles.filter((title) => title.startsWith('api-'))).toEqual([]);
   expect(titles).toContain('web-deployment.yaml');
+});
+
+test('Nomad jobs exported as JSON are converted, reviewed and imported', async () => {
+  const notAJob = path.join(projectDir, 'notes.json');
+  fs.writeFileSync(notAJob, JSON.stringify({ hello: 'world' }));
+  await openNomad();
+
+  await answerFilePicker([path.join(NOMAD_FIXTURES, 'web.json'), notAJob]);
+  await window.getByRole('button', { name: 'Select job files' }).click();
+
+  const review = window.locator('.migration-page__review');
+  await expect(review).toBeVisible({ timeout: 60_000 });
+  await expect(review.locator('.migration-page__review-source')).toContainText(
+    'Converted the job web into 6 Kubernetes resources.'
+  );
+  // The file that is not a job is named, with the reason.
+  await expect(
+    review.getByRole('region', { name: 'Files left out (1)' })
+  ).toContainText('notes.json: This is not a Nomad job: it has no ID');
+  // What the user must read first: the credentials that were not copied.
+  await expect(
+    review.getByRole('region', { name: /^Security \(\d+\)$/ })
+  ).toContainText('registry credentials');
+  await expect(
+    review.getByRole('region', { name: /^Not converted \(\d+\)$/ })
+  ).toBeVisible();
+
+  const manifests = review.locator('.migration-page__manifest');
+  await expect(manifests).toHaveCount(6);
+  const kinds = await manifests
+    .locator('.migration-page__manifest-kind')
+    .allInnerTexts();
+  expect(kinds.sort()).toEqual([
+    'ConfigMap',
+    'Deployment',
+    'PersistentVolumeClaim',
+    'Secret',
+    'Service',
+    'Service',
+  ]);
+  // The workload says how many of the warnings are about it.
+  await expect(
+    manifests
+      .filter({ hasText: 'web-deployment.yaml' })
+      .locator('.migration-page__manifest-warnings')
+  ).toContainText('warnings');
+  // The registry password of the job is nowhere on the page.
+  await manifests.filter({ hasText: 'web-deployment.yaml' }).click();
+  await expect(review).not.toContainText('robot');
+
+  await window.locator('#migration-project-name').fill(NOMAD_PROJECT);
+  await window.getByRole('button', { name: 'Import 6 manifests' }).click();
+  await expect(window.locator('.migration-page__done-title')).toHaveText(
+    'Migration imported'
+  );
+  await window.getByRole('button', { name: 'Open Manifests' }).click();
+  await window.locator('.folder-card', { hasText: NOMAD_PROJECT }).click();
+  await expect(window.locator('.manifest-card')).toHaveCount(6);
+});
+
+test('without the nomad CLI the page says what it is for', async () => {
+  await openNomad();
+  test.skip(await nomadFound(), 'nomad is installed on this machine');
+
+  const notice = window.locator('.tool-missing');
+  await expect(notice.locator('.tool-missing__title')).toHaveText(
+    'nomad not found'
+  );
+  await expect(notice).toContainText('jobs exported as JSON');
+  // It is a notice, not a wall: JSON needs no CLI.
+  await expect(
+    window.getByRole('button', { name: 'Select job files' })
+  ).toBeEnabled();
+});
+
+test('a Nomad job file is converted with the nomad CLI', async () => {
+  await openNomad();
+  test.skip(!(await nomadFound()), 'nomad is not installed');
+  await expect(window.locator('.tool-missing')).toHaveCount(0);
+
+  // The job reads conf/app.conf, beside it, with file().
+  await answerFilePicker(path.join(NOMAD_FIXTURES, 'web.nomad.hcl'));
+  await window.getByRole('button', { name: 'Select job files' }).click();
+
+  const review = window.locator('.migration-page__review');
+  await expect(review).toBeVisible({ timeout: 60_000 });
+  await expect(review.locator('.migration-page__manifest')).toHaveCount(6);
+  await expect(
+    review.getByRole('region', { name: /^Security \(\d+\)$/ })
+  ).toContainText('web.nomad.hcl reads files of this computer');
+  // What file() read went into the ConfigMap.
+  await review
+    .locator('.migration-page__manifest')
+    .filter({ hasText: 'web-server-configmap.yaml' })
+    .getByRole('button', { name: /web-server-configmap\.yaml/ })
+    .click();
+  await expect(
+    review.getByLabel('YAML of web-server-configmap.yaml')
+  ).toHaveValue(/listen 8080;/);
+});
+
+test('a job file Nomad does not accept is refused with its reason', async () => {
+  await openNomad();
+  test.skip(!(await nomadFound()), 'nomad is not installed');
+  const broken = path.join(projectDir, 'broken.nomad.hcl');
+  fs.writeFileSync(broken, 'job "broken" {\n  group "app" {\n');
+
+  await answerFilePicker(broken);
+  await window.getByRole('button', { name: 'Select job files' }).click();
+
+  await expect(
+    window.locator('[data-sonner-toast][data-type="error"]')
+  ).toContainText('broken.nomad.hcl: line');
+  await expect(window.locator('.migration-page__review')).toHaveCount(0);
 });
