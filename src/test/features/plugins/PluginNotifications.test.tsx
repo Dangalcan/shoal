@@ -54,6 +54,13 @@ describe('PluginNotifications', () => {
     return view;
   }
 
+  /** Lets every promise already under way finish, and React render after it. */
+  async function settle() {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
   function notify(data: Partial<PluginNotificationData>) {
     act(() => {
       listener!({
@@ -94,13 +101,16 @@ describe('PluginNotifications', () => {
   it('subscribes once the plugin list has arrived, not before', async () => {
     type PluginList = Awaited<ReturnType<typeof window.electron.getPlugins>>;
     let finishList!: (value: PluginList) => void;
-    mockElectronAPI.getPlugins.mockReturnValueOnce(
+    // Every read waits, not only the first: the provider reads the list again
+    // once the update check is back, and either answer is the list arriving.
+    mockElectronAPI.getPlugins.mockReturnValue(
       new Promise<PluginList>((resolve) => {
         finishList = resolve;
       })
     );
     render(<PluginNotifications />);
     await waitFor(() => expect(mockElectronAPI.getPlugins).toHaveBeenCalled());
+    await settle();
 
     // Subscribing makes the main process hand over what plugins said while
     // the window loaded; without the list they would be named by their id.
