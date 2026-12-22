@@ -1,0 +1,99 @@
+[
+  {
+    "code": "nomad.host-path",
+    "category": "security",
+    "message": "The bind mount of \"/var/run/docker.sock\" is a hostPath volume: the pod reads that path on whatever node it runs.",
+    "origin": "job web › group frontend › task server",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.secret-env",
+    "category": "security",
+    "message": "DB_PASSWORD is in the manifest in plain text, as in the job. Move it to a Secret and use secretKeyRef.",
+    "origin": "job web › group frontend › task server",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.registry-auth",
+    "category": "security",
+    "message": "The task had registry credentials (auth). They were not copied: create an image pull secret and name it in imagePullSecrets.",
+    "origin": "job web › group frontend › task server",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.update-strategy",
+    "category": "not-converted",
+    "message": "update: canary, auto_revert are not converted. A rollout in Kubernetes only goes forward, a batch of pods at a time.",
+    "origin": "job web › group frontend",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.dynamic-template",
+    "category": "not-converted",
+    "message": "The template local/upstream.conf has values Nomad looks up when the task starts. Its text is kept unrendered: write the final content.",
+    "origin": "job web › group frontend › task server",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.ingress-tags",
+    "category": "not-converted",
+    "message": "The tags of the service \"web-frontend\" configure a router (traefik.enable=true, traefik.http.routers.web.rule=Host(`shop.example`)). Nothing reads them here: create an Ingress or a Gateway route.",
+    "origin": "job web › group frontend",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.namespace",
+    "category": "approximated",
+    "message": "The job is in the namespace \"shop\". The manifests name none, so they go to the namespace of the context they are applied to: create and select \"shop\" first if you want to keep it.",
+    "origin": "job web"
+  },
+  {
+    "code": "nomad.dynamic-port",
+    "category": "approximated",
+    "message": "Port \"admin\" had no fixed port: Nomad picked one for every allocation. It is 20000 here, and NOMAD_PORT_admin tells the task. Set the port the program really listens on if it does not read that variable.",
+    "origin": "job web › group frontend",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.volume",
+    "category": "approximated",
+    "message": "Volume \"cache\" became the claim \"web-cache\" with a size of 1Gi: a job does not say how big a volume is. Set the size and, if needed, a storage class.",
+    "origin": "job web › group frontend",
+    "manifest": "web-cache-persistentvolumeclaim.yaml"
+  },
+  {
+    "code": "nomad.volume",
+    "category": "approximated",
+    "message": "Volume \"cache\" was the directory \"web-cache\" of a Nomad node. The claim starts empty: copy the data if the task needs it.",
+    "origin": "job web › group frontend",
+    "manifest": "web-cache-persistentvolumeclaim.yaml"
+  },
+  {
+    "code": "nomad.volume",
+    "category": "approximated",
+    "message": "The 3 replicas share the claim \"web-cache\", which one node mounts at a time (ReadWriteOnce). Use ReadWriteMany storage or one replica.",
+    "origin": "job web › group frontend",
+    "manifest": "web-cache-persistentvolumeclaim.yaml"
+  },
+  {
+    "code": "nomad.default-resources",
+    "category": "approximated",
+    "message": "The task runs with Nomad's default resources (100 MHz, 300 MB): 50m of CPU requested, 300Mi of memory requested and as the limit.",
+    "origin": "job web › group frontend › task migrate",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.cpu",
+    "category": "approximated",
+    "message": "500 MHz of CPU became a request of 250m, at 2000 MHz per core, with no limit. Check it against the cores of your nodes.",
+    "origin": "job web › group frontend › task server",
+    "manifest": "web-deployment.yaml"
+  },
+  {
+    "code": "nomad.static-port",
+    "category": "approximated",
+    "message": "Port \"metrics\" was the static port 9100 of every node that ran the job. It is now port 9100 of the Service \"web\": use a NodePort or a LoadBalancer if it must be reached from outside the cluster.",
+    "origin": "job web › group frontend",
+    "manifest": "web-service.yaml"
+  }
+]

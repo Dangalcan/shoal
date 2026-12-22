@@ -1,0 +1,37 @@
+[
+  {
+    "code": "nomad.privileged",
+    "category": "security",
+    "message": "The task asked for privileged mode, the host's network, and so does the manifest. Pod Security admission may refuse it; keep only what the workload needs.",
+    "origin": "job node-agent › group agent › task agent",
+    "manifest": "node-agent-daemonset.yaml"
+  },
+  {
+    "code": "nomad.driver",
+    "category": "not-converted",
+    "message": "The \"exec\" driver does not run a container image, so the container has none and Kubernetes will not accept the manifest. Build an image that holds what the task runs and set it.",
+    "origin": "job node-agent › group agent › task collector",
+    "manifest": "node-agent-daemonset.yaml"
+  },
+  {
+    "code": "nomad.default-resources",
+    "category": "approximated",
+    "message": "The task runs with Nomad's default resources (100 MHz, 300 MB): 50m of CPU requested, 300Mi of memory requested and as the limit.",
+    "origin": "job node-agent › group agent › task agent",
+    "manifest": "node-agent-daemonset.yaml"
+  },
+  {
+    "code": "nomad.default-resources",
+    "category": "approximated",
+    "message": "The task runs with Nomad's default resources (100 MHz, 300 MB): 50m of CPU requested, 300Mi of memory requested and as the limit.",
+    "origin": "job node-agent › group agent › task collector",
+    "manifest": "node-agent-daemonset.yaml"
+  },
+  {
+    "code": "nomad.static-port",
+    "category": "approximated",
+    "message": "Port \"status\" was the static port 9273 of every node that ran the job. It is now port 9273 of the Service \"node-agent\": use a NodePort or a LoadBalancer if it must be reached from outside the cluster.",
+    "origin": "job node-agent › group agent",
+    "manifest": "node-agent-service.yaml"
+  }
+]

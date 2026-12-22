@@ -1,0 +1,265 @@
+{
+    "Job": {
+        "Affinities": null,
+        "AllAtOnce": false,
+        "Constraints": null,
+        "ConsulNamespace": "",
+        "CreateIndex": 15,
+        "Datacenters": [
+            "*"
+        ],
+        "DispatchIdempotencyToken": "",
+        "Dispatched": false,
+        "ID": "node-agent",
+        "JobModifyIndex": 15,
+        "Meta": null,
+        "Migrate": null,
+        "ModifyIndex": 15,
+        "Multiregion": null,
+        "Name": "node-agent",
+        "Namespace": "default",
+        "NodePool": "default",
+        "NomadTokenID": "",
+        "ParameterizedJob": null,
+        "ParentID": "",
+        "Payload": null,
+        "Periodic": null,
+        "Priority": 50,
+        "Region": "global",
+        "Reschedule": null,
+        "Spreads": null,
+        "Stable": false,
+        "Status": "running",
+        "StatusDescription": "",
+        "Stop": false,
+        "SubmitTime": 1797948540208043941,
+        "TaskGroups": [
+            {
+                "Affinities": null,
+                "Constraints": null,
+                "Consul": null,
+                "Count": 1,
+                "Disconnect": null,
+                "EphemeralDisk": {
+                    "Migrate": false,
+                    "SizeMB": 300,
+                    "Sticky": false
+                },
+                "MaxClientDisconnect": null,
+                "MaxRunDuration": null,
+                "Meta": null,
+                "Migrate": null,
+                "Name": "agent",
+                "Networks": [
+                    {
+                        "CIDR": "",
+                        "CNI": null,
+                        "DNS": null,
+                        "Device": "",
+                        "DynamicPorts": null,
+                        "Hostname": "",
+                        "IP": "",
+                        "MBits": null,
+                        "Mode": "",
+                        "ReservedPorts": [
+                            {
+                                "HostNetwork": "default",
+                                "IgnoreCollision": false,
+                                "Label": "status",
+                                "To": 0,
+                                "Value": 9273
+                            }
+                        ]
+                    }
+                ],
+                "PreventRescheduleOnLost": false,
+                "ReschedulePolicy": null,
+                "RestartPolicy": {
+                    "Attempts": 2,
+                    "Delay": 15000000000,
+                    "Interval": 1800000000000,
+                    "Mode": "fail",
+                    "RenderTemplates": false
+                },
+                "Scaling": null,
+                "Services": null,
+                "ShutdownDelay": null,
+                "Spreads": null,
+                "StopAfterClientDisconnect": null,
+                "Tasks": [
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "image": "ghcr.io/example/agent:0.9",
+                            "network_mode": "host",
+                            "privileged": true
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": null,
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "agent",
+                        "Resources": {
+                            "CPU": 100,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 300,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    },
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "command": "/usr/local/bin/collector",
+                            "args": [
+                                "--once"
+                            ]
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "exec",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": null,
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "collector",
+                        "Resources": {
+                            "CPU": 100,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 300,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    }
+                ],
+                "Update": {
+                    "AutoPromote": false,
+                    "AutoRevert": false,
+                    "Canary": 0,
+                    "HealthCheck": "checks",
+                    "HealthyDeadline": 300000000000,
+                    "MaxParallel": 1,
+                    "MinHealthyTime": 10000000000,
+                    "ProgressDeadline": 600000000000,
+                    "Stagger": 30000000000
+                },
+                "Volumes": null
+            }
+        ],
+        "Type": "system",
+        "UI": null,
+        "Update": {
+            "AutoPromote": false,
+            "AutoRevert": false,
+            "Canary": 0,
+            "HealthCheck": "",
+            "HealthyDeadline": 0,
+            "MaxParallel": 1,
+            "MinHealthyTime": 0,
+            "ProgressDeadline": 0,
+            "Stagger": 30000000000
+        },
+        "VaultNamespace": "",
+        "Version": 0,
+        "VersionTag": null
+    }
+}

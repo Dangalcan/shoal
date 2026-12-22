@@ -1,0 +1,115 @@
+{
+    "Job": {
+        "Region": null,
+        "Namespace": null,
+        "ID": "import",
+        "Name": "import",
+        "Type": "batch",
+        "Priority": null,
+        "AllAtOnce": null,
+        "Datacenters": null,
+        "NodePool": null,
+        "Constraints": null,
+        "Affinities": null,
+        "TaskGroups": [
+            {
+                "Name": "load",
+                "Count": null,
+                "Constraints": null,
+                "Affinities": null,
+                "Tasks": [
+                    {
+                        "Name": "load",
+                        "Driver": "docker",
+                        "User": "",
+                        "Lifecycle": null,
+                        "Config": {
+                            "args": [
+                                "--file",
+                                "${NOMAD_TASK_DIR}/input.csv"
+                            ],
+                            "image": "ghcr.io/example/importer:1.0"
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": null,
+                        "Services": null,
+                        "Resources": null,
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": null,
+                        "DispatchPayload": {
+                            "File": "input.csv"
+                        },
+                        "VolumeMounts": null,
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    }
+                ],
+                "Spreads": null,
+                "Volumes": null,
+                "RestartPolicy": null,
+                "Disconnect": null,
+                "ReschedulePolicy": null,
+                "EphemeralDisk": null,
+                "Update": null,
+                "Migrate": null,
+                "Networks": null,
+                "Meta": null,
+                "Services": null,
+                "ShutdownDelay": null,
+                "MaxRunDuration": null,
+                "StopAfterClientDisconnect": null,
+                "MaxClientDisconnect": null,
+                "Scaling": null,
+                "Consul": null,
+                "PreventRescheduleOnLost": null
+            }
+        ],
+        "Update": null,
+        "Multiregion": null,
+        "Spreads": null,
+        "Periodic": null,
+        "ParameterizedJob": {
+            "Payload": "required",
+            "MetaRequired": [
+                "source"
+            ],
+            "MetaOptional": null
+        },
+        "Reschedule": null,
+        "Migrate": null,
+        "Meta": null,
+        "UI": null,
+        "Stop": null,
+        "ParentID": null,
+        "Dispatched": false,
+        "DispatchIdempotencyToken": null,
+        "Payload": null,
+        "ConsulNamespace": null,
+        "VaultNamespace": null,
+        "NomadTokenID": null,
+        "Status": null,
+        "StatusDescription": null,
+        "Stable": null,
+        "Version": null,
+        "SubmitTime": null,
+        "CreateIndex": null,
+        "ModifyIndex": null,
+        "JobModifyIndex": null,
+        "VersionTag": null
+    }
+}

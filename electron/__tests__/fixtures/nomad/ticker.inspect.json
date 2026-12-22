@@ -1,0 +1,179 @@
+{
+    "Job": {
+        "Affinities": null,
+        "AllAtOnce": false,
+        "Constraints": null,
+        "ConsulNamespace": "",
+        "CreateIndex": 21,
+        "Datacenters": [
+            "*"
+        ],
+        "DispatchIdempotencyToken": "",
+        "Dispatched": false,
+        "ID": "ticker",
+        "JobModifyIndex": 21,
+        "Meta": null,
+        "Migrate": null,
+        "ModifyIndex": 21,
+        "Multiregion": null,
+        "Name": "ticker",
+        "Namespace": "default",
+        "NodePool": "default",
+        "NomadTokenID": "",
+        "ParameterizedJob": null,
+        "ParentID": "",
+        "Payload": null,
+        "Periodic": {
+            "Enabled": false,
+            "ProhibitOverlap": false,
+            "Spec": "",
+            "SpecType": "cron",
+            "Specs": [
+                "*/30 * * * * *"
+            ],
+            "TimeZone": "UTC"
+        },
+        "Priority": 50,
+        "Region": "global",
+        "Reschedule": null,
+        "Spreads": null,
+        "Stable": false,
+        "Status": "running",
+        "StatusDescription": "",
+        "Stop": false,
+        "SubmitTime": 1797948540439046064,
+        "TaskGroups": [
+            {
+                "Affinities": null,
+                "Constraints": null,
+                "Consul": null,
+                "Count": 1,
+                "Disconnect": null,
+                "EphemeralDisk": {
+                    "Migrate": false,
+                    "SizeMB": 300,
+                    "Sticky": false
+                },
+                "MaxClientDisconnect": null,
+                "MaxRunDuration": null,
+                "Meta": null,
+                "Migrate": null,
+                "Name": "tick",
+                "Networks": null,
+                "PreventRescheduleOnLost": false,
+                "ReschedulePolicy": {
+                    "Attempts": 1,
+                    "Delay": 5000000000,
+                    "DelayFunction": "constant",
+                    "Interval": 86400000000000,
+                    "MaxDelay": 0,
+                    "Unlimited": false
+                },
+                "RestartPolicy": {
+                    "Attempts": 0,
+                    "Delay": 15000000000,
+                    "Interval": 86400000000000,
+                    "Mode": "fail",
+                    "RenderTemplates": false
+                },
+                "Scaling": null,
+                "Services": null,
+                "ShutdownDelay": null,
+                "Spreads": null,
+                "StopAfterClientDisconnect": null,
+                "Tasks": [
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "image": "busybox:1.36",
+                            "args": [
+                                "date"
+                            ]
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": null,
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "tick",
+                        "Resources": {
+                            "CPU": 100,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 300,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 0,
+                            "Delay": 15000000000,
+                            "Interval": 86400000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    }
+                ],
+                "Update": null,
+                "Volumes": null
+            }
+        ],
+        "Type": "batch",
+        "UI": null,
+        "Update": {
+            "AutoPromote": false,
+            "AutoRevert": false,
+            "Canary": 0,
+            "HealthCheck": "",
+            "HealthyDeadline": 0,
+            "MaxParallel": 0,
+            "MinHealthyTime": 0,
+            "ProgressDeadline": 0,
+            "Stagger": 0
+        },
+        "VaultNamespace": "",
+        "Version": 0,
+        "VersionTag": null
+    }
+}

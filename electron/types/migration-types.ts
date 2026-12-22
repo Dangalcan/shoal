@@ -66,3 +66,25 @@ export interface MigrationImportResult {
   folderId: number;
   manifestIds: number[];
 }
+
+/**
+ * What a warning says about the conversion:
+ * - `security`: something sensitive was in the source, or the manifests ask
+ *   for more than a pod normally gets. Read these first.
+ * - `not-converted`: a part of the source has no manifest; do it by hand.
+ * - `approximated`: converted, with an assumption the user should check.
+ */
+export type MigrationWarningCategory =
+  'security' | 'not-converted' | 'approximated';
+
+/** Something to know before applying the manifests of a conversion. */
+export interface MigrationWarning {
+  /** Stable id of the rule that raised it, e.g. "nomad.vault". */
+  code: string;
+  category: MigrationWarningCategory;
+  message: string;
+  /** Where in the source it comes from, e.g. "job web › group api". */
+  origin: string;
+  /** `fileName` of the manifest it is about, when there is one. */
+  manifest?: string;
+}

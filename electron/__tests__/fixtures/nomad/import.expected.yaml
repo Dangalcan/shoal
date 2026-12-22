@@ -1,0 +1,35 @@
+# import-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: import
+  labels:
+    app.kubernetes.io/name: import
+    app.kubernetes.io/instance: import
+spec:
+  suspend: true
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: import
+        app.kubernetes.io/instance: import
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: load
+          image: ghcr.io/example/importer:1.0
+          args:
+            - --file
+            - /local/input.csv
+          resources:
+            requests:
+              cpu: 50m
+              memory: 300Mi
+            limits:
+              memory: 300Mi
+          volumeMounts:
+            - name: load-local
+              mountPath: /local
+      volumes:
+        - name: load-local
+          emptyDir: {}

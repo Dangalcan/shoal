@@ -1,0 +1,201 @@
+# web-server-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-server
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+data:
+  app.conf: |
+    listen 8080;
+    name shop;
+  upstream.conf: upstream {{ env "NOMAD_ADDR_http" }};
+---
+# web-server-env-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: web-server-env
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+stringData:
+  FEATURE_FLAGS: a,b
+  REGION: eu
+---
+# web-cache-persistentvolumeclaim.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: web-cache
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# web-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+  annotations:
+    owner: storefront
+spec:
+  replicas: 3
+  minReadySeconds: 30
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 2
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web
+      app.kubernetes.io/instance: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web
+        app.kubernetes.io/instance: web
+    spec:
+      terminationGracePeriodSeconds: 20
+      nodeSelector:
+        kubernetes.io/os: linux
+      initContainers:
+        - name: migrate
+          image: ghcr.io/example/shop-migrate:1.4.2
+          args:
+            - migrate
+            - --to
+            - latest
+          env:
+            - name: NOMAD_PORT_admin
+              value: '20000'
+            - name: NOMAD_META_OWNER
+              value: storefront
+          resources:
+            requests:
+              cpu: 50m
+              memory: 300Mi
+            limits:
+              memory: 300Mi
+      containers:
+        - name: server
+          image: ghcr.io/example/shop:1.4.2
+          command:
+            - /usr/local/bin/tini
+            - --
+          args:
+            - shop-server
+            - --listen
+            - :8080
+            - --admin
+            - '20000'
+          env:
+            - name: NOMAD_PORT_admin
+              value: '20000'
+            - name: NOMAD_META_OWNER
+              value: storefront
+            - name: DB_PASSWORD
+              value: example
+            - name: LOG_LEVEL
+              value: info
+          envFrom:
+            - secretRef:
+                name: web-server-env
+          ports:
+            - containerPort: 8080
+            - containerPort: 9100
+            - containerPort: 20000
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: server-files
+              mountPath: /local/app.conf
+              subPath: app.conf
+              readOnly: true
+            - name: server-files
+              mountPath: /local/upstream.conf
+              subPath: upstream.conf
+              readOnly: true
+            - name: cache
+              mountPath: /var/cache/shop
+            - name: server-files
+              mountPath: /etc/shop/app.conf
+              subPath: app.conf
+              readOnly: true
+            - name: server-host
+              mountPath: /var/run/docker.sock
+              readOnly: true
+          securityContext:
+            runAsUser: 1000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 45
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+      volumes:
+        - name: server-files
+          configMap:
+            name: web-server
+        - name: server-host
+          hostPath:
+            path: /var/run/docker.sock
+        - name: cache
+          persistentVolumeClaim:
+            claimName: web-cache
+---
+# web-frontend-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-frontend
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+spec:
+  selector:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# web-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+spec:
+  selector:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/instance: web
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: 9100

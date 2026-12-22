@@ -6,3 +6,7 @@ plugins/*/plugin.json
 
 # Generated or foreign
 package-lock.json
+
+# What Nomad wrote and what the converter is expected to write, byte for byte
+# (electron/__tests__/nomad compares them).
+electron/__tests__/fixtures/nomad/

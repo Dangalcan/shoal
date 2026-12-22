@@ -1,0 +1,1061 @@
+{
+    "Job": {
+        "Affinities": [
+            {
+                "LTarget": "${node.datacenter}",
+                "Operand": "=",
+                "RTarget": "dc1",
+                "Weight": 50
+            }
+        ],
+        "AllAtOnce": false,
+        "Constraints": [
+            {
+                "LTarget": "",
+                "Operand": "distinct_hosts",
+                "RTarget": "true"
+            }
+        ],
+        "ConsulNamespace": "",
+        "CreateIndex": 18,
+        "Datacenters": [
+            "*"
+        ],
+        "DispatchIdempotencyToken": "",
+        "Dispatched": false,
+        "ID": "Store_API",
+        "JobModifyIndex": 18,
+        "Meta": {
+            "team": "payments"
+        },
+        "Migrate": null,
+        "ModifyIndex": 18,
+        "Multiregion": null,
+        "Name": "Store_API",
+        "Namespace": "default",
+        "NodePool": "default",
+        "NomadTokenID": "",
+        "ParameterizedJob": null,
+        "ParentID": "",
+        "Payload": null,
+        "Periodic": null,
+        "Priority": 70,
+        "Region": "global",
+        "Reschedule": null,
+        "Spreads": null,
+        "Stable": false,
+        "Status": "pending",
+        "StatusDescription": "",
+        "Stop": false,
+        "SubmitTime": 1797948540356307800,
+        "TaskGroups": [
+            {
+                "Affinities": null,
+                "Constraints": [
+                    {
+                        "LTarget": "${attr.cpu.arch}",
+                        "Operand": "=",
+                        "RTarget": "arm64"
+                    },
+                    {
+                        "LTarget": "${meta.rack}",
+                        "Operand": "regexp",
+                        "RTarget": "r[0-9]+"
+                    },
+                    {
+                        "LTarget": "${attr.os.signals}",
+                        "Operand": "set_contains",
+                        "RTarget": "SIGINT"
+                    },
+                    {
+                        "LTarget": "${attr.consul.version}",
+                        "Operand": "semver",
+                        "RTarget": ">= 1.8.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.bridge}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.firewall}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.host-local}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.loopback}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.portmap}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    }
+                ],
+                "Consul": null,
+                "Count": 2,
+                "Disconnect": null,
+                "EphemeralDisk": {
+                    "Migrate": false,
+                    "SizeMB": 300,
+                    "Sticky": false
+                },
+                "MaxClientDisconnect": null,
+                "MaxRunDuration": null,
+                "Meta": null,
+                "Migrate": {
+                    "HealthCheck": "checks",
+                    "HealthyDeadline": 300000000000,
+                    "MaxParallel": 1,
+                    "MinHealthyTime": 10000000000
+                },
+                "Name": "api",
+                "Networks": [
+                    {
+                        "CIDR": "",
+                        "CNI": null,
+                        "DNS": null,
+                        "Device": "",
+                        "DynamicPorts": [
+                            {
+                                "HostNetwork": "default",
+                                "IgnoreCollision": false,
+                                "Label": "http",
+                                "To": 3000,
+                                "Value": 0
+                            },
+                            {
+                                "HostNetwork": "default",
+                                "IgnoreCollision": false,
+                                "Label": "grpc",
+                                "To": 9090,
+                                "Value": 0
+                            }
+                        ],
+                        "Hostname": "",
+                        "IP": "",
+                        "MBits": null,
+                        "Mode": "bridge",
+                        "ReservedPorts": null
+                    }
+                ],
+                "PreventRescheduleOnLost": false,
+                "ReschedulePolicy": {
+                    "Attempts": 5,
+                    "Delay": 30000000000,
+                    "DelayFunction": "exponential",
+                    "Interval": 3600000000000,
+                    "MaxDelay": 3600000000000,
+                    "Unlimited": false
+                },
+                "RestartPolicy": {
+                    "Attempts": 2,
+                    "Delay": 15000000000,
+                    "Interval": 1800000000000,
+                    "Mode": "fail",
+                    "RenderTemplates": false
+                },
+                "Scaling": null,
+                "Services": [
+                    {
+                        "Address": "",
+                        "AddressMode": "auto",
+                        "CanaryMeta": null,
+                        "CanaryTags": null,
+                        "CheckRestart": null,
+                        "Checks": [
+                            {
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Args": null,
+                                "Body": "",
+                                "CheckRestart": null,
+                                "Command": "",
+                                "Expose": false,
+                                "FailuresBeforeCritical": 4,
+                                "FailuresBeforeWarning": 0,
+                                "GRPCService": "",
+                                "GRPCUseTLS": false,
+                                "Header": {
+                                    "X-Probe": [
+                                        "shoal"
+                                    ]
+                                },
+                                "InitialStatus": "",
+                                "Interval": 5000000000,
+                                "Method": "POST",
+                                "Name": "service: \"store-api\" check",
+                                "Notes": "",
+                                "OnUpdate": "require_healthy",
+                                "Path": "/ready",
+                                "PortLabel": "",
+                                "Protocol": "https",
+                                "SuccessBeforePassing": 2,
+                                "TLSServerName": "",
+                                "TLSSkipVerify": true,
+                                "TaskName": "",
+                                "Timeout": 1000000000,
+                                "Type": "http"
+                            },
+                            {
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Args": null,
+                                "Body": "",
+                                "CheckRestart": null,
+                                "Command": "",
+                                "Expose": false,
+                                "FailuresBeforeCritical": 0,
+                                "FailuresBeforeWarning": 0,
+                                "GRPCService": "",
+                                "GRPCUseTLS": false,
+                                "Header": null,
+                                "InitialStatus": "",
+                                "Interval": 15000000000,
+                                "Method": "",
+                                "Name": "service: \"store-api\" check",
+                                "Notes": "",
+                                "OnUpdate": "require_healthy",
+                                "Path": "",
+                                "PortLabel": "",
+                                "Protocol": "",
+                                "SuccessBeforePassing": 0,
+                                "TLSServerName": "",
+                                "TLSSkipVerify": false,
+                                "TaskName": "",
+                                "Timeout": 3000000000,
+                                "Type": "tcp"
+                            }
+                        ],
+                        "Cluster": "default",
+                        "Connect": null,
+                        "EnableTagOverride": false,
+                        "Identity": null,
+                        "Kind": "",
+                        "Meta": null,
+                        "Name": "store-api",
+                        "OnUpdate": "require_healthy",
+                        "PortLabel": "http",
+                        "Provider": "consul",
+                        "TaggedAddresses": null,
+                        "Tags": null,
+                        "TaskName": "",
+                        "Weights": null
+                    },
+                    {
+                        "Address": "",
+                        "AddressMode": "auto",
+                        "CanaryMeta": null,
+                        "CanaryTags": null,
+                        "CheckRestart": null,
+                        "Checks": [
+                            {
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Args": null,
+                                "Body": "",
+                                "CheckRestart": null,
+                                "Command": "",
+                                "Expose": false,
+                                "FailuresBeforeCritical": 0,
+                                "FailuresBeforeWarning": 0,
+                                "GRPCService": "store.Health",
+                                "GRPCUseTLS": false,
+                                "Header": null,
+                                "InitialStatus": "",
+                                "Interval": 20000000000,
+                                "Method": "",
+                                "Name": "service: \"store-grpc\" check",
+                                "Notes": "",
+                                "OnUpdate": "require_healthy",
+                                "Path": "",
+                                "PortLabel": "",
+                                "Protocol": "",
+                                "SuccessBeforePassing": 0,
+                                "TLSServerName": "",
+                                "TLSSkipVerify": false,
+                                "TaskName": "worker",
+                                "Timeout": 5000000000,
+                                "Type": "grpc"
+                            }
+                        ],
+                        "Cluster": "default",
+                        "Connect": null,
+                        "EnableTagOverride": false,
+                        "Identity": null,
+                        "Kind": "",
+                        "Meta": null,
+                        "Name": "store-grpc",
+                        "OnUpdate": "require_healthy",
+                        "PortLabel": "grpc",
+                        "Provider": "consul",
+                        "TaggedAddresses": null,
+                        "Tags": null,
+                        "TaskName": "",
+                        "Weights": null
+                    }
+                ],
+                "ShutdownDelay": null,
+                "Spreads": null,
+                "StopAfterClientDisconnect": null,
+                "Tasks": [
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "args": [
+                                "-c",
+                                "until nc -z db 5432; do sleep 1; done"
+                            ],
+                            "command": "sh",
+                            "image": "busybox:1.36"
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": {
+                            "Hook": "prestart",
+                            "Sidecar": false
+                        },
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "wait-for-db",
+                        "Resources": {
+                            "CPU": 50,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 32,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    },
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "args": [
+                                "--from",
+                                "${NOMAD_ALLOC_DIR}/logs",
+                                "--pod",
+                                "${NOMAD_ALLOC_NAME}"
+                            ],
+                            "image": "ghcr.io/example/shipper:3.1"
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": {
+                            "Hook": "prestart",
+                            "Sidecar": true
+                        },
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "log-shipper",
+                        "Resources": {
+                            "CPU": 100,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 300,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    },
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "force_pull": true,
+                            "cap_drop": [
+                                "all"
+                            ],
+                            "extra_hosts": [
+                                "legacy-db:10.0.0.7"
+                            ],
+                            "image": "ghcr.io/example/store-api:2.3.0",
+                            "dns_servers": [
+                                "10.0.0.2"
+                            ],
+                            "shm_size": 134217728.0,
+                            "cap_add": [
+                                "net_bind_service"
+                            ],
+                            "labels": [
+                                {
+                                    "tier": "backend"
+                                }
+                            ],
+                            "work_dir": "/srv/app",
+                            "ports": [
+                                "http"
+                            ]
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": {
+                            "NODE_NAME": "${node.unique.name}",
+                            "PUBLIC_URL": "http://${NOMAD_ADDR_http}",
+                            "TEAM": "${NOMAD_META_team}"
+                        },
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "SIGINT",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": null,
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "server",
+                        "Resources": {
+                            "CPU": 0,
+                            "Cores": 2,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 1024,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 10,
+                            "Delay": 10000000000,
+                            "Interval": 300000000000,
+                            "Mode": "delay",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": [
+                            {
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": "",
+                                "DestPath": "local/app.env",
+                                "EmbeddedTmpl": "LOG_FORMAT=json\nnot a variable\n# comment\nexport TRACE=\"on\"\n",
+                                "Envvars": true,
+                                "ErrMissingKey": false,
+                                "Gid": null,
+                                "LeftDelim": "{{",
+                                "Once": false,
+                                "Perms": "0644",
+                                "RightDelim": "}}",
+                                "SourcePath": "",
+                                "Splay": 5000000000,
+                                "Uid": null,
+                                "VaultGrace": 0,
+                                "Wait": null
+                            },
+                            {
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": "",
+                                "DestPath": "secrets/server.pem",
+                                "EmbeddedTmpl": "certificate goes here\n",
+                                "Envvars": false,
+                                "ErrMissingKey": false,
+                                "Gid": null,
+                                "LeftDelim": "{{",
+                                "Once": false,
+                                "Perms": "0600",
+                                "RightDelim": "}}",
+                                "SourcePath": "",
+                                "Splay": 5000000000,
+                                "Uid": null,
+                                "VaultGrace": 0,
+                                "Wait": null
+                            }
+                        ],
+                        "User": "node",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    },
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "entrypoint": "/worker",
+                            "image": "ghcr.io/example/store-worker:2.3.0",
+                            "ports": [
+                                "grpc"
+                            ],
+                            "tty": true
+                        },
+                        "Constraints": [
+                            {
+                                "LTarget": "${attr.consul.version}",
+                                "Operand": "semver",
+                                "RTarget": ">= 1.8.0"
+                            }
+                        ],
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "podman",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": null,
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "worker",
+                        "Resources": {
+                            "CPU": 100,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 300,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": [
+                            {
+                                "Address": "",
+                                "AddressMode": "auto",
+                                "CanaryMeta": null,
+                                "CanaryTags": null,
+                                "CheckRestart": null,
+                                "Checks": [
+                                    {
+                                        "AddressMode": "",
+                                        "Advertise": "",
+                                        "Args": [
+                                            "--health"
+                                        ],
+                                        "Body": "",
+                                        "CheckRestart": null,
+                                        "Command": "/worker",
+                                        "Expose": false,
+                                        "FailuresBeforeCritical": 0,
+                                        "FailuresBeforeWarning": 0,
+                                        "GRPCService": "",
+                                        "GRPCUseTLS": false,
+                                        "Header": null,
+                                        "InitialStatus": "",
+                                        "Interval": 30000000000,
+                                        "Method": "",
+                                        "Name": "service: \"store-worker\" check",
+                                        "Notes": "",
+                                        "OnUpdate": "require_healthy",
+                                        "Path": "",
+                                        "PortLabel": "",
+                                        "Protocol": "",
+                                        "SuccessBeforePassing": 0,
+                                        "TLSServerName": "",
+                                        "TLSSkipVerify": false,
+                                        "TaskName": "worker",
+                                        "Timeout": 10000000000,
+                                        "Type": "script"
+                                    }
+                                ],
+                                "Cluster": "default",
+                                "Connect": null,
+                                "EnableTagOverride": false,
+                                "Identity": null,
+                                "Kind": "",
+                                "Meta": null,
+                                "Name": "store-worker",
+                                "OnUpdate": "require_healthy",
+                                "PortLabel": "",
+                                "Provider": "consul",
+                                "TaggedAddresses": null,
+                                "Tags": null,
+                                "TaskName": "worker",
+                                "Weights": null
+                            }
+                        ],
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    },
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "args": [
+                                "-fsS",
+                                "http://hooks.example/started"
+                            ],
+                            "image": "curlimages/curl:8.10.1"
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": {
+                            "Hook": "poststart",
+                            "Sidecar": false
+                        },
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "announce",
+                        "Resources": {
+                            "CPU": 100,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 300,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    }
+                ],
+                "Update": {
+                    "AutoPromote": false,
+                    "AutoRevert": false,
+                    "Canary": 0,
+                    "HealthCheck": "checks",
+                    "HealthyDeadline": 300000000000,
+                    "MaxParallel": 0,
+                    "MinHealthyTime": 10000000000,
+                    "ProgressDeadline": 900000000000,
+                    "Stagger": 45000000000
+                },
+                "Volumes": null
+            },
+            {
+                "Affinities": null,
+                "Constraints": [
+                    {
+                        "LTarget": "${attr.nomad.service_discovery}",
+                        "Operand": "=",
+                        "RTarget": "true"
+                    }
+                ],
+                "Consul": null,
+                "Count": 3,
+                "Disconnect": null,
+                "EphemeralDisk": {
+                    "Migrate": false,
+                    "SizeMB": 300,
+                    "Sticky": false
+                },
+                "MaxClientDisconnect": null,
+                "MaxRunDuration": null,
+                "Meta": null,
+                "Migrate": {
+                    "HealthCheck": "checks",
+                    "HealthyDeadline": 300000000000,
+                    "MaxParallel": 1,
+                    "MinHealthyTime": 10000000000
+                },
+                "Name": "db",
+                "Networks": [
+                    {
+                        "CIDR": "",
+                        "CNI": null,
+                        "DNS": null,
+                        "Device": "",
+                        "DynamicPorts": null,
+                        "Hostname": "",
+                        "IP": "",
+                        "MBits": null,
+                        "Mode": "",
+                        "ReservedPorts": [
+                            {
+                                "HostNetwork": "default",
+                                "IgnoreCollision": false,
+                                "Label": "pg",
+                                "To": 0,
+                                "Value": 5432
+                            }
+                        ]
+                    }
+                ],
+                "PreventRescheduleOnLost": false,
+                "ReschedulePolicy": {
+                    "Attempts": 5,
+                    "Delay": 30000000000,
+                    "DelayFunction": "exponential",
+                    "Interval": 3600000000000,
+                    "MaxDelay": 3600000000000,
+                    "Unlimited": false
+                },
+                "RestartPolicy": {
+                    "Attempts": 2,
+                    "Delay": 15000000000,
+                    "Interval": 1800000000000,
+                    "Mode": "fail",
+                    "RenderTemplates": false
+                },
+                "Scaling": null,
+                "Services": [
+                    {
+                        "Address": "",
+                        "AddressMode": "auto",
+                        "CanaryMeta": null,
+                        "CanaryTags": null,
+                        "CheckRestart": null,
+                        "Checks": null,
+                        "Cluster": "default",
+                        "Connect": null,
+                        "EnableTagOverride": false,
+                        "Identity": null,
+                        "Kind": "",
+                        "Meta": null,
+                        "Name": "db",
+                        "OnUpdate": "require_healthy",
+                        "PortLabel": "pg",
+                        "Provider": "nomad",
+                        "TaggedAddresses": null,
+                        "Tags": null,
+                        "TaskName": "",
+                        "Weights": null
+                    }
+                ],
+                "ShutdownDelay": null,
+                "Spreads": null,
+                "StopAfterClientDisconnect": null,
+                "Tasks": [
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "image": "postgres:17",
+                            "ports": [
+                                "pg"
+                            ]
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": {
+                            "POSTGRES_PASSWORD": "example"
+                        },
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": null,
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "postgres",
+                        "Resources": {
+                            "CPU": 1000,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 2048,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": [
+                            {
+                                "Destination": "/var/lib/postgresql/data",
+                                "PropagationMode": "private",
+                                "ReadOnly": false,
+                                "SELinuxLabel": "",
+                                "Volume": "data"
+                            },
+                            {
+                                "Destination": "/backups",
+                                "PropagationMode": "private",
+                                "ReadOnly": true,
+                                "SELinuxLabel": "",
+                                "Volume": "backups"
+                            }
+                        ]
+                    }
+                ],
+                "Update": {
+                    "AutoPromote": false,
+                    "AutoRevert": false,
+                    "Canary": 0,
+                    "HealthCheck": "checks",
+                    "HealthyDeadline": 300000000000,
+                    "MaxParallel": 0,
+                    "MinHealthyTime": 10000000000,
+                    "ProgressDeadline": 900000000000,
+                    "Stagger": 45000000000
+                },
+                "Volumes": {
+                    "backups": {
+                        "AccessMode": "multi-node-reader-only",
+                        "AttachmentMode": "file-system",
+                        "MountOptions": null,
+                        "Name": "backups",
+                        "PerAlloc": false,
+                        "ReadOnly": true,
+                        "Source": "store-backups",
+                        "Sticky": false,
+                        "Type": "csi"
+                    },
+                    "data": {
+                        "AccessMode": "single-node-writer",
+                        "AttachmentMode": "file-system",
+                        "MountOptions": null,
+                        "Name": "data",
+                        "PerAlloc": true,
+                        "ReadOnly": false,
+                        "Source": "store-data",
+                        "Sticky": false,
+                        "Type": "csi"
+                    }
+                }
+            }
+        ],
+        "Type": "service",
+        "UI": null,
+        "Update": {
+            "AutoPromote": false,
+            "AutoRevert": false,
+            "Canary": 0,
+            "HealthCheck": "",
+            "HealthyDeadline": 0,
+            "MaxParallel": 0,
+            "MinHealthyTime": 0,
+            "ProgressDeadline": 0,
+            "Stagger": 0
+        },
+        "VaultNamespace": "",
+        "Version": 0,
+        "VersionTag": null
+    }
+}

@@ -1,0 +1,379 @@
+{
+    "Job": {
+        "Region": null,
+        "Namespace": "shop",
+        "ID": "web",
+        "Name": "web",
+        "Type": "service",
+        "Priority": null,
+        "AllAtOnce": null,
+        "Datacenters": [
+            "dc1"
+        ],
+        "NodePool": null,
+        "Constraints": [
+            {
+                "LTarget": "${attr.kernel.name}",
+                "RTarget": "linux",
+                "Operand": "="
+            }
+        ],
+        "Affinities": null,
+        "TaskGroups": [
+            {
+                "Name": "frontend",
+                "Count": 3,
+                "Constraints": null,
+                "Affinities": null,
+                "Tasks": [
+                    {
+                        "Name": "migrate",
+                        "Driver": "docker",
+                        "User": "",
+                        "Lifecycle": {
+                            "Hook": "prestart",
+                            "Sidecar": false
+                        },
+                        "Config": {
+                            "args": [
+                                "--to",
+                                "latest"
+                            ],
+                            "command": "migrate",
+                            "image": "ghcr.io/example/shop-migrate:1.4.2"
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": null,
+                        "Services": null,
+                        "Resources": null,
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": null,
+                        "DispatchPayload": null,
+                        "VolumeMounts": null,
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    },
+                    {
+                        "Name": "server",
+                        "Driver": "docker",
+                        "User": "1000",
+                        "Lifecycle": null,
+                        "Config": {
+                            "args": [
+                                "--listen",
+                                ":8080",
+                                "--admin",
+                                "${NOMAD_PORT_admin}"
+                            ],
+                            "auth": [
+                                {
+                                    "password": "example",
+                                    "username": "robot"
+                                }
+                            ],
+                            "command": "shop-server",
+                            "entrypoint": [
+                                "/usr/local/bin/tini",
+                                "--"
+                            ],
+                            "image": "ghcr.io/example/shop:1.4.2",
+                            "ports": [
+                                "http",
+                                "metrics",
+                                "admin"
+                            ],
+                            "volumes": [
+                                "local/app.conf:/etc/shop/app.conf",
+                                "/var/run/docker.sock:/var/run/docker.sock:ro"
+                            ]
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": {
+                            "DB_PASSWORD": "example",
+                            "LOG_LEVEL": "info"
+                        },
+                        "Services": null,
+                        "Resources": {
+                            "CPU": 500,
+                            "Cores": null,
+                            "MemoryMB": 256,
+                            "MemoryMaxMB": 512,
+                            "DiskMB": null,
+                            "Networks": null,
+                            "Devices": null,
+                            "NUMA": null,
+                            "SecretsMB": null,
+                            "IOPS": null
+                        },
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": 20000000000,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": [
+                            {
+                                "SourcePath": null,
+                                "DestPath": "local/app.conf",
+                                "EmbeddedTmpl": "listen 8080;\nname shop;\n",
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": null,
+                                "Once": null,
+                                "Splay": 5000000000,
+                                "Perms": "0644",
+                                "Uid": null,
+                                "Gid": null,
+                                "LeftDelim": null,
+                                "RightDelim": null,
+                                "Envvars": null,
+                                "VaultGrace": null,
+                                "Wait": null,
+                                "ErrMissingKey": false
+                            },
+                            {
+                                "SourcePath": null,
+                                "DestPath": "secrets/app.env",
+                                "EmbeddedTmpl": "FEATURE_FLAGS=a,b\nREGION=eu\n",
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": null,
+                                "Once": null,
+                                "Splay": 5000000000,
+                                "Perms": "0644",
+                                "Uid": null,
+                                "Gid": null,
+                                "LeftDelim": null,
+                                "RightDelim": null,
+                                "Envvars": true,
+                                "VaultGrace": null,
+                                "Wait": null,
+                                "ErrMissingKey": false
+                            },
+                            {
+                                "SourcePath": null,
+                                "DestPath": "local/upstream.conf",
+                                "EmbeddedTmpl": "upstream {{ env \"NOMAD_ADDR_http\" }};",
+                                "ChangeMode": "signal",
+                                "ChangeScript": null,
+                                "ChangeSignal": "SIGHUP",
+                                "Once": null,
+                                "Splay": 5000000000,
+                                "Perms": "0644",
+                                "Uid": null,
+                                "Gid": null,
+                                "LeftDelim": null,
+                                "RightDelim": null,
+                                "Envvars": null,
+                                "VaultGrace": null,
+                                "Wait": null,
+                                "ErrMissingKey": false
+                            }
+                        ],
+                        "DispatchPayload": null,
+                        "VolumeMounts": [
+                            {
+                                "Volume": "cache",
+                                "Destination": "/var/cache/shop",
+                                "ReadOnly": null,
+                                "PropagationMode": null,
+                                "SELinuxLabel": null
+                            }
+                        ],
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    }
+                ],
+                "Spreads": null,
+                "Volumes": {
+                    "cache": {
+                        "Name": "cache",
+                        "Type": "host",
+                        "Source": "web-cache",
+                        "ReadOnly": false,
+                        "Sticky": false,
+                        "AccessMode": "",
+                        "AttachmentMode": "",
+                        "MountOptions": null,
+                        "PerAlloc": false
+                    }
+                },
+                "RestartPolicy": null,
+                "Disconnect": null,
+                "ReschedulePolicy": null,
+                "EphemeralDisk": null,
+                "Update": null,
+                "Migrate": null,
+                "Networks": [
+                    {
+                        "Mode": "bridge",
+                        "Device": "",
+                        "CIDR": "",
+                        "IP": "",
+                        "DNS": null,
+                        "ReservedPorts": [
+                            {
+                                "Label": "metrics",
+                                "Value": 9100,
+                                "To": 0,
+                                "HostNetwork": "",
+                                "IgnoreCollision": false
+                            }
+                        ],
+                        "DynamicPorts": [
+                            {
+                                "Label": "http",
+                                "Value": 0,
+                                "To": 8080,
+                                "HostNetwork": "",
+                                "IgnoreCollision": false
+                            },
+                            {
+                                "Label": "admin",
+                                "Value": 0,
+                                "To": 0,
+                                "HostNetwork": "",
+                                "IgnoreCollision": false
+                            }
+                        ],
+                        "Hostname": "",
+                        "MBits": null,
+                        "CNI": null
+                    }
+                ],
+                "Meta": null,
+                "Services": [
+                    {
+                        "Name": "web-frontend",
+                        "Tags": [
+                            "traefik.enable=true",
+                            "traefik.http.routers.web.rule=Host(`shop.example`)"
+                        ],
+                        "CanaryTags": null,
+                        "EnableTagOverride": false,
+                        "PortLabel": "http",
+                        "AddressMode": "",
+                        "Address": "",
+                        "Checks": [
+                            {
+                                "Name": "",
+                                "Type": "http",
+                                "Command": "",
+                                "Args": null,
+                                "Path": "/healthz",
+                                "Protocol": "",
+                                "PortLabel": "",
+                                "Expose": false,
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Interval": 10000000000,
+                                "Timeout": 2000000000,
+                                "InitialStatus": "",
+                                "Notes": "",
+                                "TLSServerName": "",
+                                "TLSSkipVerify": false,
+                                "Header": null,
+                                "Method": "",
+                                "CheckRestart": {
+                                    "Limit": 3,
+                                    "Grace": 45000000000,
+                                    "IgnoreWarnings": false
+                                },
+                                "GRPCService": "",
+                                "GRPCUseTLS": false,
+                                "TaskName": "",
+                                "SuccessBeforePassing": 0,
+                                "FailuresBeforeCritical": 0,
+                                "FailuresBeforeWarning": 0,
+                                "Body": "",
+                                "OnUpdate": ""
+                            }
+                        ],
+                        "CheckRestart": null,
+                        "Connect": null,
+                        "Meta": null,
+                        "CanaryMeta": null,
+                        "TaggedAddresses": null,
+                        "TaskName": "",
+                        "OnUpdate": "",
+                        "Identity": null,
+                        "Weights": null,
+                        "Provider": "nomad",
+                        "Cluster": "",
+                        "Kind": ""
+                    }
+                ],
+                "ShutdownDelay": null,
+                "MaxRunDuration": null,
+                "StopAfterClientDisconnect": null,
+                "MaxClientDisconnect": null,
+                "Scaling": null,
+                "Consul": null,
+                "PreventRescheduleOnLost": null
+            }
+        ],
+        "Update": {
+            "Stagger": null,
+            "MaxParallel": 2,
+            "HealthCheck": null,
+            "MinHealthyTime": 30000000000,
+            "HealthyDeadline": null,
+            "ProgressDeadline": null,
+            "Canary": 1,
+            "AutoRevert": true,
+            "AutoPromote": null
+        },
+        "Multiregion": null,
+        "Spreads": null,
+        "Periodic": null,
+        "ParameterizedJob": null,
+        "Reschedule": null,
+        "Migrate": null,
+        "Meta": {
+            "owner": "storefront"
+        },
+        "UI": null,
+        "Stop": null,
+        "ParentID": null,
+        "Dispatched": false,
+        "DispatchIdempotencyToken": null,
+        "Payload": null,
+        "ConsulNamespace": null,
+        "VaultNamespace": null,
+        "NomadTokenID": null,
+        "Status": null,
+        "StatusDescription": null,
+        "Stable": null,
+        "Version": null,
+        "SubmitTime": null,
+        "CreateIndex": null,
+        "ModifyIndex": null,
+        "JobModifyIndex": null,
+        "VersionTag": null
+    }
+}

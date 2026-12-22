@@ -1,0 +1,31 @@
+# ticker-cronjob.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ticker
+  labels:
+    app.kubernetes.io/name: ticker
+    app.kubernetes.io/instance: ticker
+spec:
+  schedule: '*/30 * * * * *'
+  suspend: true
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ticker
+            app.kubernetes.io/instance: ticker
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: tick
+              image: busybox:1.36
+              args:
+                - date
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 300Mi
+                limits:
+                  memory: 300Mi
