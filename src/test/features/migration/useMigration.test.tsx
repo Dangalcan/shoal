@@ -33,6 +33,7 @@ vi.mock('sonner', () => ({
 }));
 
 const conversion: ComposeConversion = {
+  source: 'compose',
   manifests: [
     {
       fileName: 'web-deployment.yaml',
@@ -60,54 +61,49 @@ describe('useMigration', () => {
       getCurrentContext: vi
         .fn()
         .mockResolvedValue({ success: true, data: 'kind-test' }),
-      migrationConvertCompose: vi
+      migrationConvert: vi
         .fn()
         .mockResolvedValue({ success: true, data: conversion }),
     });
     vi.mocked(useApi).mockReturnValue(mockApi);
   });
 
-  it('checks kompose availability on mount', async () => {
-    const { result } = renderHook(() => useMigration());
+  it('starts on the select step with nothing picked', () => {
+    const { result } = renderHook(() => useMigration('compose'));
 
-    await waitFor(() =>
-      expect(result.current.komposeStatus).toEqual({
-        available: true,
-        version: '1.34.0',
-      })
-    );
     expect(result.current.step).toBe('select');
+    expect(result.current.filePaths).toEqual([]);
+    expect(result.current.conversion).toBeNull();
   });
 
   it('converts the selected compose file and moves to review', async () => {
-    const { result } = renderHook(() => useMigration());
-    await waitFor(() => expect(result.current.komposeStatus).not.toBeNull());
+    const { result } = renderHook(() => useMigration('compose'));
 
     await act(() => result.current.selectAndConvert());
 
-    // The hook converts by the dialog's token and shows the path.
-    expect(mockApi.migrationConvertCompose).toHaveBeenCalledWith(
-      'mock-compose-token'
-    );
+    // The hook picks for its source, converts by the dialog's token and
+    // shows the paths.
+    expect(mockApi.migrationSelectFiles).toHaveBeenCalledWith('compose');
+    expect(mockApi.migrationConvert).toHaveBeenCalledWith('mock-compose-token');
     expect(result.current.step).toBe('review');
-    expect(result.current.composePath).toBe('C:/project/docker-compose.yml');
+    expect(result.current.filePaths).toEqual(['C:/project/docker-compose.yml']);
     expect(result.current.conversion?.manifests).toHaveLength(2);
   });
 
   it('stays on select when the file dialog is cancelled', async () => {
-    mockApi.migrationSelectComposeFile = vi
+    mockApi.migrationSelectFiles = vi
       .fn()
       .mockResolvedValue({ success: true, data: null });
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
 
     await act(() => result.current.selectAndConvert());
 
-    expect(mockApi.migrationConvertCompose).not.toHaveBeenCalled();
+    expect(mockApi.migrationConvert).not.toHaveBeenCalled();
     expect(result.current.step).toBe('select');
   });
 
   it('edits and removes manifests in the review step', async () => {
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
     await act(() => result.current.selectAndConvert());
 
     act(() => result.current.updateManifest(0, 'kind: DaemonSet'));
@@ -120,7 +116,7 @@ describe('useMigration', () => {
   });
 
   it('imports manifests for the current context and moves to done', async () => {
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
     await waitFor(() =>
       expect(result.current.currentContext).toBe('kind-test')
     );
@@ -147,7 +143,7 @@ describe('useMigration', () => {
     mockApi.getCurrentContext = vi
       .fn()
       .mockResolvedValue({ success: true, data: 'None' });
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
     await act(() => result.current.selectAndConvert());
 
     const outcome = await act(() => result.current.importManifests('my-shop'));
@@ -160,7 +156,7 @@ describe('useMigration', () => {
   });
 
   it('resets back to the select step', async () => {
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
     await act(() => result.current.selectAndConvert());
     expect(result.current.step).toBe('review');
 
@@ -168,27 +164,27 @@ describe('useMigration', () => {
 
     expect(result.current.step).toBe('select');
     expect(result.current.conversion).toBeNull();
-    expect(result.current.composePath).toBeNull();
+    expect(result.current.filePaths).toEqual([]);
   });
 
   it('reports a file picker that fails', async () => {
-    mockApi.migrationSelectComposeFile = vi
+    mockApi.migrationSelectFiles = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'dialog crashed' });
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
 
     await act(() => result.current.selectAndConvert());
 
     expect(toast.error).toHaveBeenCalledWith('dialog crashed');
-    expect(mockApi.migrationConvertCompose).not.toHaveBeenCalled();
+    expect(mockApi.migrationConvert).not.toHaveBeenCalled();
     expect(result.current.step).toBe('select');
   });
 
   it('falls back to a generic message when the picker fails silently', async () => {
-    mockApi.migrationSelectComposeFile = vi
+    mockApi.migrationSelectFiles = vi
       .fn()
       .mockResolvedValue({ success: false });
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
 
     await act(() => result.current.selectAndConvert());
 
@@ -196,21 +192,21 @@ describe('useMigration', () => {
   });
 
   it('stays on select when kompose cannot convert the file', async () => {
-    mockApi.migrationConvertCompose = vi
+    mockApi.migrationConvert = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'invalid compose file' });
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
 
     await act(() => result.current.selectAndConvert());
 
     expect(result.current.step).toBe('select');
     expect(result.current.conversion).toBeNull();
-    expect(result.current.composePath).toBeNull();
+    expect(result.current.filePaths).toEqual([]);
     expect(result.current.converting).toBe(false);
   });
 
   it('ignores manifest edits before anything was converted', () => {
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
 
     act(() => result.current.updateManifest(0, 'kind: Pod'));
     act(() => result.current.removeManifest(0));
@@ -220,7 +216,7 @@ describe('useMigration', () => {
   });
 
   it('refuses to import before anything was converted', async () => {
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
 
     const outcome = await act(() => result.current.importManifests('my-shop'));
 
@@ -230,11 +226,11 @@ describe('useMigration', () => {
   });
 
   it('refuses to import once every manifest was removed', async () => {
-    mockApi.migrationConvertCompose = vi.fn().mockResolvedValue({
+    mockApi.migrationConvert = vi.fn().mockResolvedValue({
       success: true,
       data: { ...conversion, manifests: [conversion.manifests[0]] },
     });
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
     await act(() => result.current.selectAndConvert());
     act(() => result.current.removeManifest(0));
 
@@ -249,7 +245,7 @@ describe('useMigration', () => {
     mockApi.migrationImportManifests = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'database locked' });
-    const { result } = renderHook(() => useMigration());
+    const { result } = renderHook(() => useMigration('compose'));
     await waitFor(() =>
       expect(result.current.currentContext).toBe('kind-test')
     );

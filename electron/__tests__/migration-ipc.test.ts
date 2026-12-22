@@ -26,8 +26,9 @@ vi.mock('electron', () => ({
 
 vi.mock('../services/migration/migration-service', () => ({
   migrationService: {
-    checkKompose: vi.fn(),
-    convertComposeFile: vi.fn(),
+    isSource: vi.fn((value: unknown) => value === 'compose'),
+    picker: vi.fn(),
+    convert: vi.fn(),
   },
 }));
 
@@ -59,6 +60,13 @@ function getHandler(channel: string): IpcHandler {
   return call[1] as IpcHandler;
 }
 
+const composePicker = {
+  title: 'Select Docker Compose File',
+  buttonLabel: 'Convert',
+  filters: [{ name: 'Docker Compose', extensions: ['yml', 'yaml'] }],
+  multiple: false,
+};
+
 const validImportArgs = {
   projectName: 'my-shop',
   contextName: 'kind-test',
@@ -71,53 +79,78 @@ const validImportArgs = {
 describe('migration-ipc handlers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(pluginEventBus.getMainWindow).mockReturnValue({} as never);
+    vi.mocked(migrationService.picker).mockReturnValue(composePicker);
     registerMigrationIpcHandlers();
   });
 
-  describe('migration:check-kompose', () => {
-    it('delegates to the migration service', async () => {
-      vi.mocked(migrationService.checkKompose).mockResolvedValue({
-        available: true,
-        version: '1.34.0',
-      });
-
-      const result = await getHandler('migration:check-kompose')(mockEvent);
-
-      expect(result).toEqual({
-        success: true,
-        data: { available: true, version: '1.34.0' },
-      });
-    });
-  });
-
-  describe('migration:select-compose-file', () => {
-    it('returns the chosen path', async () => {
+  describe('migration:select-files', () => {
+    it("opens the source's dialog and returns what was picked", async () => {
       vi.mocked(dialog.showOpenDialog).mockResolvedValue({
         canceled: false,
         filePaths: ['C:/project/docker-compose.yml'],
       });
 
-      const result = await getHandler('migration:select-compose-file')(
-        mockEvent
+      const result = await getHandler('migration:select-files')(
+        mockEvent,
+        'compose'
       );
 
       expect(result).toEqual({
         success: true,
         data: {
           token: expect.any(String),
-          filePath: 'C:/project/docker-compose.yml',
+          source: 'compose',
+          filePaths: ['C:/project/docker-compose.yml'],
         },
+      });
+      expect(migrationService.picker).toHaveBeenCalledWith('compose');
+      expect(dialog.showOpenDialog).toHaveBeenCalledWith(expect.anything(), {
+        title: 'Select Docker Compose File',
+        properties: ['openFile'],
+        buttonLabel: 'Convert',
+        filters: [
+          { name: 'Docker Compose', extensions: ['yml', 'yaml'] },
+          { name: 'All Files', extensions: ['*'] },
+        ],
       });
     });
 
-    it('returns null when the dialog is cancelled', async () => {
+    it('lets several files be picked for a source that takes them', async () => {
+      vi.mocked(migrationService.picker).mockReturnValue({
+        ...composePicker,
+        multiple: true,
+      });
       vi.mocked(dialog.showOpenDialog).mockResolvedValue({
-        canceled: true,
-        filePaths: [],
+        canceled: false,
+        filePaths: ['C:/project/a.yml', 'C:/project/b.yml'],
       });
 
-      const result = await getHandler('migration:select-compose-file')(
-        mockEvent
+      const result = await getHandler('migration:select-files')(
+        mockEvent,
+        'compose'
+      );
+
+      expect(result.data).toMatchObject({
+        filePaths: ['C:/project/a.yml', 'C:/project/b.yml'],
+      });
+      expect(dialog.showOpenDialog).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          properties: ['openFile', 'multiSelections'],
+        })
+      );
+    });
+
+    it.each([
+      ['the dialog is cancelled', { canceled: true, filePaths: [] }],
+      ['nothing was picked', { canceled: false, filePaths: [] }],
+    ])('returns null when %s', async (_label, answer) => {
+      vi.mocked(dialog.showOpenDialog).mockResolvedValue(answer);
+
+      const result = await getHandler('migration:select-files')(
+        mockEvent,
+        'compose'
       );
 
       expect(result).toEqual({ success: true, data: null });
@@ -126,13 +159,28 @@ describe('migration-ipc handlers', () => {
     it('fails when no window is available', async () => {
       vi.mocked(pluginEventBus.getMainWindow).mockReturnValue(null);
 
-      const result = await getHandler('migration:select-compose-file')(
-        mockEvent
+      const result = await getHandler('migration:select-files')(
+        mockEvent,
+        'compose'
       );
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/no window/i);
     });
+
+    it.each([['swarm'], [undefined], [42]])(
+      'refuses the source %s without opening a dialog',
+      async (source) => {
+        const result = await getHandler('migration:select-files')(
+          mockEvent,
+          source
+        );
+
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/unknown migration source/i);
+        expect(dialog.showOpenDialog).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('migration:convert', () => {
@@ -140,19 +188,27 @@ describe('migration-ipc handlers', () => {
     async function selectFile(
       filePath = 'C:/project/docker-compose.yml'
     ): Promise<string> {
-      vi.mocked(pluginEventBus.getMainWindow).mockReturnValue({} as never);
       vi.mocked(dialog.showOpenDialog).mockResolvedValue({
         canceled: false,
         filePaths: [filePath],
       });
-      const result = await getHandler('migration:select-compose-file')(
-        mockEvent
+      const result = await getHandler('migration:select-files')(
+        mockEvent,
+        'compose'
       );
       return (result.data as { token: string }).token;
     }
 
-    it('converts the file behind a token from the dialog', async () => {
+    const empty = {
+      source: 'compose' as const,
+      manifests: [],
+      warnings: [],
+      locallyBuiltImages: [],
+    };
+
+    it('converts the selection behind a token from the dialog', async () => {
       const conversion = {
+        ...empty,
         manifests: [
           {
             fileName: 'web-deployment.yaml',
@@ -161,20 +217,16 @@ describe('migration-ipc handlers', () => {
             content: 'kind: Deployment',
           },
         ],
-        warnings: [],
-        locallyBuiltImages: [],
       };
-      vi.mocked(migrationService.convertComposeFile).mockResolvedValue(
-        conversion
-      );
+      vi.mocked(migrationService.convert).mockResolvedValue(conversion);
 
       const token = await selectFile();
       const result = await getHandler('migration:convert')(mockEvent, token);
 
       expect(result).toEqual({ success: true, data: conversion });
-      expect(migrationService.convertComposeFile).toHaveBeenCalledWith(
-        'C:/project/docker-compose.yml'
-      );
+      expect(migrationService.convert).toHaveBeenCalledWith('compose', [
+        'C:/project/docker-compose.yml',
+      ]);
     });
 
     it('never takes a path from the renderer', async () => {
@@ -185,27 +237,26 @@ describe('migration-ipc handlers', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/pick the file again/i);
-      expect(migrationService.convertComposeFile).not.toHaveBeenCalled();
+      expect(migrationService.convert).not.toHaveBeenCalled();
     });
 
-    it('rejects a missing token', async () => {
-      const result = await getHandler('migration:convert')(mockEvent, '   ');
+    it.each([['   '], [undefined], [{ token: 'x' }]])(
+      'rejects the token %s',
+      async (token) => {
+        const result = await getHandler('migration:convert')(mockEvent, token);
 
-      expect(result.success).toBe(false);
-      expect(result.error).toMatch(/token is required/i);
-      expect(migrationService.convertComposeFile).not.toHaveBeenCalled();
-    });
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/token is required/i);
+        expect(migrationService.convert).not.toHaveBeenCalled();
+      }
+    );
 
     it('keeps the newest selections and forgets the oldest', async () => {
       const first = await selectFile('C:/project/first.yml');
       for (let i = 0; i < 8; i++) {
         await selectFile(`C:/project/later-${i}.yml`);
       }
-      vi.mocked(migrationService.convertComposeFile).mockResolvedValue({
-        manifests: [],
-        warnings: [],
-        locallyBuiltImages: [],
-      });
+      vi.mocked(migrationService.convert).mockResolvedValue(empty);
 
       const expired = await getHandler('migration:convert')(mockEvent, first);
       expect(expired.success).toBe(false);
@@ -213,9 +264,9 @@ describe('migration-ipc handlers', () => {
       const latest = await selectFile('C:/project/latest.yml');
       const result = await getHandler('migration:convert')(mockEvent, latest);
       expect(result.success).toBe(true);
-      expect(migrationService.convertComposeFile).toHaveBeenCalledWith(
-        'C:/project/latest.yml'
-      );
+      expect(migrationService.convert).toHaveBeenCalledWith('compose', [
+        'C:/project/latest.yml',
+      ]);
     });
   });
 

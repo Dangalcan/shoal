@@ -2,12 +2,18 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, Container, FileUp, Loader2 } from 'lucide-react';
 import { useApi } from '../services/api-context';
+import { useToolStatus } from '../hooks/useToolStatus';
 import { useMigration } from '../features/migration/useMigration';
+import { MIGRATION_SOURCES } from '../features/migration/sources';
 import {
   KomposeMissingPanel,
   KOMPOSE_INSTALL_URL,
 } from '../features/migration/components/KomposeMissingPanel';
 import { MigrationReview } from '../features/migration/components/MigrationReview';
+import type { MigrationSource } from '../types';
+
+/** The one source the page offers for now. */
+const SOURCE: MigrationSource = 'compose';
 
 function SelectStep({
   converting,
@@ -76,13 +82,13 @@ function DoneStep({
 export function Migration() {
   const api = useApi();
   const navigate = useNavigate();
-  const migration = useMigration();
+  const { tool, defaultFolderName } = MIGRATION_SOURCES[SOURCE];
+  const kompose = useToolStatus(tool);
+  const migration = useMigration(SOURCE);
   const [projectName, setProjectName] = useState('');
 
-  const { komposeStatus, checkingKompose, step, conversion } = migration;
-  const komposeMissing =
-    !checkingKompose && komposeStatus !== null && !komposeStatus.available;
-  const komposeReady = !checkingKompose && komposeStatus?.available === true;
+  const { step, conversion } = migration;
+  const komposeReady = !kompose.checking && kompose.status?.installed === true;
 
   return (
     <div className="migration-page">
@@ -96,17 +102,17 @@ export function Migration() {
       </div>
 
       <div className="migration-page__body">
-        {checkingKompose && (
+        {kompose.checking && (
           <div className="migration-page__status">
             <Loader2 size={20} className="animate-spin" />
             <span>Checking for kompose...</span>
           </div>
         )}
 
-        {komposeMissing && (
+        {kompose.missing && (
           <KomposeMissingPanel
             onOpenInstallDocs={() => api.openExternal(KOMPOSE_INSTALL_URL)}
-            onRecheck={migration.recheckKompose}
+            onRecheck={kompose.recheck}
           />
         )}
 
@@ -119,7 +125,7 @@ export function Migration() {
 
         {step === 'review' && conversion && (
           <MigrationReview
-            composePath={migration.composePath}
+            filePaths={migration.filePaths}
             conversion={conversion}
             currentContext={migration.currentContext}
             projectName={projectName}
@@ -127,10 +133,9 @@ export function Migration() {
             onProjectNameChange={setProjectName}
             onUpdateManifest={migration.updateManifest}
             onRemoveManifest={migration.removeManifest}
+            defaultProjectName={defaultFolderName}
             onImport={() =>
-              migration.importManifests(
-                projectName.trim() || 'compose-migration'
-              )
+              migration.importManifests(projectName.trim() || defaultFolderName)
             }
             onReset={migration.reset}
           />

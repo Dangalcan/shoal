@@ -233,25 +233,23 @@ export const mockApi: ElectronAPI = {
     data: [] as Array<{ name: string; url: string }>,
   }),
   // Migration
-  migrationCheckKompose: async () => {
-    console.log('[MockAPI] migrationCheckKompose');
-    return { success: true, data: { available: true, version: '1.34.0' } };
-  },
-  migrationSelectComposeFile: async () => {
-    console.log('[MockAPI] migrationSelectComposeFile');
+  migrationSelectFiles: async (source) => {
+    console.log('[MockAPI] migrationSelectFiles:', source);
     return {
       success: true,
       data: {
         token: 'mock-compose-token',
-        filePath: '/mock/docker-compose.yml',
+        source,
+        filePaths: ['/mock/docker-compose.yml'],
       },
     };
   },
-  migrationConvertCompose: async (token: string) => {
-    console.log('[MockAPI] migrationConvertCompose:', token);
+  migrationConvert: async (token: string) => {
+    console.log('[MockAPI] migrationConvert:', token);
     return {
       success: true,
       data: {
+        source: 'compose',
         manifests: [
           {
             fileName: 'web-deployment.yaml',

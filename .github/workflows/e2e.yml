@@ -6,7 +6,9 @@ name: E2E
 # only place a few dev-build-only checks run: the hostile-plugin probes of
 # sandbox-escape.spec.ts and the import steps of plugins.spec.ts need
 # unsigned plugins, which a packaged build refuses to load, and
-# marketplace.spec.ts needs the development catalogue fallback.
+# marketplace.spec.ts needs the development catalogue fallback. The migration
+# spec is here so that a change to the Migrate page converts a real file
+# before it is merged.
 
 on:
   pull_request:
@@ -60,6 +62,17 @@ jobs:
         with:
           install_only: true
 
+      # The migration spec converts a real compose file where kompose is there.
+      # Same version and checksum as the smoke job of build.yml: change both.
+      - name: Install kompose
+        env:
+          KOMPOSE_VERSION: v1.38.0
+          KOMPOSE_SHA256: 65a6a720605bead3964e8b22d423a0763de451a236fe03de902e366cf3d9c147
+        run: |
+          curl -fsSL -o kompose "https://github.com/kubernetes/kompose/releases/download/$KOMPOSE_VERSION/kompose-linux-amd64"
+          echo "$KOMPOSE_SHA256  kompose" | sha256sum -c -
+          sudo install -m 755 kompose /usr/local/bin/kompose
+
       # Ubuntu 24.04 restricts the unprivileged user namespaces Chromium's
       # sandbox needs. A dev build has no AppArmor profile or SUID helper, and
       # the sandbox specs must not run with the sandbox turned off.
@@ -79,6 +92,7 @@ jobs:
           e2e/features/create-cluster-tools.spec.ts
           e2e/features/repeated-errors.spec.ts
           e2e/features/cluster-details.spec.ts
+          e2e/features/migration.spec.ts
 
       - name: Upload Playwright report
         if: failure()

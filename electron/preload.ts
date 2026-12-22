@@ -6,7 +6,10 @@ import type {
   PluginScaffoldOptions,
   PluginStateChange,
 } from './types/plugin-types';
-import type { MigrationImportArgs } from './types/migration-types';
+import type {
+  MigrationImportArgs,
+  MigrationSource,
+} from './types/migration-types';
 import type {
   AppLogCursor,
   RendererErrorReport,
@@ -249,11 +252,10 @@ const electronApi = {
   moveManifestFolder: (id: number, parentId: number | null) =>
     ipcRenderer.invoke('move-manifest-folder', id, parentId),
 
-  // Migration (Docker Compose → Kubernetes)
-  migrationCheckKompose: () => ipcRenderer.invoke('migration:check-kompose'),
-  migrationSelectComposeFile: () =>
-    ipcRenderer.invoke('migration:select-compose-file'),
-  migrationConvertCompose: (token: string) =>
+  // Migration (to Kubernetes, by source)
+  migrationSelectFiles: (source: MigrationSource) =>
+    ipcRenderer.invoke('migration:select-files', source),
+  migrationConvert: (token: string) =>
     ipcRenderer.invoke('migration:convert', token),
   migrationImportManifests: (args: MigrationImportArgs) =>
     ipcRenderer.invoke('migration:import', args),

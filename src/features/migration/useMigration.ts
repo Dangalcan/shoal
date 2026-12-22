@@ -3,23 +3,21 @@ import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
+import { MIGRATION_SOURCES } from './sources';
 import type {
-  ComposeConversion,
-  ConvertedManifest,
-  KomposeStatus,
+  MigrationConversion,
   MigrationImportResult,
+  MigrationSource,
 } from '../../types';
 
 export type MigrationStep = 'select' | 'review' | 'done';
 
 export interface UseMigrationResult {
-  komposeStatus: KomposeStatus | null;
-  checkingKompose: boolean;
-  recheckKompose: () => Promise<void>;
   currentContext: string | null;
   step: MigrationStep;
-  composePath: string | null;
-  conversion: ComposeConversion | null;
+  /** The files that were converted, as picked in the dialog. */
+  filePaths: string[];
+  conversion: MigrationConversion | null;
   converting: boolean;
   importing: boolean;
   importResult: MigrationImportResult | null;
@@ -33,87 +31,92 @@ export interface UseMigrationResult {
 /** No usable kubectl context — getCurrentContext returns this literal. */
 const NO_CONTEXT = 'None';
 
-/**
- * State machine for the Docker Compose → Kubernetes migration wizard:
- * select a compose file, review/edit the manifests kompose generated,
- * then import them into the manifest library as a folder.
- */
-export function useMigration(): UseMigrationResult {
+/** Select step: pick the files of a source and convert them. */
+function useConversion(source: MigrationSource) {
   const api = useApi();
+  const { convertingMessage, convertedMessage } = MIGRATION_SOURCES[source];
 
-  const {
-    data: komposeStatus,
-    loading: checkingKompose,
-    refetch: recheckKompose,
-  } = useAsyncData<KomposeStatus>({
-    fetchFn: () => api.migrationCheckKompose(),
-    errorTitle: 'Failed to check for kompose',
-  });
-
-  const { data: currentContext } = useAsyncData<string>({
-    fetchFn: () => api.getCurrentContext(),
-  });
-
-  const [composePath, setComposePath] = useState<string | null>(null);
-  const [conversion, setConversion] = useState<ComposeConversion | null>(null);
+  const [filePaths, setFilePaths] = useState<string[]>([]);
+  const [conversion, setConversion] = useState<MigrationConversion | null>(
+    null
+  );
   const [converting, setConverting] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] =
-    useState<MigrationImportResult | null>(null);
-
-  const step: MigrationStep = importResult
-    ? 'done'
-    : conversion
-      ? 'review'
-      : 'select';
 
   const selectAndConvert = useCallback(async () => {
-    const selected = await api.migrationSelectComposeFile();
+    const selected = await api.migrationSelectFiles(source);
     if (!selected.success) {
       errorToast(selected.error ?? 'Failed to open the file picker');
       return;
     }
-    if (!selected.data) return; // dialog cancelled
+    const picked = selected.data;
+    if (!picked) return; // dialog cancelled
 
-    const { token, filePath } = selected.data;
     setConverting(true);
     try {
       const result = await handleAsyncOperation(
-        () => api.migrationConvertCompose(token),
+        () => api.migrationConvert(picked.token),
         {
-          loadingMessage: 'Converting compose file with kompose...',
-          successMessage: 'Compose file converted.',
+          loadingMessage: convertingMessage,
+          successMessage: convertedMessage,
           errorTitle: 'Conversion failed',
         }
       );
       if (result.success && result.data) {
-        setComposePath(filePath);
+        setFilePaths(picked.filePaths);
         setConversion(result.data);
       }
     } finally {
       setConverting(false);
     }
-  }, [api]);
+  }, [api, source, convertingMessage, convertedMessage]);
 
   const updateManifest = useCallback((index: number, content: string) => {
-    setConversion((prev) => {
-      if (!prev) return prev;
-      const manifests: ConvertedManifest[] = prev.manifests.map(
-        (manifest, i) => (i === index ? { ...manifest, content } : manifest)
-      );
-      return { ...prev, manifests };
-    });
+    setConversion(
+      (prev) =>
+        prev && {
+          ...prev,
+          manifests: prev.manifests.map((manifest, i) =>
+            i === index ? { ...manifest, content } : manifest
+          ),
+        }
+    );
   }, []);
 
   const removeManifest = useCallback((index: number) => {
-    setConversion((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        manifests: prev.manifests.filter((_, i) => i !== index),
-      };
-    });
+    setConversion(
+      (prev) =>
+        prev && {
+          ...prev,
+          manifests: prev.manifests.filter((_, i) => i !== index),
+        }
+    );
   }, []);
+
+  const clear = useCallback(() => {
+    setFilePaths([]);
+    setConversion(null);
+  }, []);
+
+  return {
+    filePaths,
+    conversion,
+    converting,
+    selectAndConvert,
+    updateManifest,
+    removeManifest,
+    clear,
+  };
+}
+
+/** Review step: save the manifests as a folder of the manifest library. */
+function useManifestImport(conversion: MigrationConversion | null) {
+  const api = useApi();
+  const { data: currentContext } = useAsyncData<string>({
+    fetchFn: () => api.getCurrentContext(),
+  });
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] =
+    useState<MigrationImportResult | null>(null);
 
   const importManifests = useCallback(
     async (projectName: string) => {
@@ -157,27 +160,32 @@ export function useMigration(): UseMigrationResult {
     [api, conversion, currentContext]
   );
 
-  const reset = useCallback(() => {
-    setComposePath(null);
-    setConversion(null);
-    setImportResult(null);
-  }, []);
+  const clear = useCallback(() => setImportResult(null), []);
 
-  return {
-    komposeStatus,
-    checkingKompose,
-    recheckKompose,
-    currentContext,
-    step,
-    composePath,
-    conversion,
-    converting,
-    importing,
-    importResult,
-    selectAndConvert,
-    updateManifest,
-    removeManifest,
-    importManifests,
-    reset,
-  };
+  return { currentContext, importing, importResult, importManifests, clear };
+}
+
+/**
+ * State machine for the migration wizard of one source: select the files,
+ * review/edit the manifests their converter generated, then import them
+ * into the manifest library as a folder.
+ */
+export function useMigration(source: MigrationSource): UseMigrationResult {
+  const { clear: clearConversion, ...select } = useConversion(source);
+  const { clear: clearImport, ...review } = useManifestImport(
+    select.conversion
+  );
+
+  const step: MigrationStep = review.importResult
+    ? 'done'
+    : select.conversion
+      ? 'review'
+      : 'select';
+
+  const reset = useCallback(() => {
+    clearConversion();
+    clearImport();
+  }, [clearConversion, clearImport]);
+
+  return { ...select, ...review, step, reset };
 }
