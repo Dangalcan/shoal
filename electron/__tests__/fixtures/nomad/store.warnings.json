@@ -1,0 +1,196 @@
+[
+  {
+    "code": "nomad.privileged",
+    "category": "security",
+    "message": "The task asked for the capabilities net_bind_service, and so does the manifest. Pod Security admission may refuse it; keep only what the workload needs.",
+    "origin": "job Store_API › group api › task server",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.secret-env",
+    "category": "security",
+    "message": "POSTGRES_PASSWORD is in the manifest in plain text, as in the job. Move it to a Secret and use secretKeyRef.",
+    "origin": "job Store_API › group db › task postgres",
+    "manifest": "store-api-db-statefulset.yaml"
+  },
+  {
+    "code": "nomad.policy",
+    "category": "not-converted",
+    "message": "restart differs from Nomad's defaults and is not converted. Kubernetes restarts and replaces pods by its own rules.",
+    "origin": "job Store_API › group api › task server",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.unsupported",
+    "category": "not-converted",
+    "message": "kill_signal is not converted. Set STOPSIGNAL in the image.",
+    "origin": "job Store_API › group api › task server",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.update-strategy",
+    "category": "not-converted",
+    "message": "update: stagger is not converted. A rollout in Kubernetes only goes forward, a batch of pods at a time.",
+    "origin": "job Store_API › group api",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.policy",
+    "category": "not-converted",
+    "message": "reschedule differs from Nomad's defaults and is not converted. Kubernetes restarts and replaces pods by its own rules.",
+    "origin": "job Store_API › group api",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.update-strategy",
+    "category": "not-converted",
+    "message": "update: stagger is not converted. A rollout in Kubernetes only goes forward, a batch of pods at a time.",
+    "origin": "job Store_API › group db",
+    "manifest": "store-api-db-statefulset.yaml"
+  },
+  {
+    "code": "nomad.policy",
+    "category": "not-converted",
+    "message": "reschedule differs from Nomad's defaults and is not converted. Kubernetes restarts and replaces pods by its own rules.",
+    "origin": "job Store_API › group db",
+    "manifest": "store-api-db-statefulset.yaml"
+  },
+  {
+    "code": "nomad.unsupported",
+    "category": "not-converted",
+    "message": "priority is not converted. Use a PriorityClass.",
+    "origin": "job Store_API"
+  },
+  {
+    "code": "nomad.unsupported",
+    "category": "not-converted",
+    "message": "affinity is not converted. Use node affinity.",
+    "origin": "job Store_API"
+  },
+  {
+    "code": "nomad.env-template",
+    "category": "not-converted",
+    "message": "1 line of the env template local/app.env is not KEY=VALUE and was left out.",
+    "origin": "job Store_API › group api › task server",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.user",
+    "category": "not-converted",
+    "message": "The task runs as the user \"node\". runAsUser takes a number, so the user is left to the image: set runAsUser if the image does not.",
+    "origin": "job Store_API › group api › task server",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.driver-option",
+    "category": "not-converted",
+    "message": "This option of the \"docker\" driver is not converted: shm_size.",
+    "origin": "job Store_API › group api › task server",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.lifecycle-hook",
+    "category": "not-converted",
+    "message": "The task runs as a poststart hook. A pod has no container that runs once after the others start or stop, so the task was left out: use a Job, a postStart or a preStop hook.",
+    "origin": "job Store_API › group api › task announce",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.constraint",
+    "category": "not-converted",
+    "message": "The constraint \"${meta.rack} regexp r[0-9]+\" is not converted. If the pods must not run on every node, use a node selector or node affinity with the labels of your nodes.",
+    "origin": "job Store_API › group api",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.check",
+    "category": "not-converted",
+    "message": "The http check of the service \"store-api\" uses method POST, tls_skip_verify, which a probe has no field for.",
+    "origin": "job Store_API › group api",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.check",
+    "category": "not-converted",
+    "message": "The tcp check of the service \"store-api\" was left out: the container \"server\" already has a readiness probe, and it can have one.",
+    "origin": "job Store_API › group api",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.check",
+    "category": "not-converted",
+    "message": "The script check of the service \"store-worker\" was left out: the container \"worker\" already has a readiness probe, and it can have one.",
+    "origin": "job Store_API › group api",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.update-strategy",
+    "category": "not-converted",
+    "message": "update: max_parallel and progress_deadline have no field in a StatefulSet, which replaces its pods one at a time, in order.",
+    "origin": "job Store_API › group db",
+    "manifest": "store-api-db-statefulset.yaml"
+  },
+  {
+    "code": "nomad.renamed",
+    "category": "approximated",
+    "message": "\"Store_API-api\" is the Deployment \"store-api-api\": the name is not valid in Kubernetes.",
+    "origin": "job Store_API › group api",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.cpu",
+    "category": "approximated",
+    "message": "50 MHz of CPU became a request of 25m, at 2000 MHz per core, with no limit. Check it against the cores of your nodes.",
+    "origin": "job Store_API › group api › task wait-for-db",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.default-resources",
+    "category": "approximated",
+    "message": "The task runs with Nomad's default resources (100 MHz, 300 MB): 50m of CPU requested, 300Mi of memory requested and as the limit.",
+    "origin": "job Store_API › group api › task log-shipper",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.default-resources",
+    "category": "approximated",
+    "message": "The task runs with Nomad's default resources (100 MHz, 300 MB): 50m of CPU requested, 300Mi of memory requested and as the limit.",
+    "origin": "job Store_API › group api › task worker",
+    "manifest": "store-api-api-deployment.yaml"
+  },
+  {
+    "code": "nomad.renamed",
+    "category": "approximated",
+    "message": "\"Store_API-db\" is the StatefulSet \"store-api-db\": the name is not valid in Kubernetes.",
+    "origin": "job Store_API › group db",
+    "manifest": "store-api-db-statefulset.yaml"
+  },
+  {
+    "code": "nomad.volume",
+    "category": "approximated",
+    "message": "Volume \"backups\" became the claim \"store-backups\" with a size of 1Gi: a job does not say how big a volume is. Set the size and, if needed, a storage class.",
+    "origin": "job Store_API › group db",
+    "manifest": "store-backups-persistentvolumeclaim.yaml"
+  },
+  {
+    "code": "nomad.volume",
+    "category": "approximated",
+    "message": "Volume \"data\" became the claim \"data\" with a size of 1Gi: a job does not say how big a volume is. Set the size and, if needed, a storage class.",
+    "origin": "job Store_API › group db",
+    "manifest": "store-api-db-statefulset.yaml"
+  },
+  {
+    "code": "nomad.cpu",
+    "category": "approximated",
+    "message": "1000 MHz of CPU became a request of 500m, at 2000 MHz per core, with no limit. Check it against the cores of your nodes.",
+    "origin": "job Store_API › group db › task postgres",
+    "manifest": "store-api-db-statefulset.yaml"
+  },
+  {
+    "code": "nomad.static-port",
+    "category": "approximated",
+    "message": "Port \"pg\" was the static port 5432 of every node that ran the job. It is now port 5432 of the Service \"db\": use a NodePort or a LoadBalancer if it must be reached from outside the cluster.",
+    "origin": "job Store_API › group db",
+    "manifest": "db-service.yaml"
+  }
+]

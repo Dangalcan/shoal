@@ -1,0 +1,85 @@
+# report-cronjob.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: report
+  labels:
+    app.kubernetes.io/name: report
+    app.kubernetes.io/instance: report
+spec:
+  schedule: 0 3 * * *
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      completions: 2
+      parallelism: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: report
+            app.kubernetes.io/instance: report
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: build
+              image: ghcr.io/example/report:2.0
+              args:
+                - report
+                - --out
+                - /local/report.csv
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 300Mi
+                limits:
+                  memory: 300Mi
+              volumeMounts:
+                - name: build-local
+                  mountPath: /local
+          volumes:
+            - name: build-local
+              emptyDir: {}
+---
+# report-2-cronjob.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: report-2
+  labels:
+    app.kubernetes.io/name: report
+    app.kubernetes.io/instance: report
+spec:
+  schedule: 30 15 * * 1-5
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      completions: 2
+      parallelism: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: report
+            app.kubernetes.io/instance: report
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: build
+              image: ghcr.io/example/report:2.0
+              args:
+                - report
+                - --out
+                - /local/report.csv
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 300Mi
+                limits:
+                  memory: 300Mi
+              volumeMounts:
+                - name: build-local
+                  mountPath: /local
+          volumes:
+            - name: build-local
+              emptyDir: {}

@@ -1,0 +1,29 @@
+# cleanup-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cleanup
+  labels:
+    app.kubernetes.io/name: cleanup
+    app.kubernetes.io/instance: cleanup
+spec:
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cleanup
+        app.kubernetes.io/instance: cleanup
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: sweep
+          command:
+            - /usr/local/bin/sweep
+          args:
+            - --older-than
+            - 7d
+          resources:
+            requests:
+              cpu: 50m
+              memory: 300Mi
+            limits:
+              memory: 300Mi

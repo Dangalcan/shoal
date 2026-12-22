@@ -1,0 +1,784 @@
+{
+    "Job": {
+        "Region": null,
+        "Namespace": null,
+        "ID": "Store_API",
+        "Name": "Store_API",
+        "Type": "service",
+        "Priority": 70,
+        "AllAtOnce": null,
+        "Datacenters": null,
+        "NodePool": null,
+        "Constraints": [
+            {
+                "LTarget": "",
+                "RTarget": "true",
+                "Operand": "distinct_hosts"
+            }
+        ],
+        "Affinities": [
+            {
+                "LTarget": "${node.datacenter}",
+                "RTarget": "dc1",
+                "Operand": "=",
+                "Weight": 50
+            }
+        ],
+        "TaskGroups": [
+            {
+                "Name": "api",
+                "Count": 2,
+                "Constraints": [
+                    {
+                        "LTarget": "${attr.cpu.arch}",
+                        "RTarget": "arm64",
+                        "Operand": "="
+                    },
+                    {
+                        "LTarget": "${meta.rack}",
+                        "RTarget": "r[0-9]+",
+                        "Operand": "regexp"
+                    }
+                ],
+                "Affinities": null,
+                "Tasks": [
+                    {
+                        "Name": "wait-for-db",
+                        "Driver": "docker",
+                        "User": "",
+                        "Lifecycle": {
+                            "Hook": "prestart",
+                            "Sidecar": false
+                        },
+                        "Config": {
+                            "args": [
+                                "-c",
+                                "until nc -z db 5432; do sleep 1; done"
+                            ],
+                            "command": "sh",
+                            "image": "busybox:1.36"
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": null,
+                        "Services": null,
+                        "Resources": {
+                            "CPU": 50,
+                            "Cores": null,
+                            "MemoryMB": 32,
+                            "MemoryMaxMB": null,
+                            "DiskMB": null,
+                            "Networks": null,
+                            "Devices": null,
+                            "NUMA": null,
+                            "SecretsMB": null,
+                            "IOPS": null
+                        },
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": null,
+                        "DispatchPayload": null,
+                        "VolumeMounts": null,
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    },
+                    {
+                        "Name": "log-shipper",
+                        "Driver": "docker",
+                        "User": "",
+                        "Lifecycle": {
+                            "Hook": "prestart",
+                            "Sidecar": true
+                        },
+                        "Config": {
+                            "args": [
+                                "--from",
+                                "${NOMAD_ALLOC_DIR}/logs",
+                                "--pod",
+                                "${NOMAD_ALLOC_NAME}"
+                            ],
+                            "image": "ghcr.io/example/shipper:3.1"
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": null,
+                        "Services": null,
+                        "Resources": null,
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": null,
+                        "DispatchPayload": null,
+                        "VolumeMounts": null,
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    },
+                    {
+                        "Name": "server",
+                        "Driver": "docker",
+                        "User": "node",
+                        "Lifecycle": null,
+                        "Config": {
+                            "cap_add": [
+                                "net_bind_service"
+                            ],
+                            "cap_drop": [
+                                "all"
+                            ],
+                            "dns_servers": [
+                                "10.0.0.2"
+                            ],
+                            "extra_hosts": [
+                                "legacy-db:10.0.0.7"
+                            ],
+                            "force_pull": true,
+                            "image": "ghcr.io/example/store-api:2.3.0",
+                            "labels": [
+                                {
+                                    "tier": "backend"
+                                }
+                            ],
+                            "ports": [
+                                "http"
+                            ],
+                            "shm_size": 134217728,
+                            "work_dir": "/srv/app"
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": {
+                            "NODE_NAME": "${node.unique.name}",
+                            "PUBLIC_URL": "http://${NOMAD_ADDR_http}",
+                            "TEAM": "${NOMAD_META_team}"
+                        },
+                        "Services": null,
+                        "Resources": {
+                            "CPU": null,
+                            "Cores": 2,
+                            "MemoryMB": 1024,
+                            "MemoryMaxMB": null,
+                            "DiskMB": null,
+                            "Networks": null,
+                            "Devices": null,
+                            "NUMA": null,
+                            "SecretsMB": null,
+                            "IOPS": null
+                        },
+                        "RestartPolicy": {
+                            "Interval": 300000000000,
+                            "Attempts": 10,
+                            "Delay": 10000000000,
+                            "Mode": "delay",
+                            "RenderTemplates": null
+                        },
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": [
+                            {
+                                "SourcePath": null,
+                                "DestPath": "local/app.env",
+                                "EmbeddedTmpl": "LOG_FORMAT=json\nnot a variable\n# comment\nexport TRACE=\"on\"\n",
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": null,
+                                "Once": null,
+                                "Splay": 5000000000,
+                                "Perms": "0644",
+                                "Uid": null,
+                                "Gid": null,
+                                "LeftDelim": null,
+                                "RightDelim": null,
+                                "Envvars": true,
+                                "VaultGrace": null,
+                                "Wait": null,
+                                "ErrMissingKey": false
+                            },
+                            {
+                                "SourcePath": null,
+                                "DestPath": "secrets/server.pem",
+                                "EmbeddedTmpl": "certificate goes here\n",
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": null,
+                                "Once": null,
+                                "Splay": 5000000000,
+                                "Perms": "0600",
+                                "Uid": null,
+                                "Gid": null,
+                                "LeftDelim": null,
+                                "RightDelim": null,
+                                "Envvars": null,
+                                "VaultGrace": null,
+                                "Wait": null,
+                                "ErrMissingKey": false
+                            }
+                        ],
+                        "DispatchPayload": null,
+                        "VolumeMounts": null,
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "SIGINT",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    },
+                    {
+                        "Name": "worker",
+                        "Driver": "podman",
+                        "User": "",
+                        "Lifecycle": null,
+                        "Config": {
+                            "entrypoint": "/worker",
+                            "image": "ghcr.io/example/store-worker:2.3.0",
+                            "ports": [
+                                "grpc"
+                            ],
+                            "tty": true
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": null,
+                        "Services": [
+                            {
+                                "Name": "store-worker",
+                                "Tags": null,
+                                "CanaryTags": null,
+                                "EnableTagOverride": false,
+                                "PortLabel": "",
+                                "AddressMode": "",
+                                "Address": "",
+                                "Checks": [
+                                    {
+                                        "Name": "",
+                                        "Type": "script",
+                                        "Command": "/worker",
+                                        "Args": [
+                                            "--health"
+                                        ],
+                                        "Path": "",
+                                        "Protocol": "",
+                                        "PortLabel": "",
+                                        "Expose": false,
+                                        "AddressMode": "",
+                                        "Advertise": "",
+                                        "Interval": 30000000000,
+                                        "Timeout": 10000000000,
+                                        "InitialStatus": "",
+                                        "Notes": "",
+                                        "TLSServerName": "",
+                                        "TLSSkipVerify": false,
+                                        "Header": null,
+                                        "Method": "",
+                                        "CheckRestart": null,
+                                        "GRPCService": "",
+                                        "GRPCUseTLS": false,
+                                        "TaskName": "",
+                                        "SuccessBeforePassing": 0,
+                                        "FailuresBeforeCritical": 0,
+                                        "FailuresBeforeWarning": 0,
+                                        "Body": "",
+                                        "OnUpdate": ""
+                                    }
+                                ],
+                                "CheckRestart": null,
+                                "Connect": null,
+                                "Meta": null,
+                                "CanaryMeta": null,
+                                "TaggedAddresses": null,
+                                "TaskName": "",
+                                "OnUpdate": "",
+                                "Identity": null,
+                                "Weights": null,
+                                "Provider": "",
+                                "Cluster": "",
+                                "Kind": ""
+                            }
+                        ],
+                        "Resources": null,
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": null,
+                        "DispatchPayload": null,
+                        "VolumeMounts": null,
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    },
+                    {
+                        "Name": "announce",
+                        "Driver": "docker",
+                        "User": "",
+                        "Lifecycle": {
+                            "Hook": "poststart",
+                            "Sidecar": false
+                        },
+                        "Config": {
+                            "args": [
+                                "-fsS",
+                                "http://hooks.example/started"
+                            ],
+                            "image": "curlimages/curl:8.10.1"
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": null,
+                        "Services": null,
+                        "Resources": null,
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": null,
+                        "DispatchPayload": null,
+                        "VolumeMounts": null,
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    }
+                ],
+                "Spreads": null,
+                "Volumes": null,
+                "RestartPolicy": null,
+                "Disconnect": null,
+                "ReschedulePolicy": null,
+                "EphemeralDisk": null,
+                "Update": null,
+                "Migrate": null,
+                "Networks": [
+                    {
+                        "Mode": "bridge",
+                        "Device": "",
+                        "CIDR": "",
+                        "IP": "",
+                        "DNS": null,
+                        "ReservedPorts": null,
+                        "DynamicPorts": [
+                            {
+                                "Label": "http",
+                                "Value": 0,
+                                "To": 3000,
+                                "HostNetwork": "",
+                                "IgnoreCollision": false
+                            },
+                            {
+                                "Label": "grpc",
+                                "Value": 0,
+                                "To": 9090,
+                                "HostNetwork": "",
+                                "IgnoreCollision": false
+                            }
+                        ],
+                        "Hostname": "",
+                        "MBits": null,
+                        "CNI": null
+                    }
+                ],
+                "Meta": null,
+                "Services": [
+                    {
+                        "Name": "store-${TASKGROUP}",
+                        "Tags": null,
+                        "CanaryTags": null,
+                        "EnableTagOverride": false,
+                        "PortLabel": "http",
+                        "AddressMode": "",
+                        "Address": "",
+                        "Checks": [
+                            {
+                                "Name": "",
+                                "Type": "http",
+                                "Command": "",
+                                "Args": null,
+                                "Path": "/ready",
+                                "Protocol": "https",
+                                "PortLabel": "",
+                                "Expose": false,
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Interval": 5000000000,
+                                "Timeout": 1000000000,
+                                "InitialStatus": "",
+                                "Notes": "",
+                                "TLSServerName": "",
+                                "TLSSkipVerify": true,
+                                "Header": {
+                                    "X-Probe": [
+                                        "shoal"
+                                    ]
+                                },
+                                "Method": "POST",
+                                "CheckRestart": null,
+                                "GRPCService": "",
+                                "GRPCUseTLS": false,
+                                "TaskName": "",
+                                "SuccessBeforePassing": 2,
+                                "FailuresBeforeCritical": 4,
+                                "FailuresBeforeWarning": 0,
+                                "Body": "",
+                                "OnUpdate": ""
+                            },
+                            {
+                                "Name": "",
+                                "Type": "tcp",
+                                "Command": "",
+                                "Args": null,
+                                "Path": "",
+                                "Protocol": "",
+                                "PortLabel": "",
+                                "Expose": false,
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Interval": 15000000000,
+                                "Timeout": 3000000000,
+                                "InitialStatus": "",
+                                "Notes": "",
+                                "TLSServerName": "",
+                                "TLSSkipVerify": false,
+                                "Header": null,
+                                "Method": "",
+                                "CheckRestart": null,
+                                "GRPCService": "",
+                                "GRPCUseTLS": false,
+                                "TaskName": "",
+                                "SuccessBeforePassing": 0,
+                                "FailuresBeforeCritical": 0,
+                                "FailuresBeforeWarning": 0,
+                                "Body": "",
+                                "OnUpdate": ""
+                            }
+                        ],
+                        "CheckRestart": null,
+                        "Connect": null,
+                        "Meta": null,
+                        "CanaryMeta": null,
+                        "TaggedAddresses": null,
+                        "TaskName": "",
+                        "OnUpdate": "",
+                        "Identity": null,
+                        "Weights": null,
+                        "Provider": "",
+                        "Cluster": "",
+                        "Kind": ""
+                    },
+                    {
+                        "Name": "store-grpc",
+                        "Tags": null,
+                        "CanaryTags": null,
+                        "EnableTagOverride": false,
+                        "PortLabel": "grpc",
+                        "AddressMode": "",
+                        "Address": "",
+                        "Checks": [
+                            {
+                                "Name": "",
+                                "Type": "grpc",
+                                "Command": "",
+                                "Args": null,
+                                "Path": "",
+                                "Protocol": "",
+                                "PortLabel": "",
+                                "Expose": false,
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Interval": 20000000000,
+                                "Timeout": 5000000000,
+                                "InitialStatus": "",
+                                "Notes": "",
+                                "TLSServerName": "",
+                                "TLSSkipVerify": false,
+                                "Header": null,
+                                "Method": "",
+                                "CheckRestart": null,
+                                "GRPCService": "store.Health",
+                                "GRPCUseTLS": false,
+                                "TaskName": "worker",
+                                "SuccessBeforePassing": 0,
+                                "FailuresBeforeCritical": 0,
+                                "FailuresBeforeWarning": 0,
+                                "Body": "",
+                                "OnUpdate": ""
+                            }
+                        ],
+                        "CheckRestart": null,
+                        "Connect": null,
+                        "Meta": null,
+                        "CanaryMeta": null,
+                        "TaggedAddresses": null,
+                        "TaskName": "",
+                        "OnUpdate": "",
+                        "Identity": null,
+                        "Weights": null,
+                        "Provider": "",
+                        "Cluster": "",
+                        "Kind": ""
+                    }
+                ],
+                "ShutdownDelay": null,
+                "MaxRunDuration": null,
+                "StopAfterClientDisconnect": null,
+                "MaxClientDisconnect": null,
+                "Scaling": null,
+                "Consul": null,
+                "PreventRescheduleOnLost": null
+            },
+            {
+                "Name": "db",
+                "Count": 3,
+                "Constraints": null,
+                "Affinities": null,
+                "Tasks": [
+                    {
+                        "Name": "postgres",
+                        "Driver": "docker",
+                        "User": "",
+                        "Lifecycle": null,
+                        "Config": {
+                            "image": "postgres:17",
+                            "ports": [
+                                "pg"
+                            ]
+                        },
+                        "Constraints": null,
+                        "Affinities": null,
+                        "Env": {
+                            "POSTGRES_PASSWORD": "example"
+                        },
+                        "Services": null,
+                        "Resources": {
+                            "CPU": 1000,
+                            "Cores": null,
+                            "MemoryMB": 2048,
+                            "MemoryMaxMB": null,
+                            "DiskMB": null,
+                            "Networks": null,
+                            "Devices": null,
+                            "NUMA": null,
+                            "SecretsMB": null,
+                            "IOPS": null
+                        },
+                        "RestartPolicy": null,
+                        "Meta": null,
+                        "KillTimeout": null,
+                        "LogConfig": null,
+                        "Artifacts": null,
+                        "Vault": null,
+                        "Consul": null,
+                        "Templates": null,
+                        "DispatchPayload": null,
+                        "VolumeMounts": [
+                            {
+                                "Volume": "data",
+                                "Destination": "/var/lib/postgresql/data",
+                                "ReadOnly": null,
+                                "PropagationMode": null,
+                                "SELinuxLabel": null
+                            },
+                            {
+                                "Volume": "backups",
+                                "Destination": "/backups",
+                                "ReadOnly": true,
+                                "PropagationMode": null,
+                                "SELinuxLabel": null
+                            }
+                        ],
+                        "Leader": false,
+                        "ShutdownDelay": 0,
+                        "KillSignal": "",
+                        "Kind": "",
+                        "ScalingPolicies": null,
+                        "Secrets": null,
+                        "Identity": null,
+                        "Identities": null,
+                        "Actions": null,
+                        "Schedule": null
+                    }
+                ],
+                "Spreads": null,
+                "Volumes": {
+                    "backups": {
+                        "Name": "backups",
+                        "Type": "csi",
+                        "Source": "store-backups",
+                        "ReadOnly": true,
+                        "Sticky": false,
+                        "AccessMode": "multi-node-reader-only",
+                        "AttachmentMode": "file-system",
+                        "MountOptions": null,
+                        "PerAlloc": false
+                    },
+                    "data": {
+                        "Name": "data",
+                        "Type": "csi",
+                        "Source": "store-data",
+                        "ReadOnly": false,
+                        "Sticky": false,
+                        "AccessMode": "single-node-writer",
+                        "AttachmentMode": "file-system",
+                        "MountOptions": null,
+                        "PerAlloc": true
+                    }
+                },
+                "RestartPolicy": null,
+                "Disconnect": null,
+                "ReschedulePolicy": null,
+                "EphemeralDisk": null,
+                "Update": null,
+                "Migrate": null,
+                "Networks": [
+                    {
+                        "Mode": "",
+                        "Device": "",
+                        "CIDR": "",
+                        "IP": "",
+                        "DNS": null,
+                        "ReservedPorts": [
+                            {
+                                "Label": "pg",
+                                "Value": 5432,
+                                "To": 0,
+                                "HostNetwork": "",
+                                "IgnoreCollision": false
+                            }
+                        ],
+                        "DynamicPorts": null,
+                        "Hostname": "",
+                        "MBits": null,
+                        "CNI": null
+                    }
+                ],
+                "Meta": null,
+                "Services": [
+                    {
+                        "Name": "db",
+                        "Tags": null,
+                        "CanaryTags": null,
+                        "EnableTagOverride": false,
+                        "PortLabel": "pg",
+                        "AddressMode": "",
+                        "Address": "",
+                        "Checks": null,
+                        "CheckRestart": null,
+                        "Connect": null,
+                        "Meta": null,
+                        "CanaryMeta": null,
+                        "TaggedAddresses": null,
+                        "TaskName": "",
+                        "OnUpdate": "",
+                        "Identity": null,
+                        "Weights": null,
+                        "Provider": "nomad",
+                        "Cluster": "",
+                        "Kind": ""
+                    }
+                ],
+                "ShutdownDelay": null,
+                "MaxRunDuration": null,
+                "StopAfterClientDisconnect": null,
+                "MaxClientDisconnect": null,
+                "Scaling": null,
+                "Consul": null,
+                "PreventRescheduleOnLost": null
+            }
+        ],
+        "Update": {
+            "Stagger": 45000000000,
+            "MaxParallel": 0,
+            "HealthCheck": null,
+            "MinHealthyTime": null,
+            "HealthyDeadline": null,
+            "ProgressDeadline": 900000000000,
+            "Canary": null,
+            "AutoRevert": null,
+            "AutoPromote": null
+        },
+        "Multiregion": null,
+        "Spreads": null,
+        "Periodic": null,
+        "ParameterizedJob": null,
+        "Reschedule": {
+            "Attempts": 5,
+            "Interval": 3600000000000,
+            "Delay": null,
+            "DelayFunction": null,
+            "MaxDelay": null,
+            "Unlimited": false
+        },
+        "Migrate": null,
+        "Meta": {
+            "team": "payments"
+        },
+        "UI": null,
+        "Stop": null,
+        "ParentID": null,
+        "Dispatched": false,
+        "DispatchIdempotencyToken": null,
+        "Payload": null,
+        "ConsulNamespace": null,
+        "VaultNamespace": null,
+        "NomadTokenID": null,
+        "Status": null,
+        "StatusDescription": null,
+        "Stable": null,
+        "Version": null,
+        "SubmitTime": null,
+        "CreateIndex": null,
+        "ModifyIndex": null,
+        "JobModifyIndex": null,
+        "VersionTag": null
+    }
+}

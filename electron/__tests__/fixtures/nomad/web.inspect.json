@@ -1,0 +1,511 @@
+{
+    "Job": {
+        "Affinities": null,
+        "AllAtOnce": false,
+        "Constraints": [
+            {
+                "LTarget": "${attr.kernel.name}",
+                "Operand": "=",
+                "RTarget": "linux"
+            }
+        ],
+        "ConsulNamespace": "",
+        "CreateIndex": 23,
+        "Datacenters": [
+            "dc1"
+        ],
+        "DispatchIdempotencyToken": "",
+        "Dispatched": false,
+        "ID": "web",
+        "JobModifyIndex": 23,
+        "Meta": {
+            "owner": "storefront"
+        },
+        "Migrate": null,
+        "ModifyIndex": 26,
+        "Multiregion": null,
+        "Name": "web",
+        "Namespace": "shop",
+        "NodePool": "default",
+        "NomadTokenID": "",
+        "ParameterizedJob": null,
+        "ParentID": "",
+        "Payload": null,
+        "Periodic": null,
+        "Priority": 50,
+        "Region": "global",
+        "Reschedule": null,
+        "Spreads": null,
+        "Stable": false,
+        "Status": "running",
+        "StatusDescription": "",
+        "Stop": false,
+        "SubmitTime": 1797948540540328262,
+        "TaskGroups": [
+            {
+                "Affinities": null,
+                "Constraints": [
+                    {
+                        "LTarget": "${attr.os.signals}",
+                        "Operand": "set_contains",
+                        "RTarget": "SIGHUP"
+                    },
+                    {
+                        "LTarget": "${attr.nomad.service_discovery}",
+                        "Operand": "=",
+                        "RTarget": "true"
+                    },
+                    {
+                        "LTarget": "${attr.nomad.version}",
+                        "Operand": "semver",
+                        "RTarget": ">= 1.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.bridge}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.firewall}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.host-local}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.loopback}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    },
+                    {
+                        "LTarget": "${attr.plugins.cni.version.portmap}",
+                        "Operand": "semver",
+                        "RTarget": ">= 0.4.0"
+                    }
+                ],
+                "Consul": null,
+                "Count": 3,
+                "Disconnect": null,
+                "EphemeralDisk": {
+                    "Migrate": false,
+                    "SizeMB": 300,
+                    "Sticky": false
+                },
+                "MaxClientDisconnect": null,
+                "MaxRunDuration": null,
+                "Meta": null,
+                "Migrate": {
+                    "HealthCheck": "checks",
+                    "HealthyDeadline": 300000000000,
+                    "MaxParallel": 1,
+                    "MinHealthyTime": 10000000000
+                },
+                "Name": "frontend",
+                "Networks": [
+                    {
+                        "CIDR": "",
+                        "CNI": null,
+                        "DNS": null,
+                        "Device": "",
+                        "DynamicPorts": [
+                            {
+                                "HostNetwork": "default",
+                                "IgnoreCollision": false,
+                                "Label": "http",
+                                "To": 8080,
+                                "Value": 0
+                            },
+                            {
+                                "HostNetwork": "default",
+                                "IgnoreCollision": false,
+                                "Label": "admin",
+                                "To": 0,
+                                "Value": 0
+                            }
+                        ],
+                        "Hostname": "",
+                        "IP": "",
+                        "MBits": null,
+                        "Mode": "bridge",
+                        "ReservedPorts": [
+                            {
+                                "HostNetwork": "default",
+                                "IgnoreCollision": false,
+                                "Label": "metrics",
+                                "To": 0,
+                                "Value": 9100
+                            }
+                        ]
+                    }
+                ],
+                "PreventRescheduleOnLost": false,
+                "ReschedulePolicy": {
+                    "Attempts": 0,
+                    "Delay": 30000000000,
+                    "DelayFunction": "exponential",
+                    "Interval": 0,
+                    "MaxDelay": 3600000000000,
+                    "Unlimited": true
+                },
+                "RestartPolicy": {
+                    "Attempts": 2,
+                    "Delay": 15000000000,
+                    "Interval": 1800000000000,
+                    "Mode": "fail",
+                    "RenderTemplates": false
+                },
+                "Scaling": null,
+                "Services": [
+                    {
+                        "Address": "",
+                        "AddressMode": "auto",
+                        "CanaryMeta": null,
+                        "CanaryTags": null,
+                        "CheckRestart": null,
+                        "Checks": [
+                            {
+                                "AddressMode": "",
+                                "Advertise": "",
+                                "Args": null,
+                                "Body": "",
+                                "CheckRestart": {
+                                    "Grace": 45000000000,
+                                    "IgnoreWarnings": false,
+                                    "Limit": 3
+                                },
+                                "Command": "",
+                                "Expose": false,
+                                "FailuresBeforeCritical": 0,
+                                "FailuresBeforeWarning": 0,
+                                "GRPCService": "",
+                                "GRPCUseTLS": false,
+                                "Header": null,
+                                "InitialStatus": "",
+                                "Interval": 10000000000,
+                                "Method": "",
+                                "Name": "service: \"web-frontend\" check",
+                                "Notes": "",
+                                "OnUpdate": "require_healthy",
+                                "Path": "/healthz",
+                                "PortLabel": "",
+                                "Protocol": "",
+                                "SuccessBeforePassing": 0,
+                                "TLSServerName": "",
+                                "TLSSkipVerify": false,
+                                "TaskName": "",
+                                "Timeout": 2000000000,
+                                "Type": "http"
+                            }
+                        ],
+                        "Cluster": "default",
+                        "Connect": null,
+                        "EnableTagOverride": false,
+                        "Identity": null,
+                        "Kind": "",
+                        "Meta": null,
+                        "Name": "web-frontend",
+                        "OnUpdate": "require_healthy",
+                        "PortLabel": "http",
+                        "Provider": "nomad",
+                        "TaggedAddresses": null,
+                        "Tags": [
+                            "traefik.enable=true",
+                            "traefik.http.routers.web.rule=Host(`shop.example`)"
+                        ],
+                        "TaskName": "",
+                        "Weights": null
+                    }
+                ],
+                "ShutdownDelay": null,
+                "Spreads": null,
+                "StopAfterClientDisconnect": null,
+                "Tasks": [
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "command": "migrate",
+                            "image": "ghcr.io/example/shop-migrate:1.4.2",
+                            "args": [
+                                "--to",
+                                "latest"
+                            ]
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": null,
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 5000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": {
+                            "Hook": "prestart",
+                            "Sidecar": false
+                        },
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "migrate",
+                        "Resources": {
+                            "CPU": 100,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 300,
+                            "MemoryMaxMB": 0,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": null,
+                        "User": "",
+                        "Vault": null,
+                        "VolumeMounts": null
+                    },
+                    {
+                        "Actions": null,
+                        "Affinities": null,
+                        "Artifacts": null,
+                        "Config": {
+                            "ports": [
+                                "http",
+                                "metrics",
+                                "admin"
+                            ],
+                            "volumes": [
+                                "local/app.conf:/etc/shop/app.conf",
+                                "/var/run/docker.sock:/var/run/docker.sock:ro"
+                            ],
+                            "args": [
+                                "--listen",
+                                ":8080",
+                                "--admin",
+                                "${NOMAD_PORT_admin}"
+                            ],
+                            "auth": [
+                                {
+                                    "password": "example",
+                                    "username": "robot"
+                                }
+                            ],
+                            "command": "shop-server",
+                            "entrypoint": [
+                                "/usr/local/bin/tini",
+                                "--"
+                            ],
+                            "image": "ghcr.io/example/shop:1.4.2"
+                        },
+                        "Constraints": null,
+                        "Consul": null,
+                        "DispatchPayload": null,
+                        "Driver": "docker",
+                        "Env": {
+                            "DB_PASSWORD": "example",
+                            "LOG_LEVEL": "info"
+                        },
+                        "Identities": null,
+                        "Identity": {
+                            "Audience": [
+                                "nomadproject.io"
+                            ],
+                            "ChangeMode": "",
+                            "ChangeSignal": "",
+                            "Env": false,
+                            "ExtraClaims": null,
+                            "File": false,
+                            "Filepath": "",
+                            "Name": "default",
+                            "ServiceName": "",
+                            "TTL": 0
+                        },
+                        "KillSignal": "",
+                        "KillTimeout": 20000000000,
+                        "Kind": "",
+                        "Leader": false,
+                        "Lifecycle": null,
+                        "LogConfig": {
+                            "Disabled": false,
+                            "Enabled": null,
+                            "MaxFileSizeMB": 10,
+                            "MaxFiles": 10
+                        },
+                        "Meta": null,
+                        "Name": "server",
+                        "Resources": {
+                            "CPU": 500,
+                            "Cores": 0,
+                            "Devices": null,
+                            "DiskMB": 0,
+                            "IOPS": 0,
+                            "MemoryMB": 256,
+                            "MemoryMaxMB": 512,
+                            "NUMA": null,
+                            "Networks": null,
+                            "SecretsMB": 0
+                        },
+                        "RestartPolicy": {
+                            "Attempts": 2,
+                            "Delay": 15000000000,
+                            "Interval": 1800000000000,
+                            "Mode": "fail",
+                            "RenderTemplates": false
+                        },
+                        "ScalingPolicies": null,
+                        "Schedule": null,
+                        "Secrets": null,
+                        "Services": null,
+                        "ShutdownDelay": 0,
+                        "Templates": [
+                            {
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": "",
+                                "DestPath": "local/app.conf",
+                                "EmbeddedTmpl": "listen 8080;\nname shop;\n",
+                                "Envvars": false,
+                                "ErrMissingKey": false,
+                                "Gid": null,
+                                "LeftDelim": "{{",
+                                "Once": false,
+                                "Perms": "0644",
+                                "RightDelim": "}}",
+                                "SourcePath": "",
+                                "Splay": 5000000000,
+                                "Uid": null,
+                                "VaultGrace": 0,
+                                "Wait": null
+                            },
+                            {
+                                "ChangeMode": "restart",
+                                "ChangeScript": null,
+                                "ChangeSignal": "",
+                                "DestPath": "secrets/app.env",
+                                "EmbeddedTmpl": "FEATURE_FLAGS=a,b\nREGION=eu\n",
+                                "Envvars": true,
+                                "ErrMissingKey": false,
+                                "Gid": null,
+                                "LeftDelim": "{{",
+                                "Once": false,
+                                "Perms": "0644",
+                                "RightDelim": "}}",
+                                "SourcePath": "",
+                                "Splay": 5000000000,
+                                "Uid": null,
+                                "VaultGrace": 0,
+                                "Wait": null
+                            },
+                            {
+                                "ChangeMode": "signal",
+                                "ChangeScript": null,
+                                "ChangeSignal": "SIGHUP",
+                                "DestPath": "local/upstream.conf",
+                                "EmbeddedTmpl": "upstream {{ env \"NOMAD_ADDR_http\" }};",
+                                "Envvars": false,
+                                "ErrMissingKey": false,
+                                "Gid": null,
+                                "LeftDelim": "{{",
+                                "Once": false,
+                                "Perms": "0644",
+                                "RightDelim": "}}",
+                                "SourcePath": "",
+                                "Splay": 5000000000,
+                                "Uid": null,
+                                "VaultGrace": 0,
+                                "Wait": null
+                            }
+                        ],
+                        "User": "1000",
+                        "Vault": null,
+                        "VolumeMounts": [
+                            {
+                                "Destination": "/var/cache/shop",
+                                "PropagationMode": "private",
+                                "ReadOnly": false,
+                                "SELinuxLabel": "",
+                                "Volume": "cache"
+                            }
+                        ]
+                    }
+                ],
+                "Update": {
+                    "AutoPromote": false,
+                    "AutoRevert": true,
+                    "Canary": 1,
+                    "HealthCheck": "checks",
+                    "HealthyDeadline": 300000000000,
+                    "MaxParallel": 2,
+                    "MinHealthyTime": 30000000000,
+                    "ProgressDeadline": 600000000000,
+                    "Stagger": 30000000000
+                },
+                "Volumes": {
+                    "cache": {
+                        "AccessMode": "",
+                        "AttachmentMode": "",
+                        "MountOptions": null,
+                        "Name": "cache",
+                        "PerAlloc": false,
+                        "ReadOnly": false,
+                        "Source": "web-cache",
+                        "Sticky": false,
+                        "Type": "host"
+                    }
+                }
+            }
+        ],
+        "Type": "service",
+        "UI": null,
+        "Update": {
+            "AutoPromote": false,
+            "AutoRevert": false,
+            "Canary": 0,
+            "HealthCheck": "",
+            "HealthyDeadline": 0,
+            "MaxParallel": 2,
+            "MinHealthyTime": 0,
+            "ProgressDeadline": 0,
+            "Stagger": 30000000000
+        },
+        "VaultNamespace": "",
+        "Version": 0,
+        "VersionTag": null
+    }
+}

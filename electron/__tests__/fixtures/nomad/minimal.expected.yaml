@@ -1,0 +1,29 @@
+# minimal-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minimal
+  labels:
+    app.kubernetes.io/name: minimal
+    app.kubernetes.io/instance: minimal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: minimal
+      app.kubernetes.io/instance: minimal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: minimal
+        app.kubernetes.io/instance: minimal
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.27-alpine
+          resources:
+            requests:
+              cpu: 50m
+              memory: 300Mi
+            limits:
+              memory: 300Mi

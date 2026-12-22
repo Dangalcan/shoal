@@ -1,0 +1,9 @@
+[
+  {
+    "code": "nomad.default-resources",
+    "category": "approximated",
+    "message": "The task runs with Nomad's default resources (100 MHz, 300 MB): 50m of CPU requested, 300Mi of memory requested and as the limit.",
+    "origin": "job minimal › group app › task app",
+    "manifest": "minimal-deployment.yaml"
+  }
+]
