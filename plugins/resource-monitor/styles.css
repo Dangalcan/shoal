@@ -4,6 +4,29 @@
  * styles sit in a cascade layer, so a plain rule here overrides them.
  */
 
+/*
+ * Pods table: eight columns in the width the default window leaves (about
+ * 850 px). With the kit's cell padding the fixed columns took all of it and
+ * the name, the only one that can wrap, broke at every hyphen, over three
+ * lines and more. Tighter cells give that room to the name: a pod of a
+ * Deployment fits on one line. The outer edges keep the card's inset.
+ */
+.pm-pods .ui-table__th,
+.pm-pods .ui-table__td {
+  padding-left: var(--spacing-sm);
+  padding-right: var(--spacing-sm);
+}
+
+.pm-pods .ui-table__th:first-child,
+.pm-pods .ui-table__td:first-child {
+  padding-left: var(--spacing-lg);
+}
+
+.pm-pods .ui-table__th:last-child,
+.pm-pods .ui-table__td:last-child {
+  padding-right: var(--spacing-lg);
+}
+
 /* Widget: the cluster CPU line under the figures. */
 .pm-widget-cpu {
   display: flex;

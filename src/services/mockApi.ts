@@ -6,6 +6,7 @@ import type {
   PluginNotificationData,
   PluginModalData,
   PluginStateChange,
+  PluginExtensionsChange,
   PluginScaffoldOptions,
 } from '../types.d';
 
@@ -351,6 +352,8 @@ export const mockApi: ElectronAPI = {
   onPluginModal: (_callback: (data: PluginModalData) => void) => () => {},
   onPluginStateChanged:
     (_callback: (change: PluginStateChange) => void) => () => {},
+  onPluginExtensionsChanged:
+    (_callback: (change: PluginExtensionsChange) => void) => () => {},
 
   // Terminal (mock stubs — not functional in browser)
   terminalCreate: async () => ({

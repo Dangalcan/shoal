@@ -457,8 +457,10 @@ cluster needed: the kubeconfig points at a closed port). The page and the toast
 show kubectl's message for people and not its debugging, the toast does not come
 back with the next refreshes, and `main.log` has the failure once from each
 source. An exported log says how often it came back, and after deleting the log
-the next failure is written in full. Runs on pull requests and on every smoke
-runner.
+the next failure is written in full. Last, the cluster "answers" once (the next
+`get-resources` request is given a pod) and fails again: the row stays and a
+notice above the table says that the refresh failed, when the list was read and
+why. Runs on pull requests and on every smoke runner.
 
 ### `first-run.spec.ts`
 
@@ -467,10 +469,11 @@ smoke runners. With a
 kubeconfig that holds no context, the Dashboard and the cluster list say
 where contexts come from and no error toast appears. With a context whose
 server is an address that never answers (TEST-NET-3), the window must open
-in under 20 seconds (the bundled Namespace Watcher runs kubectl while it
-activates, and start-up used to wait for it) and the cluster details page
-must settle on its error panel instead of alternating with the spinner on
-every auto-refresh.
+in under 20 seconds (the bundled Namespace Watcher runs kubectl as it
+starts, and start-up used to wait for it), the cluster details page must
+settle on its error panel instead of alternating with the spinner on every
+auto-refresh, and Namespace Watcher must be Enabled with its sidebar entry
+once kubectl has given up (it used to end in Error when the address hangs).
 
 A third launch has no kubectl at all. The spec does not touch the machine:
 every PATH folder that holds a kubectl is replaced by a folder of symlinks

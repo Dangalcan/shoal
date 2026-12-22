@@ -243,6 +243,11 @@ export interface PluginStateChange {
   error?: string;
 }
 
+/** A running plugin added or changed a sidebar item, page or resource action. */
+export interface PluginExtensionsChange {
+  pluginId: string;
+}
+
 export interface Plugin {
   manifest: PluginManifest;
   state: PluginState;

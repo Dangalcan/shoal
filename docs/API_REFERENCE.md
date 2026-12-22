@@ -824,7 +824,16 @@ All event listeners return an **unsubscribe function** `() => void`.
 
 ### `onPluginNotification(callback)`
 
-- **Callback**: `(data: PluginNotificationData) => void`
+A notification from a plugin's main-process code (`context.ui.showNotification`,
+`notifyOnce`). Subscribing also tells the main process that the page listens
+(the preload invokes `plugin-notifications:listen`): plugins start before the
+page has loaded, so what they said meanwhile is held and arrives right after
+the subscription, oldest first. The main process holds up to 20 notifications
+for at most five minutes, and holds again whenever the page goes away (a
+reload, the window closed on macOS). `PluginNotifications` subscribes once,
+when the plugin list has arrived, and keeps that subscription.
+
+- **Callback**: `(data: PluginNotificationData) => void`, with `data = { pluginId: string; message: string; type: 'success' | 'error' | 'info' | 'warning' }`
 
 ### `onPluginModal(callback)`
 
@@ -835,6 +844,12 @@ All event listeners return an **unsubscribe function** `() => void`.
 Fires whenever a plugin changes state in the main process (`loading`, `enabled`, `disabled`, `error`), including activations that finish after the window opened, reloads and failures. `PluginProvider` reloads the plugin list on every change.
 
 - **Callback**: `(change: PluginStateChange) => void`, with `change = { pluginId: string; state: PluginState; error?: string }`
+
+### `onPluginExtensionsChanged(callback)`
+
+Fires when a running plugin adds or changes a sidebar item, a page or a resource action (`context.ui.register*`); registering the same entry again does not fire it. The plugin list is the same then, so `PluginProvider` counts these events and `usePluginExtensions` reads the extensions again: a sidebar label that carries a count follows the plugin.
+
+- **Callback**: `(change: PluginExtensionsChange) => void`, with `change = { pluginId: string }`
 
 ### `onTerminalOutput(callback)`
 

@@ -324,6 +324,7 @@
             Card,
             { padding: 'none' },
             h(DataTable, {
+              className: 'pm-pods',
               columns,
               rows: filteredPods,
               rowKey: (pod) =>

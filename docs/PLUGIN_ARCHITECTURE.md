@@ -303,6 +303,17 @@ renderer follows every state change through the `plugin-state-changed` event
 (`onPluginStateChanged` in the API reference), so the plugin list and the
 sidebar catch up when it finishes.
 
+Two more things follow from plugins starting before the page. A notification
+a plugin raises in those first seconds has no listener yet, so
+`plugin-notifications.ts` holds it (up to 20, for at most five minutes) until
+the renderer subscribes, and again while the page is gone (a reload, the
+window closed on macOS). And a plugin that changes one of its extensions
+after it was activated (Namespace Watcher puts the namespace count in its
+sidebar label with each read of the cluster) is followed through
+`plugin-extensions-changed` (`onPluginExtensionsChanged`): the renderer
+reads the extensions again. Registering an identical entry writes nothing and
+sends nothing.
+
 Each lifecycle hook of an in-process plugin (the bundled ones) has a
 30-second budget (`HOOK_TIMEOUT_MS` in `plugin-manager.ts`). A hook that has
 not returned by then fails the activation: it is rolled back (`deactivate()`,

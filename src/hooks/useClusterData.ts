@@ -9,6 +9,8 @@ interface UseClusterDataResult {
   items: K8sResource[];
   loading: boolean;
   error: string | null;
+  /** When `items` was read (epoch milliseconds); null before the first answer. */
+  updatedAt: number | null;
   fetchData: () => Promise<void>;
 }
 
@@ -42,6 +44,7 @@ export function useClusterData(
     data: items,
     loading,
     error,
+    updatedAt,
     refetch,
   } = useAsyncData({
     fetchFn,
@@ -61,6 +64,7 @@ export function useClusterData(
     items: (items || []) as K8sResource[],
     loading,
     error,
+    updatedAt,
     fetchData: refetch,
   };
 }

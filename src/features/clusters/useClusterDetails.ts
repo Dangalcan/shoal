@@ -25,7 +25,7 @@ export function useClusterDetails(name: string | undefined) {
     useNamespaces(name);
 
   // Data, row actions, modals and table state
-  const { items, loading, error, fetchData } = useClusterData(
+  const { items, loading, error, updatedAt, fetchData } = useClusterData(
     name,
     activeTab,
     selectedNamespace
@@ -101,6 +101,7 @@ export function useClusterDetails(name: string | undefined) {
     sortedItems,
     loading,
     error,
+    updatedAt,
     fetchData,
     table,
     modals,

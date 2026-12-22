@@ -5,6 +5,7 @@ import type {
   PluginModalData,
   PluginScaffoldOptions,
   PluginStateChange,
+  PluginExtensionsChange,
 } from './types/plugin-types';
 import type {
   MigrationImportArgs,
@@ -149,6 +150,10 @@ const electronApi = {
     const handler = (_event: IpcRendererEvent, value: PluginNotificationData) =>
       callback(value);
     ipcRenderer.on('plugin-notification', handler);
+    // Plugins start before the page does: the main process holds what they
+    // said until it hears that someone listens. The handler logs its own
+    // failures and answers with a Result, so nothing is awaited here.
+    void ipcRenderer.invoke('plugin-notifications:listen');
     return () => ipcRenderer.off('plugin-notification', handler);
   },
   onPluginModal: (callback: (data: PluginModalData) => void) => {
@@ -162,6 +167,14 @@ const electronApi = {
       callback(value);
     ipcRenderer.on('plugin-state-changed', handler);
     return () => ipcRenderer.off('plugin-state-changed', handler);
+  },
+  onPluginExtensionsChanged: (
+    callback: (change: PluginExtensionsChange) => void
+  ) => {
+    const handler = (_event: IpcRendererEvent, value: PluginExtensionsChange) =>
+      callback(value);
+    ipcRenderer.on('plugin-extensions-changed', handler);
+    return () => ipcRenderer.off('plugin-extensions-changed', handler);
   },
 
   // Plugin System

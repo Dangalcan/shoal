@@ -525,8 +525,8 @@ Each method needs the permission in the last column and throws `Permission denie
 
 | Method                                    | Description                                                                                                                                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registerSidebarItem(item)`               | Add entry to left navigation                                                                                                                    |
-| `showNotification(msg, type)`             | Show Sonner toast (type: `success`, `error`, `info`, `warning`)                                                                                 |
+| `registerSidebarItem(item)`               | Add entry to left navigation; calling it again with the same `id` updates the entry on screen (a label with a count, say)                       |
+| `showNotification(msg, type)`             | Show Sonner toast (type: `success`, `error`, `info`, `warning`); one raised while the window is still loading is shown once it has              |
 | `notifyOnce(key, msg, type, cooldownMs?)` | Like `showNotification`, but deduped: the same `key` fires at most once per cooldown window (default 30 min; ledger resets on plugin reload)    |
 | `openModal(modalId, props?)`              | Open a modal the plugin registered in `renderer.js` (`registerModal`); `props` must be plain data                                               |
 | `registerPage(route, componentId)`        | Declare a page; `componentId` is a string naming the component registered in `renderer.js` (the manifest `extensions` do the same without code) |

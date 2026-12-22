@@ -556,6 +556,39 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
       );
     });
 
+    it('keeps the table under a notice while its refresh fails', async () => {
+      renderPage();
+      await waitFor(() =>
+        expect(screen.getByText('pod-1')).toBeInTheDocument()
+      );
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+      // The cluster stops answering: the rows stay, and the page says that
+      // they are what it answered earlier.
+      mockApi.getResources = vi.fn().mockResolvedValue({
+        success: false,
+        error: 'kubectl did not answer in time',
+      });
+      fireEvent.click(screen.getByTitle('Refresh'));
+      const notice = await screen.findByRole('status');
+      expect(notice).toHaveTextContent('Could not refresh pods');
+      expect(notice).toHaveTextContent('kubectl did not answer in time');
+      expect(notice).toHaveTextContent(/was read at .+ and may be out of date/);
+      expect(screen.getByText('pod-1')).toBeInTheDocument();
+
+      // It answers again: the notice goes with the first good refresh.
+      mockApi.getResources = vi
+        .fn()
+        .mockResolvedValue({ success: true, data: mockPods });
+      fireEvent.click(
+        within(notice).getByRole('button', { name: 'Try again' })
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      );
+      expect(screen.getByText('pod-1')).toBeInTheDocument();
+    });
+
     it('should sort exhaustive column types', async () => {
       // Because we now have multi-item mocks in beforeEach, we can just use them.
       // mockNodes has node-A (created 2024, Ready=True) and node-B (created 2023, Ready=False)

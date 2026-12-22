@@ -6,6 +6,7 @@ import type {
   PluginModalData,
   PluginScaffoldOptions,
   PluginStateChange,
+  PluginExtensionsChange,
 } from '../electron/types/plugin-types';
 import type {
   ComposeConversion,
@@ -35,6 +36,7 @@ export type {
   PluginModalData,
   PluginScaffoldOptions,
   PluginStateChange,
+  PluginExtensionsChange,
 };
 export type {
   ToolStatus,
@@ -392,6 +394,9 @@ export interface ElectronAPI {
   onPluginModal: (callback: (data: PluginModalData) => void) => () => void;
   onPluginStateChanged: (
     callback: (change: PluginStateChange) => void
+  ) => () => void;
+  onPluginExtensionsChanged: (
+    callback: (change: PluginExtensionsChange) => void
   ) => () => void;
 }
 

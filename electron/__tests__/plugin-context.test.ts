@@ -21,9 +21,11 @@ import {
 import fs from 'fs/promises';
 import { app } from 'electron';
 import child_process from 'child_process';
+import vm from 'vm';
 import { safeExec } from '../utils/safe-exec';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
+import { pluginNotifications } from '../services/plugins/plugin-notifications';
 
 // kubernetes-service runs commands through safeExec; mock it so the k8s API
 // tests below don't shell out. watchResources still uses child_process.spawn.
@@ -106,7 +108,14 @@ vi.mock('../services/plugins/plugin-events', () => ({
     emitResourceDeleted: vi.fn(),
     emitPluginActivated: vi.fn(),
     emitPluginDeactivated: vi.fn(),
+    emitPluginExtensionsChanged: vi.fn(),
   },
+}));
+
+// Notifications leave through the outbox (plugin-notifications.test.ts covers
+// what it does with them); here it only records what a plugin handed over.
+vi.mock('../services/plugins/plugin-notifications', () => ({
+  pluginNotifications: { deliver: vi.fn() },
 }));
 
 describe('Plugin Context', () => {
@@ -544,6 +553,50 @@ describe('Plugin Context', () => {
       expect(ext!.sidebar![0].label).toBe('L2');
     });
 
+    it('tells the renderer about an extension that is new or changed, and only then', () => {
+      const item = { id: 's1', label: 'Namespaces (3)', route: '/r1' };
+      const inspect = { id: 'a1', label: 'Inspect', resourceTypes: ['Pod'] };
+      context.ui.registerSidebarItem(item);
+      context.ui.registerPage('/p1', './pages/Page');
+      context.ui.registerResourceAction('Pod', inspect);
+      expect(pluginEventBus.emitPluginExtensionsChanged).toHaveBeenCalledTimes(
+        3
+      );
+      expect(pluginEventBus.emitPluginExtensionsChanged).toHaveBeenCalledWith(
+        pluginId
+      );
+
+      // A plugin registers its sidebar item again on every refresh: the same
+      // entry is no change, so nothing is written and nobody is told.
+      const consoleLogSpy = vi
+        .spyOn(console, 'log')
+        .mockImplementation(() => {});
+      context.ui.registerSidebarItem({ ...item });
+      context.ui.registerPage('/p1', './pages/Page');
+      context.ui.registerResourceAction('Pod', inspect);
+      expect(pluginEventBus.emitPluginExtensionsChanged).toHaveBeenCalledTimes(
+        3
+      );
+      expect(consoleLogSpy).not.toHaveBeenCalled();
+      consoleLogSpy.mockRestore();
+
+      // In-process plugins run in a vm sandbox: their objects belong to
+      // another realm, and an identical one must still count as the same.
+      context.ui.registerSidebarItem(
+        vm.runInNewContext(
+          '({ id: "s1", label: "Namespaces (3)", route: "/r1" })'
+        )
+      );
+      expect(pluginEventBus.emitPluginExtensionsChanged).toHaveBeenCalledTimes(
+        3
+      );
+
+      context.ui.registerSidebarItem({ ...item, label: 'Namespaces (4)' });
+      expect(pluginEventBus.emitPluginExtensionsChanged).toHaveBeenCalledTimes(
+        4
+      );
+    });
+
     it('registerPage should add and update page extension', () => {
       // component must be a string (renderer module path or export name)
       context.ui.registerPage('/p1', './pages/PageC1');
@@ -578,29 +631,41 @@ describe('Plugin Context', () => {
       expect(ext!.resourceActions![0].label).toBe('L2');
     });
 
-    it('showNotification should send IPC message when win is present', () => {
-      const sendMock = vi.fn();
-      mockWin = { webContents: { send: sendMock } };
+    it('showNotification hands the notification over and logs that it was sent', () => {
+      vi.mocked(pluginNotifications.deliver).mockReturnValue(true);
+      const consoleLogSpy = vi
+        .spyOn(console, 'log')
+        .mockImplementation(() => {});
 
       context.ui.showNotification('Hello', 'success');
-      expect(sendMock).toHaveBeenCalledWith(
-        'plugin-notification',
-        expect.objectContaining({
-          pluginId,
-          message: 'Hello',
-          type: 'success',
-        })
+
+      expect(pluginNotifications.deliver).toHaveBeenCalledWith({
+        pluginId,
+        message: 'Hello',
+        type: 'success',
+      });
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        `[PluginContext] Notification sent from ${pluginId}: success Hello`
       );
+      consoleLogSpy.mockRestore();
     });
 
-    it('showNotification should handle null win', () => {
-      mockWin = null;
+    it('showNotification says so in the log when no window listens yet', () => {
+      vi.mocked(pluginNotifications.deliver).mockReturnValue(false);
+      const consoleLogSpy = vi
+        .spyOn(console, 'log')
+        .mockImplementation(() => {});
+
       context.ui.showNotification('Hello', 'info');
+
+      expect(consoleLogSpy).toHaveBeenCalledWith(
+        `[PluginContext] Notification held for the window from ${pluginId}: info Hello`
+      );
+      consoleLogSpy.mockRestore();
     });
 
     it('notifyOnce suppresses repeats within the cooldown window', () => {
-      const sendMock = vi.fn();
-      mockWin = { webContents: { send: sendMock } };
+      const sendMock = vi.mocked(pluginNotifications.deliver);
       vi.useFakeTimers();
       try {
         expect(context.ui.notifyOnce('k', 'First', 'warning', 60_000)).toBe(

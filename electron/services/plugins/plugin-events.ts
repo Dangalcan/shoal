@@ -92,6 +92,19 @@ export class PluginEventBus extends EventEmitter {
       win.webContents.send('plugin-state-changed', change);
     }
   }
+
+  /**
+   * A running plugin added or changed one of its extensions (a sidebar item,
+   * a page, a resource action). The renderer reads the extensions again, so
+   * a sidebar label that carries a count follows the plugin instead of
+   * staying as it was when the plugin started.
+   */
+  emitPluginExtensionsChanged(pluginId: string): void {
+    this.emit('plugin:extensions-changed', pluginId);
+    this.getMainWindow()?.webContents.send('plugin-extensions-changed', {
+      pluginId,
+    });
+  }
 }
 
 export const pluginEventBus = new PluginEventBus();

@@ -122,6 +122,25 @@ All notable changes to Shoal are documented here. The format follows
   10-second refresh started a newer request that made the running one
   stale, so its error was thrown away. A refresh now waits for the running
   request.
+- A cluster that stops answering while its page is open no longer passes for
+  a live one. The table stayed as it was, pods "Running" and all, and once the
+  error popup was gone nothing said that it was old. A notice above the table
+  now says that the refresh failed, when the list was read and why, with a
+  **Try again** button, until a refresh works.
+- Namespace Watcher no longer ends in Error, without its sidebar entry until
+  the next start, when the cluster does not answer while Shoal starts. It
+  waited for its first read of the cluster inside its activation, which has
+  the same 30 seconds kubectl takes to give up. The entry is now there from
+  the start and the count joins its label with the first answer.
+- The count in a plugin's sidebar label follows the plugin. Namespace Watcher
+  showed the number of namespaces it found when it started, until the next
+  start of Shoal.
+- A plugin notification raised while the window was still loading is shown
+  once it has loaded. It was sent to a page that did not listen yet and lost;
+  for an alert that fires once per cooldown (Namespace Watcher's namespace
+  threshold), that start showed nothing at all.
+- Pod Monitor: pod names no longer break over three lines in a window of the
+  default width. The other columns left the name too little room.
 - **Check again** on Linux finds a tool folder created after Shoal started
   (Homebrew installed afterwards, a first `go install`); only Windows
   looked again before.

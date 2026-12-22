@@ -115,8 +115,8 @@ test.describe('unreachable current context', () => {
   });
 
   test('the window opens without waiting for the cluster', async () => {
-    // The bundled Namespace Watcher runs kubectl while it activates; the
-    // window used to wait for it (up to the 30-second kubectl timeout).
+    // The bundled Namespace Watcher runs kubectl as it starts; the window
+    // used to wait for it (up to the 30-second kubectl timeout).
     expect(launchMs).toBeLessThan(20_000);
     await expect(window.locator('.dashboard-title')).toBeVisible();
   });
@@ -134,6 +134,22 @@ test.describe('unreachable current context', () => {
     await window.waitForTimeout(15_000);
     await expect(error).toBeVisible();
     await expect(window.locator('.loading-state')).toHaveCount(0);
+  });
+
+  test('Namespace Watcher runs all the same, with its sidebar entry', async () => {
+    // Where the address hangs, its first read of the cluster takes kubectl's
+    // 30 seconds, which is all an activation may last: waiting for the read
+    // ended in Error, with no sidebar entry until the next start. By now
+    // (the test above) those 30 seconds are over.
+    await expect(window.locator('aside.sidebar')).toContainText('Namespaces');
+    await window.getByRole('link', { name: 'Plugins', exact: true }).click();
+    // By its name: the card of Resource Monitor mentions it too.
+    const card = window.locator('.plugin-card', {
+      has: window.locator('.plugin-card__name', {
+        hasText: /^Namespace Watcher$/,
+      }),
+    });
+    await expect(card.locator('.plugin-state')).toHaveText('Enabled');
   });
 });
 

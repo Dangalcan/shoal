@@ -10,6 +10,11 @@
  */
 
 let refreshInterval = null;
+// False once deactivate() ran. A read of the cluster can still be in flight
+// then (kubectl waits up to 30 seconds for a cluster that does not answer),
+// and its result must not put a sidebar entry or a toast back for a plugin
+// that was stopped.
+let active = false;
 
 module.exports = {
   /**
@@ -31,6 +36,7 @@ module.exports = {
    * Runs when the plugin is activated
    */
   activate: async (context) => {
+    active = true;
     context.logger.info('Namespace Watcher starting up...');
 
     // Load default configuration (data file bundled with the plugin)
@@ -131,17 +137,28 @@ module.exports = {
       }
     });
 
-    // Initial load
-    await refreshNamespaces(context, config);
+    // The sidebar entry is there from the start; the count joins its label
+    // with the first answer of the cluster.
+    context.ui.registerSidebarItem({
+      id: sidebarConfig.id,
+      label: 'Namespaces',
+      icon: sidebarConfig.icon,
+      route: sidebarConfig.route,
+      order: sidebarConfig.order,
+    });
+
+    const refresh = () =>
+      refreshNamespaces(context, config).catch((error) => {
+        context.logger.error('Failed to refresh namespaces:', error);
+      });
+
+    // Initial load, not awaited: activate() must not wait for the cluster.
+    // One that never answers keeps kubectl for its whole timeout, which is as
+    // long as Shoal gives activate() itself, and the plugin ended in Error.
+    refresh();
 
     // Set up periodic refresh
-    refreshInterval = setInterval(async () => {
-      try {
-        await refreshNamespaces(context, config);
-      } catch (error) {
-        context.logger.error('Failed to refresh namespaces:', error);
-      }
-    }, refreshIntervalSeconds * 1000);
+    refreshInterval = setInterval(refresh, refreshIntervalSeconds * 1000);
 
     context.logger.info(
       `Refresh interval set to ${refreshIntervalSeconds} seconds`
@@ -174,6 +191,7 @@ module.exports = {
    * Runs when the plugin is deactivated
    */
   deactivate: async () => {
+    active = false;
     console.log('Namespace Watcher deactivating...');
 
     // Clear interval
@@ -210,6 +228,7 @@ async function refreshNamespaces(context, config) {
       'namespaces',
       'all'
     );
+    if (!active) return;
 
     // Filter system namespaces using configurable lists from default-config.json
     let filteredNamespaces = namespaces;
@@ -262,6 +281,7 @@ async function refreshNamespaces(context, config) {
     await context.storage.set('lastNamespaceCount', count);
     await context.storage.set('lastSync', new Date().toISOString());
   } catch (error) {
+    if (!active) return;
     context.logger.error('Failed to fetch namespaces:', error);
 
     // Without a reachable cluster every refresh fails; say so once per
