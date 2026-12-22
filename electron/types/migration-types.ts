@@ -9,7 +9,7 @@
  */
 
 /** What a migration starts from. */
-export type MigrationSource = 'compose';
+export type MigrationSource = 'compose' | 'nomad';
 
 /**
  * Files picked in the native dialog for one migration. The renderer converts
@@ -45,8 +45,36 @@ export interface ComposeConversion {
   locallyBuiltImages: string[];
 }
 
+/** A file of the selection that could not be converted, and why. */
+export interface MigrationFileFailure {
+  /** The name of the file, without its folder. */
+  fileName: string;
+  error: string;
+}
+
+/** A Nomad job that was converted. */
+export interface NomadJobSummary {
+  id: string;
+  /** "service", "batch", "system" or "sysbatch". */
+  type: string;
+  /** The file it was read from. */
+  fileName: string;
+}
+
+/**
+ * Output of a Nomad conversion: the manifests of every job that could be
+ * read, what the user should know about them, and the files left out.
+ */
+export interface NomadConversion {
+  source: 'nomad';
+  manifests: ConvertedManifest[];
+  warnings: MigrationWarning[];
+  jobs: NomadJobSummary[];
+  failures: MigrationFileFailure[];
+}
+
 /** Output of a conversion; `source` says which converter produced it. */
-export type MigrationConversion = ComposeConversion;
+export type MigrationConversion = ComposeConversion | NomadConversion;
 
 /** One manifest to import into the manifest library. */
 export interface MigrationManifestEntry {

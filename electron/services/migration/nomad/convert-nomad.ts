@@ -16,39 +16,23 @@ import { convertJob } from './convert-job';
 import { readNomadJob } from './job-reader';
 import { manifestFileName, NameRegistry } from './k8s-names';
 import type { K8sObject } from './k8s-types';
-import type { NomadJobType } from './nomad-job-types';
 import { NomadJobError } from './read-context';
 import { WarningCollector } from './warnings';
 import type {
   ConvertedManifest,
   MigrationWarning,
+  NomadConversion,
 } from '../../../types/migration-types';
 
-/** The JSON of one job, with what the user knows it by (its file name). */
+/** The JSON of one job, with the name of the file it came from. */
 export interface NomadJobInput {
-  label: string;
+  fileName: string;
   json: unknown;
-}
-
-export interface NomadJobSummary {
-  id: string;
-  type: NomadJobType;
-  /** The input it came from. */
-  label: string;
-}
-
-export interface NomadJobFailure {
-  label: string;
-  error: string;
-}
-
-export interface NomadConversionResult {
-  manifests: ConvertedManifest[];
-  warnings: MigrationWarning[];
-  /** The jobs that were converted. */
-  jobs: NomadJobSummary[];
-  /** The inputs that are not a job this converter can read. */
-  failures: NomadJobFailure[];
+  /**
+   * Functions of the job file that read local files while it was parsed
+   * (`file`, `fileset`...), when it was a job file and it called any.
+   */
+  fileFunctions?: string[];
 }
 
 function render(object: K8sObject): ConvertedManifest {
@@ -86,23 +70,30 @@ function withManifest(
 /**
  * Convert Nomad jobs to Kubernetes manifests. An input that is not a job is
  * reported in `failures` and the others are still converted; object names
- * are unique across all of them.
+ * are unique across all of them. Nothing is thrown for a bad input: the
+ * caller decides what a conversion without any job is.
  */
-export function convertNomadJobs(
-  inputs: NomadJobInput[]
-): NomadConversionResult {
+export function convertNomadJobs(inputs: NomadJobInput[]): NomadConversion {
   const names = new NameRegistry();
-  const result: NomadConversionResult = {
+  const result: NomadConversion = {
+    source: 'nomad',
     manifests: [],
     warnings: [],
     jobs: [],
     failures: [],
   };
 
-  for (const { label, json } of inputs) {
+  for (const { fileName, json, fileFunctions = [] } of inputs) {
     const warnings = new WarningCollector();
     try {
       const job = readNomadJob(json, warnings);
+      if (fileFunctions.length > 0) {
+        warnings.add(
+          'nomad.local-files',
+          { origin: `job ${job.id}` },
+          `${fileName} reads files of this computer while it is parsed (${fileFunctions.join(', ')}). What they hold is in the manifests: check that nothing private came along.`
+        );
+      }
       const converted = convertJob(job, { names, warnings });
       result.manifests.push(...converted.objects.map(render));
       result.warnings.push(
@@ -110,10 +101,10 @@ export function convertNomadJobs(
           .list()
           .map((warning) => withManifest(warning, converted.workloads))
       );
-      result.jobs.push({ id: job.id, type: job.type, label });
+      result.jobs.push({ id: job.id, type: job.type, fileName });
     } catch (error: unknown) {
       if (!(error instanceof NomadJobError)) throw error;
-      result.failures.push({ label, error: error.message });
+      result.failures.push({ fileName, error: error.message });
     }
   }
   return result;

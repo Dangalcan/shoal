@@ -11,8 +11,8 @@ import { FIXTURES_DIR, FIXTURE_JOBS, fromFile, fromServer } from './fixtures';
  * change to them as you would review the manifests of a user.
  */
 
-function convert(json: unknown, label: string) {
-  return convertNomadJobs([{ label, json }]);
+function convert(json: unknown, fileName: string) {
+  return convertNomadJobs([{ fileName, json }]);
 }
 
 describe.each(FIXTURE_JOBS)('the %s job', (name) => {

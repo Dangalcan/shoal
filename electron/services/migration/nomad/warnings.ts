@@ -31,6 +31,11 @@ export const NOMAD_WARNINGS = {
     summary:
       'The job file carries a Vault or Consul token. It is not copied; treat it as exposed and revoke it.',
   },
+  'nomad.local-files': {
+    category: 'security',
+    summary:
+      'The job file calls functions that read files of this computer while it is parsed (`file`, `fileset`, `filebase64`, `templatefile`). What they hold is in the manifests.',
+  },
   'nomad.secret-env': {
     category: 'security',
     summary:

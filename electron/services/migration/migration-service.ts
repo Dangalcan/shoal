@@ -8,6 +8,7 @@
  */
 
 import { composeConverter } from './compose-converter';
+import { nomadConverter } from './nomad/nomad-converter';
 import type {
   MigrationConversion,
   MigrationSource,
@@ -20,6 +21,7 @@ import type {
 /** Every source, by name: a new `MigrationSource` does not compile without one. */
 const SOURCES: Record<MigrationSource, MigrationSourceHandler> = {
   compose: composeConverter,
+  nomad: nomadConverter,
 };
 
 export class MigrationService {

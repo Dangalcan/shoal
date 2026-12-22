@@ -4,6 +4,7 @@ import {
   migrationService,
 } from '../services/migration/migration-service';
 import { composeConverter } from '../services/migration/compose-converter';
+import { nomadConverter } from '../services/migration/nomad/nomad-converter';
 import type { MigrationSourceHandler } from '../services/migration/migration-source';
 import type { ComposeConversion } from '../types/migration-types';
 
@@ -27,6 +28,7 @@ const conversion: ComposeConversion = {
 
 describe('MigrationService', () => {
   let compose: MigrationSourceHandler & { convert: ReturnType<typeof vi.fn> };
+  let nomad: MigrationSourceHandler & { convert: ReturnType<typeof vi.fn> };
   let service: MigrationService;
 
   beforeEach(() => {
@@ -39,11 +41,21 @@ describe('MigrationService', () => {
       },
       convert: vi.fn().mockResolvedValue(conversion),
     };
-    service = new MigrationService({ compose });
+    nomad = {
+      picker: {
+        title: 'Pick jobs',
+        buttonLabel: 'Go',
+        filters: [{ name: 'Jobs', extensions: ['hcl'] }],
+        multiple: true,
+      },
+      convert: vi.fn().mockResolvedValue(conversion),
+    };
+    service = new MigrationService({ compose, nomad });
   });
 
   it.each([
     ['a source that is not there', 'swarm'],
+    ['a source in another case', 'Nomad'],
     ['a key every object inherits', 'toString'],
     ['an empty name', ''],
     ['a number', 42],
@@ -55,6 +67,7 @@ describe('MigrationService', () => {
 
   it('knows the sources it was given', () => {
     expect(service.isSource('compose')).toBe(true);
+    expect(service.isSource('nomad')).toBe(true);
   });
 
   it("hands out a source's file dialog", () => {
@@ -66,6 +79,8 @@ describe('MigrationService', () => {
 
     await expect(service.convert('compose', files)).resolves.toBe(conversion);
     expect(compose.convert).toHaveBeenCalledWith(files);
+    expect(nomad.convert).not.toHaveBeenCalled();
+    expect(service.picker('nomad')).toBe(nomad.picker);
   });
 
   it('lets the failure of a converter through', async () => {
@@ -76,8 +91,10 @@ describe('MigrationService', () => {
     );
   });
 
-  it('ships with Docker Compose', () => {
+  it('ships with Docker Compose and Nomad', () => {
     expect(migrationService.isSource('compose')).toBe(true);
     expect(migrationService.picker('compose')).toBe(composeConverter.picker);
+    expect(migrationService.isSource('nomad')).toBe(true);
+    expect(migrationService.picker('nomad')).toBe(nomadConverter.picker);
   });
 });

@@ -20,4 +20,10 @@ export const MIGRATION_SOURCES: Record<MigrationSource, MigrationSourceInfo> = {
     convertedMessage: 'Compose file converted.',
     defaultFolderName: 'compose-migration',
   },
+  nomad: {
+    tool: 'nomad',
+    convertingMessage: 'Converting Nomad jobs...',
+    convertedMessage: 'Nomad jobs converted.',
+    defaultFolderName: 'nomad-migration',
+  },
 };

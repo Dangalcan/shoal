@@ -11,10 +11,14 @@ import type {
   ComposeConversion,
   ConvertedManifest,
   MigrationConversion,
+  MigrationFileFailure,
   MigrationImportArgs,
   MigrationImportResult,
   MigrationSelection,
   MigrationSource,
+  MigrationWarning,
+  NomadConversion,
+  NomadJobSummary,
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
 import type {
@@ -45,10 +49,14 @@ export type {
   ComposeConversion,
   ConvertedManifest,
   MigrationConversion,
+  MigrationFileFailure,
   MigrationImportArgs,
   MigrationImportResult,
   MigrationSelection,
   MigrationSource,
+  MigrationWarning,
+  NomadConversion,
+  NomadJobSummary,
 };
 
 export interface Manifest {

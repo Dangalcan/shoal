@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MigrationReview } from '../../../features/migration/components/MigrationReview';
-import type { ComposeConversion } from '../../../types';
+import type { ComposeConversion, NomadConversion } from '../../../types';
 
 /**
  * The review step of the Compose migration: the folder name field, the
@@ -112,6 +112,31 @@ describe('MigrationReview', () => {
     expect(screen.queryByText('kompose warnings')).not.toBeInTheDocument();
     expect(screen.queryByText('Locally built images')).not.toBeInTheDocument();
     expect(screen.getByText('web-deployment.yaml')).toBeInTheDocument();
+  });
+
+  it('shows the manifests of a Nomad conversion without the notices of kompose', () => {
+    const nomad: NomadConversion = {
+      source: 'nomad',
+      manifests: conversion.manifests,
+      warnings: [
+        {
+          code: 'nomad.cpu',
+          category: 'approximated',
+          message: '500 MHz of CPU became a request of 250m',
+          origin: 'job web › group main › task app',
+          manifest: 'web-deployment.yaml',
+        },
+      ],
+      jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
+      failures: [],
+    };
+
+    renderReview({ conversion: nomad, filePaths: ['C:/jobs/web.nomad.hcl'] });
+
+    expect(screen.getByText('C:/jobs/web.nomad.hcl')).toBeInTheDocument();
+    expect(screen.getByText('web-deployment.yaml')).toBeInTheDocument();
+    expect(screen.queryByText('kompose warnings')).not.toBeInTheDocument();
+    expect(screen.queryByText('Locally built images')).not.toBeInTheDocument();
   });
 
   it('shows a placeholder context while it is still loading', () => {

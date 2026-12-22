@@ -10,10 +10,7 @@
  */
 
 import { execFile } from 'child_process';
-import util from 'util';
 import { readableLines } from './tool-output';
-
-const execFileAsync = util.promisify(execFile);
 
 /** External tools the app is allowed to invoke. */
 export const ALLOWED_TOOLS = new Set([
@@ -28,6 +25,7 @@ export const ALLOWED_TOOLS = new Set([
   'docker',
   'podman',
   'kompose',
+  'nomad',
 ]);
 
 export interface SafeExecOptions {
@@ -35,6 +33,21 @@ export interface SafeExecOptions {
   maxBuffer?: number;
   /** Timeout in milliseconds. Defaults to no timeout. */
   timeout?: number;
+  /** Working directory of the tool. Defaults to the app's. */
+  cwd?: string;
+  /**
+   * The whole environment of the tool, in place of the app's. For a tool
+   * that must not see what the app inherited (utils/tool-env.ts).
+   */
+  env?: NodeJS.ProcessEnv;
+  /** Text written to the tool's standard input, which is then closed. */
+  input?: string;
+}
+
+/** The standard error of a tool that failed, when `error` came from safeExec. */
+export function stderrOf(error: unknown): string {
+  const stderr = (error as { stderr?: unknown } | null)?.stderr;
+  return typeof stderr === 'string' ? stderr : '';
 }
 
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
@@ -63,19 +76,40 @@ export async function safeExec(
     }
   }
 
-  try {
-    const { stdout, stderr } = await execFileAsync(tool, args, {
-      maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
-      timeout: options.timeout,
-      windowsHide: true,
-      // On Windows, kubectl/kind/etc. resolve via PATH; execFile handles
-      // .exe directly. shell stays OFF — that is the whole point.
-      shell: false,
-    });
-    return { stdout, stderr };
-  } catch (err: unknown) {
-    throw describeExecError(tool, err);
-  }
+  return await new Promise((resolve, reject) => {
+    const child = execFile(
+      tool,
+      args,
+      {
+        maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
+        timeout: options.timeout,
+        cwd: options.cwd,
+        env: options.env,
+        windowsHide: true,
+        // On Windows, kubectl/kind/etc. resolve via PATH; execFile handles
+        // .exe directly. shell stays OFF — that is the whole point.
+        shell: false,
+      },
+      (error, stdout, stderr) => {
+        if (!error) {
+          resolve({ stdout, stderr });
+          return;
+        }
+        // The callback hands stderr over apart from the error.
+        const described = describeExecError(
+          tool,
+          Object.assign(error, { stderr })
+        );
+        reject(Object.assign(described, { stderr }));
+      }
+    );
+    if (options.input !== undefined) {
+      // A tool that is missing or that exits early closes its input; the
+      // callback above reports that failure, not the broken pipe.
+      child.stdin?.on('error', () => undefined);
+      child.stdin?.end(options.input);
+    }
+  });
 }
 
 /**
