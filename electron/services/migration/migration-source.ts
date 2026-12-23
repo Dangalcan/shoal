@@ -7,7 +7,10 @@
  * in migration-service.ts.
  */
 
-import type { MigrationConversion } from '../../types/migration-types';
+import type {
+  MigrationConversion,
+  MigrationVariableValue,
+} from '../../types/migration-types';
 
 /** The native file dialog of a source. */
 export interface MigrationFilePicker {
@@ -23,6 +26,8 @@ export interface MigrationFilePicker {
 export interface MigrationSourceInput {
   /** Files that give values to the variables of the others, in order. */
   variableFiles?: string[];
+  /** Values typed for the variables those files leave without one. */
+  variableValues?: MigrationVariableValue[];
 }
 
 export interface MigrationSourceHandler {
@@ -36,7 +41,8 @@ export interface MigrationSourceHandler {
    * Convert the picked files. Read-only: nothing stays on disk and nothing
    * reaches a cluster.
    *
-   * @throws if no file could be converted.
+   * @throws if no file could be converted, unless one only lacks values
+   *   for its variables: the conversion then says which.
    */
   convert(
     filePaths: string[],

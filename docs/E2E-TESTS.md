@@ -432,9 +432,13 @@ notice and still lets job files be picked. With it (the Linux jobs), a job
 file that reads another file with `file()` is converted by the real CLI, with
 the warning that says so and the content of that file in the ConfigMap, a
 job file with a brace missing is refused with the line Nomad names, and a job
-file with variables is refused with their names until its variable files are
+file with variables is left out with their names until its variable files are
 added, then converted with their values (the later file winning) and the
-warning that says where they went.
+warning that says where they went. Another job file gets one value from a
+variable file and the other two typed on the page: nothing is converted and
+nothing can be imported while they are missing, a word typed where a number
+goes is refused with Nomad's reason and the fields keep what was typed, and
+the right values give a manifest that has them.
 
 ### `nomad-manifests.spec.ts`
 

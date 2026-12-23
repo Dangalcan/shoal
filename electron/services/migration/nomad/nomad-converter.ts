@@ -10,7 +10,9 @@
  *   JSON on this computer (nomad-cli.ts). It has to be installed for those.
  *   Its variables take their values from the variable files picked with it,
  *   which apply to every job file of the selection, as `nomad job run
- *   -var-file` would apply them to each.
+ *   -var-file` would apply them to each. A variable they leave without a
+ *   value makes the job a failure that names it: the page asks for the
+ *   value and converts again.
  *
  * Read-only: nothing is written and nothing reaches a cluster or a Nomad
  * server. A file that cannot be read or converted is reported and the others
@@ -23,10 +25,15 @@ import { getErrorMessage } from '../../../utils/error-utils';
 import log from '../../../logger';
 import { convertNomadJobs } from './convert-nomad';
 import type { NomadJobInput } from './convert-nomad';
-import { fileFunctionsIn, parseJobFile } from './nomad-cli';
+import {
+  fileFunctionsIn,
+  MissingVariablesError,
+  parseJobFileWithValues,
+} from './nomad-cli';
 import type { VariableFile } from './nomad-cli';
 import type {
   MigrationFileFailure,
+  MigrationVariableValue,
   NomadConversion,
 } from '../../../types/migration-types';
 import type {
@@ -90,7 +97,8 @@ async function readVariableFiles(filePaths: string[]): Promise<VariableFile[]> {
 
 async function readJobFile(
   filePath: string,
-  variableFiles: VariableFile[]
+  variableFiles: VariableFile[],
+  values: MigrationVariableValue[]
 ): Promise<NomadJobInput> {
   const fileName = path.basename(filePath);
   const extension = path.extname(filePath).toLowerCase();
@@ -109,12 +117,30 @@ async function readJobFile(
     }
   }
   const fileFunctions = fileFunctionsIn(text);
+  const { job, typedVariables } = await parseJobFileWithValues(
+    text,
+    path.dirname(filePath),
+    variableFiles,
+    values
+  );
   return {
     fileName,
-    json: await parseJobFile(text, path.dirname(filePath), variableFiles),
+    json: job,
     ...(fileFunctions.length > 0 ? { fileFunctions } : {}),
     ...(variableFiles.length > 0
       ? { variableFiles: variableFiles.map((file) => file.fileName) }
+      : {}),
+    ...(typedVariables.length > 0 ? { typedVariables } : {}),
+  };
+}
+
+/** Why a file gave no job, and what the page can ask the user for. */
+function failureOf(filePath: unknown, error: unknown): MigrationFileFailure {
+  return {
+    fileName: path.basename(String(filePath)),
+    error: getErrorMessage(error),
+    ...(error instanceof MissingVariablesError
+      ? { missingVariables: error.names }
       : {}),
   };
 }
@@ -154,7 +180,9 @@ export class NomadConverter implements MigrationSourceHandler {
   /**
    * Convert the job files to Kubernetes manifests.
    *
-   * @throws when no file gives a job, or a variable file cannot be read.
+   * @throws when a variable file cannot be read, or when no file gives a
+   *   job and none of them only lacks values for its variables: those are
+   *   returned as failures that name the variables, for the page to ask.
    */
   async convert(
     filePaths: string[],
@@ -166,16 +194,15 @@ export class NomadConverter implements MigrationSourceHandler {
     }
     const variableFiles = await readVariableFiles(input.variableFiles ?? []);
 
+    const values = input.variableValues ?? [];
+
     const inputs: NomadJobInput[] = [];
     const unread: MigrationFileFailure[] = [];
     for (const filePath of filePaths) {
       try {
-        inputs.push(await readJobFile(filePath, variableFiles));
+        inputs.push(await readJobFile(filePath, variableFiles, values));
       } catch (error: unknown) {
-        unread.push({
-          fileName: path.basename(String(filePath)),
-          error: getErrorMessage(error),
-        });
+        unread.push(failureOf(filePath, error));
       }
     }
 
@@ -185,13 +212,16 @@ export class NomadConverter implements MigrationSourceHandler {
     log.info(
       `[Migration] Nomad: ${conversion.jobs.length} job(s) converted, ${failures.length} file(s) left out`
     );
-    if (conversion.jobs.length === 0) {
+    const askable = failures.some((failure) => failure.missingVariables);
+    if (conversion.jobs.length === 0 && !askable) {
       throw new Error(describeFailures(failures));
     }
+    const typed = new Set(inputs.flatMap((job) => job.typedVariables ?? []));
     return {
       ...conversion,
       failures,
       variableFiles: variableFiles.map((file) => file.fileName),
+      typedVariables: [...typed].sort(),
     };
   }
 }

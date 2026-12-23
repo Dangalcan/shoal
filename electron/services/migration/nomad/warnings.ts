@@ -39,7 +39,7 @@ export const NOMAD_WARNINGS = {
   'nomad.variable-files': {
     category: 'security',
     summary:
-      'The job file was read with the values of variable files. Those values are in the manifests as plain text, passwords and tokens included.',
+      'The job file was read with the values of variable files, or with values typed on the page. Those values are in the manifests as plain text, passwords and tokens included.',
   },
   'nomad.secret-env': {
     category: 'security',

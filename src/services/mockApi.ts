@@ -10,6 +10,7 @@ import type {
   PluginStateChange,
   PluginExtensionsChange,
   PluginScaffoldOptions,
+  MigrationVariableValue,
 } from '../types.d';
 
 // Stateful mock for browser testing
@@ -284,8 +285,21 @@ export const mockApi: ElectronAPI = {
       },
     };
   },
-  migrationConvert: async (token: string, variablesToken?: string) => {
-    console.log('[MockAPI] migrationConvert:', token, variablesToken);
+  migrationConvert: async (
+    token: string,
+    variablesToken?: string,
+    variableValues: MigrationVariableValue[] = []
+  ) => {
+    // Never the values: what is typed for a variable can be a password.
+    console.log(
+      '[MockAPI] migrationConvert:',
+      token,
+      variablesToken,
+      variableValues.length
+    );
+    // The demo job that needs two values typed, until it has them.
+    const typed = new Set(variableValues.map(({ name }) => name));
+    const shopIsRead = typed.has('image') && typed.has('replicas');
     const manifests = [
       {
         fileName: 'web-deployment.yaml',
@@ -331,8 +345,19 @@ export const mockApi: ElectronAPI = {
               fileName: 'notes.json',
               error: 'This is not a Nomad job: it has no ID',
             },
+            ...(shopIsRead
+              ? []
+              : [
+                  {
+                    fileName: 'shop.nomad.hcl',
+                    error:
+                      'The variables "image", "replicas" have no value. Type them, or convert the job with a variable file that sets them.',
+                    missingVariables: ['image', 'replicas'],
+                  },
+                ]),
           ],
           variableFiles: variablesToken ? ['prod.vars.hcl'] : [],
+          typedVariables: shopIsRead ? ['image', 'replicas'] : [],
         },
       };
     }

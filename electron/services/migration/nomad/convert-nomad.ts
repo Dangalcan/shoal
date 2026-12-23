@@ -38,6 +38,24 @@ export interface NomadJobInput {
    * was a job file and any was used.
    */
   variableFiles?: string[];
+  /**
+   * The variables of the job file that took a value typed on the page, by
+   * name, when any did.
+   */
+  typedVariables?: string[];
+}
+
+/** Where the values of the variables of a job file came from, in words. */
+function valueSources(variableFiles: string[], typed: string[]): string {
+  const sources: string[] = [];
+  if (variableFiles.length > 0) {
+    sources.push(`the values of ${variableFiles.join(', ')}`);
+  }
+  if (typed.length > 0) {
+    const names = typed.map((name) => `"${name}"`).join(', ');
+    sources.push(`the values typed for ${names}`);
+  }
+  return sources.join(' and ');
 }
 
 function render(object: K8sObject): ConvertedManifest {
@@ -88,6 +106,7 @@ export function convertNomadJobs(inputs: NomadJobInput[]): NomadConversion {
     failures: [],
     // The caller's to fill in: this function only sees the JSON of the jobs.
     variableFiles: [],
+    typedVariables: [],
   };
 
   for (const {
@@ -95,6 +114,7 @@ export function convertNomadJobs(inputs: NomadJobInput[]): NomadConversion {
     json,
     fileFunctions = [],
     variableFiles = [],
+    typedVariables = [],
   } of inputs) {
     const warnings = new WarningCollector();
     try {
@@ -106,11 +126,11 @@ export function convertNomadJobs(inputs: NomadJobInput[]): NomadConversion {
           `${fileName} reads files of this computer while it is parsed (${fileFunctions.join(', ')}). What they hold is in the manifests: check that nothing private came along.`
         );
       }
-      if (variableFiles.length > 0) {
+      if (variableFiles.length > 0 || typedVariables.length > 0) {
         warnings.add(
           'nomad.variable-files',
           { origin: `job ${job.id}` },
-          `${fileName} was read with the values of ${variableFiles.join(', ')}. They are in the manifests as plain text: check for passwords and tokens before importing.`
+          `${fileName} was read with ${valueSources(variableFiles, typedVariables)}. They are in the manifests as plain text: check for passwords and tokens before importing.`
         );
       }
       const converted = convertJob(job, { names, warnings });

@@ -18,6 +18,7 @@ import type {
   MigrationImportResult,
   MigrationSelection,
   MigrationSource,
+  MigrationVariableValue,
   MigrationWarning,
   NomadConversion,
   NomadJobSummary,
@@ -66,6 +67,7 @@ export type {
   MigrationImportResult,
   MigrationSelection,
   MigrationSource,
+  MigrationVariableValue,
   MigrationWarning,
   NomadConversion,
   NomadJobSummary,
@@ -368,9 +370,15 @@ export interface ElectronAPI {
     source: MigrationSource,
     addTo?: string
   ) => Promise<Result<MigrationSelection | null>>;
+  /**
+   * Converts the files of a selection. `variableValues` fill the variables
+   * that the variable files leave without a value; a file that still lacks
+   * one comes back as a failure with `missingVariables`.
+   */
   migrationConvert: (
     token: string,
-    variablesToken?: string
+    variablesToken?: string,
+    variableValues?: MigrationVariableValue[]
   ) => Promise<Result<MigrationConversion>>;
   migrationImportManifests: (
     args: MigrationImportArgs

@@ -10,6 +10,7 @@ import type {
 import type {
   MigrationImportArgs,
   MigrationSource,
+  MigrationVariableValue,
 } from './types/migration-types';
 import type {
   AppLogCursor,
@@ -275,8 +276,17 @@ const electronApi = {
     ipcRenderer.invoke('migration:select-files', source),
   migrationSelectVariableFiles: (source: MigrationSource, addTo?: string) =>
     ipcRenderer.invoke('migration:select-variable-files', source, addTo),
-  migrationConvert: (token: string, variablesToken?: string) =>
-    ipcRenderer.invoke('migration:convert', token, variablesToken),
+  migrationConvert: (
+    token: string,
+    variablesToken?: string,
+    variableValues?: MigrationVariableValue[]
+  ) =>
+    ipcRenderer.invoke(
+      'migration:convert',
+      token,
+      variablesToken,
+      variableValues
+    ),
   migrationImportManifests: (args: MigrationImportArgs) =>
     ipcRenderer.invoke('migration:import', args),
 

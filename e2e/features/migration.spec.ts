@@ -384,13 +384,19 @@ test('a job file with variables is converted with its variable files', async () 
   const variableFiles = window.getByRole('list', { name: 'Variable files' });
   const selectJobs = window.getByRole('button', { name: 'Select job files' });
 
-  // Without them the job cannot be read, and the reason names what is missing.
+  const review = window.locator('.migration-page__review');
+
+  // Without them the job is left out, and the reason names what is missing.
   await answerFilePicker(jobFile);
   await selectJobs.click();
-  await expect(errorToast).toContainText(
-    'shop.nomad.hcl: The variables "image", "replicas" have no value. Add a variable file that sets them'
+  await expect(
+    review.getByRole('region', { name: 'Files left out (1)' })
+  ).toContainText(
+    'shop.nomad.hcl: The variables "image", "replicas" have no value.',
+    { timeout: 60_000 }
   );
-  await expect(window.locator('.migration-page__review')).toHaveCount(0);
+  await expect(review.locator('.migration-page__manifest')).toHaveCount(0);
+  await review.getByRole('button', { name: 'Start over' }).click();
 
   // A file that sets what the job does not declare: Nomad's own rule.
   await answerFilePicker([common, stray]);
@@ -421,7 +427,6 @@ test('a job file with variables is converted with its variable files', async () 
 
   await answerFilePicker(jobFile);
   await selectJobs.click();
-  const review = window.locator('.migration-page__review');
   await expect(review).toBeVisible({ timeout: 60_000 });
   await expect(review.locator('.migration-page__review-source')).toContainText(
     'with the values of common.vars.hcl, prod.vars.json.'
@@ -448,6 +453,102 @@ test('a job file with variables is converted with its variable files', async () 
   await expect(
     window.getByRole('button', { name: 'Add variable files' })
   ).toBeVisible();
+});
+
+test('the values a job file lacks are typed on the page', async () => {
+  await openNomad();
+  test.skip(!(await nomadFound()), 'nomad is not installed');
+  const jobFile = path.join(projectDir, 'typed.nomad.hcl');
+  fs.writeFileSync(
+    jobFile,
+    [
+      'variable "image" {',
+      '  type = string',
+      '}',
+      'variable "replicas" {',
+      '  type = number',
+      '}',
+      'variable "zones" {',
+      '  type = list(string)',
+      '}',
+      'job "typed" {',
+      '  datacenters = var.zones',
+      '  group "web" {',
+      '    count = var.replicas',
+      '    task "server" {',
+      '      driver = "docker"',
+      '      config {',
+      '        image = var.image',
+      '      }',
+      '    }',
+      '  }',
+      '}',
+      '',
+    ].join('\n')
+  );
+  // One file of its own sets one of the three.
+  const zones = path.join(projectDir, 'zones.vars.json');
+  fs.writeFileSync(zones, '{ "zones": ["dc1"] }\n');
+  await answerFilePicker(zones);
+  await window.getByRole('button', { name: 'Add variable files' }).click();
+  await expect(
+    window.getByRole('list', { name: 'Variable files' }).getByRole('listitem')
+  ).toHaveText(['zones.vars.json']);
+
+  await answerFilePicker(jobFile);
+  await window.getByRole('button', { name: 'Select job files' }).click();
+  const review = window.locator('.migration-page__review');
+  const leftOut = review.getByRole('region', { name: 'Files left out (1)' });
+  const values = review.getByRole('region', { name: 'Values for variables' });
+
+  // Nothing is converted yet, and the page asks for what no file sets.
+  await expect(leftOut).toContainText(
+    'typed.nomad.hcl: The variables "image", "replicas" have no value.',
+    { timeout: 60_000 }
+  );
+  await expect(review.locator('.migration-page__review-source')).toHaveText(
+    'No job could be converted yet.'
+  );
+  await expect(values.getByRole('textbox')).toHaveCount(2);
+  await expect(review.getByRole('button', { name: /^Import/ })).toHaveCount(0);
+  const convertAgain = values.getByRole('button', { name: 'Convert again' });
+  await expect(convertAgain).toBeDisabled();
+
+  // A value of the wrong kind: Nomad's reason, and the fields stay.
+  await values.getByLabel('image').fill('nginx:1.27');
+  await values.getByLabel('replicas').fill('three');
+  await convertAgain.click();
+  await expect(leftOut).toContainText(
+    'The value typed for "replicas" is not what the job expects: a number is required.',
+    { timeout: 60_000 }
+  );
+  await expect(values.getByLabel('image')).toHaveValue('nginx:1.27');
+
+  await values.getByLabel('replicas').fill('2');
+  await values.getByLabel('replicas').press('Enter');
+  await expect(review.locator('.migration-page__manifest')).toHaveCount(1, {
+    timeout: 60_000,
+  });
+  await expect(values).toHaveCount(0);
+  await expect(review.locator('.migration-page__review-source')).toContainText(
+    'with the values of zones.vars.json and the values typed for image, replicas.'
+  );
+  await expect(
+    review.getByRole('region', { name: /^Security \(\d+\)$/ })
+  ).toContainText(
+    'typed.nomad.hcl was read with the values of zones.vars.json and the values typed for "image", "replicas"'
+  );
+  await review
+    .locator('.migration-page__manifest')
+    .getByRole('button', { name: /typed-deployment\.yaml/ })
+    .click();
+  const yaml = review.getByLabel('YAML of typed-deployment.yaml');
+  await expect(yaml).toHaveValue(/image: nginx:1\.27/);
+  await expect(yaml).toHaveValue(/replicas: 2/);
+
+  // What was typed is gone with the conversion; the variable files stay.
+  await review.getByRole('button', { name: 'Start over' }).click();
+  await window.getByRole('button', { name: 'Remove all' }).click();
 });
 
 test('a job file Nomad does not accept is refused with its reason', async () => {
