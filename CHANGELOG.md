@@ -180,6 +180,9 @@ All notable changes to Shoal are documented here. The format follows
   for namespaces after the page was gone.
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
   "Plugin imported.": nothing is imported, so nothing is said.
+- An action of a plugin that runs inside Shoal (the bundled ones) fails after
+  30 seconds without an answer instead of leaving whatever called it waiting
+  for ever. Plugins that run in their own process already had that limit.
 
 ### Security
 
