@@ -187,7 +187,11 @@ no cluster goes into both lists.
 ### Screenshots
 
 `npm run screenshots` regenerates `docs/images/*.png` (Dashboard, cluster
-details, Manifests and Plugins, light and dark, 1280×720 logical pixels). The landing page uses WebP copies of the same files. It is not part
+details, Manifests, the Apply dialog, Plugins, a Nomad migration under review
+and the application logs, light and dark, 1280×720 logical pixels). The
+migration is a job of the converter's fixtures exported as JSON, so it needs
+no `nomad` CLI, and the log is shown filtered, because the whole of it names
+folders of the machine it is captured on. The landing page uses WebP copies of the same files. It is not part
 of `test:e2e` and needs some setup so the images show exactly what users get
 and nothing from your own machine (Git Bash):
 
@@ -210,6 +214,12 @@ kind delete cluster --name shoal-demo
 
 Check every image by hand before committing: no personal contexts, paths or
 hostnames.
+
+When the demo GIF below is recorded first, set the current context again
+before the screenshots (`kubectl config use-context kind-shoal-demo`): the
+tour deletes the cluster it creates, which leaves the kubeconfig without a
+current context, and the capture then waits in vain for the sidebar to count
+the namespaces.
 
 ### README demo GIF
 

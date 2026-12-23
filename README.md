@@ -23,6 +23,10 @@ https://github.com/user-attachments/assets/f459818c-11a0-43d4-b028-4442e6629b8e
 | ---------------------------------------------------------------- | ---------------------------------------------- |
 | ![Pods of a kind cluster](docs/images/cluster-details-light.png) | ![Plugins page](docs/images/plugins-light.png) |
 
+| Migrating from Nomad or Docker Compose                                                                  | Shoal's own log                                                       |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| ![A Nomad job converted to manifests, with what to read before applying](docs/images/migrate-light.png) | ![Application logs, filtered by text](docs/images/app-logs-light.png) |
+
 ## 📥 Installation
 
 Download the latest release from [Releases](https://github.com/Dangalcan/shoal/releases). The Windows and Linux installers are 64-bit (x64) only.
