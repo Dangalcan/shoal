@@ -161,7 +161,10 @@ describe('Migration Page', () => {
       name: 'Converting...',
     });
     expect(converting).toBeDisabled();
-    expect(mockApi.migrationConvert).toHaveBeenCalledWith('mock-compose-token');
+    expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+      'mock-compose-token',
+      undefined
+    );
   });
 
   describe('from Nomad', () => {
@@ -192,6 +195,7 @@ describe('Migration Page', () => {
       ],
       jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
       failures: [{ fileName: 'notes.json', error: 'it has no ID' }],
+      variableFiles: [],
     };
 
     /** Every tool is there but the ones named. */
@@ -229,7 +233,10 @@ describe('Migration Page', () => {
         await screen.findByText('web-deployment.yaml')
       ).toBeInTheDocument();
       expect(mockApi.migrationSelectFiles).toHaveBeenCalledWith('nomad');
-      expect(mockApi.migrationConvert).toHaveBeenCalledWith('mock-nomad-token');
+      expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+        'mock-nomad-token',
+        undefined
+      );
       expect(
         screen.getByRole('region', { name: 'Security (1)' })
       ).toBeInTheDocument();
@@ -243,6 +250,50 @@ describe('Migration Page', () => {
         screen.getByRole('button', { name: 'What every warning means' })
       );
       expect(mockApi.openExternal).toHaveBeenCalledWith(NOMAD_WARNINGS_URL);
+    });
+
+    it('takes variable files before the jobs, and converts with them', async () => {
+      mockApi.migrationConvert = vi.fn().mockResolvedValue({
+        success: true,
+        data: { ...nomad, variableFiles: ['prod.vars.hcl'] },
+      });
+      render(<Migration />, { api: mockApi });
+      const selectJobs = await chooseNomad();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add variable files' })
+      );
+      expect(
+        await screen.findByRole('list', { name: 'Variable files' })
+      ).toHaveTextContent('prod.vars.hcl');
+      expect(mockApi.migrationSelectVariableFiles).toHaveBeenCalledWith(
+        'nomad',
+        undefined
+      );
+
+      fireEvent.click(selectJobs);
+
+      expect(
+        await screen.findByText('web-deployment.yaml')
+      ).toBeInTheDocument();
+      expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+        'mock-nomad-token',
+        'mock-variables-token'
+      );
+      expect(
+        screen.getByText(/Converted the job/).closest('p')
+      ).toHaveTextContent('with the values of prod.vars.hcl.');
+    });
+
+    it('has no variable files for Docker Compose', async () => {
+      render(<Migration />, { api: mockApi });
+
+      expect(
+        await screen.findByRole('button', { name: 'Select compose file' })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Add variable files' })
+      ).not.toBeInTheDocument();
     });
 
     it('imports into a folder named after the source', async () => {

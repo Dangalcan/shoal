@@ -427,8 +427,11 @@ the job's registry credentials, and the import leaves them in a folder of the
 library. Without the `nomad` CLI the page shows **nomad not found** as a
 notice and still lets job files be picked. With it (the Linux jobs), a job
 file that reads another file with `file()` is converted by the real CLI, with
-the warning that says so and the content of that file in the ConfigMap, and a
-job file with a brace missing is refused with the line Nomad names.
+the warning that says so and the content of that file in the ConfigMap, a
+job file with a brace missing is refused with the line Nomad names, and a job
+file with variables is refused with their names until its variable files are
+added, then converted with their values (the later file winning) and the
+warning that says where they went.
 
 ### `nomad-manifests.spec.ts`
 

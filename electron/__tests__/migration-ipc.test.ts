@@ -26,8 +26,11 @@ vi.mock('electron', () => ({
 
 vi.mock('../services/migration/migration-service', () => ({
   migrationService: {
-    isSource: vi.fn((value: unknown) => value === 'compose'),
+    isSource: vi.fn(
+      (value: unknown) => value === 'compose' || value === 'nomad'
+    ),
     picker: vi.fn(),
+    variablesPicker: vi.fn(),
     convert: vi.fn(),
   },
 }));
@@ -224,9 +227,11 @@ describe('migration-ipc handlers', () => {
       const result = await getHandler('migration:convert')(mockEvent, token);
 
       expect(result).toEqual({ success: true, data: conversion });
-      expect(migrationService.convert).toHaveBeenCalledWith('compose', [
-        'C:/project/docker-compose.yml',
-      ]);
+      expect(migrationService.convert).toHaveBeenCalledWith(
+        'compose',
+        ['C:/project/docker-compose.yml'],
+        {}
+      );
     });
 
     it('never takes a path from the renderer', async () => {
@@ -264,9 +269,235 @@ describe('migration-ipc handlers', () => {
       const latest = await selectFile('C:/project/latest.yml');
       const result = await getHandler('migration:convert')(mockEvent, latest);
       expect(result.success).toBe(true);
-      expect(migrationService.convert).toHaveBeenCalledWith('compose', [
-        'C:/project/latest.yml',
+      expect(migrationService.convert).toHaveBeenCalledWith(
+        'compose',
+        ['C:/project/latest.yml'],
+        {}
+      );
+    });
+  });
+
+  describe('variable files', () => {
+    const variablesPicker = {
+      title: 'Select Nomad Variable Files',
+      buttonLabel: 'Use',
+      filters: [{ name: 'Variable files', extensions: ['hcl', 'vars'] }],
+      multiple: true,
+    };
+
+    /** Answers the next dialog with these files and returns what the handler gives. */
+    async function pick(
+      channel: string,
+      source: string,
+      filePaths: string[],
+      ...rest: unknown[]
+    ) {
+      vi.mocked(dialog.showOpenDialog).mockResolvedValue({
+        canceled: false,
+        filePaths,
+      });
+      const result = await getHandler(channel)(mockEvent, source, ...rest);
+      return result.data as { token: string; filePaths: string[] };
+    }
+
+    const pickVariables = (filePaths: string[], addTo?: unknown) =>
+      pick('migration:select-variable-files', 'nomad', filePaths, addTo);
+    const pickJobs = () =>
+      pick('migration:select-files', 'nomad', ['C:/jobs/web.nomad.hcl']);
+
+    beforeEach(() => {
+      vi.mocked(migrationService.variablesPicker).mockImplementation(
+        (source) => (source === 'nomad' ? variablesPicker : null)
+      );
+      vi.mocked(migrationService.convert).mockResolvedValue({
+        source: 'nomad',
+        manifests: [],
+        warnings: [],
+        jobs: [],
+        failures: [],
+        variableFiles: [],
+      });
+    });
+
+    it('opens the dialog of the source and keeps what was picked by token', async () => {
+      const selection = await pickVariables(['C:/jobs/prod.vars']);
+
+      expect(selection).toEqual({
+        token: expect.any(String),
+        source: 'nomad',
+        filePaths: ['C:/jobs/prod.vars'],
+      });
+      expect(dialog.showOpenDialog).toHaveBeenCalledWith(expect.anything(), {
+        title: 'Select Nomad Variable Files',
+        properties: ['openFile', 'multiSelections'],
+        buttonLabel: 'Use',
+        filters: [
+          { name: 'Variable files', extensions: ['hcl', 'vars'] },
+          { name: 'All Files', extensions: ['*'] },
+        ],
+      });
+    });
+
+    it('takes the files of one pick by name, whatever order the dialog gives', async () => {
+      const selection = await pickVariables([
+        'C:/jobs/prod.vars',
+        'C:/other/common.vars',
+        'C:/jobs/Base.vars',
       ]);
+
+      expect(selection.filePaths).toEqual([
+        'C:/jobs/Base.vars',
+        'C:/other/common.vars',
+        'C:/jobs/prod.vars',
+      ]);
+    });
+
+    it('puts a later pick after the earlier one, without repeats', async () => {
+      const first = await pickVariables(['C:/jobs/prod.vars']);
+
+      const second = await pickVariables(
+        ['C:/jobs/prod.vars', 'C:/jobs/common.vars'],
+        first.token
+      );
+
+      // prod.vars was first and stays first: its place is its precedence.
+      expect(second.filePaths).toEqual([
+        'C:/jobs/prod.vars',
+        'C:/jobs/common.vars',
+      ]);
+      expect(second.token).not.toBe(first.token);
+    });
+
+    it('returns null when the dialog is cancelled, and keeps the earlier pick', async () => {
+      const first = await pickVariables(['C:/jobs/prod.vars']);
+      vi.mocked(dialog.showOpenDialog).mockResolvedValue({
+        canceled: true,
+        filePaths: [],
+      });
+
+      const cancelled = await getHandler('migration:select-variable-files')(
+        mockEvent,
+        'nomad',
+        first.token
+      );
+
+      expect(cancelled).toEqual({ success: true, data: null });
+      const jobs = await pickJobs();
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        first.token
+      );
+      expect(result.success).toBe(true);
+    });
+
+    it('refuses a source that takes no variable files, without a dialog', async () => {
+      const result = await getHandler('migration:select-variable-files')(
+        mockEvent,
+        'compose'
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('This source takes no variable files');
+      expect(dialog.showOpenDialog).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown source and a pick to add to that it does not know', async () => {
+      const unknown = await getHandler('migration:select-variable-files')(
+        mockEvent,
+        'swarm'
+      );
+      expect(unknown.error).toMatch(/unknown migration source/i);
+
+      const expired = await getHandler('migration:select-variable-files')(
+        mockEvent,
+        'nomad',
+        'not-a-token'
+      );
+      expect(expired.error).toBe(
+        'Variable file selection expired: pick the files again'
+      );
+      expect(dialog.showOpenDialog).not.toHaveBeenCalled();
+    });
+
+    it('converts the jobs with the variable files behind the second token', async () => {
+      const variables = await pickVariables([
+        'C:/jobs/common.vars',
+        'C:/jobs/prod.vars',
+      ]);
+      const jobs = await pickJobs();
+
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        variables.token
+      );
+
+      expect(result.success).toBe(true);
+      expect(migrationService.convert).toHaveBeenCalledWith(
+        'nomad',
+        ['C:/jobs/web.nomad.hcl'],
+        { variableFiles: ['C:/jobs/common.vars', 'C:/jobs/prod.vars'] }
+      );
+    });
+
+    it.each([
+      [
+        'a path instead of a token',
+        'C:/jobs/prod.vars',
+        /pick the files again/,
+      ],
+      ['an empty token', '  ', /Invalid variable file selection/],
+      [
+        'something that is not text',
+        { token: 'x' },
+        /Invalid variable file selection/,
+      ],
+    ])('refuses %s for the variable files', async (_what, token, message) => {
+      const jobs = await pickJobs();
+
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        token
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(message);
+      expect(migrationService.convert).not.toHaveBeenCalled();
+    });
+
+    it('does not lend the variable files of one source to another', async () => {
+      const variables = await pickVariables(['C:/jobs/prod.vars']);
+      vi.mocked(migrationService.picker).mockReturnValue(composePicker);
+      const compose = await pick('migration:select-files', 'compose', [
+        'C:/project/docker-compose.yml',
+      ]);
+
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        compose.token,
+        variables.token
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/pick the files again/);
+      expect(migrationService.convert).not.toHaveBeenCalled();
+    });
+
+    it('forgets the oldest picks of variable files, like the others', async () => {
+      const first = await pickVariables(['C:/jobs/first.vars']);
+      for (let i = 0; i < 8; i++) await pickVariables([`C:/jobs/${i}.vars`]);
+      const jobs = await pickJobs();
+
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        first.token
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/pick the files again/);
     });
   });
 

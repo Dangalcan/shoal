@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { FailuresBox } from '../../../features/migration/components/FailuresBox';
 import { MigrationToolNotice } from '../../../features/migration/components/MigrationToolNotice';
-import { SelectStep } from '../../../features/migration/components/SelectStep';
+import {
+  SelectStep,
+  fileNameOf,
+} from '../../../features/migration/components/SelectStep';
 import { SourcePicker } from '../../../features/migration/components/SourcePicker';
 import { WarningsPanel } from '../../../features/migration/components/WarningsPanel';
 import {
@@ -79,6 +82,117 @@ describe('SelectStep', () => {
     expect(
       screen.getByRole('button', { name: 'Converting...' })
     ).toBeDisabled();
+  });
+
+  describe('variable files', () => {
+    const control = (filePaths: string[]) => ({
+      filePaths,
+      onAdd: vi.fn(),
+      onClear: vi.fn(),
+    });
+
+    it('says nothing of them for a source that has none', () => {
+      render(
+        <SelectStep source="compose" converting={false} onSelect={vi.fn()} />
+      );
+
+      expect(
+        screen.queryByRole('button', { name: 'Add variable files' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('offers to add them before the jobs are picked', () => {
+      const variableFiles = control([]);
+      render(
+        <SelectStep
+          source="nomad"
+          converting={false}
+          onSelect={vi.fn()}
+          variableFiles={variableFiles}
+        />
+      );
+
+      expect(screen.getByText(/-var-file/)).toBeInTheDocument();
+      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add variable files' })
+      );
+      expect(variableFiles.onAdd).toHaveBeenCalledTimes(1);
+    });
+
+    it('lists the ones picked by name, in order, with the folder on hover', () => {
+      const variableFiles = control([
+        'C:\\jobs\\common.vars',
+        '/home/me/jobs/prod.vars.json',
+      ]);
+      render(
+        <SelectStep
+          source="nomad"
+          converting={false}
+          onSelect={vi.fn()}
+          variableFiles={variableFiles}
+        />
+      );
+
+      const items = within(
+        screen.getByRole('list', { name: 'Variable files' })
+      ).getAllByRole('listitem');
+      expect(items.map((item) => item.textContent)).toEqual([
+        'common.vars',
+        'prod.vars.json',
+      ]);
+      expect(items[0]).toHaveAttribute('title', 'C:\\jobs\\common.vars');
+      expect(
+        screen.getByText(/a later file wins over an earlier one/)
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add more' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
+      expect(variableFiles.onAdd).toHaveBeenCalledTimes(1);
+      expect(variableFiles.onClear).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not speak of an order with a single file', () => {
+      render(
+        <SelectStep
+          source="nomad"
+          converting={false}
+          onSelect={vi.fn()}
+          variableFiles={control(['C:/jobs/prod.vars'])}
+        />
+      );
+
+      expect(screen.queryByText(/a later file wins/)).not.toBeInTheDocument();
+    });
+
+    it.each([[[] as string[]], [['C:/jobs/prod.vars']]])(
+      'holds its buttons while a conversion runs (%j)',
+      (filePaths) => {
+        render(
+          <SelectStep
+            source="nomad"
+            converting
+            onSelect={vi.fn()}
+            variableFiles={control(filePaths)}
+          />
+        );
+
+        for (const button of screen.getAllByRole('button')) {
+          expect(button).toBeDisabled();
+        }
+      }
+    );
+  });
+});
+
+describe('fileNameOf', () => {
+  it.each([
+    ['C:\\jobs\\prod.vars', 'prod.vars'],
+    ['/home/me/jobs/prod.vars', 'prod.vars'],
+    ['prod.vars', 'prod.vars'],
+    ['C:/jobs/', 'C:/jobs/'],
+  ])('gives the last part of %s', (filePath, name) => {
+    expect(fileNameOf(filePath)).toBe(name);
   });
 });
 

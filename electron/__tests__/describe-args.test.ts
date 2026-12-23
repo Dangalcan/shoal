@@ -44,6 +44,13 @@ describe('describeArgs', () => {
     expect(describeArgs('migration:convert', ['0b9f-token'])).toBe(
       'string(10)'
     );
+    // Its second argument is a token too, so neither is shown.
+    expect(
+      describeArgs('migration:select-variable-files', ['nomad', '0b9f-token'])
+    ).toBe('string(5), string(10)');
+    expect(describeArgs('migration:convert', ['0b9f-token', '7c1e-vars'])).toBe(
+      'string(10), string(9)'
+    );
     expect(describeArgs('move-manifest', [4, null])).toBe('4, null');
     expect(describeArgs('get-clusters', [])).toBe('');
   });

@@ -18,6 +18,11 @@ export interface MigrationSourceInfo {
    * reads some of the files the source takes, and the page says which.
    */
   toolRequired: boolean;
+  /**
+   * Its files have variables that other files give values to (what Nomad
+   * takes as `-var-file`), picked before the files themselves.
+   */
+  variableFiles: boolean;
   /** Toast while the conversion runs. */
   convertingMessage: string;
   /** Toast when it is done. */
@@ -35,6 +40,7 @@ export const MIGRATION_SOURCES: Record<MigrationSource, MigrationSourceInfo> = {
     tool: 'kompose',
     installUrl: TOOL_INSTALL_URLS.kompose as string,
     toolRequired: true,
+    variableFiles: false,
     convertingMessage: 'Converting compose file with kompose...',
     convertedMessage: 'Compose file converted.',
     defaultFolderName: 'compose-migration',
@@ -46,6 +52,7 @@ export const MIGRATION_SOURCES: Record<MigrationSource, MigrationSourceInfo> = {
     tool: 'nomad',
     installUrl: TOOL_INSTALL_URLS.nomad as string,
     toolRequired: false,
+    variableFiles: true,
     convertingMessage: 'Converting Nomad jobs...',
     convertedMessage: 'Nomad jobs converted.',
     defaultFolderName: 'nomad-migration',

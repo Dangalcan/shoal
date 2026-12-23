@@ -146,6 +146,7 @@ describe('MigrationReview', () => {
         { id: 'report', type: 'batch', fileName: 'report.json' },
       ],
       failures: [{ fileName: 'notes.json', error: 'it has no ID' }],
+      variableFiles: [],
     };
 
     it('names the jobs, the files left out and the warnings by category', () => {
@@ -201,12 +202,33 @@ describe('MigrationReview', () => {
 
       expect(
         screen.getByText(/Converted the job/).closest('p')
-      ).toHaveTextContent('Converted the job web into 2 Kubernetes resources.');
+      ).toHaveTextContent(
+        /^Converted the job web into 2 Kubernetes resources\.$/
+      );
       expect(screen.queryByRole('region')).not.toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: 'What every warning means' })
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('names the variable files a Nomad conversion was read with, in order', () => {
+    renderReview({
+      conversion: {
+        source: 'nomad',
+        manifests: conversion.manifests,
+        warnings: [],
+        jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
+        failures: [],
+        variableFiles: ['common.vars', 'prod.vars.json'],
+      },
+    });
+
+    expect(
+      screen.getByText(/Converted the job/).closest('p')
+    ).toHaveTextContent(
+      'Converted the job web into 2 Kubernetes resources, with the values of common.vars, prod.vars.json.'
+    );
   });
 
   it('shows a placeholder context while it is still loading', () => {

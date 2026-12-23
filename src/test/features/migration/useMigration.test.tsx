@@ -84,10 +84,171 @@ describe('useMigration', () => {
     // The hook picks for its source, converts by the dialog's token and
     // shows the paths.
     expect(mockApi.migrationSelectFiles).toHaveBeenCalledWith('compose');
-    expect(mockApi.migrationConvert).toHaveBeenCalledWith('mock-compose-token');
+    expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+      'mock-compose-token',
+      undefined
+    );
     expect(result.current.step).toBe('review');
     expect(result.current.filePaths).toEqual(['C:/project/docker-compose.yml']);
     expect(result.current.conversion?.manifests).toHaveLength(2);
+  });
+
+  describe('variable files', () => {
+    const picked = (token: string, ...names: string[]) => ({
+      success: true as const,
+      data: {
+        token,
+        source: 'nomad' as const,
+        filePaths: names.map((name) => `C:/jobs/${name}`),
+      },
+    });
+
+    beforeEach(() => {
+      mockApi.migrationSelectFiles = vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          token: 'jobs-token',
+          source: 'nomad',
+          filePaths: ['C:/jobs/web.nomad.hcl'],
+        },
+      });
+    });
+
+    it('starts with none, and converts without any', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      expect(result.current.variableFilePaths).toEqual([]);
+
+      await act(() => result.current.selectAndConvert());
+
+      expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+        'jobs-token',
+        undefined
+      );
+    });
+
+    it('converts the next jobs with the ones picked', async () => {
+      mockApi.migrationSelectVariableFiles = vi
+        .fn()
+        .mockResolvedValue(picked('vars-1', 'prod.vars'));
+      const { result } = renderHook(() => useMigration('nomad'));
+
+      await act(() => result.current.selectVariableFiles());
+      expect(mockApi.migrationSelectVariableFiles).toHaveBeenCalledWith(
+        'nomad',
+        undefined
+      );
+      expect(result.current.variableFilePaths).toEqual(['C:/jobs/prod.vars']);
+
+      await act(() => result.current.selectAndConvert());
+      expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+        'jobs-token',
+        'vars-1'
+      );
+    });
+
+    it('adds each pick to the one before', async () => {
+      mockApi.migrationSelectVariableFiles = vi
+        .fn()
+        .mockResolvedValueOnce(picked('vars-1', 'common.vars'))
+        .mockResolvedValueOnce(picked('vars-2', 'common.vars', 'prod.vars'));
+      const { result } = renderHook(() => useMigration('nomad'));
+
+      await act(() => result.current.selectVariableFiles());
+      await act(() => result.current.selectVariableFiles());
+
+      expect(mockApi.migrationSelectVariableFiles).toHaveBeenLastCalledWith(
+        'nomad',
+        'vars-1'
+      );
+      expect(result.current.variableFilePaths).toEqual([
+        'C:/jobs/common.vars',
+        'C:/jobs/prod.vars',
+      ]);
+    });
+
+    it('keeps the ones it had when the dialog is cancelled', async () => {
+      mockApi.migrationSelectVariableFiles = vi
+        .fn()
+        .mockResolvedValueOnce(picked('vars-1', 'prod.vars'))
+        .mockResolvedValueOnce({ success: true, data: null });
+      const { result } = renderHook(() => useMigration('nomad'));
+
+      await act(() => result.current.selectVariableFiles());
+      await act(() => result.current.selectVariableFiles());
+
+      expect(result.current.variableFilePaths).toEqual(['C:/jobs/prod.vars']);
+    });
+
+    it('drops them on request', async () => {
+      mockApi.migrationSelectVariableFiles = vi
+        .fn()
+        .mockResolvedValue(picked('vars-1', 'prod.vars'));
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectVariableFiles());
+
+      act(() => result.current.clearVariableFiles());
+
+      expect(result.current.variableFilePaths).toEqual([]);
+      await act(() => result.current.selectAndConvert());
+      expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+        'jobs-token',
+        undefined
+      );
+    });
+
+    it('keeps them through a conversion and a start over, for the next jobs', async () => {
+      mockApi.migrationSelectVariableFiles = vi
+        .fn()
+        .mockResolvedValue(picked('vars-1', 'prod.vars'));
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectVariableFiles());
+      await act(() => result.current.selectAndConvert());
+
+      act(() => result.current.reset());
+
+      expect(result.current.step).toBe('select');
+      expect(result.current.variableFilePaths).toEqual(['C:/jobs/prod.vars']);
+    });
+
+    it('does not show or send them to another source', async () => {
+      mockApi.migrationSelectVariableFiles = vi
+        .fn()
+        .mockResolvedValue(picked('vars-1', 'prod.vars'));
+      const { result, rerender } = renderHook(
+        ({ source }: { source: 'nomad' | 'compose' }) => useMigration(source),
+        { initialProps: { source: 'nomad' } }
+      );
+      await act(() => result.current.selectVariableFiles());
+
+      rerender({ source: 'compose' });
+
+      expect(result.current.variableFilePaths).toEqual([]);
+      await act(() => result.current.selectAndConvert());
+      expect(mockApi.migrationConvert).toHaveBeenCalledWith(
+        'jobs-token',
+        undefined
+      );
+      // Back on Nomad they are still there.
+      rerender({ source: 'nomad' });
+      expect(result.current.variableFilePaths).toEqual(['C:/jobs/prod.vars']);
+    });
+
+    it.each([
+      [
+        'with its reason',
+        { success: false, error: 'No window available' },
+        'No window available',
+      ],
+      ['without one', { success: false }, 'Failed to open the file picker'],
+    ])('reports a picker that fails %s', async (_what, answer, message) => {
+      mockApi.migrationSelectVariableFiles = vi.fn().mockResolvedValue(answer);
+      const { result } = renderHook(() => useMigration('nomad'));
+
+      await act(() => result.current.selectVariableFiles());
+
+      expect(toast.error).toHaveBeenCalledWith(message);
+      expect(result.current.variableFilePaths).toEqual([]);
+    });
   });
 
   it('stays on select when the file dialog is cancelled', async () => {

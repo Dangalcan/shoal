@@ -16,6 +16,7 @@ import type {
 import type {
   MigrationFilePicker,
   MigrationSourceHandler,
+  MigrationSourceInput,
 } from './migration-source';
 
 /** Every source, by name: a new `MigrationSource` does not compile without one. */
@@ -42,6 +43,11 @@ export class MigrationService {
     return this.sources[source].picker;
   }
 
+  /** The dialog for the variable files of a source; null when it has none. */
+  variablesPicker(source: MigrationSource): MigrationFilePicker | null {
+    return this.sources[source].variablesPicker ?? null;
+  }
+
   /**
    * Convert the files picked for a source.
    *
@@ -49,9 +55,10 @@ export class MigrationService {
    */
   async convert(
     source: MigrationSource,
-    filePaths: string[]
+    filePaths: string[],
+    input: MigrationSourceInput = {}
   ): Promise<MigrationConversion> {
-    return await this.sources[source].convert(filePaths);
+    return await this.sources[source].convert(filePaths, input);
   }
 }
 
