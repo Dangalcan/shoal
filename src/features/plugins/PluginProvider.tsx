@@ -6,14 +6,17 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   ReactNode,
   useEffect,
   useRef,
   useState,
 } from 'react';
+import { toast } from 'sonner';
 import type {
   Plugin,
+  PluginConfigProblem,
   PluginScaffoldOptions,
 } from '../../../electron/types/plugin-types';
 import { useApi } from '../../services/api-context';
@@ -28,6 +31,12 @@ interface PluginContextType {
    * label with a new count, say); usePluginExtensions reads them again.
    */
   extensionsRevision: number;
+  /**
+   * Set when the saved plugin settings could not be read at start-up, until
+   * the user dismisses it; the Plugins page shows what it means.
+   */
+  configProblem: PluginConfigProblem | null;
+  dismissConfigProblem: () => void;
   refreshPlugins: () => Promise<void>;
   enablePlugin: (pluginId: string) => Promise<void>;
   disablePlugin: (pluginId: string) => Promise<void>;
@@ -60,12 +69,48 @@ interface PluginProviderProps {
   children: ReactNode;
 }
 
+/**
+ * Whether the saved plugin settings could not be read when Shoal started.
+ * Asked once: it is about the start, and does not change after. The toast is
+ * for wherever the user is; the Plugins page keeps the notice until it is
+ * dismissed.
+ */
+function useConfigProblem() {
+  const api = useApi();
+  const [configProblem, setConfigProblem] =
+    useState<PluginConfigProblem | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    void api.getPluginConfigProblem?.().then(
+      (result) => {
+        if (!current || !result.success || !result.data) return;
+        setConfigProblem(result.data);
+        toast.warning('Plugin settings could not be read', {
+          description:
+            'Plugins started with their default settings. The Plugins page says more.',
+          duration: 12_000,
+        });
+      },
+      // Nothing to tell: the main process logs its own failures.
+      () => undefined
+    );
+    return () => {
+      current = false;
+    };
+  }, [api]);
+
+  const dismissConfigProblem = useCallback(() => setConfigProblem(null), []);
+  return { configProblem, dismissConfigProblem };
+}
+
 export function PluginProvider({ children }: PluginProviderProps) {
   const api = useApi();
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [extensionsRevision, setExtensionsRevision] = useState(0);
+  const { configProblem, dismissConfigProblem } = useConfigProblem();
   // Set once the first list has arrived. Later refreshes (plugin state
   // events, enable/disable, reload) update the list in place: showing the
   // loading state again would swap the list for a spinner and remount every
@@ -134,6 +179,8 @@ export function PluginProvider({ children }: PluginProviderProps) {
     loading,
     error,
     extensionsRevision,
+    configProblem,
+    dismissConfigProblem,
     refreshPlugins,
     ...actions,
   };

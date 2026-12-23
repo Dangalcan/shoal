@@ -145,6 +145,7 @@ export const mockApi: ElectronAPI = {
 
   // Plugin System
   getPlugins: async () => ({ success: true, data: [] }),
+  getPluginConfigProblem: async () => ({ success: true, data: null }),
   enablePlugin: async (_id: string) => ({ success: true, data: true }),
   disablePlugin: async (_id: string) => ({
     success: true,

@@ -9,10 +9,15 @@ vi.mock('electron', () => ({
 vi.mock('fs/promises', () => {
   const m = {
     readFile: vi.fn(),
-    writeFile: vi.fn().mockResolvedValue(undefined),
+    rename: vi.fn().mockResolvedValue(undefined),
   };
   return { ...m, default: m };
 });
+
+// The write itself is tested on a real disk in atomic-write.test.ts.
+vi.mock('../utils/atomic-write', () => ({
+  writeFileAtomic: vi.fn().mockResolvedValue(undefined),
+}));
 
 // Mock encryption so tests are deterministic and independent of machine-id.
 // `enc:` is the current scheme, `old:` a readable older one and `bad:` a
@@ -29,6 +34,7 @@ vi.mock('../services/security/encryption-utils', () => ({
 
 import fs from 'fs/promises';
 import log from '../logger';
+import { writeFileAtomic } from '../utils/atomic-write';
 import { PluginRegistry } from '../services/plugins/plugin-registry';
 import type { Plugin, PluginConfig } from '../types/plugin-types';
 
@@ -47,6 +53,10 @@ describe('PluginRegistry', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps implementations: a test that holds a write back
+    // must not hold back the tests after it.
+    vi.mocked(writeFileAtomic).mockReset().mockResolvedValue(undefined);
+    vi.mocked(fs.rename).mockReset().mockResolvedValue(undefined);
     // Default: config file does not exist (ENOENT)
     vi.mocked(fs.readFile).mockRejectedValue(
       Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
@@ -82,6 +92,80 @@ describe('PluginRegistry', () => {
       await expect(registry.initialize()).resolves.toBeUndefined();
     });
 
+    it('keeps a file it cannot use aside, where the next save does not reach it', async () => {
+      // Half a file, as an interrupted write of an older build left it.
+      vi.mocked(fs.readFile).mockResolvedValue('{"plugin-a": {"enabled": tr');
+      const errorSpy = vi.spyOn(log, 'error').mockImplementation(() => {});
+      try {
+        await registry.initialize();
+
+        expect(fs.rename).toHaveBeenCalledTimes(1);
+        const [from, to] = vi.mocked(fs.rename).mock.calls[0] as string[];
+        expect(from).toMatch(/plugin-config\.json$/);
+        expect(to).toMatch(/plugin-config\.json\.unreadable-\d{8}T\d{6}Z$/);
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringMatching(
+            /default settings; the file that could not be read was kept as plugin-config\.json\.unreadable-\d{8}T\d{6}Z$/
+          )
+        );
+        expect(await registry.getPluginConfig('plugin-a')).toBeNull();
+        // For the window to tell the user, with the name to look for.
+        expect(registry.getConfigurationProblem()).toEqual({
+          keptAs: expect.stringMatching(
+            /^plugin-config\.json\.unreadable-\d{8}T\d{6}Z$/
+          ),
+        });
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('keeps aside a file whose content is not a configuration', async () => {
+      // Valid JSON, but an entry that is not an object.
+      vi.mocked(fs.readFile).mockResolvedValue('{"plugin-a": null}');
+      const errorSpy = vi.spyOn(log, 'error').mockImplementation(() => {});
+      try {
+        await registry.initialize();
+        expect(fs.rename).toHaveBeenCalledTimes(1);
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('leaves a missing file alone', async () => {
+      await registry.initialize();
+      expect(fs.rename).not.toHaveBeenCalled();
+      // A first start is not a problem to report.
+      expect(registry.getConfigurationProblem()).toBeNull();
+    });
+
+    it('has no problem to report after a configuration that was read', async () => {
+      expect(registry.getConfigurationProblem()).toBeNull();
+      vi.mocked(fs.readFile).mockResolvedValue(
+        JSON.stringify({ 'plugin-a': { enabled: true, settings: {} } })
+      );
+
+      await registry.initialize();
+
+      expect(registry.getConfigurationProblem()).toBeNull();
+    });
+
+    it('starts all the same when the file cannot be moved either', async () => {
+      vi.mocked(fs.readFile).mockResolvedValue('not json');
+      vi.mocked(fs.rename).mockRejectedValueOnce(new Error('EBUSY: locked'));
+      const errorSpy = vi.spyOn(log, 'error').mockImplementation(() => {});
+      try {
+        await expect(registry.initialize()).resolves.toBeUndefined();
+        expect(errorSpy).toHaveBeenCalledWith(
+          '[PluginRegistry] Could not keep the unreadable configuration aside:',
+          'EBUSY: locked'
+        );
+        expect(registry.getConfigurationProblem()).toEqual({ keptAs: null });
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
     it('should log and not throw when initialization itself errors', async () => {
       vi.mocked(fs.readFile).mockRejectedValue(new Error('Unexpected'));
       await expect(registry.initialize()).resolves.toBeUndefined();
@@ -109,10 +193,10 @@ describe('PluginRegistry', () => {
   describe('saveConfiguration', () => {
     it('should write config JSON to disk', async () => {
       await registry.saveConfiguration();
-      expect(fs.writeFile).toHaveBeenCalledWith(
+      expect(writeFileAtomic).toHaveBeenCalledWith(
         expect.stringContaining('plugin-config.json'),
         expect.any(String),
-        { encoding: 'utf-8', mode: 0o600 }
+        { mode: 0o600 }
       );
     });
 
@@ -126,7 +210,7 @@ describe('PluginRegistry', () => {
       await registry.registerPlugin(plugin, config);
 
       const writtenJson = vi
-        .mocked(fs.writeFile)
+        .mocked(writeFileAtomic)
         .mock.calls.at(-1)![1] as string;
       const written = JSON.parse(writtenJson);
       expect(written['paid-plugin'].licenseInfo.licenseKey).toBe('enc:raw-key');
@@ -148,7 +232,7 @@ describe('PluginRegistry', () => {
       await registry.disablePlugin('paid-plugin');
 
       const writes = vi
-        .mocked(fs.writeFile)
+        .mocked(writeFileAtomic)
         .mock.calls.map(
           ([, json]) =>
             JSON.parse(json as string)['paid-plugin'].licenseInfo.licenseKey
@@ -162,9 +246,66 @@ describe('PluginRegistry', () => {
       expect(entry.plugin.licenseInfo?.licenseKey).toBe('raw-key');
     });
 
-    it('should throw and propagate writeFile errors', async () => {
-      vi.mocked(fs.writeFile).mockRejectedValueOnce(new Error('Disk full'));
+    it('should throw and propagate write errors', async () => {
+      vi.mocked(writeFileAtomic).mockRejectedValueOnce(new Error('Disk full'));
       await expect(registry.saveConfiguration()).rejects.toThrow('Disk full');
+    });
+
+    it('saves again after a save that failed', async () => {
+      vi.mocked(writeFileAtomic).mockRejectedValueOnce(new Error('Disk full'));
+      await expect(registry.saveConfiguration()).rejects.toThrow('Disk full');
+
+      await expect(registry.saveConfiguration()).resolves.toBeUndefined();
+      expect(writeFileAtomic).toHaveBeenCalledTimes(2);
+    });
+
+    it('runs saves one after another, each with what is true at its turn', async () => {
+      // They share one temporary file: two at once would rename each other's
+      // half-written copy.
+      const finish: (() => void)[] = [];
+      let running = 0;
+      let mostAtOnce = 0;
+      vi.mocked(writeFileAtomic).mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            running += 1;
+            mostAtOnce = Math.max(mostAtOnce, running);
+            finish.push(() => {
+              running -= 1;
+              resolve();
+            });
+          })
+      );
+      const first = registry.registerPlugin(makePlugin('one'), {
+        enabled: true,
+        settings: {},
+      });
+      await vi.waitFor(() => expect(finish).toHaveLength(1));
+      // Asked for while the first is still writing.
+      const second = registry.registerPlugin(makePlugin('two'), {
+        enabled: false,
+        settings: {},
+      });
+      const third = registry.saveConfiguration();
+      await Promise.resolve();
+      expect(writeFileAtomic).toHaveBeenCalledTimes(1);
+
+      finish[0]();
+      await first;
+      await vi.waitFor(() => expect(finish).toHaveLength(2));
+      finish[1]();
+      await second;
+      await vi.waitFor(() => expect(finish).toHaveLength(3));
+      finish[2]();
+      await third;
+
+      expect(mostAtOnce).toBe(1);
+      const written = vi
+        .mocked(writeFileAtomic)
+        .mock.calls.map(([, json]) => Object.keys(JSON.parse(json)));
+      // The second save was asked for before "two" existed only in name: by
+      // its turn the registry has both, and it writes both.
+      expect(written).toEqual([['one'], ['one', 'two'], ['one', 'two']]);
     });
 
     it('should not encrypt if licenseKey is absent', async () => {
@@ -208,7 +349,7 @@ describe('PluginRegistry', () => {
 
       // Stored copy is encrypted with the sentinel prefix…
       const writtenJson = vi
-        .mocked(fs.writeFile)
+        .mocked(writeFileAtomic)
         .mock.calls.at(-1)![1] as string;
       const written = JSON.parse(writtenJson);
       expect(written['secret-plugin'].settings.apiToken).toBe(
@@ -247,7 +388,7 @@ describe('PluginRegistry', () => {
       });
 
       const writtenJson = vi
-        .mocked(fs.writeFile)
+        .mocked(writeFileAtomic)
         .mock.calls.at(-1)![1] as string;
       const written = JSON.parse(writtenJson);
       expect(written['secret-plugin'].settings.apiToken).toBe(
@@ -279,7 +420,7 @@ describe('PluginRegistry', () => {
       await registry.registerPlugin(makeSecretPlugin('secret-plugin'));
 
       const writtenJson = vi
-        .mocked(fs.writeFile)
+        .mocked(writeFileAtomic)
         .mock.calls.at(-1)![1] as string;
       const written = JSON.parse(writtenJson);
       expect(written['secret-plugin'].settings.apiToken).toBe('enc::enc:tok');
@@ -300,7 +441,7 @@ describe('PluginRegistry', () => {
       await registry.registerPlugin(makeSecretPlugin('secret-plugin'));
 
       const writtenJson = vi
-        .mocked(fs.writeFile)
+        .mocked(writeFileAtomic)
         .mock.calls.at(-1)![1] as string;
       const written = JSON.parse(writtenJson);
       expect(written['secret-plugin'].settings.apiToken).toBe('enc::bad:tok');

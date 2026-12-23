@@ -509,7 +509,7 @@ Passed to `activate(context)`.
 
 #### context.kubernetes
 
-Each method needs the permission in the last column and throws `Permission denied` without it. Without `secrets`, the Secrets that `getResources` and `watchResources` return come without their data.
+Each method needs the permission in the last column and throws `Permission denied` without it. Without `secrets`, the Secrets that `getResources` and `watchResources` return come without their data. `getResources` reads the list whole and rejects when kubectl prints more than 128 MiB for it; ask for one namespace then.
 
 | Method                                 | Description                                                         | Returns                 | Permission         |
 | -------------------------------------- | ------------------------------------------------------------------- | ----------------------- | ------------------ |
