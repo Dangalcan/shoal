@@ -392,6 +392,27 @@ describe('mockApi', () => {
       'security',
       'approximated',
     ]);
+    expect(conversion.variableFiles).toEqual([]);
+  });
+
+  it('walks through a Nomad migration with variable files', async () => {
+    const variables = dataOf(
+      await mockApi.migrationSelectVariableFiles('nomad')
+    );
+    expect(variables).toEqual({
+      token: 'mock-variables-token',
+      source: 'nomad',
+      filePaths: ['/mock/prod.vars.hcl'],
+    });
+    const selection = await mockApi.migrationSelectFiles('nomad');
+
+    const conversion = dataOf(
+      await mockApi.migrationConvert(dataOf(selection)!.token, variables!.token)
+    );
+
+    expect(conversion.source).toBe('nomad');
+    if (conversion.source !== 'nomad') return;
+    expect(conversion.variableFiles).toEqual(['prod.vars.hcl']);
   });
 
   it('walks through a migration', async () => {

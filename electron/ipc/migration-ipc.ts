@@ -8,11 +8,13 @@
  */
 
 import { randomUUID } from 'crypto';
+import path from 'path';
 import { ipcMain, dialog } from 'electron';
 import { wrapIpcHandler, assertContext } from './ipc-utils';
 import { migrationService } from '../services/migration/migration-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { manifestDb } from '../database';
+import type { MigrationFilePicker } from '../services/migration/migration-source';
 import type {
   MigrationImportArgs,
   MigrationImportResult,
@@ -29,8 +31,11 @@ import type {
  */
 const MAX_SELECTIONS = 8;
 const selections = new Map<string, MigrationSelection>();
+/** The variable files picked for a conversion, kept the same way. */
+const variableSelections = new Map<string, MigrationSelection>();
 
 function rememberSelection(
+  kept: Map<string, MigrationSelection>,
   source: MigrationSource,
   filePaths: string[]
 ): MigrationSelection {
@@ -39,13 +44,49 @@ function rememberSelection(
     source,
     filePaths,
   };
-  selections.set(selection.token, selection);
+  kept.set(selection.token, selection);
   // A Map keeps insertion order: the first keys are the oldest selections.
-  for (const oldest of selections.keys()) {
-    if (selections.size <= MAX_SELECTIONS) break;
-    selections.delete(oldest);
+  for (const oldest of kept.keys()) {
+    if (kept.size <= MAX_SELECTIONS) break;
+    kept.delete(oldest);
   }
   return selection;
+}
+
+/** Opens the dialog of a picker; null when it was cancelled. */
+async function pickFiles(
+  picker: MigrationFilePicker
+): Promise<string[] | null> {
+  const win = pluginEventBus.getMainWindow();
+  if (!win) throw new Error('No window available');
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: picker.title,
+    properties: picker.multiple
+      ? ['openFile', 'multiSelections']
+      : ['openFile'],
+    buttonLabel: picker.buttonLabel,
+    filters: [...picker.filters, { name: 'All Files', extensions: ['*'] }],
+  });
+  return canceled || filePaths.length === 0 ? null : filePaths;
+}
+
+/**
+ * The variable files of a conversion, from the token the renderer sends
+ * with it. They must have been picked for the same source.
+ */
+function variableFilesOf(
+  token: unknown,
+  source: MigrationSource
+): string[] | undefined {
+  if (token === undefined || token === null) return undefined;
+  if (typeof token !== 'string' || !token.trim()) {
+    throw new Error('Invalid variable file selection');
+  }
+  const selection = variableSelections.get(token);
+  if (!selection || selection.source !== source) {
+    throw new Error('Variable file selection expired: pick the files again');
+  }
+  return selection.filePaths;
 }
 
 function assertSource(value: unknown): asserts value is MigrationSource {
@@ -105,43 +146,57 @@ export function registerMigrationIpcHandlers(): void {
       'migration:select-files',
       async (_event, source: unknown) => {
         assertSource(source);
-        const win = pluginEventBus.getMainWindow();
-        if (!win) throw new Error('No window available');
+        const filePaths = await pickFiles(migrationService.picker(source));
+        return filePaths && rememberSelection(selections, source, filePaths);
+      }
+    )
+  );
 
-        const picker = migrationService.picker(source);
-        const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-          title: picker.title,
-          properties: picker.multiple
-            ? ['openFile', 'multiSelections']
-            : ['openFile'],
-          buttonLabel: picker.buttonLabel,
-          filters: [
-            ...picker.filters,
-            { name: 'All Files', extensions: ['*'] },
-          ],
-        });
-
-        if (canceled || filePaths.length === 0) return null;
-        return rememberSelection(source, filePaths);
+  ipcMain.handle(
+    'migration:select-variable-files',
+    wrapIpcHandler(
+      'migration:select-variable-files',
+      async (_event, source: unknown, addTo: unknown) => {
+        assertSource(source);
+        const picker = migrationService.variablesPicker(source);
+        if (!picker) throw new Error('This source takes no variable files');
+        // The files picked before, which the new ones come after: their
+        // order is the order they are applied in, and a later one wins.
+        const earlier = variableFilesOf(addTo, source) ?? [];
+        const picked = await pickFiles(picker);
+        if (!picked) return null;
+        // The dialog hands a multiple selection over in no order one can
+        // count on: by name, so the same pick always gives the same result.
+        const added = [...picked].sort((a, b) =>
+          path.basename(a).localeCompare(path.basename(b))
+        );
+        return rememberSelection(variableSelections, source, [
+          ...new Set([...earlier, ...added]),
+        ]);
       }
     )
   );
 
   ipcMain.handle(
     'migration:convert',
-    wrapIpcHandler('migration:convert', async (_event, token: unknown) => {
-      if (typeof token !== 'string' || !token.trim()) {
-        throw new Error('Selection token is required');
+    wrapIpcHandler(
+      'migration:convert',
+      async (_event, token: unknown, variablesToken: unknown) => {
+        if (typeof token !== 'string' || !token.trim()) {
+          throw new Error('Selection token is required');
+        }
+        const selection = selections.get(token);
+        if (!selection) {
+          throw new Error('File selection expired: pick the file again');
+        }
+        const variableFiles = variableFilesOf(variablesToken, selection.source);
+        return await migrationService.convert(
+          selection.source,
+          selection.filePaths,
+          variableFiles ? { variableFiles } : {}
+        );
       }
-      const selection = selections.get(token);
-      if (!selection) {
-        throw new Error('File selection expired: pick the file again');
-      }
-      return await migrationService.convert(
-        selection.source,
-        selection.filePaths
-      );
-    })
+    )
   );
 
   ipcMain.handle(

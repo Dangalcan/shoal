@@ -184,7 +184,7 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
 
 [Nomad](https://developer.hashicorp.com/nomad) jobs are converted by Shoal itself. A job and a manifest do not say the same things, so the result is a starting point that tells you what is left to do, not a finished migration: read the warnings.
 
-1. Choose **Nomad** and click **"Select job files"**. Pick one or several files, up to 50 at a time and 1 MiB each:
+1. Choose **Nomad**. If your job files take their values from variable files (what you pass to `nomad job run` as `-var-file`), click **"Add variable files"** first: they apply to every job file you pick next, in the order listed, and a later file wins over an earlier one (**Add more** puts a file after the ones already there). Then click **"Select job files"** and pick one or several files, up to 50 at a time and 1 MiB each:
    - **Job files** (`.nomad.hcl`, `.hcl`, `.nomad`). Their language is Nomad's to read, so Shoal runs `nomad job run -output` on each one, which prints the job as JSON and stops: nothing is submitted and no Nomad server is contacted. The `nomad` CLI has to be on your `PATH` for these; the page says so when it is not.
    - **Jobs exported as JSON** (`nomad job inspect web > web.json`). These need nothing installed.
 2. Review the result:
@@ -201,7 +201,7 @@ Things to know:
 
 - A task that does not run a container image (`exec`, `raw_exec`, `java`...) becomes a container without one. Kubernetes rejects that manifest until you build an image and set it.
 - Templates that Nomad renders when a task starts (values from Consul, Vault or Nomad variables) are kept as their text, unrendered. Write the final content, or the workload starts with the template itself as its configuration.
-- Job files with variables are converted with their defaults. A variable without a default is reported as an error of the file; export the job as JSON from a Nomad that has it instead.
+- A variable of a job file gets its value from the variable files you added, or else its default. One with neither is reported as an error of the file, with its name. A variable file that sets a variable a job does not declare is an error of that job too, as it is for Nomad: convert jobs that take different variable files in separate goes. The values are written into the manifests as plain text, and a security warning reminds you.
 
 ---
 

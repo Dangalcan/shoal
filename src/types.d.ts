@@ -359,7 +359,19 @@ export interface ElectronAPI {
   migrationSelectFiles: (
     source: MigrationSource
   ) => Promise<Result<MigrationSelection | null>>;
-  migrationConvert: (token: string) => Promise<Result<MigrationConversion>>;
+  /**
+   * The files that give values to the variables of a source that has them.
+   * With `addTo` (the token of an earlier pick) the new files come after
+   * the ones of that pick.
+   */
+  migrationSelectVariableFiles: (
+    source: MigrationSource,
+    addTo?: string
+  ) => Promise<Result<MigrationSelection | null>>;
+  migrationConvert: (
+    token: string,
+    variablesToken?: string
+  ) => Promise<Result<MigrationConversion>>;
   migrationImportManifests: (
     args: MigrationImportArgs
   ) => Promise<Result<MigrationImportResult>>;

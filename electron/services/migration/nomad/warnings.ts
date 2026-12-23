@@ -36,6 +36,11 @@ export const NOMAD_WARNINGS = {
     summary:
       'The job file calls functions that read files of this computer while it is parsed (`file`, `fileset`, `filebase64`, `templatefile`). What they hold is in the manifests.',
   },
+  'nomad.variable-files': {
+    category: 'security',
+    summary:
+      'The job file was read with the values of variable files. Those values are in the manifests as plain text, passwords and tokens included.',
+  },
   'nomad.secret-env': {
     category: 'security',
     summary:

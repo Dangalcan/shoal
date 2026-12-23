@@ -798,14 +798,33 @@ Opens the native file picker of a source.
     (`string[]`) are for display only. The main process keeps the last eight
     selections.
 
-### `migrationConvert(token)`
+### `migrationSelectVariableFiles(source, addTo?)`
+
+Opens the native file picker for the files that give values to the variables
+of a source's files: what Nomad takes as `-var-file`. Only `nomad` has them;
+any other source is refused.
+
+- **Parameters**:
+  - `source`: `MigrationSource`
+  - `addTo` (optional): the `token` of an earlier answer of this method. The
+    files picked now come after the files of that one, without repeats. The
+    order is the order they are applied in; files of one pick are taken by
+    name.
+- **Returns**: `Promise<Result<MigrationSelection | null>>` — `null` when
+  cancelled. The `token` goes to `migrationConvert` as `variablesToken`.
+
+### `migrationConvert(token, variablesToken?)`
 
 Converts a selection made with `migrationSelectFiles`, with the converter of
 the source it was picked for. The renderer never passes a path or a source
 here: a token the dialog did not issue (or one older than the last eight) is
 refused.
 
-- **Parameters**: `token`: `string`
+- **Parameters**:
+  - `token`: `string`
+  - `variablesToken` (optional): `string`, from
+    `migrationSelectVariableFiles` for the same source. Its files give the
+    variables of every job file of the selection their values.
 - **Returns**: `Promise<Result<MigrationConversion>>`, a union told apart by
   `source`
   - `ComposeConversion` (`source: 'compose'`):
@@ -825,6 +844,8 @@ refused.
     - `jobs`: `{ id, type, fileName }[]` — the jobs that were converted
     - `failures`: `{ fileName, error }[]` — the files that were left out, and
       why. The call itself fails only when no file gives a job
+    - `variableFiles`: `string[]` — the names of the variable files the job
+      files were read with, in the order they were applied; empty when none
 
 ### `migrationImportManifests(args)`
 

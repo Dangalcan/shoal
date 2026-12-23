@@ -27,8 +27,28 @@ Job files, up to 50 at a time and 1 MiB each:
   `nomad job run -output` on it, which prints the JSON form and stops there:
   nothing is submitted and no server is contacted. The `nomad` binary has to
   be on the PATH for these files; [Security](#security) says how it is run.
-  Variables are not given values (`-var`, `-var-file`, `NOMAD_VAR_*`): a
-  variable without a default is an error of the file.
+  Its variables take their values from **variable files**, below.
+
+**Variable files** are what `nomad job run` takes as `-var-file`: HCL
+(`image = "nginx:1.27"`) under any name, or JSON when the name ends in
+`.json`. Add them on the page before picking the jobs, up to 10 of 1 MiB
+each. They work as they do in Nomad:
+
+- They apply to **every job file of the selection**, in the order the page
+  lists them, and a later file wins over an earlier one. Files added in one
+  pick are taken by name; add them in separate picks to choose the order.
+- A file that sets a variable a job does not declare is an error of that job
+  (Nomad refuses it), so jobs with different variable files are converted
+  apart.
+- A variable with no default and no value is an error of the job, and the
+  message names it.
+- Nothing else gives a variable its value: not `-var`, and not
+  `NOMAD_VAR_*`, which the minimal environment leaves out.
+- A job exported as JSON already has its values; variable files do nothing
+  to it.
+
+The values end up in the manifests as plain text, which
+`nomad.variable-files` says in the review.
 
 A file that cannot be read or converted is reported with its reason and the
 others are still converted.
@@ -161,7 +181,12 @@ the mount is in place and the review shows what is left to fill in.
     the locale). Up to Nomad 1.9, `nomad job run -output` copies
     `VAULT_TOKEN` and `CONSUL_HTTP_TOKEN` from the environment into the JSON,
     and every version reads `NOMAD_VAR_*`;
-  - in the **folder of the job file**, where `file("nginx.conf")` looks.
+  - in the **folder of the job file**, where `file("nginx.conf")` looks;
+  - with each variable file as a **private temporary copy** of the text Shoal
+    read and checked (owner-only, random name, removed when nomad is done).
+    Nomad only takes them as paths; the copy means that what it reads is what
+    was checked, and nothing of your folders is on the command line. Nomad
+    allows no function in a variable file, so one cannot read other files.
 - A job file can read any file of this computer while it is parsed (`file`,
   `fileset`, `filebase64`, `templatefile`), and what it reads ends up in the
   manifests. Nomad has no switch for that, so a job file that calls one of
@@ -188,6 +213,7 @@ them.
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nomad.registry-auth`  | The task had registry credentials (`auth`). They are never copied: create an image pull secret and name it in `imagePullSecrets`.                                                  |
 | `nomad.local-files`    | The job file calls functions that read files of this computer while it is parsed (`file`, `fileset`, `filebase64`, `templatefile`). What they hold is in the manifests.            |
+| `nomad.variable-files` | The job file was read with the values of variable files. Those values are in the manifests as plain text, passwords and tokens included.                                           |
 | `nomad.embedded-token` | The job file carries a Vault or Consul token. It is not copied; treat it as exposed and revoke it.                                                                                 |
 | `nomad.secret-env`     | An environment variable whose name looks like a secret is in the manifest in plain text. Move it to a Secret.                                                                      |
 | `nomad.privileged`     | The task asked for more than a container normally gets (privileged mode, added capabilities, or the network, PID or IPC namespace of the host) and the manifest asks for the same. |

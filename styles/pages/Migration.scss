@@ -102,6 +102,41 @@
   opacity: 0.4;
 }
 
+/* The variable files of a source that takes them, under its main button. */
+.migration-page__variables {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 480px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.migration-page__variables-text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+
+  code {
+    font-family: var(--font-mono, monospace);
+    color: var(--text-primary);
+  }
+}
+
+.migration-page__variables-list {
+  margin: 0;
+  padding: 0;
+  list-style: decimal inside;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+
+  code {
+    font-family: var(--font-mono, monospace);
+    color: var(--text-primary);
+  }
+}
+
 .migration-page__done-icon {
   color: var(--color-success, #16a34a);
 }

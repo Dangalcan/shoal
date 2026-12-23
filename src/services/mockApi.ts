@@ -273,8 +273,19 @@ export const mockApi: ElectronAPI = {
             },
     };
   },
-  migrationConvert: async (token: string) => {
-    console.log('[MockAPI] migrationConvert:', token);
+  migrationSelectVariableFiles: async (source, addTo) => {
+    console.log('[MockAPI] migrationSelectVariableFiles:', source, addTo);
+    return {
+      success: true,
+      data: {
+        token: 'mock-variables-token',
+        source,
+        filePaths: ['/mock/prod.vars.hcl'],
+      },
+    };
+  },
+  migrationConvert: async (token: string, variablesToken?: string) => {
+    console.log('[MockAPI] migrationConvert:', token, variablesToken);
     const manifests = [
       {
         fileName: 'web-deployment.yaml',
@@ -321,6 +332,7 @@ export const mockApi: ElectronAPI = {
               error: 'This is not a Nomad job: it has no ID',
             },
           ],
+          variableFiles: variablesToken ? ['prod.vars.hcl'] : [],
         },
       };
     }
