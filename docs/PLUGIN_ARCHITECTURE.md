@@ -320,8 +320,13 @@ not returned by then fails the activation: it is rolled back (`deactivate()`,
 extensions cleared) and the plugin shows as errored with the reason, and
 Enable or Reload report it instead of hanging. JavaScript in the main process
 cannot be interrupted, so the hook itself keeps running in the background.
-Isolated plugins have the host's own limits instead (`LOAD_TIMEOUT_MS` and
-`INVOKE_TIMEOUT_MS` in `plugin-host-manager.ts`).
+Isolated plugins have the host's own limits instead (`LOAD_TIMEOUT_MS` in
+`plugin-host-manager.ts`, and `INVOKE_TIMEOUT_MS` for every call into them).
+
+An action (`executePluginAction`) has the same 30 seconds in both kinds of
+plugin: `INVOKE_TIMEOUT_MS` in `host/module-handle.ts`, applied by the host
+of an isolated plugin and passed as `timeoutMs` to an in-process one. The
+caller gets a rejection; the action itself keeps running, like a hook.
 
 ---
 

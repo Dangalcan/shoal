@@ -195,6 +195,9 @@ All notable changes to Shoal are documented here. The format follows
   `plugin-config.json.unreadable-<time>` instead of being written over, and
   the window says what happened: a message when it opens and a notice on the
   Plugins page.
+- An action of a plugin that runs inside Shoal (the bundled ones) fails after
+  30 seconds without an answer instead of leaving whatever called it waiting
+  for ever. Plugins that run in their own process already had that limit.
 
 ### Security
 

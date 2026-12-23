@@ -363,13 +363,14 @@ Returns UI extensions contributed by plugins.
 
 ### `executePluginAction(pluginId, actionId, args?)`
 
-Executes a backend action defined by a plugin.
+Executes a backend action defined by a plugin: a function its `index.js` exports, other than a lifecycle hook.
 
 - **Arguments**:
   - `pluginId`: `string`
   - `actionId`: `string`
   - `args`: `any` (optional)
 - **Returns**: `Promise<Result<any>>`
+- **Limit**: an action that has not answered after 30 seconds fails with a timeout, in a bundled plugin as in any other. The action itself is not interrupted; its answer is dropped.
 
 ### `getPluginSettings(pluginId)`
 
