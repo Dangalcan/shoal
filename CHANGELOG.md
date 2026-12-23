@@ -31,6 +31,13 @@ All notable changes to Shoal are documented here. The format follows
   default made its job file fail. A job that still lacks a value says which
   variables, the review says which variable files were used, and a security
   warning reminds that their values are in the manifests as plain text.
+- The values a Nomad job file lacks can be typed on the Migrate page, as
+  `-var` would give them. A job whose variables have no value no longer
+  fails the conversion: the review lists those variables with a field each,
+  and **Convert again** reads the same files with what was typed. A value of
+  the wrong type is refused with Nomad's reason. The values go to `nomad` in
+  a private temporary file, never on its command line, and Shoal does not
+  save them.
 - A privacy policy ([PRIVACY.md](PRIVACY.md)): what Shoal reads, what it
   stores on your computer and how it is protected, the connections it
   makes, and how to delete everything. Nothing in the app changes.

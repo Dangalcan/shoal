@@ -58,7 +58,8 @@ function VariableFiles({
       <div className="migration-page__variables">
         <p className="migration-page__variables-text">
           Do your job files take their values from variable files (what you pass
-          as <code>-var-file</code>)? Add them before you pick the jobs.
+          as <code>-var-file</code>)? Add them before you pick the jobs. A value
+          no file sets can be typed afterwards.
         </p>
         <button
           className="migration-page__secondary-btn"

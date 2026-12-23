@@ -171,6 +171,7 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
    - **Jobs exported as JSON** (`nomad job inspect web > web.json`). These need nothing installed.
 2. Review the result:
    - **Files left out**, each with its reason (a file that is not a job, a job file Nomad does not accept...). The others are still converted.
+   - **Type the values that are missing**: when a job file was left out because some of its variables have no value, the page lists them with a field each. Type what you would pass with `-var` and click **Convert again**; the same files are read once more, with no need to pick them again. Text does for a number or `true`, and a list or a map is typed as JSON (`["dc1", "dc2"]`). The values are used for that conversion only: Shoal does not save them.
    - **Security** warnings: read these first. Registry credentials and Vault or Consul tokens of a job are never copied; privileged tasks, mounts of the host's file system and variables that look like secrets are carried over as the job has them, and listed here. A job file can read other files of your computer while it is parsed (`file("...")`); when it does, a warning says so, because what it read is in the manifests.
    - **Not converted**: parts of the job with no manifest (Vault, Consul Connect, artifacts, canaries, constraints on node attributes...). Do these by hand.
    - **Converted with an assumption**: what you should check (CPU in MHz turned into a request, ports, the size of a volume claim, a namespace that is not carried over...).
@@ -183,7 +184,7 @@ Things to know:
 
 - A task that does not run a container image (`exec`, `raw_exec`, `java`...) becomes a container without one. Kubernetes rejects that manifest until you build an image and set it.
 - Templates that Nomad renders when a task starts (values from Consul, Vault or Nomad variables) are kept as their text, unrendered. Write the final content, or the workload starts with the template itself as its configuration.
-- A variable of a job file gets its value from the variable files you added, or else its default. One with neither is reported as an error of the file, with its name. A variable file that sets a variable a job does not declare is an error of that job too, as it is for Nomad: convert jobs that take different variable files in separate goes. The values are written into the manifests as plain text, and a security warning reminds you.
+- A variable of a job file gets its value from the variable files you added, or else its default. One with neither leaves its file out, and the review asks you to type it; a typed value never replaces one that a variable file sets. A variable file that sets a variable a job does not declare is an error of that job too, as it is for Nomad: convert jobs that take different variable files in separate goes. The values are written into the manifests as plain text, and a security warning reminds you.
 
 ---
 

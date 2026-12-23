@@ -196,6 +196,7 @@ describe('Migration Page', () => {
       jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
       failures: [{ fileName: 'notes.json', error: 'it has no ID' }],
       variableFiles: [],
+      typedVariables: [],
     };
 
     /** Every tool is there but the ones named. */
@@ -283,6 +284,73 @@ describe('Migration Page', () => {
       expect(
         screen.getByText(/Converted the job/).closest('p')
       ).toHaveTextContent('with the values of prod.vars.hcl.');
+    });
+
+    it('asks for the values a job lacks, and converts the same files again with them', async () => {
+      const shop = {
+        fileName: 'shop.nomad.hcl',
+        error: 'The variables "image", "replicas" have no value.',
+        missingVariables: ['image', 'replicas'],
+      };
+      mockApi.migrationConvert = vi
+        .fn()
+        .mockResolvedValueOnce({
+          success: true,
+          data: {
+            ...nomad,
+            manifests: [],
+            jobs: [],
+            warnings: [],
+            failures: [shop],
+          },
+        })
+        .mockResolvedValueOnce({
+          success: true,
+          data: {
+            ...nomad,
+            failures: [],
+            typedVariables: ['image', 'replicas'],
+          },
+        });
+      render(<Migration />, { api: mockApi });
+
+      fireEvent.click(await chooseNomad());
+
+      // No job yet: the review asks, and offers nothing to import.
+      expect(
+        await screen.findByText('No job could be converted yet.')
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Import/ })).toBeNull();
+      fireEvent.change(screen.getByLabelText('image'), {
+        target: { value: ' nginx:1.27 ' },
+      });
+      fireEvent.change(screen.getByLabelText('replicas'), {
+        target: { value: '3' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Convert again' }));
+
+      expect(
+        await screen.findByText('web-deployment.yaml')
+      ).toBeInTheDocument();
+      // The same pick, by its token, with what was typed and nothing else.
+      expect(mockApi.migrationSelectFiles).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(mockApi.migrationConvert).mock.calls).toEqual([
+        ['mock-nomad-token', undefined],
+        [
+          'mock-nomad-token',
+          undefined,
+          [
+            { name: 'image', value: 'nginx:1.27' },
+            { name: 'replicas', value: '3' },
+          ],
+        ],
+      ]);
+      expect(
+        screen.getByText(/Converted the job/).closest('p')
+      ).toHaveTextContent('with the values typed for image, replicas.');
+      expect(
+        screen.queryByRole('region', { name: 'Values for variables' })
+      ).toBeNull();
     });
 
     it('has no variable files for Docker Compose', async () => {

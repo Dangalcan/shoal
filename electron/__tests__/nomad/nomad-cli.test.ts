@@ -5,7 +5,9 @@ import path from 'path';
 import { safeExec } from '../../utils/safe-exec';
 import {
   fileFunctionsIn,
+  MissingVariablesError,
   parseJobFile,
+  parseJobFileWithValues,
 } from '../../services/migration/nomad/nomad-cli';
 
 vi.mock('../../utils/safe-exec', async (original) => ({
@@ -134,7 +136,7 @@ describe('parseJobFile', () => {
     vi.mocked(safeExec).mockRejectedValue(refusal(unset('image_tag')));
 
     await expect(parseJobFile(HCL, 'C:/jobs')).rejects.toThrow(
-      'The variable "image_tag" has no value. Add a variable file that sets it, then pick the job again.'
+      'The variable "image_tag" has no value. Type it, or convert the job with a variable file that sets it.'
     );
   });
 
@@ -145,8 +147,13 @@ describe('parseJobFile', () => {
     );
 
     await expect(parseJobFile(HCL, 'C:/jobs')).rejects.toThrow(
-      'The variables "count", "image", "region" have no value. Add a variable file that sets them, then pick the job again.'
+      'The variables "count", "image", "region" have no value. Type them, or convert the job with a variable file that sets them.'
     );
+    // And as names, for the page to ask for them.
+    await expect(parseJobFile(HCL, 'C:/jobs')).rejects.toMatchObject({
+      name: 'MissingVariablesError',
+      names: ['count', 'image', 'region'],
+    });
   });
 
   it('says when a variable file sets what the job does not declare', async () => {
@@ -302,5 +309,219 @@ describe('parseJobFile', () => {
     await expect(parseJobFile(HCL, 'C:/jobs')).rejects.toThrow(
       'nomad did not print the job as JSON'
     );
+  });
+});
+
+describe('parseJobFileWithValues', () => {
+  const refusal = (...problems: string[]) =>
+    failure(
+      'nomad: Error getting job struct: Error parsing job file from -:',
+      [
+        'Error getting job struct: Error parsing job file from -:',
+        ...problems,
+        '',
+      ].join('\n')
+    );
+  const unset = (name: string) =>
+    `<nil>: Unset variable "${name}"; A used variable must be set or have a default value; see https://developer.hashicorp.com/nomad/docs/reference/hcl2/variables  for details.`;
+  const commonVars = {
+    fileName: 'common.vars.hcl',
+    text: 'region = "eu"\n',
+    json: false,
+  };
+
+  /**
+   * A nomad that lacks `names` until a variable file sets them all, and
+   * says what every file it was given held.
+   */
+  function nomadLacking(...names: string[]) {
+    const runs: { files: string[]; texts: string[] }[] = [];
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      const files = args
+        .filter((arg) => arg.startsWith('-var-file='))
+        .map((arg) => arg.slice('-var-file='.length));
+      const texts = files.map((file) => fs.readFileSync(file, 'utf8'));
+      runs.push({ files, texts });
+      const set = texts.at(-1)?.startsWith('{')
+        ? Object.keys(JSON.parse(texts.at(-1) as string))
+        : [];
+      const lacking = names.filter((name) => !set.includes(name));
+      if (lacking.length > 0) throw refusal(...lacking.map(unset));
+      return { stdout: '{ "Job": { "ID": "web" } }', stderr: '' };
+    });
+    return runs;
+  }
+
+  const leftInTemp = () =>
+    fs.readdirSync(tempDir).filter((name) => name.includes('nomad-vars'));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('reads a job that lacks nothing once, and uses no typed value for it', async () => {
+    const runs = nomadLacking();
+
+    await expect(
+      parseJobFileWithValues(
+        HCL,
+        'C:/jobs',
+        [commonVars],
+        [{ name: 'image', value: 'nginx:1.27' }]
+      )
+    ).resolves.toEqual({ job: { Job: { ID: 'web' } }, typedVariables: [] });
+
+    expect(runs.map((run) => run.texts)).toEqual([['region = "eu"\n']]);
+  });
+
+  it('reads the job again with what it lacks, as one more private file after the others', async () => {
+    const runs = nomadLacking('replicas', 'image');
+
+    await expect(
+      parseJobFileWithValues(
+        HCL,
+        'C:/jobs',
+        [commonVars],
+        [
+          { name: 'image', value: 'nginx:1.27' },
+          { name: 'replicas', value: '3' },
+          // For another job of the selection: this one does not declare it.
+          { name: 'db_password', value: 'hunter2' },
+        ]
+      )
+    ).resolves.toEqual({
+      job: { Job: { ID: 'web' } },
+      typedVariables: ['image', 'replicas'],
+    });
+
+    expect(runs.map((run) => run.texts)).toEqual([
+      ['region = "eu"\n'],
+      ['region = "eu"\n', '{"image":"nginx:1.27","replicas":"3"}'],
+    ]);
+    // JSON for nomad, and last: it wins over the files.
+    expect(path.basename(runs[1].files[1])).toMatch(
+      /^shoal-nomad-vars-.*\.json$/
+    );
+    // Never in the command line, where other processes could read it.
+    const commandLines = vi
+      .mocked(safeExec)
+      .mock.calls.map(([, args]) => args.join(' '));
+    expect(commandLines.join(' ')).not.toMatch(/nginx|hunter2|-var[ =]/);
+    expect(leftInTemp()).toEqual([]);
+  });
+
+  it('takes a list or a map typed as JSON, and any other text as text', async () => {
+    const runs = nomadLacking('zones', 'labels', 'note', 'almost');
+
+    await parseJobFileWithValues(
+      HCL,
+      'C:/jobs',
+      [],
+      [
+        { name: 'zones', value: ' ["dc1", "dc2"]' },
+        { name: 'labels', value: '{"team": "shop"}' },
+        { name: 'note', value: 'true' },
+        { name: 'almost', value: '[not a list' },
+      ]
+    );
+
+    expect(JSON.parse(runs[1].texts[0])).toEqual({
+      almost: '[not a list',
+      labels: { team: 'shop' },
+      note: 'true',
+      zones: ['dc1', 'dc2'],
+    });
+  });
+
+  it('does not run nomad again while a variable still has no value, and says which', async () => {
+    nomadLacking('image', 'replicas', 'zone');
+
+    const reading = parseJobFileWithValues(
+      HCL,
+      'C:/jobs',
+      [],
+      [{ name: 'image', value: 'nginx:1.27' }]
+    );
+
+    await expect(reading).rejects.toThrow(
+      'The variables "replicas", "zone" have no value. Type them, or convert the job with a variable file that sets them.'
+    );
+    // Every one of them is still the page's to ask for, the typed one too.
+    await expect(reading).rejects.toMatchObject({
+      names: ['image', 'replicas', 'zone'],
+    });
+    expect(safeExec).toHaveBeenCalledTimes(1);
+  });
+
+  it('says which typed value nomad refused, and keeps asking for all of them', async () => {
+    let run = 0;
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      run += 1;
+      if (run === 1) throw refusal(unset('replicas'), unset('zones'));
+      const copy = args[3].slice('-var-file='.length);
+      throw refusal(
+        `${copy}:1,13-18: Invalid value for variable; The value for replicas is not compatible with the variable's type constraint: a number is required.`,
+        `${copy}:1,27-32: Invalid value for variable; The value for zones is not compatible with the variable's type constraint: list of string required, but have string.`
+      );
+    });
+
+    const reading = parseJobFileWithValues(
+      HCL,
+      'C:/jobs',
+      [],
+      [
+        { name: 'replicas', value: 'three' },
+        { name: 'zones', value: 'dc1' },
+      ]
+    );
+
+    await expect(reading).rejects.toThrow(
+      'The value typed for "replicas" is not what the job expects: a number is required. The value typed for "zones" is not what the job expects: list of string required, but have string. A list or a map is typed as JSON: ["a", "b"] or {"key": "value"}.'
+    );
+    await expect(reading).rejects.toBeInstanceOf(MissingVariablesError);
+    await expect(reading).rejects.toMatchObject({
+      names: ['replicas', 'zones'],
+    });
+    expect(leftInTemp()).toEqual([]);
+  });
+
+  it('keeps nomad’s words for a refusal it does not know, calling the typed values by what they are', async () => {
+    let run = 0;
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      run += 1;
+      if (run === 1) throw refusal(unset('replicas'));
+      const copy = args[3].slice('-var-file='.length);
+      throw refusal(`${copy}:1,1-2: Something this Nomad says differently.`);
+    });
+
+    await expect(
+      parseJobFileWithValues(
+        HCL,
+        'C:/jobs',
+        [],
+        [{ name: 'replicas', value: '3' }]
+      )
+    ).rejects.toThrow(
+      'the values typed:1,1-2: Something this Nomad says differently.'
+    );
+  });
+
+  it('lets any other failure through as it is', async () => {
+    vi.mocked(safeExec).mockRejectedValue(
+      refusal('stdin:2,15-16: Unclosed configuration block; no closing brace.')
+    );
+
+    const reading = parseJobFileWithValues(
+      HCL,
+      'C:/jobs',
+      [],
+      [{ name: 'image', value: 'nginx' }]
+    );
+
+    await expect(reading).rejects.toThrow(
+      'line 2: Unclosed configuration block'
+    );
+    await expect(reading).rejects.not.toBeInstanceOf(MissingVariablesError);
+    expect(safeExec).toHaveBeenCalledTimes(1);
   });
 });

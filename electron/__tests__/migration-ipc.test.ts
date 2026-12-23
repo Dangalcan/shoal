@@ -316,6 +316,7 @@ describe('migration-ipc handlers', () => {
         jobs: [],
         failures: [],
         variableFiles: [],
+        typedVariables: [],
       });
     });
 
@@ -465,6 +466,112 @@ describe('migration-ipc handlers', () => {
       expect(result.success).toBe(false);
       expect(result.error).toMatch(message);
       expect(migrationService.convert).not.toHaveBeenCalled();
+    });
+
+    it('converts the jobs with the values typed for their variables', async () => {
+      const variables = await pickVariables(['C:/jobs/common.vars']);
+      const jobs = await pickJobs();
+      const typed = [
+        { name: 'image', value: 'nginx:1.27' },
+        { name: 'db-password_2', value: '' },
+      ];
+
+      await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        variables.token,
+        typed
+      );
+      // With no variable files, and with nothing typed.
+      await getHandler('migration:convert')(mockEvent, jobs.token, null, typed);
+      await getHandler('migration:convert')(mockEvent, jobs.token, null, []);
+
+      expect(vi.mocked(migrationService.convert).mock.calls).toEqual([
+        [
+          'nomad',
+          ['C:/jobs/web.nomad.hcl'],
+          { variableFiles: ['C:/jobs/common.vars'], variableValues: typed },
+        ],
+        ['nomad', ['C:/jobs/web.nomad.hcl'], { variableValues: typed }],
+        ['nomad', ['C:/jobs/web.nomad.hcl'], {}],
+      ]);
+    });
+
+    it.each([
+      [
+        'values that are not a list',
+        { image: 'nginx' },
+        'Invalid variable values',
+      ],
+      [
+        'more values than a job has variables',
+        Array.from({ length: 101 }, (_, i) => ({ name: `v${i}`, value: '' })),
+        'Invalid variable values',
+      ],
+      ['an entry that is nothing', [null], 'Invalid variable name'],
+      [
+        'a name that could be an option',
+        [{ name: '-var-file', value: 'x' }],
+        'Invalid variable name',
+      ],
+      [
+        'a name with something else than a name in it',
+        [{ name: 'image = "x"\nother', value: 'x' }],
+        'Invalid variable name',
+      ],
+      [
+        'two values for one variable',
+        [
+          { name: 'image', value: 'a' },
+          { name: 'image', value: 'b' },
+        ],
+        'Variable "image" has two values',
+      ],
+      [
+        'a value that is not text',
+        [{ name: 'replicas', value: 3 }],
+        'The value of variable "replicas" is not text',
+      ],
+      [
+        'a value longer than any value is',
+        [{ name: 'cert', value: 'x'.repeat(64 * 1024 + 1) }],
+        'The value of variable "cert" is too long',
+      ],
+    ])('refuses %s', async (_what, typed, message) => {
+      const jobs = await pickJobs();
+
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        undefined,
+        typed
+      );
+
+      expect(result).toMatchObject({ success: false, error: message });
+      expect(migrationService.convert).not.toHaveBeenCalled();
+    });
+
+    it('takes no variable values for a source that has no variables', async () => {
+      const compose = await pick('migration:select-files', 'compose', [
+        'C:/project/docker-compose.yml',
+      ]);
+
+      const refused = await getHandler('migration:convert')(
+        mockEvent,
+        compose.token,
+        undefined,
+        [{ name: 'image', value: 'nginx' }]
+      );
+      const plain = await getHandler('migration:convert')(
+        mockEvent,
+        compose.token,
+        undefined,
+        []
+      );
+
+      expect(refused.error).toBe('This source takes no variable values');
+      expect(plain.success).toBe(true);
+      expect(migrationService.convert).toHaveBeenCalledTimes(1);
     });
 
     it('does not lend the variable files of one source to another', async () => {

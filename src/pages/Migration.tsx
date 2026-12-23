@@ -4,6 +4,8 @@ import { CheckCircle2, Container, Loader2 } from 'lucide-react';
 import { useApi } from '../services/api-context';
 import { useToolStatus } from '../hooks/useToolStatus';
 import { useMigration } from '../features/migration/useMigration';
+import type { UseMigrationResult } from '../features/migration/useMigration';
+import type { VariableValuesControl } from '../features/migration/components/VariableValuesBox';
 import {
   MIGRATION_SOURCES,
   NOMAD_WARNINGS_URL,
@@ -43,6 +45,16 @@ function DoneStep({
     </div>
   );
 }
+
+/** What the review needs to ask for the values of variables. */
+const valuesControlOf = (
+  migration: UseMigrationResult
+): VariableValuesControl => ({
+  values: migration.variableValues,
+  onChange: migration.setVariableValue,
+  onConvertAgain: migration.convertAgain,
+  converting: migration.converting,
+});
 
 export function Migration() {
   const api = useApi();
@@ -130,6 +142,7 @@ export function Migration() {
             }
             onReset={migration.reset}
             onOpenWarningDocs={() => api.openExternal(NOMAD_WARNINGS_URL)}
+            variableValues={valuesControlOf(migration)}
           />
         )}
 

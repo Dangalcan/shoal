@@ -1,6 +1,8 @@
 import { AlertTriangle, Download, Loader2 } from 'lucide-react';
 import { FailuresBox } from './FailuresBox';
 import { ManifestEditor } from './ManifestEditor';
+import { VariableValuesBox } from './VariableValuesBox';
+import type { VariableValuesControl } from './VariableValuesBox';
 import { WarningsPanel } from './WarningsPanel';
 import type { MigrationConversion, NomadConversion } from '../../../types';
 
@@ -20,6 +22,8 @@ export interface MigrationReviewProps {
   onReset: () => void;
   /** Opens the page that explains the warnings of a converter. */
   onOpenWarningDocs: () => void;
+  /** The values typed for the variables that files left out lack. */
+  variableValues: VariableValuesControl;
 }
 
 function WarningsBox({ warnings }: { warnings: string[] }) {
@@ -79,6 +83,13 @@ function Summary({
     );
   }
   const { jobs } = conversion;
+  if (jobs.length === 0) {
+    return (
+      <p className="migration-page__review-source">
+        No job could be converted yet.
+      </p>
+    );
+  }
   return (
     <p className="migration-page__review-source">
       Converted {jobs.length === 1 ? 'the job' : `${jobs.length} jobs`}{' '}
@@ -89,19 +100,126 @@ function Summary({
         </span>
       ))}{' '}
       into {resources}
-      {conversion.variableFiles.length > 0 && (
+      <ValueSources conversion={conversion} />.
+    </p>
+  );
+}
+
+/** Names in `code`, with commas between them. */
+function CodeList({ names }: { names: string[] }) {
+  return (
+    <>
+      {names.map((name, index) => (
+        <span key={name}>
+          {index > 0 && ', '}
+          <code>{name}</code>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Where the variables of the jobs took their values, when they have any. */
+function ValueSources({ conversion }: { conversion: NomadConversion }) {
+  const { variableFiles, typedVariables } = conversion;
+  if (variableFiles.length === 0 && typedVariables.length === 0) return null;
+  return (
+    <>
+      , with{' '}
+      {variableFiles.length > 0 && (
         <>
-          , with the values of{' '}
-          {conversion.variableFiles.map((fileName, index) => (
-            <span key={fileName}>
-              {index > 0 && ', '}
-              <code>{fileName}</code>
-            </span>
-          ))}
+          the values of <CodeList names={variableFiles} />
         </>
       )}
-      .
-    </p>
+      {variableFiles.length > 0 && typedVariables.length > 0 && ' and '}
+      {typedVariables.length > 0 && (
+        <>
+          the values typed for <CodeList names={typedVariables} />
+        </>
+      )}
+    </>
+  );
+}
+
+type ImportFormProps = Pick<
+  MigrationReviewProps,
+  | 'currentContext'
+  | 'projectName'
+  | 'defaultProjectName'
+  | 'importing'
+  | 'onProjectNameChange'
+  | 'onImport'
+  | 'onReset'
+> & { manifestCount: number };
+
+/**
+ * Where the manifests go, and the buttons. With no manifest there is nothing
+ * to import: only the way back is left.
+ */
+function ImportForm({
+  manifestCount,
+  currentContext,
+  projectName,
+  defaultProjectName,
+  importing,
+  onProjectNameChange,
+  onImport,
+  onReset,
+}: ImportFormProps) {
+  const startOver = (
+    <button
+      className="migration-page__secondary-btn"
+      onClick={onReset}
+      disabled={importing}
+    >
+      Start over
+    </button>
+  );
+  if (manifestCount === 0) {
+    return (
+      <div className="migration-page__import">
+        <div className="migration-page__actions">{startOver}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="migration-page__import">
+      <div className="migration-page__field">
+        <label
+          className="migration-page__label"
+          htmlFor="migration-project-name"
+        >
+          Manifest folder name
+        </label>
+        <input
+          id="migration-project-name"
+          className="migration-page__input"
+          value={projectName}
+          onChange={(event) => onProjectNameChange(event.target.value)}
+          placeholder={defaultProjectName}
+          maxLength={100}
+        />
+      </div>
+      <p className="migration-page__hint">
+        Manifests are saved for context <code>{currentContext ?? '...'}</code>{' '}
+        and can be applied from the Manifests page.
+      </p>
+      <div className="migration-page__actions">
+        {startOver}
+        <button
+          className="migration-page__primary-btn"
+          onClick={onImport}
+          disabled={importing}
+        >
+          {importing ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <Download size={14} />
+          )}
+          Import {manifestCount} manifests
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -131,6 +249,7 @@ export function MigrationReview({
   onImport,
   onReset,
   onOpenWarningDocs,
+  variableValues,
 }: MigrationReviewProps) {
   const warningCounts =
     conversion.source === 'nomad' ? countByManifest(conversion) : undefined;
@@ -149,6 +268,11 @@ export function MigrationReview({
       ) : (
         <>
           <FailuresBox failures={conversion.failures} />
+          <VariableValuesBox
+            failures={conversion.failures}
+            hasManifests={conversion.manifests.length > 0}
+            {...variableValues}
+          />
           <WarningsPanel
             warnings={conversion.warnings}
             onOpenDocs={onOpenWarningDocs}
@@ -170,49 +294,16 @@ export function MigrationReview({
         ))}
       </div>
 
-      <div className="migration-page__import">
-        <div className="migration-page__field">
-          <label
-            className="migration-page__label"
-            htmlFor="migration-project-name"
-          >
-            Manifest folder name
-          </label>
-          <input
-            id="migration-project-name"
-            className="migration-page__input"
-            value={projectName}
-            onChange={(event) => onProjectNameChange(event.target.value)}
-            placeholder={defaultProjectName}
-            maxLength={100}
-          />
-        </div>
-        <p className="migration-page__hint">
-          Manifests are saved for context <code>{currentContext ?? '...'}</code>{' '}
-          and can be applied from the Manifests page.
-        </p>
-        <div className="migration-page__actions">
-          <button
-            className="migration-page__secondary-btn"
-            onClick={onReset}
-            disabled={importing}
-          >
-            Start over
-          </button>
-          <button
-            className="migration-page__primary-btn"
-            onClick={onImport}
-            disabled={importing || conversion.manifests.length === 0}
-          >
-            {importing ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <Download size={14} />
-            )}
-            Import {conversion.manifests.length} manifests
-          </button>
-        </div>
-      </div>
+      <ImportForm
+        manifestCount={conversion.manifests.length}
+        currentContext={currentContext}
+        projectName={projectName}
+        defaultProjectName={defaultProjectName}
+        importing={importing}
+        onProjectNameChange={onProjectNameChange}
+        onImport={onImport}
+        onReset={onReset}
+      />
     </div>
   );
 }

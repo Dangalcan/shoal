@@ -51,6 +51,17 @@ describe('describeArgs', () => {
     expect(describeArgs('migration:convert', ['0b9f-token', '7c1e-vars'])).toBe(
       'string(10), string(9)'
     );
+    // The values typed for variables: how many, not which nor how long.
+    expect(
+      describeArgs('migration:convert', [
+        '0b9f-token',
+        undefined,
+        [
+          { name: 'db_password', value: 'hunter2' },
+          { name: 'image', value: 'nginx:1.27' },
+        ],
+      ])
+    ).toBe('string(10), undefined, array(2)');
     expect(describeArgs('move-manifest', [4, null])).toBe('4, null');
     expect(describeArgs('get-clusters', [])).toBe('');
   });

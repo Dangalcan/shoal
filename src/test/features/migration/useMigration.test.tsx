@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useMigration } from '../../../features/migration/useMigration';
 import { useApi } from '../../../services/api-context';
 import { createMockElectronAPI } from '../../utils/mocks';
-import type { ComposeConversion } from '../../../types.d';
+import type { ComposeConversion, NomadConversion } from '../../../types.d';
 
 vi.mock('../../../services/api-context', () => ({
   useApi: vi.fn(),
@@ -28,7 +28,8 @@ vi.mock('sonner', () => ({
     error: vi.fn(),
     success: vi.fn(),
     warning: vi.fn(),
-    loading: vi.fn(),
+    info: vi.fn(),
+    loading: vi.fn(() => 'toast-1'),
   },
 }));
 
@@ -248,6 +249,171 @@ describe('useMigration', () => {
 
       expect(toast.error).toHaveBeenCalledWith(message);
       expect(result.current.variableFilePaths).toEqual([]);
+    });
+  });
+
+  describe('values typed for variables', () => {
+    const lacking: NomadConversion = {
+      source: 'nomad',
+      manifests: [],
+      warnings: [],
+      jobs: [],
+      failures: [
+        {
+          fileName: 'shop.nomad.hcl',
+          error: 'The variables "image", "replicas" have no value.',
+          missingVariables: ['image', 'replicas'],
+        },
+      ],
+      variableFiles: [],
+      typedVariables: [],
+    };
+    const whole: NomadConversion = {
+      ...lacking,
+      manifests: conversion.manifests,
+      jobs: [{ id: 'shop', type: 'service', fileName: 'shop.nomad.hcl' }],
+      failures: [],
+      typedVariables: ['image', 'replicas'],
+    };
+
+    beforeEach(() => {
+      mockApi.migrationSelectFiles = vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          token: 'jobs-token',
+          source: 'nomad',
+          filePaths: ['C:/jobs/shop.nomad.hcl'],
+        },
+      });
+      mockApi.migrationConvert = vi
+        .fn()
+        .mockResolvedValueOnce({ success: true, data: lacking })
+        .mockResolvedValue({ success: true, data: whole });
+    });
+
+    it('goes to the review of a conversion that gave nothing, and does not call it done', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+
+      await act(() => result.current.selectAndConvert());
+
+      expect(result.current.step).toBe('review');
+      expect(result.current.conversion).toEqual(lacking);
+      expect(result.current.variableValues).toEqual({});
+      expect(toast.info).toHaveBeenCalledWith(
+        'Nothing converted yet: values are missing',
+        { id: 'toast-1' }
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('converts the same files again with what was typed, trimmed, leaving empty fields out', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+
+      act(() => result.current.setVariableValue('image', ' nginx:1.27 '));
+      act(() => result.current.setVariableValue('replicas', '3'));
+      act(() => result.current.setVariableValue('zone', '   '));
+      await act(() => result.current.convertAgain());
+
+      expect(mockApi.migrationSelectFiles).toHaveBeenCalledTimes(1);
+      expect(mockApi.migrationConvert).toHaveBeenLastCalledWith(
+        'jobs-token',
+        undefined,
+        [
+          { name: 'image', value: 'nginx:1.27' },
+          { name: 'replicas', value: '3' },
+        ]
+      );
+      expect(result.current.conversion).toEqual(whole);
+      expect(result.current.filePaths).toEqual(['C:/jobs/shop.nomad.hcl']);
+      expect(toast.success).toHaveBeenCalledWith('Nomad jobs converted.', {
+        id: 'toast-1',
+      });
+    });
+
+    it('sends the variable files along with the typed values', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectVariableFiles());
+      await act(() => result.current.selectAndConvert());
+      act(() => result.current.setVariableValue('image', 'nginx'));
+
+      await act(() => result.current.convertAgain());
+
+      expect(mockApi.migrationConvert).toHaveBeenLastCalledWith(
+        'jobs-token',
+        'mock-variables-token',
+        [{ name: 'image', value: 'nginx' }]
+      );
+    });
+
+    it('keeps the review and what was typed when converting again fails', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+      act(() => result.current.setVariableValue('replicas', 'three'));
+      mockApi.migrationConvert = vi
+        .fn()
+        .mockResolvedValue({ success: false, error: 'selection expired' });
+
+      await act(() => result.current.convertAgain());
+
+      expect(result.current.conversion).toEqual(lacking);
+      expect(result.current.variableValues).toEqual({ replicas: 'three' });
+      expect(result.current.converting).toBe(false);
+      expect(toast.error).toHaveBeenCalledWith(
+        'Conversion failed',
+        expect.objectContaining({
+          id: 'toast-1',
+          description: 'selection expired',
+        })
+      );
+    });
+
+    it('reports a conversion that throws, or fails without saying why', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      mockApi.migrationConvert = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('IPC went away'))
+        .mockResolvedValueOnce({ success: false });
+
+      await act(() => result.current.selectAndConvert());
+      await act(() => result.current.selectAndConvert());
+
+      expect(result.current.step).toBe('select');
+      expect(result.current.converting).toBe(false);
+      expect(vi.mocked(toast.error).mock.calls).toEqual([
+        [
+          'Conversion failed',
+          expect.objectContaining({ description: 'IPC went away' }),
+        ],
+        ['Conversion failed', expect.objectContaining({ id: 'toast-1' })],
+      ]);
+    });
+
+    it('forgets what was typed with a new pick and on a start over', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+      act(() => result.current.setVariableValue('image', 'nginx'));
+
+      await act(() => result.current.selectAndConvert());
+      expect(result.current.variableValues).toEqual({});
+      // The new pick is converted with nothing typed.
+      expect(mockApi.migrationConvert).toHaveBeenLastCalledWith(
+        'jobs-token',
+        undefined
+      );
+
+      act(() => result.current.setVariableValue('image', 'nginx'));
+      act(() => result.current.reset());
+      expect(result.current.variableValues).toEqual({});
+      expect(result.current.filePaths).toEqual([]);
+    });
+
+    it('converts nothing again before anything was picked', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+
+      await act(() => result.current.convertAgain());
+
+      expect(mockApi.migrationConvert).not.toHaveBeenCalled();
     });
   });
 

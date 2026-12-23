@@ -791,7 +791,7 @@ any other source is refused.
 - **Returns**: `Promise<Result<MigrationSelection | null>>` — `null` when
   cancelled. The `token` goes to `migrationConvert` as `variablesToken`.
 
-### `migrationConvert(token, variablesToken?)`
+### `migrationConvert(token, variablesToken?, variableValues?)`
 
 Converts a selection made with `migrationSelectFiles`, with the converter of
 the source it was picked for. The renderer never passes a path or a source
@@ -803,6 +803,11 @@ refused.
   - `variablesToken` (optional): `string`, from
     `migrationSelectVariableFiles` for the same source. Its files give the
     variables of every job file of the selection their values.
+  - `variableValues` (optional): `{ name, value }[]`, values typed for the
+    variables those files leave without one; only for `nomad`. `value` is
+    text (a list or a map as JSON). Each job file gets the ones it lacks. They
+    are passed as a list so that the verbose log shows how many there are and
+    neither their names nor their lengths.
 - **Returns**: `Promise<Result<MigrationConversion>>`, a union told apart by
   `source`
   - `ComposeConversion` (`source: 'compose'`):
@@ -820,10 +825,17 @@ refused.
       and, when there is one, the `manifest` it is about (a `fileName`). The
       codes are listed in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md#warnings)
     - `jobs`: `{ id, type, fileName }[]` — the jobs that were converted
-    - `failures`: `{ fileName, error }[]` — the files that were left out, and
-      why. The call itself fails only when no file gives a job
+    - `failures`: `{ fileName, error, missingVariables? }[]` — the files that
+      were left out, and why. `missingVariables` names the variables of a job
+      file that no variable file sets, when that (or a typed value Nomad
+      refused) is the reason: ask for them and convert again with
+      `variableValues`. The call itself fails only when no file gives a job
+      and none of them is waiting for values; a conversion with no manifest
+      and such a failure is a successful answer
     - `variableFiles`: `string[]` — the names of the variable files the job
       files were read with, in the order they were applied; empty when none
+    - `typedVariables`: `string[]` — the names of the variables that took a
+      value of `variableValues`; never the values
 
 ### `migrationImportManifests(args)`
 

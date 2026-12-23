@@ -40,15 +40,38 @@ each. They work as they do in Nomad:
 - A file that sets a variable a job does not declare is an error of that job
   (Nomad refuses it), so jobs with different variable files are converted
   apart.
-- A variable with no default and no value is an error of the job, and the
-  message names it.
-- Nothing else gives a variable its value: not `-var`, and not
-  `NOMAD_VAR_*`, which the minimal environment leaves out.
+- A variable with no default and no value leaves its job out of the
+  conversion, and the review asks for it (**values typed on the page**,
+  below).
+- `NOMAD_VAR_*` gives no variable its value: the minimal environment leaves
+  it out.
 - A job exported as JSON already has its values; variable files do nothing
   to it.
 
-The values end up in the manifests as plain text, which
-`nomad.variable-files` says in the review.
+**Values typed on the page** stand in for `-var name=value`. When a job file
+is left out because some of its variables have no value, the review lists
+them, one field each, and **Convert again** reads the same files once more
+with what was typed:
+
+- They fill what the variable files leave without a value, and nothing else:
+  a variable a file sets keeps the value of the file.
+- Each job gets only the values of the variables it lacks. Nomad refuses a
+  value for a variable a job does not declare, so two jobs of one selection
+  with different variables can be given their values together.
+- Text does for a number or a flag (`3`, `true`): Nomad converts it to the
+  type the job declares. A list or a map is typed as JSON (`["dc1", "dc2"]`,
+  `{"team": "shop"}`). A value Nomad refuses for its type is reported with
+  Nomad's reason, and the fields keep what was typed.
+- A field left empty leaves its variable without a value.
+- They reach `nomad` in a private temporary file, as the variable files do,
+  and never on its command line. Shoal keeps them for as long as the review
+  is open and writes them nowhere: not to its settings, and not to the log.
+- Converting again reads every file of the selection anew, so changes made
+  by hand to manifests that were already converted are not kept. Type the
+  values first.
+
+The values end up in the manifests as plain text, whichever way they came,
+which `nomad.variable-files` says in the review.
 
 A file that cannot be read or converted is reported with its reason and the
 others are still converted.
@@ -184,7 +207,11 @@ the mount is in place and the review shows what is left to fill in.
     read and checked (owner-only, random name, removed when nomad is done).
     Nomad only takes them as paths; the copy means that what it reads is what
     was checked, and nothing of your folders is on the command line. Nomad
-    allows no function in a variable file, so one cannot read other files.
+    allows no function in a variable file, so one cannot read other files;
+  - with the **values typed on the page** as one more such file, written by
+    Shoal as JSON. `-var name=value` would put them on the command line,
+    which every process of the computer can read. They are not stored and
+    not logged: the verbose log shows how many values a conversion was given.
 - A job file can read any file of this computer while it is parsed (`file`,
   `fileset`, `filebase64`, `templatefile`), and what it reads ends up in the
   manifests. Nomad has no switch for that, so a job file that calls one of
@@ -211,7 +238,7 @@ them.
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nomad.registry-auth`  | The task had registry credentials (`auth`). They are never copied: create an image pull secret and name it in `imagePullSecrets`.                                                  |
 | `nomad.local-files`    | The job file calls functions that read files of this computer while it is parsed (`file`, `fileset`, `filebase64`, `templatefile`). What they hold is in the manifests.            |
-| `nomad.variable-files` | The job file was read with the values of variable files. Those values are in the manifests as plain text, passwords and tokens included.                                           |
+| `nomad.variable-files` | The job file was read with the values of variable files, or with values typed on the page. Those values are in the manifests as plain text, passwords and tokens included.         |
 | `nomad.embedded-token` | The job file carries a Vault or Consul token. It is not copied; treat it as exposed and revoke it.                                                                                 |
 | `nomad.secret-env`     | An environment variable whose name looks like a secret is in the manifest in plain text. Move it to a Secret.                                                                      |
 | `nomad.privileged`     | The task asked for more than a container normally gets (privileged mode, added capabilities, or the network, PID or IPC namespace of the host) and the manifest asks for the same. |
