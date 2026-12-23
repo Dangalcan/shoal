@@ -33,6 +33,11 @@ export interface NomadJobInput {
    * (`file`, `fileset`...), when it was a job file and it called any.
    */
   fileFunctions?: string[];
+  /**
+   * The variable files that gave the job file its values, by name, when it
+   * was a job file and any was used.
+   */
+  variableFiles?: string[];
 }
 
 function render(object: K8sObject): ConvertedManifest {
@@ -81,9 +86,16 @@ export function convertNomadJobs(inputs: NomadJobInput[]): NomadConversion {
     warnings: [],
     jobs: [],
     failures: [],
+    // The caller's to fill in: this function only sees the JSON of the jobs.
+    variableFiles: [],
   };
 
-  for (const { fileName, json, fileFunctions = [] } of inputs) {
+  for (const {
+    fileName,
+    json,
+    fileFunctions = [],
+    variableFiles = [],
+  } of inputs) {
     const warnings = new WarningCollector();
     try {
       const job = readNomadJob(json, warnings);
@@ -92,6 +104,13 @@ export function convertNomadJobs(inputs: NomadJobInput[]): NomadConversion {
           'nomad.local-files',
           { origin: `job ${job.id}` },
           `${fileName} reads files of this computer while it is parsed (${fileFunctions.join(', ')}). What they hold is in the manifests: check that nothing private came along.`
+        );
+      }
+      if (variableFiles.length > 0) {
+        warnings.add(
+          'nomad.variable-files',
+          { origin: `job ${job.id}` },
+          `${fileName} was read with the values of ${variableFiles.join(', ')}. They are in the manifests as plain text: check for passwords and tokens before importing.`
         );
       }
       const converted = convertJob(job, { names, warnings });

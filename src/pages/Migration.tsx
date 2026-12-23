@@ -48,7 +48,7 @@ export function Migration() {
   const api = useApi();
   const navigate = useNavigate();
   const [source, setSource] = useState<MigrationSource>('compose');
-  const { tool, installUrl, toolRequired, defaultFolderName } =
+  const { tool, installUrl, toolRequired, defaultFolderName, variableFiles } =
     MIGRATION_SOURCES[source];
   const toolStatus = useToolStatus(tool);
   const migration = useMigration(source);
@@ -100,6 +100,15 @@ export function Migration() {
                 source={source}
                 converting={migration.converting}
                 onSelect={migration.selectAndConvert}
+                variableFiles={
+                  variableFiles
+                    ? {
+                        filePaths: migration.variableFilePaths,
+                        onAdd: migration.selectVariableFiles,
+                        onClear: migration.clearVariableFiles,
+                      }
+                    : undefined
+                }
               />
             )}
           </>

@@ -19,13 +19,27 @@ export interface MigrationFilePicker {
   multiple: boolean;
 }
 
+/** What a converter is handed besides the files to convert. */
+export interface MigrationSourceInput {
+  /** Files that give values to the variables of the others, in order. */
+  variableFiles?: string[];
+}
+
 export interface MigrationSourceHandler {
   readonly picker: MigrationFilePicker;
   /**
-   * Convert the picked files. Read-only: nothing is written to disk and
-   * nothing reaches a cluster.
+   * The dialog for the files that give values to variables, for a source
+   * whose files take them. Absent: the source has no such files.
+   */
+  readonly variablesPicker?: MigrationFilePicker;
+  /**
+   * Convert the picked files. Read-only: nothing stays on disk and nothing
+   * reaches a cluster.
    *
    * @throws if no file could be converted.
    */
-  convert(filePaths: string[]): Promise<MigrationConversion>;
+  convert(
+    filePaths: string[],
+    input?: MigrationSourceInput
+  ): Promise<MigrationConversion>;
 }

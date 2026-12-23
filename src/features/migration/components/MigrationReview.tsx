@@ -88,7 +88,19 @@ function Summary({
           <code title={job.fileName}>{job.id}</code>
         </span>
       ))}{' '}
-      into {resources}.
+      into {resources}
+      {conversion.variableFiles.length > 0 && (
+        <>
+          , with the values of{' '}
+          {conversion.variableFiles.map((fileName, index) => (
+            <span key={fileName}>
+              {index > 0 && ', '}
+              <code>{fileName}</code>
+            </span>
+          ))}
+        </>
+      )}
+      .
     </p>
   );
 }

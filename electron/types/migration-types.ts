@@ -71,6 +71,11 @@ export interface NomadConversion {
   warnings: MigrationWarning[];
   jobs: NomadJobSummary[];
   failures: MigrationFileFailure[];
+  /**
+   * The variable files the job files were read with, by name and in the
+   * order they were applied. Empty when none was picked.
+   */
+  variableFiles: string[];
 }
 
 /** Output of a conversion; `source` says which converter produced it. */

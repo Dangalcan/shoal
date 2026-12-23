@@ -172,6 +172,14 @@ export function createMockElectronAPI(
         filePaths: ['C:/project/docker-compose.yml'],
       },
     }),
+    migrationSelectVariableFiles: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        token: 'mock-variables-token',
+        source: 'nomad',
+        filePaths: ['C:/project/prod.vars.hcl'],
+      },
+    }),
     migrationConvert: vi.fn().mockResolvedValue({
       success: true,
       data: {

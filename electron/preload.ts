@@ -268,8 +268,10 @@ const electronApi = {
   // Migration (to Kubernetes, by source)
   migrationSelectFiles: (source: MigrationSource) =>
     ipcRenderer.invoke('migration:select-files', source),
-  migrationConvert: (token: string) =>
-    ipcRenderer.invoke('migration:convert', token),
+  migrationSelectVariableFiles: (source: MigrationSource, addTo?: string) =>
+    ipcRenderer.invoke('migration:select-variable-files', source, addTo),
+  migrationConvert: (token: string, variablesToken?: string) =>
+    ipcRenderer.invoke('migration:convert', token, variablesToken),
   migrationImportManifests: (args: MigrationImportArgs) =>
     ipcRenderer.invoke('migration:import', args),
 

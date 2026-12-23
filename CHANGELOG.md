@@ -25,6 +25,12 @@ All notable changes to Shoal are documented here. The format follows
   manifests, Helm values, settings and license keys are not written. It is off
   at every start. The console of a development build follows the same rule; it
   used to print terminal input and the start of saved manifests.
+- Nomad job files can be converted with their variable files (what
+  `nomad job run` takes as `-var-file`): **Add variable files** on the
+  Migrate page, before the jobs are picked. Until now a variable without a
+  default made its job file fail. A job that still lacks a value says which
+  variables, the review says which variable files were used, and a security
+  warning reminds that their values are in the manifests as plain text.
 - A privacy policy ([PRIVACY.md](PRIVACY.md)): what Shoal reads, what it
   stores on your computer and how it is protected, the connections it
   makes, and how to delete everything. Nothing in the app changes.
