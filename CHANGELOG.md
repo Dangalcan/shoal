@@ -180,6 +180,24 @@ All notable changes to Shoal are documented here. The format follows
   for namespaces after the page was gone.
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
   "Plugin imported.": nothing is imported, so nothing is said.
+- A resource list of more than 10 MiB failed with "stdout maxBuffer length
+  exceeded". A dozen Helm releases were enough to lose the Secrets tab that
+  way, because Helm keeps the history of each release as Secrets of up to
+  1 MiB. Lists are now read up to 128 MiB, and a larger one says so and asks
+  for a namespace instead.
+- Plugin settings survive a crash or a power cut in the middle of a save.
+  `plugin-config.json` (which plugins are enabled, their settings, license
+  keys and encrypted secrets) was written in place, so a save cut short left
+  half a file, and the next start replaced it with default settings without
+  a word. It is now replaced in one step, as `app-settings.json` already
+  was, and so are the key and the salt that encrypt plugin secrets. A file
+  that cannot be read is kept beside the new one as
+  `plugin-config.json.unreadable-<time>` instead of being written over, and
+  the window says what happened: a message when it opens and a notice on the
+  Plugins page.
+- An action of a plugin that runs inside Shoal (the bundled ones) fails after
+  30 seconds without an answer instead of leaving whatever called it waiting
+  for ever. Plugins that run in their own process already had that limit.
 
 ### Security
 

@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   KubernetesService,
+  LIST_MAX_BUFFER,
   parseCpuToMillicores,
   parseMemoryToMi,
   parseTopPodsOutput,
 } from '../services/kubernetes/kubernetes-service';
+import { OutputTooLargeError } from '../utils/tool-output';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { safeExec } from '../utils/safe-exec';
@@ -113,6 +115,37 @@ describe('KubernetesService', () => {
 
       await expect(service.getResources('pods', 'default')).rejects.toThrow(
         'K8S Error'
+      );
+    });
+
+    it('reads a list with room for more than one object needs', async () => {
+      // A dozen Helm charts with their history pass safeExec's 10 MiB.
+      execResolves(JSON.stringify({ items: [] }));
+
+      await service.getResources('secrets', 'all');
+      expect(mockSafeExec.mock.calls.at(-1)?.[2]).toMatchObject({
+        maxBuffer: LIST_MAX_BUFFER,
+      });
+      expect(LIST_MAX_BUFFER).toBeGreaterThan(10 * 1024 * 1024);
+    });
+
+    it('says what to do when every namespace together is too much', async () => {
+      mockSafeExec.mockRejectedValue(
+        new OutputTooLargeError('kubectl', LIST_MAX_BUFFER)
+      );
+
+      await expect(service.getResources('secrets', 'all')).rejects.toThrow(
+        'Shoal cannot list this many secrets at once (over 128 MiB from kubectl). Choose a namespace to list fewer.'
+      );
+    });
+
+    it('says so when one namespace alone is too much', async () => {
+      mockSafeExec.mockRejectedValue(
+        new OutputTooLargeError('kubectl', LIST_MAX_BUFFER)
+      );
+
+      await expect(service.getResources('configmaps', 'big')).rejects.toThrow(
+        'Shoal cannot list this many configmaps at once (over 128 MiB from kubectl). Namespace "big" alone is too large to list.'
       );
     });
 

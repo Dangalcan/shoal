@@ -32,6 +32,7 @@ import path from 'path';
 import { app, safeStorage } from 'electron';
 import { machineIdSync } from 'node-machine-id';
 import log from '../../logger';
+import { writeFileAtomicSync } from '../../utils/atomic-write';
 
 const GCM_IV_LENGTH = 12;
 const CBC_IV_LENGTH = 16;
@@ -70,8 +71,7 @@ function getOrCreateSalt(): string {
 
   const newSalt = crypto.randomBytes(32).toString('hex');
   try {
-    fs.mkdirSync(path.dirname(saltPath), { recursive: true });
-    fs.writeFileSync(saltPath, newSalt, { mode: 0o600 });
+    writeFileAtomicSync(saltPath, newSalt, { mode: 0o600 });
   } catch (err) {
     // Non-fatal: encryption will still work this session, but the key will
     // differ on the next run (persisted data will be unreadable).
@@ -155,8 +155,9 @@ function loadOrCreateDataKey(): Buffer | null {
     const wrappedKey = safeStorage
       .encryptString(key.toString('base64'))
       .toString('base64');
-    fs.mkdirSync(path.dirname(keyPath), { recursive: true });
-    fs.writeFileSync(keyPath, wrappedKey, { mode: 0o600 });
+    // In one step: a key file cut short is never replaced (see above), so
+    // every secret written with this key would be lost with it.
+    writeFileAtomicSync(keyPath, wrappedKey, { mode: 0o600 });
   } catch (err) {
     log.error(
       '[Encryption] Could not persist the wrapped data key; using the machine-bound key:',

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   registry: {
     initialize: vi.fn(),
+    getConfigurationProblem: vi.fn(),
     getPlugin: vi.fn(),
     getAllPlugins: vi.fn(),
     getEnabledPlugins: vi.fn(),
@@ -460,6 +461,17 @@ describe('PluginManager branches', () => {
     it('skips disabled plugins for a given extension point', () => {
       expect(manager.getPluginExtensions('sidebar')).toEqual([{ id: 's1' }]);
     });
+  });
+
+  describe('getConfigurationProblem', () => {
+    it.each([[null], [{ keptAs: 'plugin-config.json.unreadable-1' }]])(
+      'hands over what the registry found at start-up (%j)',
+      (problem) => {
+        mocks.registry.getConfigurationProblem.mockReturnValue(problem);
+
+        expect(manager.getConfigurationProblem()).toBe(problem);
+      }
+    );
   });
 
   describe('executePluginAction', () => {

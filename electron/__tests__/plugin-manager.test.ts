@@ -179,7 +179,10 @@ vi.mock('fs', async (importOriginal) => {
 });
 
 import { marketplaceService } from '../services/marketplace/marketplace-service';
-import { LocalPluginModule } from '../services/plugins/host/module-handle';
+import {
+  INVOKE_TIMEOUT_MS,
+  LocalPluginModule,
+} from '../services/plugins/host/module-handle';
 import { createPluginContext } from '../services/plugins/plugin-context';
 import {
   clearPluginExtensions,
@@ -387,6 +390,53 @@ describe('PluginManager', () => {
       await expect(
         pluginManager.executePluginAction('p1', 'missing')
       ).rejects.toThrow('not found in plugin');
+    });
+
+    describe('an action that takes its time', () => {
+      function actionsOf(module: Record<string, unknown>) {
+        vi.mocked(pluginRegistry.getPlugin).mockReturnValue({} as any);
+        vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
+        vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
+        vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue(module);
+      }
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('fails once the time an action may take is over, not before', async () => {
+        actionsOf({ stuck: () => new Promise(() => {}) });
+        let outcome: unknown = 'pending';
+        void pluginManager.executePluginAction('p1', 'stuck').then(
+          (value) => (outcome = value),
+          (error: unknown) => (outcome = error)
+        );
+
+        await vi.advanceTimersByTimeAsync(INVOKE_TIMEOUT_MS - 1);
+        expect(outcome).toBe('pending');
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(outcome).toEqual(
+          new Error(`stuck() timed out after ${INVOKE_TIMEOUT_MS} ms`)
+        );
+      });
+
+      it('answers with what a slow action returns, and leaves no timer', async () => {
+        actionsOf({
+          slow: () =>
+            new Promise((resolve) => setTimeout(() => resolve('late'), 5_000)),
+        });
+
+        const answer = pluginManager.executePluginAction('p1', 'slow');
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(await answer).toBe('late');
+        expect(vi.getTimerCount()).toBe(0);
+      });
     });
   });
 
