@@ -243,6 +243,18 @@ export interface PluginStateChange {
   error?: string;
 }
 
+/**
+ * The saved plugin configuration could not be used when Shoal started, so
+ * every plugin began with its default settings.
+ */
+export interface PluginConfigProblem {
+  /**
+   * The name the file was kept under, beside where it was; null when it
+   * could not be moved aside.
+   */
+  keptAs: string | null;
+}
+
 /** A running plugin added or changed a sidebar item, page or resource action. */
 export interface PluginExtensionsChange {
   pluginId: string;

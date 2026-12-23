@@ -12,6 +12,7 @@ import fs from 'fs';
 const mocks = vi.hoisted(() => ({
   pluginManager: {
     getPlugins: vi.fn(),
+    getConfigurationProblem: vi.fn(),
     enablePlugin: vi.fn(),
     disablePlugin: vi.fn(),
     checkForUpdates: vi.fn(),
@@ -141,6 +142,13 @@ describe('plugins IPC handlers', () => {
 
     it.each([
       ['get-plugins', pm.getPlugins, [], [{ id: 'a' }], [{ id: 'a' }]],
+      [
+        'get-plugin-config-problem',
+        pm.getConfigurationProblem,
+        [],
+        { keptAs: 'plugin-config.json.unreadable-1' },
+        { keptAs: 'plugin-config.json.unreadable-1' },
+      ],
       ['enable-plugin', pm.enablePlugin, ['a'], ['b'], ['b']],
       ['disable-plugin', pm.disablePlugin, ['a'], [], []],
       ['check-for-plugin-updates', pm.checkForUpdates, [], undefined, true],

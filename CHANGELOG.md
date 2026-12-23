@@ -185,6 +185,16 @@ All notable changes to Shoal are documented here. The format follows
   way, because Helm keeps the history of each release as Secrets of up to
   1 MiB. Lists are now read up to 128 MiB, and a larger one says so and asks
   for a namespace instead.
+- Plugin settings survive a crash or a power cut in the middle of a save.
+  `plugin-config.json` (which plugins are enabled, their settings, license
+  keys and encrypted secrets) was written in place, so a save cut short left
+  half a file, and the next start replaced it with default settings without
+  a word. It is now replaced in one step, as `app-settings.json` already
+  was, and so are the key and the salt that encrypt plugin secrets. A file
+  that cannot be read is kept beside the new one as
+  `plugin-config.json.unreadable-<time>` instead of being written over, and
+  the window says what happened: a message when it opens and a notice on the
+  Plugins page.
 
 ### Security
 

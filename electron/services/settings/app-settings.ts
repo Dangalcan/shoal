@@ -6,12 +6,12 @@
  * child process reads from process.env.KUBECONFIG.
  */
 
-import { mkdirSync, renameSync, writeFileSync } from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
 import { app } from 'electron';
 import type { Rectangle } from 'electron';
 import log from '../../logger';
+import { writeFileAtomicSync } from '../../utils/atomic-write';
 import { getErrorMessage } from '../../utils/error-utils';
 
 export interface AppSettings {
@@ -69,11 +69,7 @@ export class AppSettingsStore {
    * leaves the previous settings in place.
    */
   private write(settings: AppSettings): void {
-    const target = this.filePath;
-    const temporary = `${target}.tmp`;
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(temporary, JSON.stringify(settings, null, 2), 'utf-8');
-    renameSync(temporary, target);
+    writeFileAtomicSync(this.filePath, JSON.stringify(settings, null, 2));
   }
 }
 

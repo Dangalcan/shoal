@@ -328,6 +328,13 @@ Lists all installed plugins and their status.
 
 - **Returns**: `Promise<Result<Plugin[]>>`
 
+### `getPluginConfigProblem()`
+
+Says whether the saved plugin configuration (`plugin-config.json`) could not be used when Shoal started, in which case every plugin runs with its defaults. It is about the start of the app and does not change while it runs.
+
+- **Returns**: `Promise<Result<PluginConfigProblem | null>>` — `null` when the configuration was read or there was none yet
+  - `PluginConfigProblem`: `{ keptAs }`. `keptAs` (`string | null`) is the name the file was kept under in the user data folder (`plugin-config.json.unreadable-<time>`), or `null` when it could not be moved aside
+
 ### `enablePlugin(pluginId)` / `disablePlugin(pluginId)`
 
 - **Parameters**: `pluginId`: `string`
