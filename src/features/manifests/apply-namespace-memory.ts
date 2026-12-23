@@ -20,8 +20,18 @@ export interface RecalledNamespace {
 
 export interface UseApplyNamespaceMemoryResult {
   recall: (manifest: Manifest) => RecalledNamespace;
+  /**
+   * What the manifests of a folder start from: the namespace all of them
+   * went to last time, when it is one and the same.
+   */
+  recallTogether: (manifests: Manifest[]) => RecalledNamespace;
   /** Records where a manifest went; `undefined` for "as written". */
   remember: (manifest: Manifest, namespace: string | undefined) => void;
+  /** The same for manifests applied together, in one write. */
+  rememberTogether: (
+    manifests: Manifest[],
+    namespace: string | undefined
+  ) => void;
   /** Drops what is known of a manifest that no longer exists. */
   forget: (manifestId: number) => void;
 }
@@ -53,19 +63,33 @@ export function useApplyNamespaceMemory(): UseApplyNamespaceMemoryResult {
     };
   };
 
-  const remember = (manifest: Manifest, namespace: string | undefined) => {
-    const nextByManifest = { ...byManifest };
-    if (namespace === undefined) {
-      delete nextByManifest[String(manifest.id)];
-      setStored({ byManifest: nextByManifest, byContext });
-      return;
-    }
-    nextByManifest[String(manifest.id)] = namespace;
-    setStored({
-      byManifest: nextByManifest,
-      byContext: { ...byContext, [manifest.cluster_context]: namespace },
-    });
+  const recallTogether = (manifests: Manifest[]): RecalledNamespace => {
+    const [first, ...rest] = manifests.map(recall);
+    if (!first) return { chosen: null, suggested: '' };
+    const shared = rest.every((other) => other.chosen === first.chosen);
+    return { chosen: shared ? first.chosen : null, suggested: first.suggested };
   };
+
+  const rememberTogether = (
+    manifests: Manifest[],
+    namespace: string | undefined
+  ) => {
+    if (manifests.length === 0) return;
+    const nextByManifest = { ...byManifest };
+    const nextByContext = { ...byContext };
+    for (const manifest of manifests) {
+      if (namespace === undefined) {
+        delete nextByManifest[String(manifest.id)];
+      } else {
+        nextByManifest[String(manifest.id)] = namespace;
+        nextByContext[manifest.cluster_context] = namespace;
+      }
+    }
+    setStored({ byManifest: nextByManifest, byContext: nextByContext });
+  };
+
+  const remember = (manifest: Manifest, namespace: string | undefined) =>
+    rememberTogether([manifest], namespace);
 
   const forget = (manifestId: number) => {
     if (!(String(manifestId) in byManifest)) return;
@@ -74,5 +98,5 @@ export function useApplyNamespaceMemory(): UseApplyNamespaceMemoryResult {
     setStored({ byManifest: nextByManifest, byContext });
   };
 
-  return { recall, remember, forget };
+  return { recall, recallTogether, remember, rememberTogether, forget };
 }

@@ -40,8 +40,8 @@ e2e/
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings
-│   ├── cluster-workloads.spec.ts # A workload on kind: apply, exec, logs, scale, restart, forward, delete
-│   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialog, templates, folders, move, upload
+│   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
+│   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
 │   ├── nomad-manifests.spec.ts   # The manifests the Nomad converter must give, put to a real API server (dry run)
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
@@ -316,27 +316,28 @@ Kubernetes test images (first, so `kubectl exec` picks it), which serves a
 page on 8080 and writes `e2e-tick <n>` once a second until `/tmp/stop`
 exists, and `pause`, which writes nothing.
 
-| Test                | What is verified                                                                                               |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Current context     | The new `kind-workloads-e2e` context becomes the current one                                                   |
-| Port Forwards empty | The page starts with its empty state                                                                           |
-| Rejected manifest   | Applying a manifest kubectl refuses shows the error toast                                                      |
-| Apply               | A stored Deployment manifest (labelled with the context) is applied as written; its pod reaches Running        |
-| Chosen namespace    | A ConfigMap goes to a namespace typed in the Apply dialog: refused until **Create** is ticked, then remembered |
-| Another namespace   | The Deployment, which names `default`, is not applied into another namespace                                   |
-| Describe and YAML   | Both modals show the live Deployment; **Save to DB** stores the YAML in the library                            |
-| Scale               | The scale modal refuses the current count, scales to 2, and a second pod runs                                  |
-| View Pods           | The cluster card's **View Pods** lists both pods (2/2 ready) among the pods of every namespace                 |
-| Pod shell           | **Open Shell** runs a typed line in the container (`echo e2e-$((40+2)) $(hostname)` answers with the pod name) |
-| Log viewer          | Container picker (`shell`/`pause`), filter, **Clear filter**, and **Copy logs** to the clipboard (restored)    |
-| Follow and restart  | Follow survives a container restart through **Reconnect**; after the pod is deleted, Reconnect says not found  |
-| Rollout Restart     | The Deployment's restart action replaces both pods                                                             |
-| Pod port-forward    | `pod/<name>` → 8080 answers over HTTP; a local port held on both loopbacks keeps the form open with the error  |
-| Port-forward        | `service/kube-dns` → 9153 on a free local port answers `/metrics` over HTTP; **Stop** closes the tunnel        |
-| Pod Security        | With `default` labelled by kubectl, the PodSecurityAdmission tab shows its levels; rows describe, never delete |
-| Delete              | The row's delete action and its confirmation remove the Deployment and its pods                                |
-| Saved YAML          | The manifest saved from the YAML modal is in the library under the cluster's context                           |
-| Delete the cluster  | The details page's **Delete Cluster** removes the card, the context from the file and the cluster from kind    |
+| Test                | What is verified                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current context     | The new `kind-workloads-e2e` context becomes the current one                                                                                                                                                             |
+| Port Forwards empty | The page starts with its empty state                                                                                                                                                                                     |
+| Rejected manifest   | Applying a manifest kubectl refuses shows the error toast                                                                                                                                                                |
+| Apply               | A stored Deployment manifest (labelled with the context) is applied as written; its pod reaches Running                                                                                                                  |
+| Chosen namespace    | A ConfigMap goes to a namespace typed in the Apply dialog: refused until **Create** is ticked, then remembered                                                                                                           |
+| Another namespace   | The Deployment, which names `default`, is not applied into another namespace                                                                                                                                             |
+| Folder              | A folder with a ConfigMap, a manifest kubectl refuses and the Namespace the ConfigMap lives in is applied whole: the Namespace goes first although its name sorts last, the refused one has its reason and stops nothing |
+| Describe and YAML   | Both modals show the live Deployment; **Save to DB** stores the YAML in the library                                                                                                                                      |
+| Scale               | The scale modal refuses the current count, scales to 2, and a second pod runs                                                                                                                                            |
+| View Pods           | The cluster card's **View Pods** lists both pods (2/2 ready) among the pods of every namespace                                                                                                                           |
+| Pod shell           | **Open Shell** runs a typed line in the container (`echo e2e-$((40+2)) $(hostname)` answers with the pod name)                                                                                                           |
+| Log viewer          | Container picker (`shell`/`pause`), filter, **Clear filter**, and **Copy logs** to the clipboard (restored)                                                                                                              |
+| Follow and restart  | Follow survives a container restart through **Reconnect**; after the pod is deleted, Reconnect says not found                                                                                                            |
+| Rollout Restart     | The Deployment's restart action replaces both pods                                                                                                                                                                       |
+| Pod port-forward    | `pod/<name>` → 8080 answers over HTTP; a local port held on both loopbacks keeps the form open with the error                                                                                                            |
+| Port-forward        | `service/kube-dns` → 9153 on a free local port answers `/metrics` over HTTP; **Stop** closes the tunnel                                                                                                                  |
+| Pod Security        | With `default` labelled by kubectl, the PodSecurityAdmission tab shows its levels; rows describe, never delete                                                                                                           |
+| Delete              | The row's delete action and its confirmation remove the Deployment and its pods                                                                                                                                          |
+| Saved YAML          | The manifest saved from the YAML modal is in the library under the cluster's context                                                                                                                                     |
+| Delete the cluster  | The details page's **Delete Cluster** removes the card, the context from the file and the cluster from kind                                                                                                              |
 
 The shell runs in a pseudo-terminal: Escape goes to the shell, so the test
 closes the dialog with its close button.

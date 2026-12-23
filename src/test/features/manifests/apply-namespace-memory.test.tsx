@@ -77,6 +77,56 @@ describe('useApplyNamespaceMemory', () => {
     });
   });
 
+  it('recalls for a folder the namespace all its manifests went to', () => {
+    const { result } = renderHook(() => useApplyNamespaceMemory());
+    const folder = [manifest(1), manifest(2)];
+    expect(result.current.recallTogether([])).toEqual({
+      chosen: null,
+      suggested: '',
+    });
+    expect(result.current.recallTogether(folder).chosen).toBeNull();
+
+    act(() => result.current.rememberTogether(folder, 'team-a'));
+
+    expect(result.current.recallTogether(folder)).toEqual({
+      chosen: 'team-a',
+      suggested: 'team-a',
+    });
+    expect(stored()).toEqual({
+      byManifest: { '1': 'team-a', '2': 'team-a' },
+      byContext: { 'kind-dev': 'team-a' },
+    });
+
+    // One of them went elsewhere since: the folder has no one choice left.
+    act(() => result.current.remember(manifest(2), 'team-b'));
+    expect(result.current.recallTogether(folder)).toEqual({
+      chosen: null,
+      suggested: 'team-b',
+    });
+    // A manifest added to the folder that was never applied: the same.
+    act(() => result.current.remember(manifest(2), 'team-a'));
+    expect(
+      result.current.recallTogether([...folder, manifest(3)]).chosen
+    ).toBeNull();
+  });
+
+  it('forgets together the manifests applied as written, and writes nothing for none', () => {
+    const { result } = renderHook(() => useApplyNamespaceMemory());
+
+    act(() => result.current.rememberTogether([], 'team-a'));
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+    act(() =>
+      result.current.rememberTogether([manifest(1), manifest(2)], 'team-a')
+    );
+    act(() => result.current.rememberTogether([manifest(1)], undefined));
+
+    expect(stored()).toEqual({
+      byManifest: { '2': 'team-a' },
+      byContext: { 'kind-dev': 'team-a' },
+    });
+  });
+
   it('forgets a manifest that was deleted', () => {
     const { result } = renderHook(() => useApplyNamespaceMemory());
     act(() => result.current.remember(manifest(1), 'team-a'));

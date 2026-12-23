@@ -3,10 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ApiProvider } from '../../../services/api-context';
 import { createMockElectronAPI } from '../../utils/mocks';
-import {
-  ApplyManifestModal,
-  namespaceProblem,
-} from '../../../features/manifests/ApplyManifestModal';
+import { ApplyManifestModal } from '../../../features/manifests/ApplyManifestModal';
+import { namespaceProblem } from '../../../features/manifests/NamespaceChoice';
 import type { Manifest } from '../../../types.d';
 
 /**

@@ -637,6 +637,101 @@ describe('Manifests page actions', () => {
       );
     });
 
+    it('applies the folder being shown and says what became of each manifest', async () => {
+      localStorage.clear();
+      api.applyManifestFolder = vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          context: 'kind-dev',
+          outcomes: [
+            {
+              id: 6,
+              name: 'settings',
+              applied: true,
+              output: 'configmap/settings created',
+            },
+            {
+              id: 5,
+              name: 'web',
+              applied: false,
+              output: 'error: the Deployment "web" is invalid',
+            },
+          ],
+        },
+      });
+      renderWith(
+        [
+          makeManifest({ id: 5, name: 'web', folder_id: 10 }),
+          makeManifest({ id: 6, name: 'settings', folder_id: 10 }),
+          makeManifest({ id: 7, name: 'loose' }),
+        ],
+        [prod]
+      );
+
+      // At the root there is no folder to apply.
+      fireEvent.click(await screen.findByText('Prod'));
+      expect(screen.queryByText('loose')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Apply folder' }));
+      const dialog = within(
+        await screen.findByRole('dialog', { name: 'Apply Folder' })
+      );
+      expect(dialog.getByText('Prod → kind-dev')).toBeInTheDocument();
+      expect(
+        within(dialog.getByRole('list', { name: 'Manifests' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+      ).toEqual(['settings', 'web']);
+      expect(api.applyManifestFolder).not.toHaveBeenCalled();
+
+      fireEvent.click(dialog.getByLabelText(/Into this namespace/));
+      fireEvent.change(dialog.getByLabelText('Namespace to apply to'), {
+        target: { value: 'team-a' },
+      });
+      fireEvent.click(
+        dialog.getByRole('button', { name: 'Apply 2 manifests' })
+      );
+
+      await waitFor(() =>
+        expect(api.applyManifestFolder).toHaveBeenCalledWith(10, {
+          namespace: 'team-a',
+        })
+      );
+      expect(await dialog.findByRole('status')).toHaveTextContent(
+        '1 of 2 manifests could not be applied.'
+      );
+      expect(dialog.getByText(/the Deployment "web" is invalid/)).toBeVisible();
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      );
+      // The folder starts from that namespace from now on, and so does each
+      // of its manifests applied alone.
+      expect(
+        JSON.parse(
+          localStorage.getItem('k8s_desktop_manifest_apply_namespaces')!
+        )
+      ).toEqual({
+        byManifest: { '5': 'team-a', '6': 'team-a' },
+        byContext: { 'kind-dev': 'team-a' },
+      });
+    });
+
+    it('says why a folder with no manifests is not applied', async () => {
+      renderWith([makeManifest({ id: 7, name: 'loose' })], [prod]);
+      expect(
+        screen.queryByRole('button', { name: 'Apply folder' })
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(await screen.findByText('Prod'));
+      fireEvent.click(screen.getByRole('button', { name: 'Apply folder' }));
+
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'This folder has no manifests to apply'
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('renames a folder', async () => {
       renderWith([], [prod]);
 

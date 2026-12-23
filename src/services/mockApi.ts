@@ -4,6 +4,7 @@ import type {
   Manifest,
   ManifestApplyOptions,
   ManifestFolder,
+  ManifestFolderApplyResult,
   PluginNotificationData,
   PluginModalData,
   PluginStateChange,
@@ -210,6 +211,24 @@ export const mockApi: ElectronAPI = {
   applyManifest: async (_id: number, _options?: ManifestApplyOptions) => ({
     success: true,
     data: { stdout: 'Mock apply success', stderr: '' },
+  }),
+
+  applyManifestFolder: async (
+    _folderId: number,
+    _options?: ManifestApplyOptions
+  ) => ({
+    success: true,
+    data: {
+      context: mockCurrentContext,
+      outcomes: [
+        {
+          id: 1,
+          name: 'web-deployment.yaml',
+          applied: true,
+          output: 'deployment.apps/web created',
+        },
+      ],
+    } as ManifestFolderApplyResult,
   }),
 
   getPodMetrics: async () => ({

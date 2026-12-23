@@ -26,6 +26,7 @@ vi.mock('../database', () => ({
     saveManifest: vi.fn(),
     deleteManifest: vi.fn(),
     applyManifest: vi.fn(),
+    applyManifestFolder: vi.fn(),
     getFolders: vi.fn(),
     saveFolder: vi.fn(),
     deleteFolder: vi.fn(),
@@ -129,6 +130,59 @@ describe('manifests-ipc manifest CRUD handlers', () => {
 
     await getHandler('apply-manifest')(mockEvent, 5);
 
+    expect(clear).toHaveBeenCalledTimes(1);
+    clear.mockRestore();
+  });
+
+  it('apply-manifest-folder returns what became of each manifest', async () => {
+    const applied = {
+      context: 'kind-dev',
+      outcomes: [{ id: 5, name: 'web', applied: true, output: 'created' }],
+    };
+    vi.mocked(manifestDb.applyManifestFolder).mockResolvedValue(applied);
+    const clear = vi.spyOn(resourceReadCache, 'clear');
+
+    const plain = await getHandler('apply-manifest-folder')(mockEvent, 3);
+    await getHandler('apply-manifest-folder')(mockEvent, 3, {
+      namespace: 'team-a',
+    });
+
+    expect(plain).toEqual({ success: true, data: applied });
+    expect(vi.mocked(manifestDb.applyManifestFolder).mock.calls).toEqual([
+      [3, {}],
+      [3, { namespace: 'team-a' }],
+    ]);
+    expect(clear).toHaveBeenCalledTimes(2);
+    clear.mockRestore();
+  });
+
+  it.each([
+    ['a folder id that is not a number', ['3', undefined]],
+    ['a namespace that could be a flag', [3, { namespace: '--all' }]],
+  ])('apply-manifest-folder refuses %s', async (_what, args) => {
+    const result = await getHandler('apply-manifest-folder')(
+      mockEvent,
+      ...args
+    );
+
+    expect(result.success).toBe(false);
+    expect(manifestDb.applyManifestFolder).not.toHaveBeenCalled();
+  });
+
+  it('apply-manifest-folder drops the cached reads when it is refused half-way', async () => {
+    const clear = vi.spyOn(resourceReadCache, 'clear');
+    vi.mocked(manifestDb.applyManifestFolder).mockRejectedValue(
+      new Error('Namespace "team-a" does not exist in kind-dev.')
+    );
+
+    const result = await getHandler('apply-manifest-folder')(mockEvent, 3, {
+      namespace: 'team-a',
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      error: expect.stringContaining('does not exist in kind-dev'),
+    });
     expect(clear).toHaveBeenCalledTimes(1);
     clear.mockRestore();
   });

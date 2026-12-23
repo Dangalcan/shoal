@@ -284,6 +284,15 @@ Applies a saved manifest with `kubectl apply --context <cluster_context>`, the c
     - `createNamespace`: `boolean`. Creates `namespace` first when the cluster does not have it.
 - **Returns**: `Promise<Result<{ stdout: string; stderr: string }>>`
 
+### `applyManifestFolder(folderId, options?)`
+
+Applies every manifest directly inside a folder (not the ones of its subfolders) to their cluster context, one `kubectl apply` per manifest, in the order of their kinds: namespaces, then configuration, storage and access rules, then Services and workloads, Ingresses last; a kind that is not in the list (a custom resource) goes after them. A manifest that fails does not stop the ones after it.
+
+- **Parameters**:
+  - `folderId`: `number`
+  - `options` (optional): as for `applyManifest`. With a `namespace`, nothing is applied when a manifest of the folder names another one, or when the namespace is not there and `createNamespace` is not set.
+- **Returns**: `Promise<Result<ManifestFolderApplyResult>>`: `{ context, outcomes }`, with one `{ id, name, applied, output }` per manifest in the order they were applied; `output` is what kubectl answered, or why the manifest was not applied. The call fails as a whole only when nothing could be tried: no such folder, no manifests in it, manifests of more than one context, or a refusal of the namespace.
+
 ### Manifest Folders
 
 Manifests can be organized into nested folders (a Drive-like hierarchy). A manifest's `folder_id` is `null` when it lives at the root. Folder names are limited to 100 characters.

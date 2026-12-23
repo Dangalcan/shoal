@@ -23,6 +23,8 @@ vi.mock('../utils/safe-exec', async (importOriginal) => ({
 
 import {
   applyManifestContent,
+  applyManifestsTogether,
+  applyRank,
   assertManifestApplyOptions,
   objectsOfOtherNamespaces,
 } from '../services/manifests/manifest-apply';
@@ -319,6 +321,308 @@ metadata:
     ).rejects.toThrow('Invalid context name');
     await expect(
       applyManifestContent(CONFIG_MAP, 'kind-test', { namespace: 'all' })
+    ).rejects.toThrow('"all" cannot be the namespace of an apply');
+    expect(safeExec).not.toHaveBeenCalled();
+  });
+});
+
+const ofKind = (kind: string, name = 'x', namespace?: string) =>
+  `apiVersion: v1
+kind: ${kind}
+metadata:
+  name: ${name}
+${namespace ? `  namespace: ${namespace}\n` : ''}`;
+
+describe('applyRank', () => {
+  it('puts what others need before what needs it', () => {
+    const kinds = [
+      'Deployment',
+      'Ingress',
+      'Namespace',
+      'Service',
+      'ConfigMap',
+      'CustomResourceDefinition',
+      'Job',
+      'PersistentVolumeClaim',
+      'Secret',
+    ];
+
+    const ordered = [...kinds].sort(
+      (a, b) => applyRank(ofKind(a)) - applyRank(ofKind(b))
+    );
+
+    expect(ordered).toEqual([
+      'Namespace',
+      'Secret',
+      'ConfigMap',
+      'PersistentVolumeClaim',
+      'CustomResourceDefinition',
+      'Service',
+      'Deployment',
+      'Job',
+      'Ingress',
+    ]);
+  });
+
+  it('goes by the earliest kind a manifest holds, lists included', () => {
+    const mixed = `${ofKind('Deployment')}---\n${ofKind('ConfigMap')}`;
+    const list = `apiVersion: v1
+kind: List
+items:
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: web
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: shop
+`;
+
+    expect(applyRank(mixed)).toBe(applyRank(ofKind('ConfigMap')));
+    expect(applyRank(list)).toBe(applyRank(ofKind('Namespace')));
+  });
+
+  it('leaves for the end a kind it does not know and content with no object', () => {
+    const last = applyRank(ofKind('Widget'));
+
+    expect(last).toBeGreaterThan(applyRank(ofKind('APIService')));
+    expect(applyRank('')).toBe(last);
+    expect(applyRank('just: [unclosed')).toBe(last);
+    expect(applyRank('- a\n- b\n')).toBe(last);
+    expect(applyRank('metadata:\n  name: no-kind\n')).toBe(last);
+  });
+});
+
+describe('applyManifestsTogether', () => {
+  const folder = [
+    { id: 1, name: 'web-deployment.yaml', content: ofKind('Deployment') },
+    { id: 2, name: 'web-service.yaml', content: ofKind('Service') },
+    { id: 3, name: 'settings.yaml', content: ofKind('ConfigMap') },
+    { id: 4, name: 'shop-namespace.yaml', content: ofKind('Namespace') },
+  ];
+
+  /** The manifest each apply was given, by the kind in its temporary file. */
+  function applyingAnswers(answer: (kind: string) => string) {
+    const applied: string[] = [];
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      const [verb, , file] = args as string[];
+      if (verb !== 'apply') return { stdout: '', stderr: '' };
+      const kind = /kind: (\w+)/.exec(fs.readFileSync(file, 'utf8'))![1];
+      applied.push(kind);
+      return { stdout: `${answer(kind)}\n`, stderr: '' };
+    });
+    return applied;
+  }
+
+  it('applies one after another in the order of their kinds and says what became of each', async () => {
+    const applied = applyingAnswers(
+      (kind) => `${kind.toLowerCase()}/x created`
+    );
+
+    const outcomes = await applyManifestsTogether(folder, 'kind-test');
+
+    expect(applied).toEqual([
+      'Namespace',
+      'ConfigMap',
+      'Service',
+      'Deployment',
+    ]);
+    expect(outcomes).toEqual([
+      {
+        id: 4,
+        name: 'shop-namespace.yaml',
+        applied: true,
+        output: 'namespace/x created',
+      },
+      {
+        id: 3,
+        name: 'settings.yaml',
+        applied: true,
+        output: 'configmap/x created',
+      },
+      {
+        id: 2,
+        name: 'web-service.yaml',
+        applied: true,
+        output: 'service/x created',
+      },
+      {
+        id: 1,
+        name: 'web-deployment.yaml',
+        applied: true,
+        output: 'deployment/x created',
+      },
+    ]);
+    // As written: no namespace is asked about and none is passed.
+    expect(
+      calls().every((args) => args[0] === 'apply' && !args.includes('-n'))
+    ).toBe(true);
+  });
+
+  it('keeps manifests of the same kind in the order of their names', async () => {
+    applyingAnswers(() => 'ok');
+
+    const outcomes = await applyManifestsTogether(
+      [
+        { id: 1, name: 'b.yaml', content: ofKind('ConfigMap') },
+        { id: 2, name: 'a.yaml', content: ofKind('ConfigMap') },
+      ],
+      'kind-test'
+    );
+
+    expect(outcomes.map((outcome) => outcome.name)).toEqual([
+      'a.yaml',
+      'b.yaml',
+    ]);
+  });
+
+  it('goes on after a manifest that fails, and says why it failed', async () => {
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      const file = (args as string[])[2];
+      if (fs.readFileSync(file, 'utf8').includes('kind: Service')) {
+        throw kubectlFails('error: the Service "x" is invalid');
+      }
+      return { stdout: 'created', stderr: '' };
+    });
+
+    const outcomes = await applyManifestsTogether(folder, 'kind-test');
+
+    expect(outcomes.map((outcome) => outcome.applied)).toEqual([
+      true,
+      true,
+      false,
+      true,
+    ]);
+    expect(outcomes[2]).toMatchObject({
+      id: 2,
+      output: expect.stringContaining('the Service "x" is invalid'),
+    });
+    // No temporary file is left, of the one that failed either.
+    const left = fs
+      .readdirSync(tempDir)
+      .filter((name) => name.includes('shoal-manifest'));
+    expect(left).toEqual([]);
+  });
+
+  it('calls a manifest kubectl refused by its name, not by the temporary file', async () => {
+    const files: string[] = [];
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      const file = (args as string[])[2];
+      files.push(file);
+      // As kubectl prints a Windows path, and as it prints any other.
+      const quoted = file.split('\\').join('\\\\');
+      throw kubectlFails(
+        `error: resource mapping not found for name: "web" namespace: "" from "${quoted}": no matches for kind "Ingress" (${file})`
+      );
+    });
+
+    const [outcome] = await applyManifestsTogether(
+      [{ id: 1, name: 'web-ingress.yaml', content: ofKind('Ingress') }],
+      'kind-test'
+    );
+
+    expect(outcome).toEqual({
+      id: 1,
+      name: 'web-ingress.yaml',
+      applied: false,
+      output:
+        'kubectl: error: resource mapping not found for name: "web" namespace: "" from "web-ingress.yaml": no matches for kind "Ingress" (web-ingress.yaml)',
+    });
+    expect(files).toHaveLength(1);
+  });
+
+  it('checks the namespace is there once, then applies every manifest into it', async () => {
+    applyingAnswers(() => 'ok');
+
+    await applyManifestsTogether(folder.slice(0, 2), 'kind-test', {
+      namespace: 'team-a',
+    });
+
+    expect(calls()).toEqual([
+      ['get', 'namespace', 'team-a', '--context', 'kind-test', '-o', 'name'],
+      ['apply', '-f', '<file>', '--context', 'kind-test', '-n', 'team-a'],
+      ['apply', '-f', '<file>', '--context', 'kind-test', '-n', 'team-a'],
+    ]);
+  });
+
+  it('applies nothing when the namespace is not there and was not asked for', async () => {
+    vi.mocked(safeExec).mockRejectedValue(
+      kubectlFails(
+        'Error from server (NotFound): namespaces "team-a" not found'
+      )
+    );
+
+    await expect(
+      applyManifestsTogether(folder, 'kind-test', { namespace: 'team-a' })
+    ).rejects.toThrow(
+      'Namespace "team-a" does not exist in kind-test. Tick "Create the namespace if it does not exist" to have it created.'
+    );
+    expect(calls()).toHaveLength(1);
+  });
+
+  it('leaves the question to the apply when it cannot ask about the namespace', async () => {
+    // Reading namespaces is often not allowed on a shared cluster.
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      if ((args as string[])[0] === 'get') {
+        throw kubectlFails(
+          'Error from server (Forbidden): namespaces is forbidden'
+        );
+      }
+      return { stdout: 'ok', stderr: '' };
+    });
+
+    const outcomes = await applyManifestsTogether(
+      folder.slice(0, 1),
+      'kind-test',
+      { namespace: 'team-a' }
+    );
+
+    expect(outcomes).toEqual([
+      { id: 1, name: 'web-deployment.yaml', applied: true, output: 'ok' },
+    ]);
+  });
+
+  it('creates the namespace once when asked to, without asking whether it is there', async () => {
+    applyingAnswers(() => 'ok');
+
+    await applyManifestsTogether(folder.slice(0, 2), 'kind-test', {
+      namespace: 'team-a',
+      createNamespace: true,
+    });
+
+    expect(calls().map((args) => args[0])).toEqual([
+      'create',
+      'apply',
+      'apply',
+    ]);
+  });
+
+  it('applies nothing when one manifest names another namespace, and names it', async () => {
+    await expect(
+      applyManifestsTogether(
+        [
+          folder[0],
+          { id: 9, name: 'db.yaml', content: ofKind('Secret', 'db', 'data') },
+        ],
+        'kind-test',
+        { namespace: 'team-a', createNamespace: true }
+      )
+    ).rejects.toThrow(
+      'db.yaml: Secret "db" is written for namespace "data", so this manifest cannot go to "team-a".'
+    );
+    expect(safeExec).not.toHaveBeenCalled();
+  });
+
+  it('refuses nothing to apply, a context or options that are not valid', async () => {
+    await expect(applyManifestsTogether([], 'kind-test')).rejects.toThrow(
+      'There is no manifest to apply'
+    );
+    await expect(
+      applyManifestsTogether(folder, '--context-as-flag')
+    ).rejects.toThrow('Invalid context name');
+    await expect(
+      applyManifestsTogether(folder, 'kind-test', { namespace: 'all' })
     ).rejects.toThrow('"all" cannot be the namespace of an apply');
     expect(safeExec).not.toHaveBeenCalled();
   });

@@ -4,6 +4,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { ApiProvider } from '../../../services/api-context';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { mockToast } from '../../mocks/toast-mock';
+import { useApplyNamespaceMemory } from '../../../features/manifests/apply-namespace-memory';
 import { useManifestActions } from '../../../features/manifests/useManifestActions';
 import { useManifestEditor } from '../../../features/manifests/useManifestEditor';
 import { useManifestFolderDialogs } from '../../../features/manifests/useManifestFolderDialogs';
@@ -29,9 +30,12 @@ describe('useManifestActions', () => {
 
   it('does nothing when deletion is confirmed with nothing pending', async () => {
     const onDeleted = vi.fn();
-    const { result } = renderHook(() => useManifestActions(onDeleted), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () => useManifestActions(onDeleted, useApplyNamespaceMemory()),
+      {
+        wrapper,
+      }
+    );
 
     await act(() => result.current.deletion.confirm());
 
@@ -42,9 +46,12 @@ describe('useManifestActions', () => {
 
   it('deletes the pending manifest once and clears the request', async () => {
     const onDeleted = vi.fn();
-    const { result } = renderHook(() => useManifestActions(onDeleted), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () => useManifestActions(onDeleted, useApplyNamespaceMemory()),
+      {
+        wrapper,
+      }
+    );
 
     act(() => result.current.deletion.request(5));
     expect(result.current.deletion.pendingId).toBe(5);
@@ -56,9 +63,12 @@ describe('useManifestActions', () => {
   });
 
   it('applies nothing when an apply is confirmed with no dialog open', async () => {
-    const { result } = renderHook(() => useManifestActions(vi.fn()), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () => useManifestActions(vi.fn(), useApplyNamespaceMemory()),
+      {
+        wrapper,
+      }
+    );
 
     await act(() => result.current.apply.confirm({ namespace: 'team-a' }));
 

@@ -23,7 +23,11 @@ import type {
   NomadJobSummary,
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
-import type { ManifestApplyOptions } from '../electron/types/manifest-types';
+import type {
+  ManifestApplyOptions,
+  ManifestApplyOutcome,
+  ManifestFolderApplyResult,
+} from '../electron/types/manifest-types';
 import type {
   AppInfo,
   AppLogChunk,
@@ -44,6 +48,8 @@ export type {
 export type {
   ToolStatus,
   ManifestApplyOptions,
+  ManifestApplyOutcome,
+  ManifestFolderApplyResult,
   AppInfo,
   AppLogChunk,
   AppLogCursor,
@@ -320,6 +326,16 @@ export interface ElectronAPI {
     id: number,
     options?: ManifestApplyOptions
   ) => Promise<Result<{ stdout: string; stderr: string }>>;
+
+  /**
+   * Applies every manifest directly inside a folder, in the order of their
+   * kinds, and says what became of each. Fails as a whole only when nothing
+   * could be tried.
+   */
+  applyManifestFolder: (
+    folderId: number,
+    options?: ManifestApplyOptions
+  ) => Promise<Result<ManifestFolderApplyResult>>;
 
   // Manifest folders
   getManifestFolders: () => Promise<Result<ManifestFolder[]>>;
