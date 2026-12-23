@@ -180,6 +180,7 @@ const electronApi = {
 
   // Plugin System
   getPlugins: () => ipcRenderer.invoke('get-plugins'),
+  getPluginConfigProblem: () => ipcRenderer.invoke('get-plugin-config-problem'),
   enablePlugin: (pluginId: string) =>
     ipcRenderer.invoke('enable-plugin', pluginId),
   disablePlugin: (pluginId: string) =>

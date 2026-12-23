@@ -477,7 +477,15 @@ settle on its error panel instead of alternating with the spinner on every
 auto-refresh, and Namespace Watcher must be Enabled with its sidebar entry
 once kubectl has given up (it used to end in Error when the address hangs).
 
-A third launch has no kubectl at all. The spec does not touch the machine:
+Another launch starts on a profile whose `plugin-config.json` is half a file,
+as a save cut short used to leave it. The window must say that the plugin
+settings could not be read (a toast, and a notice on the Plugins page with the
+name the file was kept under), both bundled plugins must be enabled again on
+their defaults, the file must be there untouched beside a new, whole
+`plugin-config.json` with no temporary file left, and **Dismiss** must take
+the notice away.
+
+A last launch has no kubectl at all. The spec does not touch the machine:
 every PATH folder that holds a kubectl is replaced by a folder of symlinks
 to everything else in it, so the main process meets the genuine "not
 installed or not on the PATH" error while its child processes keep every

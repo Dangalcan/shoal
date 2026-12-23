@@ -180,7 +180,7 @@ shoal/
 │   │   ├── update/        # electron-updater integration
 │   │   └── security/      # License manager, signature verification, encryption
 │   ├── shared/            # Code shared with the renderer (plugin-file URLs)
-│   ├── utils/             # safe-exec, path helpers, Windows and macOS PATH refresh
+│   ├── utils/             # safe-exec, atomic file writes, path helpers, Windows and macOS PATH refresh
 │   ├── data/              # Sample marketplace catalog for development
 │   ├── __tests__/         # Main-process unit tests (Vitest)
 │   ├── types/             # Shared TypeScript types (plugin-types.ts, migration-types.ts, ...)

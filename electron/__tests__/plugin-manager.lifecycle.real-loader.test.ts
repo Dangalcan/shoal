@@ -70,6 +70,7 @@ import { pluginRegistry } from '../services/plugins/plugin-registry';
 import { storageService } from '../services/plugins/storage-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { pluginHostManager } from '../services/plugins/host/plugin-host-manager';
+import { INVOKE_TIMEOUT_MS } from '../services/plugins/host/module-handle';
 import { pathService } from '../services/plugins/path-service';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 
@@ -128,6 +129,12 @@ module.exports = {
   },
 
   localActivations: () => localActivations,
+  // An action that never answers. Its cluster call tells the test that it
+  // has started.
+  never: () => {
+    activeContext.kubernetes.getResources('pods', 'all').catch(() => {});
+    return new Promise(() => {});
+  },
 };
 `;
 
@@ -340,6 +347,36 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     await expect(
       manager.executePluginAction(PLUGIN_ID, 'localActivations')
     ).rejects.toThrow('not enabled');
+  });
+
+  it('an action that never answers fails after its time, and the plugin goes on', async () => {
+    await manager.initialize();
+    await manager.enablePlugin(PLUGIN_ID);
+
+    const started = deferred<void>();
+    getResources.mockImplementationOnce(async () => {
+      started.resolve();
+      return [];
+    });
+    const ticksBefore = probe('ticks');
+    const outcome = manager
+      .executePluginAction(PLUGIN_ID, 'never')
+      .catch((error: Error) => error);
+    // Reaching the action takes real file reads, which no timer waits for.
+    await started.promise;
+    await vi.advanceTimersByTimeAsync(INVOKE_TIMEOUT_MS);
+
+    expect(await outcome).toEqual(
+      new Error(`never() timed out after ${INVOKE_TIMEOUT_MS} ms`)
+    );
+    // The call cannot be interrupted, but nothing else waits for it: the
+    // plugin stays enabled, its timer ticked all the while and its other
+    // actions answer.
+    expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('enabled');
+    expect(probe('ticks') - ticksBefore).toBe(INVOKE_TIMEOUT_MS / TICK_MS);
+    expect(
+      await manager.executePluginAction(PLUGIN_ID, 'localActivations')
+    ).toBe(1);
   });
 
   it('a failed activation is rolled back in the instance that was activating', async () => {
