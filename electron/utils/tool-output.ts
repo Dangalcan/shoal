@@ -12,6 +12,26 @@
  * failure never reads the same twice.
  */
 
+const MIB = 1024 * 1024;
+
+/**
+ * A tool printed more than its caller was ready to keep. safeExec stops the
+ * tool there, so nothing of what it printed is used.
+ */
+export class OutputTooLargeError extends Error {
+  constructor(
+    readonly tool: string,
+    readonly limitBytes: number
+  ) {
+    const limit =
+      limitBytes >= MIB
+        ? `${Math.round(limitBytes / MIB)} MiB`
+        : `${limitBytes} bytes`;
+    super(`${tool} printed more than ${limit}`);
+    this.name = 'OutputTooLargeError';
+  }
+}
+
 /** A klog header: level and date, time, process id, source file and line. */
 const DEBUG_HEADER =
   /^[IWEF]\d{4} \d{2}:\d{2}:\d{2}\.\d+\s+\d+ [^\s\]]+:\d+\]\s*/;

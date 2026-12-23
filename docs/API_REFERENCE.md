@@ -88,6 +88,7 @@ Fetches resources of a specific type from a namespace.
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
 - **Returns**: `Promise<Result<any[]>>`
+- **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 ### `getLogs(args)`
 
