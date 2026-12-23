@@ -272,11 +272,15 @@ Deletes a saved manifest by ID.
 - **Parameters**: `id`: `number`
 - **Returns**: `Promise<Result<boolean>>`
 
-### `applyManifest(id)`
+### `applyManifest(id, options?)`
 
 Applies a saved manifest with `kubectl apply --context <cluster_context>`, the context stored with the manifest (not necessarily the currently active one).
 
-- **Parameters**: `id`: `number`
+- **Parameters**:
+  - `id`: `number`
+  - `options` (optional):
+    - `namespace`: `string`. Where the objects that name no namespace go (`kubectl apply -n`); not `'all'`. Without it the manifest is applied as written. A manifest with objects that name another namespace is refused before kubectl runs.
+    - `createNamespace`: `boolean`. Creates `namespace` first when the cluster does not have it.
 - **Returns**: `Promise<Result<{ stdout: string; stderr: string }>>`
 
 ### Manifest Folders

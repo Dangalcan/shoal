@@ -89,7 +89,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 - 🗂️ Organize manifests into nested folders (Drive-like hierarchy)
 - 📑 Start from ready-made manifest templates (Deployment, Service, ConfigMap, ...)
 - 📂 Drag-and-drop YAML/JSON file import
-- ▶️ Apply manifests to the active cluster with one click
+- ▶️ Apply manifests to their cluster, as written or into a namespace you choose
 - 💾 Persisted locally in SQLite
 
 ### Migration

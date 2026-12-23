@@ -23,7 +23,7 @@ interface ManifestsGridProps {
   /** Opens the file picker (the empty state doubles as the upload button). */
   onUploadClick: () => void;
   applying: number | null;
-  onApply: (id: number) => void;
+  onApply: (manifest: Manifest) => void;
   onEdit: (manifest: Manifest) => void;
   onMoveManifest: (manifest: Manifest) => void;
   onDeleteManifest: (id: number) => void;

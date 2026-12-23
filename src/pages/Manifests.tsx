@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { ApplyManifestModal } from '../features/manifests/ApplyManifestModal';
 import { FolderBreadcrumbs } from '../features/manifests/FolderBreadcrumbs';
 import { ExampleTemplatesModal } from '../features/manifests/ExampleTemplatesModal';
 import { ManifestEditorModal } from '../features/manifests/ManifestEditorModal';
@@ -50,6 +51,18 @@ export function Manifests() {
         variant="danger"
       />
 
+      {actions.apply.target && (
+        <ApplyManifestModal
+          // Per manifest: the dialog starts from that manifest's last choice.
+          key={actions.apply.target.id}
+          manifest={actions.apply.target}
+          recalled={actions.apply.recalled}
+          running={actions.apply.running}
+          onClose={actions.apply.cancel}
+          onApply={actions.apply.confirm}
+        />
+      )}
+
       {page.isExamplesOpen && (
         <ExampleTemplatesModal
           onClose={() => page.setIsExamplesOpen(false)}
@@ -71,7 +84,7 @@ export function Manifests() {
         importer={importer}
         onUploadClick={openPicker}
         applying={actions.applying}
-        onApply={actions.apply}
+        onApply={actions.apply.request}
         onEdit={editor.edit}
         onMoveManifest={folderDialogs.moveManifest}
         onDeleteManifest={actions.deletion.request}

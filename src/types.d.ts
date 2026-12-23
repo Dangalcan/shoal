@@ -22,6 +22,7 @@ import type {
   NomadJobSummary,
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
+import type { ManifestApplyOptions } from '../electron/types/manifest-types';
 import type {
   AppInfo,
   AppLogChunk,
@@ -40,6 +41,7 @@ export type {
 };
 export type {
   ToolStatus,
+  ManifestApplyOptions,
   AppInfo,
   AppLogChunk,
   AppLogCursor,
@@ -308,7 +310,8 @@ export interface ElectronAPI {
   saveManifest: (manifest: Partial<Manifest>) => Promise<Result<number>>;
   deleteManifest: (id: number) => Promise<Result<boolean>>;
   applyManifest: (
-    id: number
+    id: number,
+    options?: ManifestApplyOptions
   ) => Promise<Result<{ stdout: string; stderr: string }>>;
 
   // Manifest folders

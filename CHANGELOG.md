@@ -25,6 +25,13 @@ All notable changes to Shoal are documented here. The format follows
   manifests, Helm values, settings and license keys are not written. It is off
   at every start. The console of a development build follows the same rule; it
   used to print terminal input and the start of saved manifests.
+- A namespace can be chosen when a manifest is applied. The play button now
+  opens a dialog that names the manifest and its cluster and asks where it
+  goes: as written, or into a namespace typed or picked from the cluster's,
+  which Shoal can create. The manifests of a Compose or Nomad migration name
+  no namespace, so this is how an application is kept in one of its own. A
+  manifest with objects that name another namespace is refused instead of
+  being split between two, and the dialog remembers where each manifest went.
 - A privacy policy ([PRIVACY.md](PRIVACY.md)): what Shoal reads, what it
   stores on your computer and how it is protected, the connections it
   makes, and how to delete everything. Nothing in the app changes.

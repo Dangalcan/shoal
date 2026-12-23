@@ -1,0 +1,104 @@
+/* ApplyManifestModal.scss: where a manifest goes when it is applied. */
+@use '../../mixins' as *;
+
+.apply-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* The modal's content is monospace by default, for YAML and logs. */
+  font-family: var(--font-sans);
+
+  &__legend {
+    padding: 0;
+    margin-bottom: var(--spacing-sm);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  &__choice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    cursor: pointer;
+
+    input {
+      flex: none;
+      margin: 0.2rem 0 0;
+      accent-color: var(--color-primary);
+    }
+  }
+
+  &__choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  &__choice-title {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  &__hint {
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
+  /* Under the second choice, in line with its text. */
+  &__namespace {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    margin-left: calc(13px + var(--spacing-sm));
+
+    &--off {
+      opacity: 0.6;
+    }
+
+    .ui-field__control {
+      width: 100%;
+    }
+  }
+
+  /* Keeps its line when empty, so the dialog does not jump as one types. */
+  &__note {
+    min-height: 1.4em;
+    margin: 0;
+    font-size: var(--font-size-xs);
+    line-height: 1.4;
+    color: var(--color-warning);
+
+    &--error {
+      color: var(--color-error);
+    }
+  }
+
+  &__create {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    font-size: var(--font-size-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+
+    input {
+      flex: none;
+      margin: 0;
+      accent-color: var(--color-primary);
+    }
+  }
+
+  &:disabled &__choice,
+  &:disabled &__create,
+  &__namespace--off &__create {
+    cursor: default;
+  }
+}

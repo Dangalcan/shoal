@@ -167,7 +167,7 @@ export const NOMAD_WARNINGS = {
   'nomad.namespace': {
     category: 'approximated',
     summary:
-      'The job had a namespace. The manifests have none, so they go to the namespace of the context they are applied to.',
+      'The job had a namespace. The manifests have none: the namespace is chosen when each of them is applied.',
   },
   'nomad.cpu': {
     category: 'approximated',
