@@ -20,6 +20,7 @@ import {
   usesCurrentScheme,
 } from '../security/encryption-utils';
 import { getErrorMessage } from '../../utils/error-utils';
+import { writeFileAtomic } from '../../utils/atomic-write';
 import log from '../../logger';
 
 /** Sentinel marking a settings value as encrypted at rest. */
@@ -29,6 +30,8 @@ export class PluginRegistry {
   private registry: Map<string, PluginRegistryEntry> = new Map();
   private configCache: Record<string, PluginConfig> = {};
   private configFilePath: string;
+  /** The save under way, or the last one; the next one waits for it. */
+  private saving: Promise<void> = Promise.resolve();
 
   constructor() {
     const userDataPath = app.getPath('userData');
@@ -84,14 +87,46 @@ export class PluginRegistry {
           '[PluginRegistry] Error loading configuration:',
           getErrorMessage(error)
         );
+        await this.keepUnreadableConfiguration();
       }
     }
   }
 
   /**
-   * Save plugin configuration to disk
+   * Moves a configuration file that could not be used out of the way. The
+   * plugins start with default settings either way, and the first save would
+   * write over the file: aside, what it holds (licence keys, encrypted
+   * settings) can still be recovered by hand.
+   */
+  private async keepUnreadableConfiguration(): Promise<void> {
+    const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+    const kept = `${this.configFilePath}.unreadable-${stamp}`;
+    try {
+      await fs.rename(this.configFilePath, kept);
+      log.error(
+        `[PluginRegistry] Plugins start with default settings; the file that could not be read was kept as ${path.basename(kept)}`
+      );
+    } catch (error: unknown) {
+      log.error(
+        '[PluginRegistry] Could not keep the unreadable configuration aside:',
+        getErrorMessage(error)
+      );
+    }
+  }
+
+  /**
+   * Save plugin configuration to disk. Saves run one after another, each
+   * with the configuration as it is when its turn comes: they share one
+   * temporary file (utils/atomic-write.ts), and two at once would rename
+   * each other's half-written copy.
    */
   async saveConfiguration(): Promise<void> {
+    const save = this.saving.then(() => this.writeConfiguration());
+    this.saving = save.catch(() => undefined);
+    await save;
+  }
+
+  private async writeConfiguration(): Promise<void> {
     try {
       const configToSave: Record<string, PluginConfig> = JSON.parse(
         JSON.stringify(this.configCache)
@@ -115,11 +150,12 @@ export class PluginRegistry {
       }
 
       // Owner-only, like the encryption salt next to it: the file holds
-      // license keys and the encrypted plugin secrets.
-      await fs.writeFile(
+      // license keys and the encrypted plugin secrets. Replaced in one step:
+      // a write cut short would leave every plugin without its settings.
+      await writeFileAtomic(
         this.configFilePath,
         JSON.stringify(configToSave, null, 2),
-        { encoding: 'utf-8', mode: 0o600 }
+        { mode: 0o600 }
       );
 
       log.info(

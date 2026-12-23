@@ -180,6 +180,14 @@ All notable changes to Shoal are documented here. The format follows
   for namespaces after the page was gone.
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
   "Plugin imported.": nothing is imported, so nothing is said.
+- Plugin settings survive a crash or a power cut in the middle of a save.
+  `plugin-config.json` (which plugins are enabled, their settings, license
+  keys and encrypted secrets) was written in place, so a save cut short left
+  half a file, and the next start replaced it with default settings without
+  a word. It is now replaced in one step, as `app-settings.json` already
+  was, and so are the key and the salt that encrypt plugin secrets. A file
+  that cannot be read is kept beside the new one as
+  `plugin-config.json.unreadable-<time>` instead of being written over.
 
 ### Security
 
