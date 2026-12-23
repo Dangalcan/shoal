@@ -128,8 +128,10 @@ so two jobs converted together never select each other's pods.
 ### Namespace
 
 The manifests name no namespace, like the ones of a Docker Compose migration:
-Shoal applies a manifest to the namespace of its context. A job in a namespace
-other than `default` raises `nomad.namespace`.
+the namespace is chosen when each manifest is applied (**Into this namespace**
+in the Apply dialog, which can also create it), and without a choice they go
+to the default one of the context. A job in a namespace other than `default`
+raises `nomad.namespace`.
 
 ### Ports
 
@@ -248,7 +250,7 @@ them.
 
 | Code                      | What it means                                                                                                                                                                       |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nomad.namespace`         | The job had a namespace. The manifests have none, so they go to the namespace of the context they are applied to.                                                                   |
+| `nomad.namespace`         | The job had a namespace. The manifests have none: the namespace is chosen when each of them is applied.                                                                             |
 | `nomad.cpu`               | CPU in MHz became a CPU request at 2000 MHz per core, with no limit (Nomad shares CPU the same way).                                                                                |
 | `nomad.default-resources` | A task with the default resources of Nomad (100 MHz, 300 MB), which are a hard memory limit there and here.                                                                         |
 | `nomad.static-port`       | A static port was a port of the node. It becomes a Service port; use a NodePort or a LoadBalancer if it must be reached from outside.                                               |

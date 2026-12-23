@@ -14,6 +14,7 @@ import type {
   MainToHostMessage,
 } from './host-protocol';
 import type { PluginContext } from '../../../types/plugin-types';
+import { INVOKE_TIMEOUT_MS } from './module-handle';
 import type {
   PluginModuleHandle,
   PluginModuleInvokeOptions,
@@ -25,7 +26,6 @@ import type { PluginLog } from '../plugin-log';
 import { hostEnvironment } from './host-environment';
 
 const LOAD_TIMEOUT_MS = 15_000;
-const INVOKE_TIMEOUT_MS = 30_000;
 
 /** The subset of Electron.UtilityProcess the manager needs (fake-able in tests). */
 export interface UtilityProcessLike {

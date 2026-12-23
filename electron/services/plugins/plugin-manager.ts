@@ -7,9 +7,11 @@
 
 import type {
   Plugin,
+  PluginConfigProblem,
   PluginConfig,
   PluginContext,
 } from '../../types/plugin-types';
+import { INVOKE_TIMEOUT_MS } from './host/module-handle';
 import type { PluginModuleHandle } from './host/module-handle';
 
 interface PluginUpdateInfo {
@@ -235,6 +237,14 @@ export class PluginManager {
    */
   getPlugins(): Plugin[] {
     return pluginRegistry.getAllPlugins();
+  }
+
+  /**
+   * What went wrong with the saved plugin configuration at start-up, if
+   * anything did.
+   */
+  getConfigurationProblem(): PluginConfigProblem | null {
+    return pluginRegistry.getConfigurationProblem();
   }
 
   /**
@@ -756,7 +766,14 @@ export class PluginManager {
     if (!handle.has(actionId)) {
       throw new Error(`Action ${actionId} not found in plugin ${pluginId}`);
     }
-    return await handle.invoke(actionId, { args: [args] }, context);
+    // Bounded for in-process plugins too: an action that never answers used
+    // to leave its caller (a button, a page waiting to draw) waiting forever.
+    // The host of an isolated plugin applies the same limit by itself.
+    return await handle.invoke(
+      actionId,
+      { args: [args], timeoutMs: INVOKE_TIMEOUT_MS },
+      context
+    );
   }
 
   /**

@@ -160,6 +160,10 @@ describe('mockApi', () => {
 
   it('should support plugin system operations', async () => {
     expect((await mockApi.getPlugins()).success).toBe(true);
+    expect(await mockApi.getPluginConfigProblem()).toEqual({
+      success: true,
+      data: null,
+    });
     expect((await mockApi.enablePlugin('test')).success).toBe(true);
     expect((await mockApi.disablePlugin('test')).success).toBe(true);
     expect((await mockApi.checkForPluginUpdates()).success).toBe(true);
@@ -192,6 +196,10 @@ describe('mockApi', () => {
     expect((await mockApi.saveManifest({})).success).toBe(true);
     expect((await mockApi.deleteManifest(1)).success).toBe(true);
     expect((await mockApi.applyManifest(1)).success).toBe(true);
+    expect(await mockApi.applyManifestFolder(1)).toMatchObject({
+      success: true,
+      data: { outcomes: [{ name: 'web-deployment.yaml', applied: true }] },
+    });
   });
 
   it('should support manifest folder operations', async () => {

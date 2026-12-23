@@ -11,6 +11,7 @@ import { handleAsyncOperation } from '../lib/async-operation-handler';
 import { handleError } from '../lib/error-handler';
 import { useItemModal } from '../hooks/useItemModal';
 import { PluginCard } from '../features/plugins/PluginCard';
+import { PluginConfigNotice } from '../features/plugins/PluginConfigNotice';
 import { LicenseActivationModal } from '../features/plugins/LicenseActivationModal';
 import { MarketplaceList } from '../features/marketplace/MarketplaceList';
 import { useFeatureFlags } from '../features/plugins/useFeatureFlags';
@@ -32,6 +33,8 @@ export default function Plugins() {
     reloadPlugin,
     uninstallPlugin,
     importLocalPlugin,
+    configProblem,
+    dismissConfigProblem,
   } = usePlugins();
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'installed' | 'marketplace'>(
@@ -204,6 +207,13 @@ export default function Plugins() {
           </button>
         </div>
       </div>
+
+      {configProblem && (
+        <PluginConfigNotice
+          problem={configProblem}
+          onDismiss={dismissConfigProblem}
+        />
+      )}
 
       {flags.marketplace && (
         <div className="plugins-tabs-row">

@@ -312,7 +312,7 @@ export function convertJob(job: NomadJob, context: JobContext): ConvertedJob {
     context.warnings.add(
       'nomad.namespace',
       { origin: `job ${job.id}` },
-      `The job is in the namespace "${job.namespace}". The manifests name none, so they go to the namespace of the context they are applied to: create and select "${job.namespace}" first if you want to keep it.`
+      `The job is in the namespace "${job.namespace}". The manifests name none: to keep it, choose "${job.namespace}" when you apply each of them (the Apply dialog can create it).`
     );
   }
   const claims = new Map<string, string>();

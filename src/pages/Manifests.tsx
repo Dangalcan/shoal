@@ -1,5 +1,7 @@
 import { useRef } from 'react';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { ApplyFolderModal } from '../features/manifests/ApplyFolderModal';
+import { ApplyManifestModal } from '../features/manifests/ApplyManifestModal';
 import { FolderBreadcrumbs } from '../features/manifests/FolderBreadcrumbs';
 import { ExampleTemplatesModal } from '../features/manifests/ExampleTemplatesModal';
 import { ManifestEditorModal } from '../features/manifests/ManifestEditorModal';
@@ -7,10 +9,50 @@ import { ManifestFolderDialogs } from '../features/manifests/ManifestFolderDialo
 import { ManifestsHeader } from '../features/manifests/ManifestsHeader';
 import { ManifestsGrid } from '../features/manifests/ManifestsGrid';
 import { useManifestsPage } from '../features/manifests/useManifestsPage';
+import type { FolderApply } from '../features/manifests/useFolderApply';
+import type { ManifestApply } from '../features/manifests/useManifestActions';
+
+interface ApplyDialogsProps {
+  apply: ManifestApply;
+  folderApply: FolderApply;
+}
+
+/** The Apply dialog of a manifest and the one of a folder, while open. */
+function ApplyDialogs({ apply, folderApply }: ApplyDialogsProps) {
+  return (
+    <>
+      {apply.target && (
+        <ApplyManifestModal
+          // Per manifest: the dialog starts from that manifest's last choice.
+          key={apply.target.id}
+          manifest={apply.target}
+          recalled={apply.recalled}
+          running={apply.running}
+          onClose={apply.cancel}
+          onApply={apply.confirm}
+        />
+      )}
+      {folderApply.target && (
+        <ApplyFolderModal
+          // Per folder: the dialog starts from that folder's last choice.
+          key={folderApply.target.id}
+          folder={folderApply.target}
+          manifests={folderApply.manifests}
+          recalled={folderApply.recalled}
+          running={folderApply.running}
+          outcomes={folderApply.outcomes}
+          onClose={folderApply.close}
+          onApply={folderApply.confirm}
+        />
+      )}
+    </>
+  );
+}
 
 export function Manifests() {
   const page = useManifestsPage();
-  const { folders, folderDialogs, editor, importer, actions } = page;
+  const { folders, folderDialogs, editor, importer, actions, folderApply } =
+    page;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const openPicker = () => fileInputRef.current?.click();
 
@@ -36,6 +78,7 @@ export function Manifests() {
         onNavigate={folders.openFolder}
         onDropManifest={folders.moveManifestToFolder}
         onDropFolder={folders.moveFolder}
+        onApplyFolder={folderApply.request}
       />
 
       <ManifestEditorModal editor={editor} />
@@ -49,6 +92,8 @@ export function Manifests() {
         confirmLabel="Delete Manifest"
         variant="danger"
       />
+
+      <ApplyDialogs apply={actions.apply} folderApply={folderApply} />
 
       {page.isExamplesOpen && (
         <ExampleTemplatesModal
@@ -71,7 +116,7 @@ export function Manifests() {
         importer={importer}
         onUploadClick={openPicker}
         applying={actions.applying}
-        onApply={actions.apply}
+        onApply={actions.apply.request}
         onEdit={editor.edit}
         onMoveManifest={folderDialogs.moveManifest}
         onDeleteManifest={actions.deletion.request}

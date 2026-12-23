@@ -461,32 +461,155 @@ describe('Manifests page actions', () => {
       expect(api.deleteManifest).not.toHaveBeenCalled();
     });
 
-    it('applies a manifest to the cluster', async () => {
+    /** Opens the Apply dialog of the only manifest on the page. */
+    const openApply = async () => {
+      fireEvent.click(await screen.findByTitle('Apply to Cluster'));
+      return within(
+        await screen.findByRole('dialog', { name: 'Apply Manifest' })
+      );
+    };
+
+    it('asks where a manifest goes before it applies anything', async () => {
       renderWith([makeManifest({ id: 4 })]);
 
-      fireEvent.click(await screen.findByTitle('Apply to Cluster'));
+      const dialog = await openApply();
 
-      await waitFor(() => expect(api.applyManifest).toHaveBeenCalledWith(4));
-      expect(mockToast.success).toHaveBeenCalledWith(
-        'Manifest applied successfully!'
-      );
+      expect(api.applyManifest).not.toHaveBeenCalled();
+      expect(dialog.getByText('web → kind-dev')).toBeInTheDocument();
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
       await waitFor(() =>
-        expect(screen.getByTitle('Apply to Cluster')).not.toBeDisabled()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       );
+      expect(api.applyManifest).not.toHaveBeenCalled();
     });
 
-    it('shows the kubectl error when applying fails', async () => {
+    it('applies a manifest to the cluster as written', async () => {
+      renderWith([makeManifest({ id: 4 })]);
+
+      const dialog = await openApply();
+      fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() =>
+        expect(api.applyManifest).toHaveBeenCalledWith(4, {})
+      );
+      await waitFor(() =>
+        expect(mockToast.success).toHaveBeenCalledWith(
+          'Manifest applied successfully!'
+        )
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByTitle('Apply to Cluster')).not.toBeDisabled();
+    });
+
+    it('applies into a namespace, and starts from it the next time', async () => {
+      localStorage.clear();
+      renderWith([makeManifest({ id: 4 })]);
+
+      let dialog = await openApply();
+      fireEvent.click(dialog.getByLabelText(/Into this namespace/));
+      fireEvent.change(dialog.getByLabelText('Namespace to apply to'), {
+        target: { value: 'team-a' },
+      });
+      fireEvent.click(dialog.getByLabelText(/Create the namespace/));
+      fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() =>
+        expect(api.applyManifest).toHaveBeenCalledWith(4, {
+          namespace: 'team-a',
+          createNamespace: true,
+        })
+      );
+      await waitFor(() =>
+        expect(mockToast.success).toHaveBeenCalledWith(
+          'Manifest applied to namespace team-a'
+        )
+      );
+
+      dialog = await openApply();
+      expect(dialog.getByLabelText(/Into this namespace/)).toBeChecked();
+      expect(dialog.getByLabelText('Namespace to apply to')).toHaveValue(
+        'team-a'
+      );
+      // Creating it was a decision of that apply, not of this one.
+      expect(dialog.getByLabelText(/Create the namespace/)).not.toBeChecked();
+    });
+
+    it('shows the kubectl error when applying fails, and keeps the dialog', async () => {
       api.applyManifest = vi
         .fn()
         .mockResolvedValue({ success: false, error: 'no cluster' });
       renderWith([makeManifest({ id: 4 })]);
 
-      fireEvent.click(await screen.findByTitle('Apply to Cluster'));
+      const dialog = await openApply();
+      fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
 
       await waitFor(() =>
         expect(mockToast.error).toHaveBeenCalledWith(
           'Error applying manifest: no cluster'
         )
+      );
+      // The choice can be changed and tried again.
+      expect(
+        screen.getByRole('dialog', { name: 'Apply Manifest' })
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(dialog.getByRole('button', { name: 'Apply' })).toBeEnabled()
+      );
+    });
+
+    it('holds the dialog and the card while kubectl runs', async () => {
+      type Applied = Awaited<ReturnType<typeof api.applyManifest>>;
+      let finish!: (value: Applied) => void;
+      api.applyManifest = vi.fn(
+        () =>
+          new Promise<Applied>((resolve) => {
+            finish = resolve;
+          })
+      );
+      renderWith([makeManifest({ id: 4 })]);
+
+      const dialog = await openApply();
+      fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+
+      expect(
+        await dialog.findByRole('button', { name: 'Applying…' })
+      ).toBeDisabled();
+      expect(screen.getByTitle('Apply to Cluster')).toBeDisabled();
+      // Neither Cancel nor Escape closes it: the answer needs its dialog.
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(
+        screen.getByRole('dialog', { name: 'Apply Manifest' })
+      ).toBeInTheDocument();
+
+      finish({ success: true, data: { stdout: '', stderr: '' } });
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      );
+    });
+
+    it('forgets the namespace of a manifest that is deleted', async () => {
+      localStorage.setItem(
+        'k8s_desktop_manifest_apply_namespaces',
+        JSON.stringify({
+          byManifest: { '4': 'team-a' },
+          byContext: { 'kind-dev': 'team-a' },
+        })
+      );
+      renderWith([makeManifest({ id: 4 })]);
+
+      fireEvent.click(await screen.findByTitle('Delete'));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Delete Manifest' })
+      );
+
+      await waitFor(() => expect(api.deleteManifest).toHaveBeenCalledWith(4));
+      await waitFor(() =>
+        expect(
+          JSON.parse(
+            localStorage.getItem('k8s_desktop_manifest_apply_namespaces')!
+          ).byManifest
+        ).toEqual({})
       );
     });
   });
@@ -512,6 +635,101 @@ describe('Manifests page actions', () => {
           parent_id: null,
         })
       );
+    });
+
+    it('applies the folder being shown and says what became of each manifest', async () => {
+      localStorage.clear();
+      api.applyManifestFolder = vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          context: 'kind-dev',
+          outcomes: [
+            {
+              id: 6,
+              name: 'settings',
+              applied: true,
+              output: 'configmap/settings created',
+            },
+            {
+              id: 5,
+              name: 'web',
+              applied: false,
+              output: 'error: the Deployment "web" is invalid',
+            },
+          ],
+        },
+      });
+      renderWith(
+        [
+          makeManifest({ id: 5, name: 'web', folder_id: 10 }),
+          makeManifest({ id: 6, name: 'settings', folder_id: 10 }),
+          makeManifest({ id: 7, name: 'loose' }),
+        ],
+        [prod]
+      );
+
+      // At the root there is no folder to apply.
+      fireEvent.click(await screen.findByText('Prod'));
+      expect(screen.queryByText('loose')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Apply folder' }));
+      const dialog = within(
+        await screen.findByRole('dialog', { name: 'Apply Folder' })
+      );
+      expect(dialog.getByText('Prod → kind-dev')).toBeInTheDocument();
+      expect(
+        within(dialog.getByRole('list', { name: 'Manifests' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent)
+      ).toEqual(['settings', 'web']);
+      expect(api.applyManifestFolder).not.toHaveBeenCalled();
+
+      fireEvent.click(dialog.getByLabelText(/Into this namespace/));
+      fireEvent.change(dialog.getByLabelText('Namespace to apply to'), {
+        target: { value: 'team-a' },
+      });
+      fireEvent.click(
+        dialog.getByRole('button', { name: 'Apply 2 manifests' })
+      );
+
+      await waitFor(() =>
+        expect(api.applyManifestFolder).toHaveBeenCalledWith(10, {
+          namespace: 'team-a',
+        })
+      );
+      expect(await dialog.findByRole('status')).toHaveTextContent(
+        '1 of 2 manifests could not be applied.'
+      );
+      expect(dialog.getByText(/the Deployment "web" is invalid/)).toBeVisible();
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      );
+      // The folder starts from that namespace from now on, and so does each
+      // of its manifests applied alone.
+      expect(
+        JSON.parse(
+          localStorage.getItem('k8s_desktop_manifest_apply_namespaces')!
+        )
+      ).toEqual({
+        byManifest: { '5': 'team-a', '6': 'team-a' },
+        byContext: { 'kind-dev': 'team-a' },
+      });
+    });
+
+    it('says why a folder with no manifests is not applied', async () => {
+      renderWith([makeManifest({ id: 7, name: 'loose' })], [prod]);
+      expect(
+        screen.queryByRole('button', { name: 'Apply folder' })
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(await screen.findByText('Prod'));
+      fireEvent.click(screen.getByRole('button', { name: 'Apply folder' }));
+
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'This folder has no manifests to apply'
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('renames a folder', async () => {

@@ -32,6 +32,13 @@ export function registerPluginsIpcHandlers(): void {
     })
   );
 
+  ipcMain.handle(
+    'get-plugin-config-problem',
+    wrapIpcHandler('get-plugin-config-problem', async () => {
+      return pluginManager.getConfigurationProblem();
+    })
+  );
+
   // The page listens for plugin notifications from now on (the preload calls
   // this when the renderer subscribes): it receives those held meanwhile.
   ipcMain.handle(

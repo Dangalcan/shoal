@@ -2,7 +2,9 @@ import type {
   ElectronAPI,
   FolderDeleteMode,
   Manifest,
+  ManifestApplyOptions,
   ManifestFolder,
+  ManifestFolderApplyResult,
   PluginNotificationData,
   PluginModalData,
   PluginStateChange,
@@ -143,6 +145,7 @@ export const mockApi: ElectronAPI = {
 
   // Plugin System
   getPlugins: async () => ({ success: true, data: [] }),
+  getPluginConfigProblem: async () => ({ success: true, data: null }),
   enablePlugin: async (_id: string) => ({ success: true, data: true }),
   disablePlugin: async (_id: string) => ({
     success: true,
@@ -205,9 +208,27 @@ export const mockApi: ElectronAPI = {
     data: Date.now(),
   }),
   deleteManifest: async (_id: number) => ({ success: true, data: true }),
-  applyManifest: async (_id: number) => ({
+  applyManifest: async (_id: number, _options?: ManifestApplyOptions) => ({
     success: true,
     data: { stdout: 'Mock apply success', stderr: '' },
+  }),
+
+  applyManifestFolder: async (
+    _folderId: number,
+    _options?: ManifestApplyOptions
+  ) => ({
+    success: true,
+    data: {
+      context: mockCurrentContext,
+      outcomes: [
+        {
+          id: 1,
+          name: 'web-deployment.yaml',
+          applied: true,
+          output: 'deployment.apps/web created',
+        },
+      ],
+    } as ManifestFolderApplyResult,
   }),
 
   getPodMetrics: async () => ({
