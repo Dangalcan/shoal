@@ -7,6 +7,7 @@
 
 import type {
   Plugin,
+  PluginConfigProblem,
   PluginConfig,
   PluginContext,
 } from '../../types/plugin-types';
@@ -236,6 +237,14 @@ export class PluginManager {
    */
   getPlugins(): Plugin[] {
     return pluginRegistry.getAllPlugins();
+  }
+
+  /**
+   * What went wrong with the saved plugin configuration at start-up, if
+   * anything did.
+   */
+  getConfigurationProblem(): PluginConfigProblem | null {
+    return pluginRegistry.getConfigurationProblem();
   }
 
   /**

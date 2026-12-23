@@ -88,6 +88,7 @@ Fetches resources of a specific type from a namespace.
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
 - **Returns**: `Promise<Result<any[]>>`
+- **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 ### `getLogs(args)`
 
@@ -326,6 +327,13 @@ Moves a folder under a new parent, or to the root when `parentId` is `null`. Mov
 Lists all installed plugins and their status.
 
 - **Returns**: `Promise<Result<Plugin[]>>`
+
+### `getPluginConfigProblem()`
+
+Says whether the saved plugin configuration (`plugin-config.json`) could not be used when Shoal started, in which case every plugin runs with its defaults. It is about the start of the app and does not change while it runs.
+
+- **Returns**: `Promise<Result<PluginConfigProblem | null>>` — `null` when the configuration was read or there was none yet
+  - `PluginConfigProblem`: `{ keptAs }`. `keptAs` (`string | null`) is the name the file was kept under in the user data folder (`plugin-config.json.unreadable-<time>`), or `null` when it could not be moved aside
 
 ### `enablePlugin(pluginId)` / `disablePlugin(pluginId)`
 

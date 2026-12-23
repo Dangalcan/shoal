@@ -17,6 +17,7 @@ import {
   describeExecError,
   stderrOf,
 } from '../utils/safe-exec';
+import { OutputTooLargeError } from '../utils/tool-output';
 
 type ExecCallback = (err: Error | null, stdout: string, stderr: string) => void;
 
@@ -217,6 +218,53 @@ describe('stderrOf', () => {
     [{ stderr: 7 }],
   ])('has nothing for %j', (value) => {
     expect(stderrOf(value)).toBe('');
+  });
+});
+
+describe('a tool that prints more than safeExec keeps', () => {
+  /** What execFile hands over once stdout has passed `maxBuffer`. */
+  function overflow(): Error {
+    return Object.assign(new RangeError('stdout maxBuffer length exceeded'), {
+      code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.execFile.mockImplementation(
+      (_file: string, _args: string[], _opts: unknown, cb: ExecCallback) => {
+        cb(overflow(), 'x'.repeat(64), '');
+        return { stdin };
+      }
+    );
+  });
+
+  it('fails with the limit that was passed, in words a toast can show', async () => {
+    const failure = await safeExec('kubectl', ['get', 'secrets'], {
+      maxBuffer: 32 * 1024 * 1024,
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(OutputTooLargeError);
+    expect(failure).toMatchObject({
+      tool: 'kubectl',
+      limitBytes: 32 * 1024 * 1024,
+      message: 'kubectl printed more than 32 MiB',
+    });
+  });
+
+  it('names the default limit when none was passed', async () => {
+    await expect(safeExec('helm', ['list'])).rejects.toThrow(
+      'helm printed more than 10 MiB'
+    );
+    expect(mocks.execFile.mock.calls[0][2]).toMatchObject({
+      maxBuffer: 10 * 1024 * 1024,
+    });
+  });
+
+  it('gives a limit under one MiB in bytes', () => {
+    expect(describeExecError('kubectl', overflow(), 64).message).toBe(
+      'kubectl printed more than 64 bytes'
+    );
   });
 });
 
