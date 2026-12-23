@@ -206,6 +206,78 @@ function hideKubectl(root: string): HiddenKubectl | null {
   return { PATH, mirrors, kubectl };
 }
 
+test.describe('plugin settings that cannot be read', () => {
+  let app: ElectronApplication;
+  let window: Page;
+  let kubeconfigDir: string;
+  let userDataDir: string;
+  // Half a file, as a save cut short left it before saves were atomic.
+  const HALF = '{\n  "namespace-watcher": {\n    "enabled": fal';
+
+  test.beforeAll(async () => {
+    const kubeconfig = writeKubeconfig('empty', EMPTY_KUBECONFIG);
+    kubeconfigDir = kubeconfig.dir;
+    userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-config-'));
+    fs.writeFileSync(path.join(userDataDir, 'plugin-config.json'), HALF);
+    app = await launchApp({
+      userDataDir,
+      env: { KUBECONFIG: kubeconfig.file },
+    });
+    window = await mainWindow(app);
+  });
+
+  test.afterAll(async () => {
+    await app.close();
+    fs.rmSync(kubeconfigDir, { recursive: true, force: true });
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  });
+
+  test('the window says so, and the plugins run on their defaults', async () => {
+    await expect(
+      window.locator('[data-sonner-toast]', {
+        hasText: 'Plugin settings could not be read',
+      })
+    ).toBeVisible({ timeout: 30_000 });
+
+    await window.getByRole('link', { name: 'Plugins' }).click();
+    const notice = window.locator('.plugins-notice');
+    await expect(notice).toContainText('every plugin is back to its defaults');
+    await expect(notice).toContainText(
+      /The file was kept as plugin-config\.json\.unreadable-\d{8}T\d{6}Z/
+    );
+    // Namespace Watcher was switched off in the file that could not be read:
+    // it is on again, like the first time Shoal starts.
+    for (const name of ['Namespace Watcher', 'Resource Monitor']) {
+      const card = window.locator('.plugin-card').filter({
+        has: window.locator('.plugin-card__name', { hasText: name }),
+      });
+      await expect(card.locator('.plugin-state')).toHaveText('Enabled', {
+        timeout: 30_000,
+      });
+    }
+  });
+
+  test('the file is kept beside a new one, and the notice can be dismissed', async () => {
+    const kept = fs
+      .readdirSync(userDataDir)
+      .filter((name) => name.startsWith('plugin-config.json.unreadable-'));
+    expect(kept).toHaveLength(1);
+    expect(fs.readFileSync(path.join(userDataDir, kept[0]), 'utf8')).toBe(HALF);
+    // What Shoal saved since is whole, and nothing temporary is left.
+    expect(() =>
+      JSON.parse(
+        fs.readFileSync(path.join(userDataDir, 'plugin-config.json'), 'utf8')
+      )
+    ).not.toThrow();
+    expect(
+      fs.existsSync(path.join(userDataDir, 'plugin-config.json.tmp'))
+    ).toBe(false);
+
+    await window.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(window.locator('.plugins-notice')).toHaveCount(0);
+  });
+});
+
 test.describe('kubectl missing', () => {
   // Before every probe the main process re-reads the registry PATH on
   // Windows and finds an installed kubectl again whatever the launch PATH

@@ -109,6 +109,12 @@ describe('PluginRegistry', () => {
           )
         );
         expect(await registry.getPluginConfig('plugin-a')).toBeNull();
+        // For the window to tell the user, with the name to look for.
+        expect(registry.getConfigurationProblem()).toEqual({
+          keptAs: expect.stringMatching(
+            /^plugin-config\.json\.unreadable-\d{8}T\d{6}Z$/
+          ),
+        });
       } finally {
         errorSpy.mockRestore();
       }
@@ -129,6 +135,19 @@ describe('PluginRegistry', () => {
     it('leaves a missing file alone', async () => {
       await registry.initialize();
       expect(fs.rename).not.toHaveBeenCalled();
+      // A first start is not a problem to report.
+      expect(registry.getConfigurationProblem()).toBeNull();
+    });
+
+    it('has no problem to report after a configuration that was read', async () => {
+      expect(registry.getConfigurationProblem()).toBeNull();
+      vi.mocked(fs.readFile).mockResolvedValue(
+        JSON.stringify({ 'plugin-a': { enabled: true, settings: {} } })
+      );
+
+      await registry.initialize();
+
+      expect(registry.getConfigurationProblem()).toBeNull();
     });
 
     it('starts all the same when the file cannot be moved either', async () => {
@@ -141,6 +160,7 @@ describe('PluginRegistry', () => {
           '[PluginRegistry] Could not keep the unreadable configuration aside:',
           'EBUSY: locked'
         );
+        expect(registry.getConfigurationProblem()).toEqual({ keptAs: null });
       } finally {
         errorSpy.mockRestore();
       }

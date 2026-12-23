@@ -2,6 +2,7 @@ import type { K8sResource } from './types/k8s-types';
 import type { Result } from './types/result';
 import type {
   Plugin,
+  PluginConfigProblem,
   PluginNotificationData,
   PluginModalData,
   PluginScaffoldOptions,
@@ -32,6 +33,7 @@ import type {
 } from '../electron/types/app-types';
 
 export type {
+  PluginConfigProblem,
   PluginNotificationData,
   PluginModalData,
   PluginScaffoldOptions,
@@ -235,6 +237,11 @@ export interface ElectronAPI {
 
   // Plugin System
   getPlugins: () => Promise<Result<Plugin[]>>;
+  /**
+   * Whether the saved plugin configuration could not be used at start-up
+   * (plugins then run with their defaults); null when it was read.
+   */
+  getPluginConfigProblem: () => Promise<Result<PluginConfigProblem | null>>;
   enablePlugin: (pluginId: string) => Promise<Result<boolean>>;
   disablePlugin: (pluginId: string) => Promise<Result<string[]>>;
   checkForPluginUpdates: () => Promise<Result<void>>;

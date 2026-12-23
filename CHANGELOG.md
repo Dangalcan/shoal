@@ -187,7 +187,9 @@ All notable changes to Shoal are documented here. The format follows
   a word. It is now replaced in one step, as `app-settings.json` already
   was, and so are the key and the salt that encrypt plugin secrets. A file
   that cannot be read is kept beside the new one as
-  `plugin-config.json.unreadable-<time>` instead of being written over.
+  `plugin-config.json.unreadable-<time>` instead of being written over, and
+  the window says what happened: a message when it opens and a notice on the
+  Plugins page.
 
 ### Security
 

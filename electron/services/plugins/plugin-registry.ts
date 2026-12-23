@@ -11,6 +11,7 @@ import { app } from 'electron';
 import type {
   Plugin,
   PluginConfig,
+  PluginConfigProblem,
   PluginContext,
   PluginRegistryEntry,
 } from '../../types/plugin-types';
@@ -32,6 +33,8 @@ export class PluginRegistry {
   private configFilePath: string;
   /** The save under way, or the last one; the next one waits for it. */
   private saving: Promise<void> = Promise.resolve();
+  /** Set when the saved configuration could not be used at start-up. */
+  private configurationProblem: PluginConfigProblem | null = null;
 
   constructor() {
     const userDataPath = app.getPath('userData');
@@ -87,9 +90,21 @@ export class PluginRegistry {
           '[PluginRegistry] Error loading configuration:',
           getErrorMessage(error)
         );
-        await this.keepUnreadableConfiguration();
+        this.configurationProblem = {
+          keptAs: await this.keepUnreadableConfiguration(),
+        };
       }
     }
+  }
+
+  /**
+   * What went wrong with the saved configuration when Shoal started, for the
+   * window to tell the user: the log alone would leave them wondering why
+   * their plugins are back to their defaults. Null when it was read, or
+   * when there was none.
+   */
+  getConfigurationProblem(): PluginConfigProblem | null {
+    return this.configurationProblem;
   }
 
   /**
@@ -97,8 +112,10 @@ export class PluginRegistry {
    * plugins start with default settings either way, and the first save would
    * write over the file: aside, what it holds (licence keys, encrypted
    * settings) can still be recovered by hand.
+   *
+   * @returns the name it was kept under, or null when it could not be moved
    */
-  private async keepUnreadableConfiguration(): Promise<void> {
+  private async keepUnreadableConfiguration(): Promise<string | null> {
     const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
     const kept = `${this.configFilePath}.unreadable-${stamp}`;
     try {
@@ -106,11 +123,13 @@ export class PluginRegistry {
       log.error(
         `[PluginRegistry] Plugins start with default settings; the file that could not be read was kept as ${path.basename(kept)}`
       );
+      return path.basename(kept);
     } catch (error: unknown) {
       log.error(
         '[PluginRegistry] Could not keep the unreadable configuration aside:',
         getErrorMessage(error)
       );
+      return null;
     }
   }
 
