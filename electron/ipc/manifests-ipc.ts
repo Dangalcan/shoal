@@ -122,6 +122,23 @@ export function registerManifestsIpcHandlers(): void {
   );
 
   ipcMain.handle(
+    'apply-manifest-folder',
+    wrapIpcHandler(
+      'apply-manifest-folder',
+      async (_event, folderId: unknown, options: unknown) => {
+        assertId(folderId, 'folder id');
+        assertManifestApplyOptions(options);
+        try {
+          return await manifestDb.applyManifestFolder(folderId, options ?? {});
+        } finally {
+          // Also when it was refused half-way: some of it may be applied.
+          resourceReadCache.clear();
+        }
+      }
+    )
+  );
+
+  ipcMain.handle(
     'get-manifest-folders',
     wrapIpcHandler('get-manifest-folders', async () => {
       return manifestDb.getFolders();

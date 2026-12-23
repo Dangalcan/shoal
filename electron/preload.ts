@@ -255,6 +255,8 @@ const electronApi = {
   deleteManifest: (id: number) => ipcRenderer.invoke('delete-manifest', id),
   applyManifest: (id: number, options?: ManifestApplyOptions) =>
     ipcRenderer.invoke('apply-manifest', id, options),
+  applyManifestFolder: (folderId: number, options?: ManifestApplyOptions) =>
+    ipcRenderer.invoke('apply-manifest-folder', folderId, options),
 
   // Manifest folders
   getManifestFolders: () => ipcRenderer.invoke('get-manifest-folders'),

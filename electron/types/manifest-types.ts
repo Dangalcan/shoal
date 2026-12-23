@@ -10,3 +10,20 @@ export interface ManifestApplyOptions {
   /** Create that namespace first, when the cluster does not have it. */
   createNamespace?: boolean;
 }
+
+/** What became of one manifest of a folder that was applied. */
+export interface ManifestApplyOutcome {
+  id: number;
+  name: string;
+  applied: boolean;
+  /** What kubectl answered, or why the manifest could not be applied. */
+  output: string;
+}
+
+/** A folder applied to its cluster, manifest by manifest. */
+export interface ManifestFolderApplyResult {
+  /** The cluster context the manifests of the folder belong to. */
+  context: string;
+  /** One per manifest, in the order they were applied. */
+  outcomes: ManifestApplyOutcome[];
+}

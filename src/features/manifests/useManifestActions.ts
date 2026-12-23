@@ -3,8 +3,10 @@ import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import type { Manifest, ManifestApplyOptions } from '../../types.d';
-import { useApplyNamespaceMemory } from './apply-namespace-memory';
-import type { RecalledNamespace } from './apply-namespace-memory';
+import type {
+  RecalledNamespace,
+  UseApplyNamespaceMemoryResult,
+} from './apply-namespace-memory';
 
 export interface ManifestDeletion {
   /** Id of the manifest awaiting confirmation; null when none. */
@@ -37,13 +39,14 @@ const NOTHING_RECALLED: RecalledNamespace = { chosen: null, suggested: '' };
 
 /**
  * Applying a stored manifest to the cluster, after asking where it goes, and
- * deleting one after confirmation.
+ * deleting one after confirmation. `memory` is the page's: applying a folder
+ * writes to the same one.
  */
 export function useManifestActions(
-  onDeleted: () => void | Promise<void>
+  onDeleted: () => void | Promise<void>,
+  memory: UseApplyNamespaceMemoryResult
 ): UseManifestActionsResult {
   const api = useApi();
-  const memory = useApplyNamespaceMemory();
   const [target, setTarget] = useState<Manifest | null>(null);
   const [applying, setApplying] = useState<number | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);

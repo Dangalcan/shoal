@@ -1,4 +1,5 @@
-/* ApplyManifestModal.scss: where a manifest goes when it is applied. */
+/* ApplyManifestModal.scss: where a manifest, or a folder of them, goes when
+   it is applied, and what became of each manifest of a folder. */
 @use '../../mixins' as *;
 
 .apply-modal {
@@ -94,6 +95,101 @@
       margin: 0;
       accent-color: var(--color-primary);
     }
+  }
+
+  /* What a folder holds, above the namespace choice. */
+  &--contents {
+    gap: var(--spacing-xs);
+    margin-bottom: var(--spacing-lg);
+  }
+
+  &--contents &__legend {
+    margin: 0;
+  }
+
+  &__manifests {
+    max-height: 9rem;
+    margin: 0;
+    padding: var(--spacing-sm) var(--spacing-md);
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    background: var(--bg-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    line-height: 1.7;
+    color: var(--text-primary);
+
+    li {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__summary {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  &__outcomes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    max-height: 50vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__outcome {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+
+    svg {
+      flex: none;
+      margin-top: 0.125rem;
+      color: var(--color-success);
+    }
+
+    &--failed {
+      border-color: var(--color-error);
+
+      svg {
+        color: var(--color-error);
+      }
+    }
+  }
+
+  &__outcome-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  &__outcome-name {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  &__outcome-output {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   &:disabled &__choice,

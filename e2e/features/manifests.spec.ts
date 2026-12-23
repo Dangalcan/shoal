@@ -8,8 +8,9 @@ import fs from 'fs';
 /**
  * Manifest Manager flows: create/edit/delete a manifest, load an example
  * template, folder management, moving a manifest between folders and
- * uploading YAML files, and the Apply dialog up to its Cancel. No cluster
- * required (applying a manifest is covered by cluster-workloads.spec.ts).
+ * uploading YAML files, and the Apply dialogs of a manifest and of a folder
+ * up to their Cancel. No cluster required (applying is covered by
+ * cluster-workloads.spec.ts).
  *
  * The app is launched with an isolated, throwaway userData directory (via the
  * Electron `--user-data-dir` switch) so the manifest SQLite database starts
@@ -182,6 +183,23 @@ test('creates a folder, opens it, and navigates back via breadcrumbs', async () 
   ).toBeVisible();
 });
 
+test('Apply folder is offered inside a folder, and says when it holds no manifests', async () => {
+  const applyFolder = window.getByRole('button', { name: 'Apply folder' });
+  // The root is not a folder.
+  await expect(applyFolder).toHaveCount(0);
+
+  await window.locator('.folder-card', { hasText: FOLDER_NAME }).click();
+  await applyFolder.click();
+  await expect(
+    window.locator('[data-sonner-toast]', {
+      hasText: 'This folder has no manifests to apply',
+    })
+  ).toBeVisible();
+  await expect(window.getByRole('dialog')).toHaveCount(0);
+
+  await window.locator('.folder-breadcrumbs__crumb').first().click();
+});
+
 test('moves a manifest into a folder and back to the root', async () => {
   const card = window.locator('.manifest-card', { hasText: MANIFEST_NAME });
   const folderCard = window.locator('.folder-card', { hasText: FOLDER_NAME });
@@ -203,6 +221,18 @@ test('moves a manifest into a folder and back to the root', async () => {
   await expect(card).not.toBeVisible();
   await folderCard.click();
   await expect(card).toBeVisible();
+
+  // The folder can now be applied whole: the dialog says what it holds.
+  await window.getByRole('button', { name: 'Apply folder' }).click();
+  const applyFolder = window.getByRole('dialog', { name: 'Apply Folder' });
+  await expect(
+    applyFolder.getByRole('list', { name: 'Manifests' }).getByRole('listitem')
+  ).toHaveText([MANIFEST_NAME]);
+  await expect(
+    applyFolder.getByRole('button', { name: 'Apply 1 manifest' })
+  ).toBeEnabled();
+  await applyFolder.getByRole('button', { name: 'Cancel' }).click();
+  await expect(applyFolder).toBeHidden();
 
   // And back: from inside the folder the root is a valid destination.
   await card.hover();

@@ -192,6 +192,10 @@ describe('mockApi', () => {
     expect((await mockApi.saveManifest({})).success).toBe(true);
     expect((await mockApi.deleteManifest(1)).success).toBe(true);
     expect((await mockApi.applyManifest(1)).success).toBe(true);
+    expect(await mockApi.applyManifestFolder(1)).toMatchObject({
+      success: true,
+      data: { outcomes: [{ name: 'web-deployment.yaml', applied: true }] },
+    });
   });
 
   it('should support manifest folder operations', async () => {

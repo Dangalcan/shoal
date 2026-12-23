@@ -32,6 +32,13 @@ All notable changes to Shoal are documented here. The format follows
   no namespace, so this is how an application is kept in one of its own. A
   manifest with objects that name another namespace is refused instead of
   being split between two, and the dialog remembers where each manifest went.
+- A folder of manifests can be applied in one go, with **Apply folder** inside
+  it. The manifests go one after another in the order of their kinds
+  (namespaces and configuration before the workloads that need them), each
+  with its own result: one that kubectl refuses does not stop the rest, and
+  the dialog ends with what happened to every manifest. The same choice of
+  namespace applies to the whole folder, which makes an imported migration
+  one click instead of one per resource.
 - A privacy policy ([PRIVACY.md](PRIVACY.md)): what Shoal reads, what it
   stores on your computer and how it is protected, the connections it
   makes, and how to delete everything. Nothing in the app changes.

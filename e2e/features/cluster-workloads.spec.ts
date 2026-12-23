@@ -40,6 +40,10 @@ const PLACED_MANIFEST = `e2e-placed-${RUN_ID}`;
 /** A namespace the cluster does not have until the Apply dialog makes it. */
 const NEW_NAMESPACE = 'e2e-placed';
 const PLACED_CONFIG = 'e2e-placed-config';
+/** A folder applied whole: a namespace, what lives in it and a broken one. */
+const FOLDER = `e2e-folder-${RUN_ID}`;
+const FOLDER_NAMESPACE = 'e2e-folder';
+const FOLDER_CONFIG = 'e2e-folder-config';
 /** What the shell container's web server answers on port 8080. */
 const POD_PAGE = 'e2e-pod-ok';
 
@@ -401,6 +405,66 @@ test('a manifest written for another namespace is not split between two', async 
     kubectl('get', 'deployment', WORKLOAD, '-n', NEW_NAMESPACE).status
   ).not.toBe(0);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('a folder is applied whole, in the order of its kinds, with a result per manifest', async () => {
+  test.setTimeout(120_000);
+  await window.getByRole('button', { name: 'New Folder' }).click();
+  await window
+    .locator('input[placeholder="e.g., Production Deployments"]')
+    .fill(FOLDER);
+  await window.getByRole('button', { name: 'Create', exact: true }).click();
+  const folderCard = window.locator('.folder-card', { hasText: FOLDER });
+  await folderCard.click();
+
+  // By name the ConfigMap comes first, and its namespace is not there yet:
+  // only the order of the kinds lets it in.
+  await createManifest(
+    'a-config',
+    `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${FOLDER_CONFIG}\n  namespace: ${FOLDER_NAMESPACE}\ndata:\n  key: value\n`
+  );
+  await createManifest(
+    'b-broken',
+    'apiVersion: v1\nkind: NotAKind\nmetadata:\n  name: e2e-broken\n'
+  );
+  await createManifest(
+    'c-namespace',
+    `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${FOLDER_NAMESPACE}\n`
+  );
+
+  await window.getByRole('button', { name: 'Apply folder' }).click();
+  const dialog = window.getByRole('dialog', { name: 'Apply Folder' });
+  await expect(dialog).toContainText(`${FOLDER} → ${CONTEXT}`);
+  await expect(
+    dialog.getByRole('list', { name: 'Manifests' }).getByRole('listitem')
+  ).toHaveText(['a-config', 'b-broken', 'c-namespace']);
+  await dialog.getByRole('button', { name: 'Apply 3 manifests' }).click();
+
+  await expect(dialog.getByRole('status')).toHaveText(
+    '1 of 3 manifests could not be applied.',
+    { timeout: 60_000 }
+  );
+  const results = dialog
+    .getByRole('list', { name: 'Result of each manifest' })
+    .getByRole('listitem');
+  await expect(results).toHaveCount(3);
+  await expect(results.nth(0)).toContainText('c-namespace');
+  await expect(results.nth(0)).toContainText(
+    `namespace/${FOLDER_NAMESPACE} created`
+  );
+  await expect(results.nth(1)).toContainText(
+    `configmap/${FOLDER_CONFIG} created`
+  );
+  // The one kubectl refused has its reason, and did not stop the others.
+  await expect(results.nth(2)).toContainText('b-broken');
+  await expect(results.nth(2)).toContainText('NotAKind');
+  await expect(results.nth(2).getByLabel('Not applied')).toBeVisible();
+  expect(
+    kubectl('get', 'configmap', FOLDER_CONFIG, '-n', FOLDER_NAMESPACE).status
+  ).toBe(0);
+
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toBeHidden();
 
   // Back where the next tests work.
   await openClusterDetails();

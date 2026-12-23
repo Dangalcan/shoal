@@ -145,6 +145,18 @@ Click the **play** icon (▶) next to a manifest. A dialog names the manifest an
 
 **Apply** runs kubectl against the manifest's context. A toast reports the result, with kubectl's error message when the apply fails; the dialog then stays open for another try. The next time, the dialog starts from the namespace that manifest went to, and offers the last one used in that cluster.
 
+### Applying a Folder
+
+Open a folder and click **Apply folder**, at the right of the folder path, to apply every manifest directly inside it (not the ones of its subfolders) in one go. This is the quick way to bring up an application that came from a migration, which is imported as one folder with a manifest per resource.
+
+The dialog lists the manifests and asks the same question as for one manifest: **as written**, or **into a namespace**, which Shoal can create. Then:
+
+- The manifests are applied one after another, in the order an installer would choose and not by name: namespaces first, then configuration (Secrets, ConfigMaps), storage and access rules, then Services and workloads, and Ingresses last. A manifest with objects of several kinds goes by the earliest one.
+- Each manifest gets its own result. One that kubectl refuses does not stop the ones after it; the dialog ends with the list of manifests, what kubectl answered for each and how many could not be applied. Fix those and apply the folder again: applying what is already there changes nothing.
+- With a namespace chosen, nothing is applied at all when one of the manifests names another namespace, or when the namespace does not exist and you did not ask for it to be created.
+
+A folder is applied to one cluster. If its manifests belong to different contexts, Shoal says so and applies nothing: apply them one by one, or keep the manifests of each cluster in a folder of their own.
+
 ### Deleting a Manifest
 
 Click the **trash** icon and confirm the deletion.
@@ -165,7 +177,7 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
    - One Kubernetes resource per generated manifest (Deployments, Services, ...).
    - **Warnings** for compose keys kompose could not convert.
    - A list of **locally built images** (services with a `build:` key) — a cluster cannot pull these, so load or push them to a registry first.
-4. Import the manifests. They are saved into a new **manifest folder** named after your project, tied to the selected cluster context, and you are taken to the Manifests page to review and apply them.
+4. Import the manifests. They are saved into a new **manifest folder** named after your project, tied to the selected cluster context, and you are taken to the Manifests page to review and apply them, one by one or the whole folder at once ([Applying a Folder](#applying-a-folder)).
 
 ### From Nomad (beta)
 
@@ -182,7 +194,7 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
    - One manifest per Kubernetes resource, which you can edit or leave out. A manifest says how many warnings are about it.
 3. Import the manifests, as with Docker Compose.
 
-What becomes what, and what every warning means, is in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md) (**What every warning means** on the page opens it). The short version: every group of a job becomes one workload (a Deployment, a StatefulSet, a DaemonSet, a Job or a CronJob) with its tasks as containers, its services as Services, its templates as ConfigMaps or Secrets and its volumes as claims. The manifests name no namespace: you choose one when you apply each of them ([Applying a Manifest](#applying-a-manifest)).
+What becomes what, and what every warning means, is in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md) (**What every warning means** on the page opens it). The short version: every group of a job becomes one workload (a Deployment, a StatefulSet, a DaemonSet, a Job or a CronJob) with its tasks as containers, its services as Services, its templates as ConfigMaps or Secrets and its volumes as claims. The manifests name no namespace: you choose one when you apply them, one by one ([Applying a Manifest](#applying-a-manifest)) or the whole folder at once ([Applying a Folder](#applying-a-folder)).
 
 Things to know:
 

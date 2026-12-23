@@ -141,6 +141,10 @@ export function createMockElectronAPI(
     getManifests: vi.fn().mockResolvedValue({ success: true, data: [] }),
     saveManifest: vi.fn().mockResolvedValue({ success: true, data: 1 }),
     deleteManifest: vi.fn().mockResolvedValue({ success: true, data: true }),
+    applyManifestFolder: vi.fn().mockResolvedValue({
+      success: true,
+      data: { context: 'kind-dev', outcomes: [] },
+    }),
     applyManifest: vi.fn().mockResolvedValue({
       success: true,
       data: { stdout: 'Mock apply', stderr: '' },

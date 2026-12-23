@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Home } from 'lucide-react';
+import { ChevronRight, Home, Play } from 'lucide-react';
 import type { ManifestFolder } from '../../types.d';
 import {
   FOLDER_DRAG_TYPE,
@@ -14,6 +14,8 @@ interface FolderBreadcrumbsProps {
   onNavigate: (folderId: number | null) => void;
   onDropManifest: (manifestId: number, targetFolderId: number | null) => void;
   onDropFolder: (folderId: number, targetFolderId: number | null) => void;
+  /** Applies the manifests of the folder being shown, after asking where. */
+  onApplyFolder: (folder: ManifestFolder) => void;
 }
 
 interface CrumbProps {
@@ -81,9 +83,46 @@ export function FolderBreadcrumbs({
   onNavigate,
   onDropManifest,
   onDropFolder,
+  onApplyFolder,
 }: FolderBreadcrumbsProps) {
+  const current = breadcrumbs[breadcrumbs.length - 1];
   return (
-    <nav className="folder-breadcrumbs" aria-label="Folder navigation">
+    <div className="folder-breadcrumbs">
+      <nav className="folder-breadcrumbs__path" aria-label="Folder navigation">
+        <Crumbs
+          breadcrumbs={breadcrumbs}
+          onNavigate={onNavigate}
+          onDropManifest={onDropManifest}
+          onDropFolder={onDropFolder}
+        />
+      </nav>
+      {/* The root is not a folder: there the manifests are applied one by one. */}
+      {current && (
+        <button
+          type="button"
+          className="folder-breadcrumbs__apply"
+          title="Apply every manifest of this folder to its cluster"
+          onClick={() => onApplyFolder(current)}
+        >
+          <Play size={14} />
+          <span>Apply folder</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+type CrumbsProps = Omit<FolderBreadcrumbsProps, 'onApplyFolder'>;
+
+/** The path: the root, then every folder down to the one being shown. */
+function Crumbs({
+  breadcrumbs,
+  onNavigate,
+  onDropManifest,
+  onDropFolder,
+}: CrumbsProps) {
+  return (
+    <>
       <Crumb
         label={
           <>
@@ -112,6 +151,6 @@ export function FolderBreadcrumbs({
           />
         </span>
       ))}
-    </nav>
+    </>
   );
 }
