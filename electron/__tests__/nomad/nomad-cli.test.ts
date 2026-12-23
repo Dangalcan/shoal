@@ -485,6 +485,29 @@ describe('parseJobFileWithValues', () => {
     expect(leftInTemp()).toEqual([]);
   });
 
+  it('says nothing of lists when the refused value is none', async () => {
+    let run = 0;
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+      run += 1;
+      if (run === 1) throw refusal(unset('replicas'));
+      const copy = args[3].slice('-var-file='.length);
+      throw refusal(
+        `${copy}:1,13-18: Invalid value for variable; The value for replicas is not compatible with the variable's type constraint: a number is required.`
+      );
+    });
+
+    await expect(
+      parseJobFileWithValues(
+        HCL,
+        'C:/jobs',
+        [],
+        [{ name: 'replicas', value: 'three' }]
+      )
+    ).rejects.toThrow(
+      /^The value typed for "replicas" is not what the job expects: a number is required\.$/
+    );
+  });
+
   it('keeps nomad’s words for a refusal it does not know, calling the typed values by what they are', async () => {
     let run = 0;
     vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
