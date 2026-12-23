@@ -9,6 +9,7 @@ import { ipcMain } from 'electron';
 import { manifestDb } from '../database';
 import type { FolderDeleteMode, Manifest, ManifestFolder } from '../database';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import { assertManifestApplyOptions } from '../services/manifests/manifest-apply';
 import { wrapIpcHandler } from './ipc-utils';
 
 const MAX_FOLDER_NAME_LENGTH = 100;
@@ -104,13 +105,37 @@ export function registerManifestsIpcHandlers(): void {
 
   ipcMain.handle(
     'apply-manifest',
-    wrapIpcHandler('apply-manifest', async (_event, id: unknown) => {
-      assertId(id, 'manifest id');
-      const result = await manifestDb.applyManifest(id);
-      // Applying a manifest mutates the cluster — invalidate cached reads
-      resourceReadCache.clear();
-      return result;
-    })
+    wrapIpcHandler(
+      'apply-manifest',
+      async (_event, id: unknown, options: unknown) => {
+        assertId(id, 'manifest id');
+        assertManifestApplyOptions(options);
+        try {
+          return await manifestDb.applyManifest(id, options ?? {});
+        } finally {
+          // Applying a manifest mutates the cluster, and one that fails may
+          // have changed part of it: invalidate cached reads either way.
+          resourceReadCache.clear();
+        }
+      }
+    )
+  );
+
+  ipcMain.handle(
+    'apply-manifest-folder',
+    wrapIpcHandler(
+      'apply-manifest-folder',
+      async (_event, folderId: unknown, options: unknown) => {
+        assertId(folderId, 'folder id');
+        assertManifestApplyOptions(options);
+        try {
+          return await manifestDb.applyManifestFolder(folderId, options ?? {});
+        } finally {
+          // Also when it was refused half-way: some of it may be applied.
+          resourceReadCache.clear();
+        }
+      }
+    )
   );
 
   ipcMain.handle(

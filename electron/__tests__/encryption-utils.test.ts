@@ -22,15 +22,18 @@ const electronMock = vi.hoisted(() => {
 });
 vi.mock('electron', () => electronMock);
 
-// Mock the synchronous fs module used for the salt and the wrapped key.
-// Mutable, hoisted fn refs so individual tests can change fs behaviour and have
-// it apply to a freshly re-imported module (via vi.resetModules).
+// Mock the synchronous read used for the salt and the wrapped key, and the
+// atomic write that creates them (tested on a real disk in atomic-write.test).
+// Mutable, hoisted fn refs so individual tests can change their behaviour and
+// have it apply to a freshly re-imported module (via vi.resetModules).
 const fsMock = vi.hoisted(() => ({
   readFileSync: vi.fn(),
-  writeFileSync: vi.fn(),
-  mkdirSync: vi.fn(),
 }));
 vi.mock('fs', () => ({ default: fsMock, ...fsMock }));
+const atomicMock = vi.hoisted(() => ({
+  writeFileAtomicSync: vi.fn(),
+}));
+vi.mock('../utils/atomic-write', () => atomicMock);
 
 const SALT = 'a'.repeat(64); // 64 hex chars = 32 bytes
 const enoent = () => Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
@@ -91,7 +94,7 @@ async function freshModule(): Promise<EncryptionModule> {
 }
 
 const keyFileWrites = () =>
-  fsMock.writeFileSync.mock.calls.filter(([file]) =>
+  atomicMock.writeFileAtomicSync.mock.calls.filter(([file]) =>
     String(file).endsWith('.encryption-key')
   );
 
@@ -197,8 +200,7 @@ describe('encryption-utils', () => {
     beforeEach(() => {
       // Reset fs mock impls to defaults before each test.
       fsMock.readFileSync.mockReset();
-      fsMock.writeFileSync.mockReset();
-      fsMock.mkdirSync.mockReset();
+      atomicMock.writeFileAtomicSync.mockReset();
       defaultDisk();
     });
 
@@ -208,8 +210,7 @@ describe('encryption-utils', () => {
       });
       const mod = await freshModule();
       mod.encrypt('x'); // triggers getMachineKey → getOrCreateSalt
-      expect(fsMock.mkdirSync).toHaveBeenCalled();
-      expect(fsMock.writeFileSync).toHaveBeenCalledWith(
+      expect(atomicMock.writeFileAtomicSync).toHaveBeenCalledWith(
         expect.stringContaining('.encryption-salt'),
         expect.stringMatching(/^[0-9a-f]{64}$/),
         { mode: 0o600 }
@@ -220,14 +221,14 @@ describe('encryption-utils', () => {
       fsMock.readFileSync.mockReturnValue('short');
       const mod = await freshModule();
       mod.encrypt('x');
-      expect(fsMock.writeFileSync).toHaveBeenCalled();
+      expect(atomicMock.writeFileAtomicSync).toHaveBeenCalled();
     });
 
     it('does not throw when the salt cannot be persisted', async () => {
       fsMock.readFileSync.mockImplementation(() => {
         throw enoent();
       });
-      fsMock.writeFileSync.mockImplementation(() => {
+      atomicMock.writeFileAtomicSync.mockImplementation(() => {
         throw new Error('EACCES');
       });
       const mod = await freshModule();
@@ -240,8 +241,7 @@ describe('encryption-utils', () => {
 
     beforeEach(() => {
       fsMock.readFileSync.mockReset();
-      fsMock.writeFileSync.mockReset();
-      fsMock.mkdirSync.mockReset();
+      atomicMock.writeFileAtomicSync.mockReset();
       defaultDisk();
       safeStorage.isEncryptionAvailable.mockReset();
       safeStorage.isEncryptionAvailable.mockReturnValue(true);
@@ -430,7 +430,7 @@ describe('encryption-utils', () => {
     });
 
     it('falls back when the wrapped key cannot be persisted', async () => {
-      fsMock.writeFileSync.mockImplementation((file: string) => {
+      atomicMock.writeFileAtomicSync.mockImplementation((file: string) => {
         if (String(file).endsWith('.encryption-key'))
           throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
       });

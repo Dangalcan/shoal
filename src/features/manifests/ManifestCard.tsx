@@ -6,7 +6,8 @@ import { parseSqliteTimestamp } from '../../lib/utils';
 interface ManifestCardProps {
   manifest: Manifest;
   applying: number | null;
-  onApply: (id: number) => void;
+  /** Opens the Apply dialog for this manifest. */
+  onApply: (manifest: Manifest) => void;
   onEdit: (manifest: Manifest) => void;
   onMove?: (manifest: Manifest) => void;
   onDelete: (id: number) => void;
@@ -32,7 +33,7 @@ export function ManifestCard({
           <button
             className="btn-icon btn-apply"
             title="Apply to Cluster"
-            onClick={() => onApply(m.id)}
+            onClick={() => onApply(m)}
             disabled={applying === m.id}
           >
             {applying === m.id ? (

@@ -25,6 +25,20 @@ All notable changes to Shoal are documented here. The format follows
   manifests, Helm values, settings and license keys are not written. It is off
   at every start. The console of a development build follows the same rule; it
   used to print terminal input and the start of saved manifests.
+- A namespace can be chosen when a manifest is applied. The play button now
+  opens a dialog that names the manifest and its cluster and asks where it
+  goes: as written, or into a namespace typed or picked from the cluster's,
+  which Shoal can create. The manifests of a Compose or Nomad migration name
+  no namespace, so this is how an application is kept in one of its own. A
+  manifest with objects that name another namespace is refused instead of
+  being split between two, and the dialog remembers where each manifest went.
+- A folder of manifests can be applied in one go, with **Apply folder** inside
+  it. The manifests go one after another in the order of their kinds
+  (namespaces and configuration before the workloads that need them), each
+  with its own result: one that kubectl refuses does not stop the rest, and
+  the dialog ends with what happened to every manifest. The same choice of
+  namespace applies to the whole folder, which makes an imported migration
+  one click instead of one per resource.
 - Nomad job files can be converted with their variable files (what
   `nomad job run` takes as `-var-file`): **Add variable files** on the
   Migrate page, before the jobs are picked. Until now a variable without a
@@ -193,6 +207,24 @@ All notable changes to Shoal are documented here. The format follows
   for namespaces after the page was gone.
 - Cancelling the folder picker of **Load Unpacked Plugin** no longer reports
   "Plugin imported.": nothing is imported, so nothing is said.
+- A resource list of more than 10 MiB failed with "stdout maxBuffer length
+  exceeded". A dozen Helm releases were enough to lose the Secrets tab that
+  way, because Helm keeps the history of each release as Secrets of up to
+  1 MiB. Lists are now read up to 128 MiB, and a larger one says so and asks
+  for a namespace instead.
+- Plugin settings survive a crash or a power cut in the middle of a save.
+  `plugin-config.json` (which plugins are enabled, their settings, license
+  keys and encrypted secrets) was written in place, so a save cut short left
+  half a file, and the next start replaced it with default settings without
+  a word. It is now replaced in one step, as `app-settings.json` already
+  was, and so are the key and the salt that encrypt plugin secrets. A file
+  that cannot be read is kept beside the new one as
+  `plugin-config.json.unreadable-<time>` instead of being written over, and
+  the window says what happened: a message when it opens and a notice on the
+  Plugins page.
+- An action of a plugin that runs inside Shoal (the bundled ones) fails after
+  30 seconds without an answer instead of leaving whatever called it waiting
+  for ever. Plugins that run in their own process already had that limit.
 
 ### Security
 

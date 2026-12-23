@@ -1,0 +1,200 @@
+/* ApplyManifestModal.scss: where a manifest, or a folder of them, goes when
+   it is applied, and what became of each manifest of a folder. */
+@use '../../mixins' as *;
+
+.apply-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* The modal's content is monospace by default, for YAML and logs. */
+  font-family: var(--font-sans);
+
+  &__legend {
+    padding: 0;
+    margin-bottom: var(--spacing-sm);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  &__choice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    cursor: pointer;
+
+    input {
+      flex: none;
+      margin: 0.2rem 0 0;
+      accent-color: var(--color-primary);
+    }
+  }
+
+  &__choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  &__choice-title {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  &__hint {
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
+  /* Under the second choice, in line with its text. */
+  &__namespace {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    margin-left: calc(13px + var(--spacing-sm));
+
+    &--off {
+      opacity: 0.6;
+    }
+
+    .ui-field__control {
+      width: 100%;
+    }
+  }
+
+  /* Keeps its line when empty, so the dialog does not jump as one types. */
+  &__note {
+    min-height: 1.4em;
+    margin: 0;
+    font-size: var(--font-size-xs);
+    line-height: 1.4;
+    color: var(--color-warning);
+
+    &--error {
+      color: var(--color-error);
+    }
+  }
+
+  &__create {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    font-size: var(--font-size-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+
+    input {
+      flex: none;
+      margin: 0;
+      accent-color: var(--color-primary);
+    }
+  }
+
+  /* What a folder holds, above the namespace choice. */
+  &--contents {
+    gap: var(--spacing-xs);
+    margin-bottom: var(--spacing-lg);
+  }
+
+  &--contents &__legend {
+    margin: 0;
+  }
+
+  &__manifests {
+    max-height: 9rem;
+    margin: 0;
+    padding: var(--spacing-sm) var(--spacing-md);
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    background: var(--bg-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    line-height: 1.7;
+    color: var(--text-primary);
+
+    li {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__summary {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  &__outcomes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    max-height: 50vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__outcome {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+
+    svg {
+      flex: none;
+      margin-top: 0.125rem;
+      color: var(--color-success);
+    }
+
+    &--failed {
+      border-color: var(--color-error);
+
+      svg {
+        color: var(--color-error);
+      }
+    }
+  }
+
+  &__outcome-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  &__outcome-name {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  &__outcome-output {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &:disabled &__choice,
+  &:disabled &__create,
+  &__namespace--off &__create {
+    cursor: default;
+  }
+}

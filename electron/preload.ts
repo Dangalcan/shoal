@@ -17,6 +17,7 @@ import type {
   RendererErrorReport,
   ShownError,
 } from './types/app-types';
+import type { ManifestApplyOptions } from './types/manifest-types';
 
 // Plugin frames have no network, and their CSP cannot say so for WebRTC: it has
 // no directive for it, so a peer connection reaches any address over UDP and
@@ -180,6 +181,7 @@ const electronApi = {
 
   // Plugin System
   getPlugins: () => ipcRenderer.invoke('get-plugins'),
+  getPluginConfigProblem: () => ipcRenderer.invoke('get-plugin-config-problem'),
   enablePlugin: (pluginId: string) =>
     ipcRenderer.invoke('enable-plugin', pluginId),
   disablePlugin: (pluginId: string) =>
@@ -253,7 +255,10 @@ const electronApi = {
   saveManifest: (manifest: Record<string, unknown>) =>
     ipcRenderer.invoke('save-manifest', manifest),
   deleteManifest: (id: number) => ipcRenderer.invoke('delete-manifest', id),
-  applyManifest: (id: number) => ipcRenderer.invoke('apply-manifest', id),
+  applyManifest: (id: number, options?: ManifestApplyOptions) =>
+    ipcRenderer.invoke('apply-manifest', id, options),
+  applyManifestFolder: (folderId: number, options?: ManifestApplyOptions) =>
+    ipcRenderer.invoke('apply-manifest-folder', folderId, options),
 
   // Manifest folders
   getManifestFolders: () => ipcRenderer.invoke('get-manifest-folders'),

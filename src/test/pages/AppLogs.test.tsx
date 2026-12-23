@@ -5,7 +5,7 @@ import { createMockElectronAPI } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
 import { writeTextMock } from '../setup';
 import { AppLogs } from '../../pages/AppLogs';
-import type { AppLogChunk, AppLogEntry } from '../../types.d';
+import type { AppLogChunk, AppLogCursor, AppLogEntry } from '../../types.d';
 
 const entry = (overrides: Partial<AppLogEntry>): AppLogEntry => ({
   time: '2026-12-20 14:18:09.580',
@@ -36,6 +36,29 @@ describe('AppLogs', () => {
       ...overrides,
     },
   });
+  /**
+   * What the log holds from now on, answered the way the main process
+   * answers: the whole log to a read without a cursor (the first one, and the
+   * one after the log is deleted) and nothing new to a read from the cursor
+   * it handed out, which is every poll after that.
+   *
+   * A mock that answers each read with the whole log makes the page replace
+   * all its rows once a second. A test that found a row and checked it
+   * across one of those polls then failed with "element could not be found
+   * in the document", once in a few full runs.
+   */
+  const logIs = (
+    entries: AppLogEntry[],
+    overrides: Partial<AppLogChunk> = {}
+  ) =>
+    api.readAppLogs.mockImplementation(async (cursor?: AppLogCursor) =>
+      cursor
+        ? answer({ entries: [], reset: false })
+        : answer({ entries, ...overrides })
+    );
+  /** The reads that asked for the whole log. */
+  const wholeReads = () =>
+    api.readAppLogs.mock.calls.filter(([cursor]) => cursor === undefined);
   const shown = () =>
     screen.queryAllByTestId('app-log-entry').map((row) => row.textContent);
   const open = async () => {
@@ -52,7 +75,7 @@ describe('AppLogs', () => {
       }
     );
     api = createMockElectronAPI();
-    api.readAppLogs.mockResolvedValue(answer());
+    logIs(LOG);
   });
 
   afterEach(() => {
@@ -80,7 +103,7 @@ describe('AppLogs', () => {
   });
 
   it('says when there is more in the files', async () => {
-    api.readAppLogs.mockResolvedValue(answer({ truncated: true }));
+    logIs(LOG, { truncated: true });
     await open();
     expect(screen.getByTestId('app-logs-count')).toHaveTextContent(
       '3 of 3 entries (the newest; the files have the rest)'
@@ -201,17 +224,20 @@ describe('AppLogs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(api.clearAppLogs).not.toHaveBeenCalled();
 
-    api.readAppLogs.mockResolvedValue(
-      answer({ entries: [entry({ message: 'Log deleted by the user' })] })
-    );
+    // What the emptied log holds. A poll does not bring it: only a read of
+    // the whole log does, which is what deleting must ask for.
+    logIs([entry({ message: 'Log deleted by the user' })]);
+    expect(wholeReads()).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Delete logs' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
 
-    expect(
-      await screen.findByText('Log deleted by the user')
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(shown()).toEqual([
+        expect.stringContaining('Log deleted by the user'),
+      ])
+    );
+    expect(wholeReads()).toHaveLength(2);
     expect(api.clearAppLogs).toHaveBeenCalledTimes(1);
-    expect(shown()).toHaveLength(1);
     expect(mockToast.success).toHaveBeenCalledWith('Logs deleted');
     expect(screen.queryByText('Delete the logs?')).toBeNull();
   });
@@ -236,9 +262,7 @@ describe('AppLogs', () => {
   });
 
   it('keeps the Debug filter for entries written before', async () => {
-    api.readAppLogs.mockResolvedValue(
-      answer({ entries: [...LOG, entry({ level: 'debug', message: 'asked' })] })
-    );
+    logIs([...LOG, entry({ level: 'debug', message: 'asked' })]);
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Debug 1' }));
     await waitFor(() => expect(shown()).toHaveLength(3));
@@ -269,7 +293,7 @@ describe('AppLogs', () => {
   });
 
   it('shows an empty log', async () => {
-    api.readAppLogs.mockResolvedValue(answer({ entries: [] }));
+    logIs([]);
     render(<AppLogs />, { api });
     expect(screen.getByText('Reading the log…')).toBeInTheDocument();
     expect(await screen.findByText('The log is empty')).toBeInTheDocument();

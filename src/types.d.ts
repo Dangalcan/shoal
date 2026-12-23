@@ -2,6 +2,7 @@ import type { K8sResource } from './types/k8s-types';
 import type { Result } from './types/result';
 import type {
   Plugin,
+  PluginConfigProblem,
   PluginNotificationData,
   PluginModalData,
   PluginScaffoldOptions,
@@ -24,6 +25,11 @@ import type {
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
 import type {
+  ManifestApplyOptions,
+  ManifestApplyOutcome,
+  ManifestFolderApplyResult,
+} from '../electron/types/manifest-types';
+import type {
   AppInfo,
   AppLogChunk,
   AppLogCursor,
@@ -33,6 +39,7 @@ import type {
 } from '../electron/types/app-types';
 
 export type {
+  PluginConfigProblem,
   PluginNotificationData,
   PluginModalData,
   PluginScaffoldOptions,
@@ -41,6 +48,9 @@ export type {
 };
 export type {
   ToolStatus,
+  ManifestApplyOptions,
+  ManifestApplyOutcome,
+  ManifestFolderApplyResult,
   AppInfo,
   AppLogChunk,
   AppLogCursor,
@@ -237,6 +247,11 @@ export interface ElectronAPI {
 
   // Plugin System
   getPlugins: () => Promise<Result<Plugin[]>>;
+  /**
+   * Whether the saved plugin configuration could not be used at start-up
+   * (plugins then run with their defaults); null when it was read.
+   */
+  getPluginConfigProblem: () => Promise<Result<PluginConfigProblem | null>>;
   enablePlugin: (pluginId: string) => Promise<Result<boolean>>;
   disablePlugin: (pluginId: string) => Promise<Result<string[]>>;
   checkForPluginUpdates: () => Promise<Result<void>>;
@@ -310,8 +325,19 @@ export interface ElectronAPI {
   saveManifest: (manifest: Partial<Manifest>) => Promise<Result<number>>;
   deleteManifest: (id: number) => Promise<Result<boolean>>;
   applyManifest: (
-    id: number
+    id: number,
+    options?: ManifestApplyOptions
   ) => Promise<Result<{ stdout: string; stderr: string }>>;
+
+  /**
+   * Applies every manifest directly inside a folder, in the order of their
+   * kinds, and says what became of each. Fails as a whole only when nothing
+   * could be tried.
+   */
+  applyManifestFolder: (
+    folderId: number,
+    options?: ManifestApplyOptions
+  ) => Promise<Result<ManifestFolderApplyResult>>;
 
   // Manifest folders
   getManifestFolders: () => Promise<Result<ManifestFolder[]>>;

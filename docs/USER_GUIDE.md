@@ -87,6 +87,7 @@ Navigate to **"Clusters"** in the sidebar to see a list of your connected cluste
 - **Columns**: Click a header to sort by that column (again to reverse the order) and drag the handle on its right edge to change its width; Shoal remembers the widths. From the keyboard, Tab moves through the headers (Enter or Space sorts) and the resize handle that follows each one: Left and Right change the width by 10 px, by 50 px with Shift, and Home restores the default width.
 - **Refresh**: Tables refresh on their own at the interval set in Settings (**Auto-Refresh Data**), or on demand with the refresh button. They pause while the window is minimized or hidden, and refresh once when it comes back. A refresh waits for the previous one to finish, so a cluster that answers slowly (or not at all) ends in its result or its error instead of a table that keeps loading.
 - **When a refresh fails**: If the cluster stops answering while its table is on screen, the rows stay and a notice above them says so: what could not be refreshed, the time the list was read, kubectl's error and a **Try again** button. What the table shows then (a pod as Running, for instance) is what the cluster last answered, not its state now. The notice goes away with the first refresh that works.
+- **Very large lists**: Shoal reads a list whole, up to 128 MiB of what kubectl prints for it. That covers thousands of pods; the kinds that reach it first are Secrets and ConfigMaps, which can hold 1 MiB each (Helm keeps the history of every release as Secrets). Past it the table shows "Shoal cannot list this many … at once" instead of rows: choose a namespace in the selector to list fewer.
 
 ### Resource Actions
 
@@ -138,7 +139,24 @@ Click the **edit** icon next to any saved manifest to open it in the editor. Mak
 
 Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment.
 
-Click the **play** icon (▶) next to a manifest to run `kubectl apply` against **the manifest's context**. A toast reports the result, with kubectl's error message when the apply fails.
+Click the **play** icon (▶) next to a manifest. A dialog names the manifest and **its context** and asks where it goes:
+
+- **As written in the manifest**: `kubectl apply` as the file says. Objects that name no namespace go to the default one of the context.
+- **Into this namespace**: the objects that name no namespace go to the one you type or pick from the cluster's (`kubectl apply -n`). Tick **Create the namespace if it does not exist** for a new one. This is how the manifests of a migration, which name no namespace, are kept together. A manifest with objects that name another namespace is not applied this way, so that it is never split between two: apply it as written, or take the namespace out of it.
+
+**Apply** runs kubectl against the manifest's context. A toast reports the result, with kubectl's error message when the apply fails; the dialog then stays open for another try. The next time, the dialog starts from the namespace that manifest went to, and offers the last one used in that cluster.
+
+### Applying a Folder
+
+Open a folder and click **Apply folder**, at the right of the folder path, to apply every manifest directly inside it (not the ones of its subfolders) in one go. This is the quick way to bring up an application that came from a migration, which is imported as one folder with a manifest per resource.
+
+The dialog lists the manifests and asks the same question as for one manifest: **as written**, or **into a namespace**, which Shoal can create. Then:
+
+- The manifests are applied one after another, in the order an installer would choose and not by name: namespaces first, then configuration (Secrets, ConfigMaps), storage and access rules, then Services and workloads, and Ingresses last. A manifest with objects of several kinds goes by the earliest one.
+- Each manifest gets its own result. One that kubectl refuses does not stop the ones after it; the dialog ends with the list of manifests, what kubectl answered for each and how many could not be applied. Fix those and apply the folder again: applying what is already there changes nothing.
+- With a namespace chosen, nothing is applied at all when one of the manifests names another namespace, or when the namespace does not exist and you did not ask for it to be created.
+
+A folder is applied to one cluster. If its manifests belong to different contexts, Shoal says so and applies nothing: apply them one by one, or keep the manifests of each cluster in a folder of their own.
 
 ### Deleting a Manifest
 
@@ -160,7 +178,7 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
    - One Kubernetes resource per generated manifest (Deployments, Services, ...).
    - **Warnings** for compose keys kompose could not convert.
    - A list of **locally built images** (services with a `build:` key) — a cluster cannot pull these, so load or push them to a registry first.
-4. Import the manifests. They are saved into a new **manifest folder** named after your project, tied to the selected cluster context, and you are taken to the Manifests page to review and apply them.
+4. Import the manifests. They are saved into a new **manifest folder** named after your project, tied to the selected cluster context, and you are taken to the Manifests page to review and apply them, one by one or the whole folder at once ([Applying a Folder](#applying-a-folder)).
 
 ### From Nomad (beta)
 
@@ -178,7 +196,7 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
    - One manifest per Kubernetes resource, which you can edit or leave out. A manifest says how many warnings are about it.
 3. Import the manifests, as with Docker Compose.
 
-What becomes what, and what every warning means, is in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md) (**What every warning means** on the page opens it). The short version: every group of a job becomes one workload (a Deployment, a StatefulSet, a DaemonSet, a Job or a CronJob) with its tasks as containers, its services as Services, its templates as ConfigMaps or Secrets and its volumes as claims. The manifests name no namespace: they go to the namespace of the context you apply them to.
+What becomes what, and what every warning means, is in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md) (**What every warning means** on the page opens it). The short version: every group of a job becomes one workload (a Deployment, a StatefulSet, a DaemonSet, a Job or a CronJob) with its tasks as containers, its services as Services, its templates as ConfigMaps or Secrets and its volumes as claims. The manifests name no namespace: you choose one when you apply them, one by one ([Applying a Manifest](#applying-a-manifest)) or the whole folder at once ([Applying a Folder](#applying-a-folder)).
 
 Things to know:
 
@@ -244,6 +262,8 @@ Plugins allow you to extend the functionality of Shoal.
 Shoal ships with two example plugins, **Namespace Watcher** (namespace stats and events) and **Resource Monitor** (CPU, memory and restarts per pod, needs a metrics server in the cluster). They are enabled the first time you start the app. From the **"Plugins"** section in the sidebar you can disable or enable them, change their settings (the gear on the card; saving restarts an enabled plugin so the new values apply) and reload them. Being part of the app, they cannot be uninstalled: disable them instead.
 
 Both plugins add a page to the sidebar, laid out like the app's own pages. Namespace Watcher's (**Namespaces**) lists the namespaces of the current context with their phase, resource counts and age; **Show system** adds `kube-system` and the other system namespaces, and clicking a row shows its labels, annotations, resource quotas and limit ranges. Resource Monitor's (**Pod Monitor**) lists the pods with their status, readiness, restarts, live CPU and memory and IP, and **Cluster Details** opens a summary. Resource Monitor also adds the **Live Pulse** widget to the Dashboard (running of total pods, unhealthy pods and the cluster CPU) and an **Inspect Pod** button to the rows of the pods table.
+
+If Shoal cannot read its plugin settings file when it starts (a save cut short by a crash or a power cut in a version before 0.10, a damaged disk), every plugin goes back to its defaults: the bundled ones are enabled, and what you had set in them is gone. A message says so when the window opens and the **Plugins** page keeps a notice until you dismiss it. The file is not thrown away: it is kept in Shoal's data folder, beside the `logs` folder, as `plugin-config.json.unreadable-<time>`.
 
 ### Other Plugins
 

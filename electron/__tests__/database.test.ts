@@ -307,6 +307,29 @@ describe('ManifestDatabase', () => {
       expect(fs.existsSync(seen.path)).toBe(false);
     });
 
+    it('applies into the namespace chosen, creating it when asked to', async () => {
+      const id = saveManifest('m', null, 'kind-test');
+      vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+
+      await manifestDb.applyManifest(id, {
+        namespace: 'team-a',
+        createNamespace: true,
+      });
+
+      expect(vi.mocked(safeExec).mock.calls.map(([, args]) => args)).toEqual([
+        ['create', 'namespace', 'team-a', '--context', 'kind-test'],
+        [
+          'apply',
+          '-f',
+          expect.stringContaining('shoal-manifest'),
+          '--context',
+          'kind-test',
+          '-n',
+          'team-a',
+        ],
+      ]);
+    });
+
     it('removes the temporary file when kubectl fails', async () => {
       const id = saveManifest('m');
       let file = '';
@@ -329,6 +352,82 @@ describe('ManifestDatabase', () => {
 
       const id = saveManifest('m', null, '--context-as-flag');
       await expect(manifestDb.applyManifest(id)).rejects.toThrow(
+        'Invalid context name'
+      );
+      expect(safeExec).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('applyManifestFolder', () => {
+    it('applies the manifests directly inside the folder, each with its outcome', async () => {
+      const folder = manifestDb.saveFolder({ name: 'shop' });
+      const inner = manifestDb.saveFolder({ name: 'jobs', parent_id: folder });
+      const web = saveManifest('web', folder);
+      const api = saveManifest('api', folder);
+      saveManifest('nightly', inner);
+      saveManifest('loose');
+      vi.mocked(safeExec).mockResolvedValue({
+        stdout: 'created\n',
+        stderr: '',
+      });
+
+      const result = await manifestDb.applyManifestFolder(folder, {
+        namespace: 'team-a',
+        createNamespace: true,
+      });
+
+      expect(result).toEqual({
+        context: 'kind-test',
+        outcomes: [
+          { id: api, name: 'api', applied: true, output: 'created' },
+          { id: web, name: 'web', applied: true, output: 'created' },
+        ],
+      });
+      // One namespace, two applies: the subfolder and the root stay out.
+      expect(
+        vi.mocked(safeExec).mock.calls.map(([, args]) => (args as string[])[0])
+      ).toEqual(['create', 'apply', 'apply']);
+    });
+
+    it('applies as written when nothing is chosen', async () => {
+      const folder = manifestDb.saveFolder({ name: 'shop' });
+      saveManifest('web', folder);
+      vi.mocked(safeExec).mockResolvedValue({ stdout: 'ok', stderr: '' });
+
+      await manifestDb.applyManifestFolder(folder);
+
+      expect(vi.mocked(safeExec).mock.calls.map(([, args]) => args)).toEqual([
+        [
+          'apply',
+          '-f',
+          expect.stringContaining('shoal-manifest'),
+          '--context',
+          'kind-test',
+        ],
+      ]);
+    });
+
+    it('refuses a folder that is not there, an empty one and one of several clusters', async () => {
+      await expect(manifestDb.applyManifestFolder(999)).rejects.toThrow(
+        'Folder not found'
+      );
+
+      const empty = manifestDb.saveFolder({ name: 'empty' });
+      manifestDb.saveFolder({ name: 'inner', parent_id: empty });
+      await expect(manifestDb.applyManifestFolder(empty)).rejects.toThrow(
+        'This folder has no manifests to apply'
+      );
+
+      const mixed = manifestDb.saveFolder({ name: 'mixed' });
+      saveManifest('a', mixed, 'kind-test');
+      saveManifest('b', mixed, 'prod');
+      await expect(manifestDb.applyManifestFolder(mixed)).rejects.toThrow(
+        /This folder has manifests of 2 clusters \((kind-test, prod|prod, kind-test)\)\. A folder is applied to one cluster/
+      );
+
+      const flagged = manifestDb.saveFolder({ name: 'flagged' });
+      saveManifest('c', flagged, '--context-as-flag');
+      await expect(manifestDb.applyManifestFolder(flagged)).rejects.toThrow(
         'Invalid context name'
       );
       expect(safeExec).not.toHaveBeenCalled();

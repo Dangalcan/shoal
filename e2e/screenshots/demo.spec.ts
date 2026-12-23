@@ -245,6 +245,11 @@ test('records the README tour', async () => {
   await expect(card).toBeVisible();
   await window.waitForTimeout(500);
   await card.getByTitle('Apply to Cluster').click();
+  // The dialog that asks where the manifest goes: as written, for the tour.
+  const applyDialog = window.getByRole('dialog', { name: 'Apply Manifest' });
+  await expect(applyDialog).toBeVisible();
+  await window.waitForTimeout(1_000);
+  await applyDialog.getByRole('button', { name: 'Apply' }).click();
   await window.waitForTimeout(400);
   await offCamera(() =>
     expect(window.getByText('Manifest applied successfully!')).toBeVisible({

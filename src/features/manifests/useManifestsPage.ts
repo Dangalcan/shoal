@@ -2,16 +2,38 @@ import { useState, useMemo } from 'react';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useApi } from '../../services/api-context';
 import { useClusterContext } from '../clusters/ClusterContext';
-import type { Manifest } from '../../types.d';
+import type { Manifest, ManifestFolder } from '../../types.d';
 import { useManifestFolders } from './useManifestFolders';
 import { useManifestEditor } from './useManifestEditor';
 import { useManifestImport } from './useManifestImport';
 import { useManifestActions } from './useManifestActions';
+import { useApplyNamespaceMemory } from './apply-namespace-memory';
+import { useFolderApply } from './useFolderApply';
 import { useManifestFolderDialogs } from './useManifestFolderDialogs';
+
+/** Folder id to the number of manifests and subfolders directly inside. */
+function countFolderItems(
+  manifests: Manifest[],
+  folders: ManifestFolder[]
+): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const m of manifests) {
+    if (m.folder_id != null) {
+      counts.set(m.folder_id, (counts.get(m.folder_id) ?? 0) + 1);
+    }
+  }
+  for (const f of folders) {
+    if (f.parent_id != null) {
+      counts.set(f.parent_id, (counts.get(f.parent_id) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
 
 /**
  * The manifest library page: the manifests of the current folder, the
- * folder tree and its dialogs, the editor, file import, apply and delete.
+ * folder tree and its dialogs, the editor, file import, apply (one manifest
+ * or a whole folder) and delete.
  */
 export function useManifestsPage() {
   const api = useApi();
@@ -71,7 +93,10 @@ export function useManifestsPage() {
     onImported: fetchManifests,
   });
 
-  const actions = useManifestActions(fetchManifests);
+  // One memory for both ways of applying: two would write over each other.
+  const applyMemory = useApplyNamespaceMemory();
+  const actions = useManifestActions(fetchManifests, applyMemory);
+  const folderApply = useFolderApply(manifests, applyMemory);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
 
   const visibleManifests = useMemo(
@@ -79,20 +104,10 @@ export function useManifestsPage() {
     [manifests, currentFolderId]
   );
 
-  const folderItemCounts = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const m of manifests) {
-      if (m.folder_id != null) {
-        counts.set(m.folder_id, (counts.get(m.folder_id) ?? 0) + 1);
-      }
-    }
-    for (const f of folders.folders) {
-      if (f.parent_id != null) {
-        counts.set(f.parent_id, (counts.get(f.parent_id) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [manifests, folders.folders]);
+  const folderItemCounts = useMemo(
+    () => countFolderItems(manifests, folders.folders),
+    [manifests, folders.folders]
+  );
 
   return {
     manifests,
@@ -108,6 +123,7 @@ export function useManifestsPage() {
     editor,
     importer,
     actions,
+    folderApply,
     isExamplesOpen,
     setIsExamplesOpen,
   };

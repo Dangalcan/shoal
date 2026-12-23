@@ -88,6 +88,7 @@ Fetches resources of a specific type from a namespace.
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
 - **Returns**: `Promise<Result<any[]>>`
+- **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 ### `getLogs(args)`
 
@@ -272,12 +273,25 @@ Deletes a saved manifest by ID.
 - **Parameters**: `id`: `number`
 - **Returns**: `Promise<Result<boolean>>`
 
-### `applyManifest(id)`
+### `applyManifest(id, options?)`
 
 Applies a saved manifest with `kubectl apply --context <cluster_context>`, the context stored with the manifest (not necessarily the currently active one).
 
-- **Parameters**: `id`: `number`
+- **Parameters**:
+  - `id`: `number`
+  - `options` (optional):
+    - `namespace`: `string`. Where the objects that name no namespace go (`kubectl apply -n`); not `'all'`. Without it the manifest is applied as written. A manifest with objects that name another namespace is refused before kubectl runs.
+    - `createNamespace`: `boolean`. Creates `namespace` first when the cluster does not have it.
 - **Returns**: `Promise<Result<{ stdout: string; stderr: string }>>`
+
+### `applyManifestFolder(folderId, options?)`
+
+Applies every manifest directly inside a folder (not the ones of its subfolders) to their cluster context, one `kubectl apply` per manifest, in the order of their kinds: namespaces, then configuration, storage and access rules, then Services and workloads, Ingresses last; a kind that is not in the list (a custom resource) goes after them. A manifest that fails does not stop the ones after it.
+
+- **Parameters**:
+  - `folderId`: `number`
+  - `options` (optional): as for `applyManifest`. With a `namespace`, nothing is applied when a manifest of the folder names another one, or when the namespace is not there and `createNamespace` is not set.
+- **Returns**: `Promise<Result<ManifestFolderApplyResult>>`: `{ context, outcomes }`, with one `{ id, name, applied, output }` per manifest in the order they were applied; `output` is what kubectl answered, or why the manifest was not applied. The call fails as a whole only when nothing could be tried: no such folder, no manifests in it, manifests of more than one context, or a refusal of the namespace.
 
 ### Manifest Folders
 
@@ -327,6 +341,13 @@ Lists all installed plugins and their status.
 
 - **Returns**: `Promise<Result<Plugin[]>>`
 
+### `getPluginConfigProblem()`
+
+Says whether the saved plugin configuration (`plugin-config.json`) could not be used when Shoal started, in which case every plugin runs with its defaults. It is about the start of the app and does not change while it runs.
+
+- **Returns**: `Promise<Result<PluginConfigProblem | null>>` — `null` when the configuration was read or there was none yet
+  - `PluginConfigProblem`: `{ keptAs }`. `keptAs` (`string | null`) is the name the file was kept under in the user data folder (`plugin-config.json.unreadable-<time>`), or `null` when it could not be moved aside
+
 ### `enablePlugin(pluginId)` / `disablePlugin(pluginId)`
 
 - **Parameters**: `pluginId`: `string`
@@ -355,13 +376,14 @@ Returns UI extensions contributed by plugins.
 
 ### `executePluginAction(pluginId, actionId, args?)`
 
-Executes a backend action defined by a plugin.
+Executes a backend action defined by a plugin: a function its `index.js` exports, other than a lifecycle hook.
 
 - **Arguments**:
   - `pluginId`: `string`
   - `actionId`: `string`
   - `args`: `any` (optional)
 - **Returns**: `Promise<Result<any>>`
+- **Limit**: an action that has not answered after 30 seconds fails with a timeout, in a bundled plugin as in any other. The action itself is not interrupted; its answer is dropped.
 
 ### `getPluginSettings(pluginId)`
 

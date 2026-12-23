@@ -96,6 +96,9 @@ export function createMockElectronAPI(
 
     // Plugin System
     getPlugins: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    getPluginConfigProblem: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: null }),
     enablePlugin: vi.fn().mockResolvedValue({ success: true, data: true }),
     disablePlugin: vi.fn().mockResolvedValue({ success: true, data: [] }),
     checkForPluginUpdates: vi
@@ -141,6 +144,10 @@ export function createMockElectronAPI(
     getManifests: vi.fn().mockResolvedValue({ success: true, data: [] }),
     saveManifest: vi.fn().mockResolvedValue({ success: true, data: 1 }),
     deleteManifest: vi.fn().mockResolvedValue({ success: true, data: true }),
+    applyManifestFolder: vi.fn().mockResolvedValue({
+      success: true,
+      data: { context: 'kind-dev', outcomes: [] },
+    }),
     applyManifest: vi.fn().mockResolvedValue({
       success: true,
       data: { stdout: 'Mock apply', stderr: '' },
