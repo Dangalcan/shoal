@@ -139,7 +139,12 @@ Click the **edit** icon next to any saved manifest to open it in the editor. Mak
 
 Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment.
 
-Click the **play** icon (▶) next to a manifest to run `kubectl apply` against **the manifest's context**. A toast reports the result, with kubectl's error message when the apply fails.
+Click the **play** icon (▶) next to a manifest. A dialog names the manifest and **its context** and asks where it goes:
+
+- **As written in the manifest**: `kubectl apply` as the file says. Objects that name no namespace go to the default one of the context.
+- **Into this namespace**: the objects that name no namespace go to the one you type or pick from the cluster's (`kubectl apply -n`). Tick **Create the namespace if it does not exist** for a new one. This is how the manifests of a migration, which name no namespace, are kept together. A manifest with objects that name another namespace is not applied this way, so that it is never split between two: apply it as written, or take the namespace out of it.
+
+**Apply** runs kubectl against the manifest's context. A toast reports the result, with kubectl's error message when the apply fails; the dialog then stays open for another try. The next time, the dialog starts from the namespace that manifest went to, and offers the last one used in that cluster.
 
 ### Deleting a Manifest
 
@@ -178,7 +183,7 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
    - One manifest per Kubernetes resource, which you can edit or leave out. A manifest says how many warnings are about it.
 3. Import the manifests, as with Docker Compose.
 
-What becomes what, and what every warning means, is in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md) (**What every warning means** on the page opens it). The short version: every group of a job becomes one workload (a Deployment, a StatefulSet, a DaemonSet, a Job or a CronJob) with its tasks as containers, its services as Services, its templates as ConfigMaps or Secrets and its volumes as claims. The manifests name no namespace: they go to the namespace of the context you apply them to.
+What becomes what, and what every warning means, is in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md) (**What every warning means** on the page opens it). The short version: every group of a job becomes one workload (a Deployment, a StatefulSet, a DaemonSet, a Job or a CronJob) with its tasks as containers, its services as Services, its templates as ConfigMaps or Secrets and its volumes as claims. The manifests name no namespace: you choose one when you apply each of them ([Applying a Manifest](#applying-a-manifest)).
 
 Things to know:
 

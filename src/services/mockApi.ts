@@ -2,6 +2,7 @@ import type {
   ElectronAPI,
   FolderDeleteMode,
   Manifest,
+  ManifestApplyOptions,
   ManifestFolder,
   PluginNotificationData,
   PluginModalData,
@@ -206,7 +207,7 @@ export const mockApi: ElectronAPI = {
     data: Date.now(),
   }),
   deleteManifest: async (_id: number) => ({ success: true, data: true }),
-  applyManifest: async (_id: number) => ({
+  applyManifest: async (_id: number, _options?: ManifestApplyOptions) => ({
     success: true,
     data: { stdout: 'Mock apply success', stderr: '' },
   }),

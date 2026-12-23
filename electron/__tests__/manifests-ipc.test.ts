@@ -3,6 +3,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { ipcMain } from 'electron';
 import { registerManifestsIpcHandlers } from '../ipc/manifests-ipc';
 import { manifestDb } from '../database';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 
 vi.mock('../logger', () => ({
   default: {
@@ -90,7 +91,46 @@ describe('manifests-ipc manifest CRUD handlers', () => {
     const result = await getHandler('apply-manifest')(mockEvent, 5);
 
     expect(result).toEqual({ success: true, data: applyResult });
-    expect(manifestDb.applyManifest).toHaveBeenCalledWith(5);
+    expect(manifestDb.applyManifest).toHaveBeenCalledWith(5, {});
+  });
+
+  it('apply-manifest hands over the namespace chosen for it', async () => {
+    vi.mocked(manifestDb.applyManifest).mockResolvedValue({
+      stdout: '',
+      stderr: '',
+    });
+
+    await getHandler('apply-manifest')(mockEvent, 5, {
+      namespace: 'team-a',
+      createNamespace: true,
+    });
+
+    expect(manifestDb.applyManifest).toHaveBeenCalledWith(5, {
+      namespace: 'team-a',
+      createNamespace: true,
+    });
+  });
+
+  it.each([
+    ['a namespace that could be a flag', { namespace: '--all-namespaces' }],
+    ['options that are not an object', 'team-a'],
+    ['a namespace to create with no name', { createNamespace: true }],
+  ])('apply-manifest refuses %s', async (_what, options) => {
+    const result = await getHandler('apply-manifest')(mockEvent, 5, options);
+
+    expect(result.success).toBe(false);
+    expect(manifestDb.applyManifest).not.toHaveBeenCalled();
+  });
+
+  it('apply-manifest drops the cached reads when the apply fails too', async () => {
+    // kubectl may have applied part of the manifest before it failed.
+    const clear = vi.spyOn(resourceReadCache, 'clear');
+    vi.mocked(manifestDb.applyManifest).mockRejectedValue(new Error('half'));
+
+    await getHandler('apply-manifest')(mockEvent, 5);
+
+    expect(clear).toHaveBeenCalledTimes(1);
+    clear.mockRestore();
   });
 
   it('apply-manifest surfaces database errors as a failed Result', async () => {

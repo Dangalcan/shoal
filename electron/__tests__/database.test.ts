@@ -307,6 +307,29 @@ describe('ManifestDatabase', () => {
       expect(fs.existsSync(seen.path)).toBe(false);
     });
 
+    it('applies into the namespace chosen, creating it when asked to', async () => {
+      const id = saveManifest('m', null, 'kind-test');
+      vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+
+      await manifestDb.applyManifest(id, {
+        namespace: 'team-a',
+        createNamespace: true,
+      });
+
+      expect(vi.mocked(safeExec).mock.calls.map(([, args]) => args)).toEqual([
+        ['create', 'namespace', 'team-a', '--context', 'kind-test'],
+        [
+          'apply',
+          '-f',
+          expect.stringContaining('shoal-manifest'),
+          '--context',
+          'kind-test',
+          '-n',
+          'team-a',
+        ],
+      ]);
+    });
+
     it('removes the temporary file when kubectl fails', async () => {
       const id = saveManifest('m');
       let file = '';

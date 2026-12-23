@@ -39,7 +39,7 @@ describe('ManifestCard', () => {
     fireEvent.click(screen.getByTitle('Move to Folder'));
     fireEvent.click(screen.getByTitle('Delete'));
 
-    expect(props.onApply).toHaveBeenCalledWith(5);
+    expect(props.onApply).toHaveBeenCalledWith(manifest);
     expect(props.onEdit).toHaveBeenCalledWith(manifest);
     expect(props.onMove).toHaveBeenCalledWith(manifest);
     expect(props.onDelete).toHaveBeenCalledWith(5);

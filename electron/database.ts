@@ -1,12 +1,10 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import { app } from 'electron';
-import fs from 'fs/promises';
-import { safeExec } from './utils/safe-exec';
 import { assertContext } from './utils/k8s-validate';
-import { cleanupTempFile } from './utils/fs-utils';
 import log from './logger';
-import { privateTempPath, PRIVATE_FILE_WRITE } from './utils/temp-file';
+import { applyManifestContent } from './services/manifests/manifest-apply';
+import type { ManifestApplyOptions } from './types/manifest-types';
 
 export interface Manifest {
   id: number;
@@ -269,7 +267,14 @@ class ManifestDatabase {
     return rows.map((r) => r.id);
   }
 
-  async applyManifest(id: number): Promise<{ stdout: string; stderr: string }> {
+  /**
+   * Applies a stored manifest to the cluster of its context: as written, or
+   * into the namespace of `options` (services/manifests/manifest-apply.ts).
+   */
+  async applyManifest(
+    id: number,
+    options: ManifestApplyOptions = {}
+  ): Promise<{ stdout: string; stderr: string }> {
     this.ensureInitialized();
 
     const manifest = this.db!.prepare(
@@ -279,22 +284,11 @@ class ManifestDatabase {
 
     assertContext(manifest.cluster_context);
 
-    // Write the content to a private temporary file (owner-only, random name)
-    const tempFilePath = privateTempPath('shoal-manifest', '.yaml');
-    await fs.writeFile(tempFilePath, manifest.content, PRIVATE_FILE_WRITE);
-
-    try {
-      const { stdout, stderr } = await safeExec('kubectl', [
-        'apply',
-        '-f',
-        tempFilePath,
-        '--context',
-        manifest.cluster_context,
-      ]);
-      return { stdout, stderr };
-    } finally {
-      await cleanupTempFile(tempFilePath, '[Database] manifest apply');
-    }
+    return await applyManifestContent(
+      manifest.content,
+      manifest.cluster_context,
+      options
+    );
   }
 }
 

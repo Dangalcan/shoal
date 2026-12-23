@@ -54,6 +54,21 @@ describe('useManifestActions', () => {
     expect(onDeleted).toHaveBeenCalledTimes(1);
     expect(result.current.deletion.pendingId).toBeNull();
   });
+
+  it('applies nothing when an apply is confirmed with no dialog open', async () => {
+    const { result } = renderHook(() => useManifestActions(vi.fn()), {
+      wrapper,
+    });
+
+    await act(() => result.current.apply.confirm({ namespace: 'team-a' }));
+
+    expect(api.applyManifest).not.toHaveBeenCalled();
+    expect(result.current.apply.recalled).toEqual({
+      chosen: null,
+      suggested: '',
+    });
+    expect(result.current.apply.running).toBe(false);
+  });
 });
 
 describe('useManifestEditor', () => {

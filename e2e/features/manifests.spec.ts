@@ -8,8 +8,8 @@ import fs from 'fs';
 /**
  * Manifest Manager flows: create/edit/delete a manifest, load an example
  * template, folder management, moving a manifest between folders and
- * uploading YAML files. No cluster required (applying a manifest is covered
- * by cluster-workloads.spec.ts).
+ * uploading YAML files, and the Apply dialog up to its Cancel. No cluster
+ * required (applying a manifest is covered by cluster-workloads.spec.ts).
  *
  * The app is launched with an isolated, throwaway userData directory (via the
  * Electron `--user-data-dir` switch) so the manifest SQLite database starts
@@ -105,6 +105,30 @@ test('edits an existing manifest', async () => {
 
   await expect(window.locator('.base-modal-title')).not.toBeVisible();
   await expect(card).toBeVisible();
+});
+
+test('Apply asks where the manifest goes, and Cancel applies nothing', async () => {
+  const card = window.locator('.manifest-card', { hasText: MANIFEST_NAME });
+  await card.hover();
+  await card.locator('button[title="Apply to Cluster"]').click();
+
+  const dialog = window.getByRole('dialog', { name: 'Apply Manifest' });
+  await expect(dialog).toContainText(MANIFEST_NAME);
+  await expect(dialog.getByLabel(/As written in the manifest/)).toBeChecked();
+  const namespace = dialog.getByLabel('Namespace to apply to');
+  await expect(namespace).toBeDisabled();
+
+  // A name Kubernetes would refuse never reaches kubectl.
+  await dialog.getByLabel(/Into this namespace/).check();
+  await namespace.fill('Not_A_Namespace');
+  await expect(dialog.locator('.apply-modal__note')).toContainText(
+    'Lowercase letters, digits and hyphens'
+  );
+  await expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(window.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
 test('example template pre-fills the create modal', async () => {

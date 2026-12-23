@@ -41,7 +41,7 @@ e2e/
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply, exec, logs, scale, restart, forward, delete
-│   ├── manifests.spec.ts         # Manifest library: create, edit, templates, folders, move, upload
+│   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialog, templates, folders, move, upload
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
 │   ├── nomad-manifests.spec.ts   # The manifests the Nomad converter must give, put to a real API server (dry run)
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
@@ -321,7 +321,9 @@ exists, and `pause`, which writes nothing.
 | Current context     | The new `kind-workloads-e2e` context becomes the current one                                                   |
 | Port Forwards empty | The page starts with its empty state                                                                           |
 | Rejected manifest   | Applying a manifest kubectl refuses shows the error toast                                                      |
-| Apply               | A stored Deployment manifest (labelled with the context) is applied; its pod reaches Running                   |
+| Apply               | A stored Deployment manifest (labelled with the context) is applied as written; its pod reaches Running        |
+| Chosen namespace    | A ConfigMap goes to a namespace typed in the Apply dialog: refused until **Create** is ticked, then remembered |
+| Another namespace   | The Deployment, which names `default`, is not applied into another namespace                                   |
 | Describe and YAML   | Both modals show the live Deployment; **Save to DB** stores the YAML in the library                            |
 | Scale               | The scale modal refuses the current count, scales to 2, and a second pod runs                                  |
 | View Pods           | The cluster card's **View Pods** lists both pods (2/2 ready) among the pods of every namespace                 |

@@ -44,7 +44,7 @@
   {
     "code": "nomad.namespace",
     "category": "approximated",
-    "message": "The job is in the namespace \"shop\". The manifests name none, so they go to the namespace of the context they are applied to: create and select \"shop\" first if you want to keep it.",
+    "message": "The job is in the namespace \"shop\". The manifests name none: to keep it, choose \"shop\" when you apply each of them (the Apply dialog can create it).",
     "origin": "job web"
   },
   {
