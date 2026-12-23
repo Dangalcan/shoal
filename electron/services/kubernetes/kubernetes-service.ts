@@ -19,6 +19,7 @@ import {
 } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
+import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { resourceReadCache } from './resource-read-cache';
 import log from '../../logger';
@@ -30,6 +31,31 @@ import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
  * without a connect timeout) must not pile up. Writes keep no timeout.
  */
 export const READ_TIMEOUT_MS = 30_000;
+
+/**
+ * The most a list read keeps of what kubectl prints. safeExec's 10 MiB is
+ * plenty for one object or one page of text, and too little for a list: a
+ * Helm release is a Secret of up to 1 MiB and Helm keeps ten revisions of
+ * each, so a dozen charts were enough to pass it and lose the Secrets tab.
+ * Past this one the list is not shown and the error says what to do.
+ */
+export const LIST_MAX_BUFFER = 128 * 1024 * 1024;
+
+/** What to tell the user when a list is larger than LIST_MAX_BUFFER. */
+function listTooLarge(
+  type: string,
+  namespace: string,
+  error: OutputTooLargeError
+): Error {
+  const limit = Math.round(error.limitBytes / (1024 * 1024));
+  const advice =
+    namespace === 'all'
+      ? 'Choose a namespace to list fewer.'
+      : `Namespace "${namespace}" alone is too large to list.`;
+  return new Error(
+    `Shoal cannot list this many ${type} at once (over ${limit} MiB from kubectl). ${advice}`
+  );
+}
 
 /** Builds ['--context', ctx] when a context is given, validating it. */
 function contextArgs(contextName?: string): string[] {
@@ -163,13 +189,17 @@ export class KubernetesService {
           const { stdout } = await safeExec(
             'kubectl',
             ['get', kubectlReadType(type), ...ctx, ...ns, '-o', 'json'],
-            { timeout: READ_TIMEOUT_MS }
+            { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
           );
           const data = JSON.parse(stdout) as Record<string, unknown>;
           return (data.items as unknown[]) || [];
         }
       );
-    } catch (error: unknown) {
+    } catch (caught: unknown) {
+      const error =
+        caught instanceof OutputTooLargeError
+          ? listTooLarge(type, namespace, caught)
+          : caught;
       const msg = getErrorMessage(error);
       log.error(`[KubernetesService] Failed to get resources: ${msg}`);
       throw error;
