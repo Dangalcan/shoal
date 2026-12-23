@@ -27,8 +27,51 @@ Job files, up to 50 at a time and 1 MiB each:
   `nomad job run -output` on it, which prints the JSON form and stops there:
   nothing is submitted and no server is contacted. The `nomad` binary has to
   be on the PATH for these files; [Security](#security) says how it is run.
-  Variables are not given values (`-var`, `-var-file`, `NOMAD_VAR_*`): a
-  variable without a default is an error of the file.
+  Its variables take their values from **variable files**, below.
+
+**Variable files** are what `nomad job run` takes as `-var-file`: HCL
+(`image = "nginx:1.27"`) under any name, or JSON when the name ends in
+`.json`. Add them on the page before picking the jobs, up to 10 of 1 MiB
+each. They work as they do in Nomad:
+
+- They apply to **every job file of the selection**, in the order the page
+  lists them, and a later file wins over an earlier one. Files added in one
+  pick are taken by name; add them in separate picks to choose the order.
+- A file that sets a variable a job does not declare is an error of that job
+  (Nomad refuses it), so jobs with different variable files are converted
+  apart.
+- A variable with no default and no value leaves its job out of the
+  conversion, and the review asks for it (**values typed on the page**,
+  below).
+- `NOMAD_VAR_*` gives no variable its value: the minimal environment leaves
+  it out.
+- A job exported as JSON already has its values; variable files do nothing
+  to it.
+
+**Values typed on the page** stand in for `-var name=value`. When a job file
+is left out because some of its variables have no value, the review lists
+them, one field each, and **Convert again** reads the same files once more
+with what was typed:
+
+- They fill what the variable files leave without a value, and nothing else:
+  a variable a file sets keeps the value of the file.
+- Each job gets only the values of the variables it lacks. Nomad refuses a
+  value for a variable a job does not declare, so two jobs of one selection
+  with different variables can be given their values together.
+- Text does for a number or a flag (`3`, `true`): Nomad converts it to the
+  type the job declares. A list or a map is typed as JSON (`["dc1", "dc2"]`,
+  `{"team": "shop"}`). A value Nomad refuses for its type is reported with
+  Nomad's reason, and the fields keep what was typed.
+- A field left empty leaves its variable without a value.
+- They reach `nomad` in a private temporary file, as the variable files do,
+  and never on its command line. Shoal keeps them for as long as the review
+  is open and writes them nowhere: not to its settings, and not to the log.
+- Converting again reads every file of the selection anew, so changes made
+  by hand to manifests that were already converted are not kept. Type the
+  values first.
+
+The values end up in the manifests as plain text, whichever way they came,
+which `nomad.variable-files` says in the review.
 
 A file that cannot be read or converted is reported with its reason and the
 others are still converted.
@@ -108,8 +151,10 @@ so two jobs converted together never select each other's pods.
 ### Namespace
 
 The manifests name no namespace, like the ones of a Docker Compose migration:
-Shoal applies a manifest to the namespace of its context. A job in a namespace
-other than `default` raises `nomad.namespace`.
+the namespace is chosen when each manifest is applied (**Into this namespace**
+in the Apply dialog, which can also create it), and without a choice they go
+to the default one of the context. A job in a namespace other than `default`
+raises `nomad.namespace`.
 
 ### Ports
 
@@ -159,7 +204,16 @@ the mount is in place and the review shows what is left to fill in.
     the locale). Up to Nomad 1.9, `nomad job run -output` copies
     `VAULT_TOKEN` and `CONSUL_HTTP_TOKEN` from the environment into the JSON,
     and every version reads `NOMAD_VAR_*`;
-  - in the **folder of the job file**, where `file("nginx.conf")` looks.
+  - in the **folder of the job file**, where `file("nginx.conf")` looks;
+  - with each variable file as a **private temporary copy** of the text Shoal
+    read and checked (owner-only, random name, removed when nomad is done).
+    Nomad only takes them as paths; the copy means that what it reads is what
+    was checked, and nothing of your folders is on the command line. Nomad
+    allows no function in a variable file, so one cannot read other files;
+  - with the **values typed on the page** as one more such file, written by
+    Shoal as JSON. `-var name=value` would put them on the command line,
+    which every process of the computer can read. They are not stored and
+    not logged: the verbose log shows how many values a conversion was given.
 - A job file can read any file of this computer while it is parsed (`file`,
   `fileset`, `filebase64`, `templatefile`), and what it reads ends up in the
   manifests. Nomad has no switch for that, so a job file that calls one of
@@ -186,6 +240,7 @@ them.
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nomad.registry-auth`  | The task had registry credentials (`auth`). They are never copied: create an image pull secret and name it in `imagePullSecrets`.                                                  |
 | `nomad.local-files`    | The job file calls functions that read files of this computer while it is parsed (`file`, `fileset`, `filebase64`, `templatefile`). What they hold is in the manifests.            |
+| `nomad.variable-files` | The job file was read with the values of variable files, or with values typed on the page. Those values are in the manifests as plain text, passwords and tokens included.         |
 | `nomad.embedded-token` | The job file carries a Vault or Consul token. It is not copied; treat it as exposed and revoke it.                                                                                 |
 | `nomad.secret-env`     | An environment variable whose name looks like a secret is in the manifest in plain text. Move it to a Secret.                                                                      |
 | `nomad.privileged`     | The task asked for more than a container normally gets (privileged mode, added capabilities, or the network, PID or IPC namespace of the host) and the manifest asks for the same. |
@@ -222,7 +277,7 @@ them.
 
 | Code                      | What it means                                                                                                                                                                       |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nomad.namespace`         | The job had a namespace. The manifests have none, so they go to the namespace of the context they are applied to.                                                                   |
+| `nomad.namespace`         | The job had a namespace. The manifests have none: the namespace is chosen when each of them is applied.                                                                             |
 | `nomad.cpu`               | CPU in MHz became a CPU request at 2000 MHz per core, with no limit (Nomad shares CPU the same way).                                                                                |
 | `nomad.default-resources` | A task with the default resources of Nomad (100 MHz, 300 MB), which are a hard memory limit there and here.                                                                         |
 | `nomad.static-port`       | A static port was a port of the node. It becomes a Service port; use a NodePort or a LoadBalancer if it must be reached from outside.                                               |

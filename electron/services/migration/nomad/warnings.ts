@@ -36,6 +36,11 @@ export const NOMAD_WARNINGS = {
     summary:
       'The job file calls functions that read files of this computer while it is parsed (`file`, `fileset`, `filebase64`, `templatefile`). What they hold is in the manifests.',
   },
+  'nomad.variable-files': {
+    category: 'security',
+    summary:
+      'The job file was read with the values of variable files, or with values typed on the page. Those values are in the manifests as plain text, passwords and tokens included.',
+  },
   'nomad.secret-env': {
     category: 'security',
     summary:
@@ -167,7 +172,7 @@ export const NOMAD_WARNINGS = {
   'nomad.namespace': {
     category: 'approximated',
     summary:
-      'The job had a namespace. The manifests have none, so they go to the namespace of the context they are applied to.',
+      'The job had a namespace. The manifests have none: the namespace is chosen when each of them is applied.',
   },
   'nomad.cpu': {
     category: 'approximated',

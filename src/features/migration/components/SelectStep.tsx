@@ -34,14 +34,98 @@ const TEXTS: Record<MigrationSource, SelectTexts> = {
   },
 };
 
+/** The last part of a path, whichever way its separators lean. */
+export function fileNameOf(filePath: string): string {
+  return filePath.split(/[\\/]/).pop() || filePath;
+}
+
+/** The variable files of a source that has them, and how to change them. */
+export interface VariableFilesControl {
+  /** The files picked so far, in the order they are applied. */
+  filePaths: string[];
+  onAdd: () => void | Promise<void>;
+  onClear: () => void;
+}
+
+function VariableFiles({
+  filePaths,
+  onAdd,
+  onClear,
+  disabled,
+}: VariableFilesControl & { disabled: boolean }) {
+  if (filePaths.length === 0) {
+    return (
+      <div className="migration-page__variables">
+        <p className="migration-page__variables-text">
+          Do your job files take their values from variable files (what you pass
+          as <code>-var-file</code>)? Add them before you pick the jobs. A value
+          no file sets can be typed afterwards.
+        </p>
+        <button
+          className="migration-page__secondary-btn"
+          onClick={onAdd}
+          disabled={disabled}
+        >
+          Add variable files
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="migration-page__variables">
+      <p className="migration-page__variables-text">
+        Job files will be read with the values of:
+      </p>
+      <ol
+        className="migration-page__variables-list"
+        aria-label="Variable files"
+      >
+        {filePaths.map((filePath) => (
+          <li key={filePath} title={filePath}>
+            <code>{fileNameOf(filePath)}</code>
+          </li>
+        ))}
+      </ol>
+      {filePaths.length > 1 && (
+        <p className="migration-page__variables-text">
+          In this order: a later file wins over an earlier one.
+        </p>
+      )}
+      <div className="migration-page__actions">
+        <button
+          className="migration-page__secondary-btn"
+          onClick={onAdd}
+          disabled={disabled}
+        >
+          Add more
+        </button>
+        <button
+          className="migration-page__secondary-btn"
+          onClick={onClear}
+          disabled={disabled}
+        >
+          Remove all
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export interface SelectStepProps {
   source: MigrationSource;
   converting: boolean;
   onSelect: () => void;
+  /** Only for a source whose files take variable files. */
+  variableFiles?: VariableFilesControl;
 }
 
 /** Select step: what the source takes, and the button that picks it. */
-export function SelectStep({ source, converting, onSelect }: SelectStepProps) {
+export function SelectStep({
+  source,
+  converting,
+  onSelect,
+  variableFiles,
+}: SelectStepProps) {
   const { title, subtitle, button } = TEXTS[source];
   return (
     <div className="migration-page__select">
@@ -60,6 +144,9 @@ export function SelectStep({ source, converting, onSelect }: SelectStepProps) {
         )}
         {converting ? 'Converting...' : button}
       </button>
+      {variableFiles && (
+        <VariableFiles {...variableFiles} disabled={converting} />
+      )}
     </div>
   );
 }

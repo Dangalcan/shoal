@@ -44,6 +44,12 @@ function renderReview(
     onImport: vi.fn(),
     onReset: vi.fn(),
     onOpenWarningDocs: vi.fn(),
+    variableValues: {
+      values: {},
+      onChange: vi.fn(),
+      onConvertAgain: vi.fn(),
+      converting: false,
+    },
     ...overrides,
   };
   render(<MigrationReview {...props} />);
@@ -146,6 +152,8 @@ describe('MigrationReview', () => {
         { id: 'report', type: 'batch', fileName: 'report.json' },
       ],
       failures: [{ fileName: 'notes.json', error: 'it has no ID' }],
+      variableFiles: [],
+      typedVariables: [],
     };
 
     it('names the jobs, the files left out and the warnings by category', () => {
@@ -201,11 +209,143 @@ describe('MigrationReview', () => {
 
       expect(
         screen.getByText(/Converted the job/).closest('p')
-      ).toHaveTextContent('Converted the job web into 2 Kubernetes resources.');
+      ).toHaveTextContent(
+        /^Converted the job web into 2 Kubernetes resources\.$/
+      );
       expect(screen.queryByRole('region')).not.toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: 'What every warning means' })
       ).not.toBeInTheDocument();
+    });
+  });
+
+  it('names the variable files a Nomad conversion was read with, in order', () => {
+    renderReview({
+      conversion: {
+        source: 'nomad',
+        manifests: conversion.manifests,
+        warnings: [],
+        jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
+        failures: [],
+        variableFiles: ['common.vars', 'prod.vars.json'],
+        typedVariables: [],
+      },
+    });
+
+    expect(
+      screen.getByText(/Converted the job/).closest('p')
+    ).toHaveTextContent(
+      'Converted the job web into 2 Kubernetes resources, with the values of common.vars, prod.vars.json.'
+    );
+  });
+
+  describe('of Nomad jobs whose variables lack values', () => {
+    const shop = {
+      fileName: 'shop.nomad.hcl',
+      error: 'The variables "image", "replicas" have no value.',
+      missingVariables: ['image', 'replicas'],
+    };
+    const lacking = (
+      overrides: Partial<NomadConversion> = {}
+    ): NomadConversion => ({
+      source: 'nomad',
+      manifests: [],
+      warnings: [],
+      jobs: [],
+      failures: [shop],
+      variableFiles: [],
+      typedVariables: [],
+      ...overrides,
+    });
+
+    it('asks for the values and offers nothing to import while no job is converted', () => {
+      const props = renderReview({
+        conversion: lacking(),
+        variableValues: {
+          values: { image: 'nginx:1.27' },
+          onChange: vi.fn(),
+          onConvertAgain: vi.fn(),
+          converting: false,
+        },
+      });
+
+      expect(screen.getByText('No job could be converted yet.')).toBeVisible();
+      expect(
+        screen.getByRole('region', { name: 'Files left out (1)' })
+      ).toHaveTextContent('shop.nomad.hcl');
+      expect(screen.getByLabelText('image')).toHaveValue('nginx:1.27');
+      expect(screen.queryByLabelText('Manifest folder name')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Import/ })).toBeNull();
+
+      fireEvent.change(screen.getByLabelText('replicas'), {
+        target: { value: '3' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Convert again' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+
+      expect(props.variableValues.onChange).toHaveBeenCalledWith(
+        'replicas',
+        '3'
+      );
+      expect(props.variableValues.onConvertAgain).toHaveBeenCalledTimes(1);
+      expect(props.onReset).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for them beside the jobs that were converted, which can be imported', () => {
+      renderReview({
+        conversion: lacking({
+          manifests: conversion.manifests,
+          jobs: [{ id: 'web', type: 'service', fileName: 'web.nomad.hcl' }],
+        }),
+      });
+
+      expect(
+        screen.getByRole('region', { name: 'Values for variables' })
+      ).toHaveTextContent('changes made to the manifests below are not kept');
+      expect(
+        screen.getByRole('button', { name: 'Import 2 manifests' })
+      ).toBeEnabled();
+    });
+
+    it('says which variables took a typed value, after the variable files', () => {
+      const converted = {
+        manifests: conversion.manifests,
+        jobs: [{ id: 'shop', type: 'service', fileName: 'shop.nomad.hcl' }],
+        failures: [],
+      };
+
+      renderReview({
+        conversion: lacking({
+          ...converted,
+          typedVariables: ['image', 'replicas'],
+        }),
+      });
+      expect(
+        screen.getByText(/Converted the job/).closest('p')
+      ).toHaveTextContent(
+        'Converted the job shop into 2 Kubernetes resources, with the values typed for image, replicas.'
+      );
+      expect(
+        screen.queryByRole('region', { name: 'Values for variables' })
+      ).toBeNull();
+    });
+
+    it('names both the files and the typed values when a job took its values from both', () => {
+      renderReview({
+        conversion: lacking({
+          manifests: conversion.manifests,
+          jobs: [{ id: 'shop', type: 'service', fileName: 'shop.nomad.hcl' }],
+          failures: [],
+          variableFiles: ['common.vars'],
+          typedVariables: ['db_password'],
+        }),
+      });
+
+      expect(
+        screen.getByText(/Converted the job/).closest('p')
+      ).toHaveTextContent(
+        'with the values of common.vars and the values typed for db_password.'
+      );
     });
   });
 

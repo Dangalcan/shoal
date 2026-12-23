@@ -3,6 +3,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { ipcMain } from 'electron';
 import { registerManifestsIpcHandlers } from '../ipc/manifests-ipc';
 import { manifestDb } from '../database';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 
 vi.mock('../logger', () => ({
   default: {
@@ -25,6 +26,7 @@ vi.mock('../database', () => ({
     saveManifest: vi.fn(),
     deleteManifest: vi.fn(),
     applyManifest: vi.fn(),
+    applyManifestFolder: vi.fn(),
     getFolders: vi.fn(),
     saveFolder: vi.fn(),
     deleteFolder: vi.fn(),
@@ -90,7 +92,99 @@ describe('manifests-ipc manifest CRUD handlers', () => {
     const result = await getHandler('apply-manifest')(mockEvent, 5);
 
     expect(result).toEqual({ success: true, data: applyResult });
-    expect(manifestDb.applyManifest).toHaveBeenCalledWith(5);
+    expect(manifestDb.applyManifest).toHaveBeenCalledWith(5, {});
+  });
+
+  it('apply-manifest hands over the namespace chosen for it', async () => {
+    vi.mocked(manifestDb.applyManifest).mockResolvedValue({
+      stdout: '',
+      stderr: '',
+    });
+
+    await getHandler('apply-manifest')(mockEvent, 5, {
+      namespace: 'team-a',
+      createNamespace: true,
+    });
+
+    expect(manifestDb.applyManifest).toHaveBeenCalledWith(5, {
+      namespace: 'team-a',
+      createNamespace: true,
+    });
+  });
+
+  it.each([
+    ['a namespace that could be a flag', { namespace: '--all-namespaces' }],
+    ['options that are not an object', 'team-a'],
+    ['a namespace to create with no name', { createNamespace: true }],
+  ])('apply-manifest refuses %s', async (_what, options) => {
+    const result = await getHandler('apply-manifest')(mockEvent, 5, options);
+
+    expect(result.success).toBe(false);
+    expect(manifestDb.applyManifest).not.toHaveBeenCalled();
+  });
+
+  it('apply-manifest drops the cached reads when the apply fails too', async () => {
+    // kubectl may have applied part of the manifest before it failed.
+    const clear = vi.spyOn(resourceReadCache, 'clear');
+    vi.mocked(manifestDb.applyManifest).mockRejectedValue(new Error('half'));
+
+    await getHandler('apply-manifest')(mockEvent, 5);
+
+    expect(clear).toHaveBeenCalledTimes(1);
+    clear.mockRestore();
+  });
+
+  it('apply-manifest-folder returns what became of each manifest', async () => {
+    const applied = {
+      context: 'kind-dev',
+      outcomes: [{ id: 5, name: 'web', applied: true, output: 'created' }],
+    };
+    vi.mocked(manifestDb.applyManifestFolder).mockResolvedValue(applied);
+    const clear = vi.spyOn(resourceReadCache, 'clear');
+
+    const plain = await getHandler('apply-manifest-folder')(mockEvent, 3);
+    await getHandler('apply-manifest-folder')(mockEvent, 3, {
+      namespace: 'team-a',
+    });
+
+    expect(plain).toEqual({ success: true, data: applied });
+    expect(vi.mocked(manifestDb.applyManifestFolder).mock.calls).toEqual([
+      [3, {}],
+      [3, { namespace: 'team-a' }],
+    ]);
+    expect(clear).toHaveBeenCalledTimes(2);
+    clear.mockRestore();
+  });
+
+  it.each([
+    ['a folder id that is not a number', ['3', undefined]],
+    ['a namespace that could be a flag', [3, { namespace: '--all' }]],
+  ])('apply-manifest-folder refuses %s', async (_what, args) => {
+    const result = await getHandler('apply-manifest-folder')(
+      mockEvent,
+      ...args
+    );
+
+    expect(result.success).toBe(false);
+    expect(manifestDb.applyManifestFolder).not.toHaveBeenCalled();
+  });
+
+  it('apply-manifest-folder drops the cached reads when it is refused half-way', async () => {
+    const clear = vi.spyOn(resourceReadCache, 'clear');
+    vi.mocked(manifestDb.applyManifestFolder).mockRejectedValue(
+      new Error('Namespace "team-a" does not exist in kind-dev.')
+    );
+
+    const result = await getHandler('apply-manifest-folder')(mockEvent, 3, {
+      namespace: 'team-a',
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      error: expect.stringContaining('does not exist in kind-dev'),
+    });
+    expect(clear).toHaveBeenCalledTimes(1);
+    clear.mockRestore();
   });
 
   it('apply-manifest surfaces database errors as a failed Result', async () => {

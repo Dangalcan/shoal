@@ -36,6 +36,14 @@ const RUN_ID = Date.now().toString(36);
 const WORKLOAD = 'e2e-app';
 const APPLIED_MANIFEST = `e2e-workload-${RUN_ID}`;
 const BROKEN_MANIFEST = `e2e-broken-${RUN_ID}`;
+const PLACED_MANIFEST = `e2e-placed-${RUN_ID}`;
+/** A namespace the cluster does not have until the Apply dialog makes it. */
+const NEW_NAMESPACE = 'e2e-placed';
+const PLACED_CONFIG = 'e2e-placed-config';
+/** A folder applied whole: a namespace, what lives in it and a broken one. */
+const FOLDER = `e2e-folder-${RUN_ID}`;
+const FOLDER_NAMESPACE = 'e2e-folder';
+const FOLDER_CONFIG = 'e2e-folder-config';
 /** What the shell container's web server answers on port 8080. */
 const POD_PAGE = 'e2e-pod-ok';
 
@@ -180,6 +188,16 @@ async function occupiedPort(): Promise<{
   };
 }
 
+/** Opens the Apply dialog of a stored manifest. */
+async function openApplyDialog(manifestName: string): Promise<Locator> {
+  const card = window.locator('.manifest-card', { hasText: manifestName });
+  await card.hover();
+  await card.locator('button[title="Apply to Cluster"]').click();
+  const dialog = window.getByRole('dialog', { name: 'Apply Manifest' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 /** kubectl against the spec's cluster and kubeconfig. */
 function kubectl(...args: string[]) {
   return spawnSync('kubectl', ['--context', CONTEXT, ...args], {
@@ -281,13 +299,16 @@ test('a manifest kubectl rejects reports the error', async () => {
   const card = window.locator('.manifest-card', { hasText: BROKEN_MANIFEST });
   await expect(card).toContainText(`Context: ${CONTEXT}`);
 
-  await card.hover();
-  await card.locator('button[title="Apply to Cluster"]').click();
+  const dialog = await openApplyDialog(BROKEN_MANIFEST);
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(
     window.locator('[data-sonner-toast][data-type="error"]', {
       hasText: 'Error applying manifest',
     })
   ).toBeVisible({ timeout: 30_000 });
+  // The dialog stays for another try; this manifest has none worth making.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('a stored manifest is applied to the cluster', async () => {
@@ -295,11 +316,14 @@ test('a stored manifest is applied to the cluster', async () => {
   const card = window.locator('.manifest-card', { hasText: APPLIED_MANIFEST });
   await expect(card).toContainText(`Context: ${CONTEXT}`);
 
-  await card.hover();
-  await card.locator('button[title="Apply to Cluster"]').click();
+  // As written: the Deployment names its namespace.
+  const dialog = await openApplyDialog(APPLIED_MANIFEST);
+  await expect(dialog.getByLabel(/As written in the manifest/)).toBeChecked();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(toast('Manifest applied successfully!')).toBeVisible({
     timeout: 30_000,
   });
+  await expect(dialog).toBeHidden();
 
   await openClusterDetails();
   await openTab('Deployments');
@@ -308,6 +332,142 @@ test('a stored manifest is applied to the cluster', async () => {
   await expect(row(WORKLOAD).filter({ hasText: 'Running' })).toHaveCount(1, {
     timeout: 90_000,
   });
+});
+
+test('a manifest goes to a namespace chosen and created when it is applied', async () => {
+  await window.getByRole('link', { name: 'Manifests' }).click();
+  await createManifest(
+    PLACED_MANIFEST,
+    `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${PLACED_CONFIG}\ndata:\n  key: value\n`
+  );
+
+  const dialog = await openApplyDialog(PLACED_MANIFEST);
+  await dialog.getByLabel(/Into this namespace/).check();
+  await dialog.getByLabel('Namespace to apply to').fill(NEW_NAMESPACE);
+  await expect(dialog.locator('.apply-modal__note')).toHaveText(
+    `This cluster has no namespace "${NEW_NAMESPACE}" yet.`,
+    { timeout: 30_000 }
+  );
+
+  // Without the box: nothing is created, and the error says what to tick.
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(
+    window.locator('[data-sonner-toast][data-type="error"]', {
+      hasText: `Namespace "${NEW_NAMESPACE}" does not exist`,
+    })
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toBeVisible();
+  expect(kubectl('get', 'namespace', NEW_NAMESPACE).status).not.toBe(0);
+
+  await dialog.getByLabel(/Create the namespace/).check();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(
+    toast(`Manifest applied to namespace ${NEW_NAMESPACE}`)
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toBeHidden();
+  expect(
+    kubectl(
+      'get',
+      'configmap',
+      PLACED_CONFIG,
+      '-n',
+      NEW_NAMESPACE,
+      '-o',
+      'name'
+    ).stdout
+  ).toContain(PLACED_CONFIG);
+  expect(
+    kubectl('get', 'configmap', PLACED_CONFIG, '-n', 'default').status
+  ).not.toBe(0);
+
+  // The next time, the dialog starts from where this manifest went.
+  const again = await openApplyDialog(PLACED_MANIFEST);
+  await expect(again.getByLabel(/Into this namespace/)).toBeChecked();
+  await expect(again.getByLabel('Namespace to apply to')).toHaveValue(
+    NEW_NAMESPACE
+  );
+  await again.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('a manifest written for another namespace is not split between two', async () => {
+  // The Deployment of the first test names "default".
+  const dialog = await openApplyDialog(APPLIED_MANIFEST);
+  await dialog.getByLabel(/Into this namespace/).check();
+  await dialog.getByLabel('Namespace to apply to').fill(NEW_NAMESPACE);
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+
+  await expect(
+    window.locator('[data-sonner-toast][data-type="error"]', {
+      hasText: `is written for namespace "default"`,
+    })
+  ).toBeVisible({ timeout: 30_000 });
+  expect(
+    kubectl('get', 'deployment', WORKLOAD, '-n', NEW_NAMESPACE).status
+  ).not.toBe(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('a folder is applied whole, in the order of its kinds, with a result per manifest', async () => {
+  test.setTimeout(120_000);
+  await window.getByRole('button', { name: 'New Folder' }).click();
+  await window
+    .locator('input[placeholder="e.g., Production Deployments"]')
+    .fill(FOLDER);
+  await window.getByRole('button', { name: 'Create', exact: true }).click();
+  const folderCard = window.locator('.folder-card', { hasText: FOLDER });
+  await folderCard.click();
+
+  // By name the ConfigMap comes first, and its namespace is not there yet:
+  // only the order of the kinds lets it in.
+  await createManifest(
+    'a-config',
+    `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${FOLDER_CONFIG}\n  namespace: ${FOLDER_NAMESPACE}\ndata:\n  key: value\n`
+  );
+  await createManifest(
+    'b-broken',
+    'apiVersion: v1\nkind: NotAKind\nmetadata:\n  name: e2e-broken\n'
+  );
+  await createManifest(
+    'c-namespace',
+    `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${FOLDER_NAMESPACE}\n`
+  );
+
+  await window.getByRole('button', { name: 'Apply folder' }).click();
+  const dialog = window.getByRole('dialog', { name: 'Apply Folder' });
+  await expect(dialog).toContainText(`${FOLDER} → ${CONTEXT}`);
+  await expect(
+    dialog.getByRole('list', { name: 'Manifests' }).getByRole('listitem')
+  ).toHaveText(['a-config', 'b-broken', 'c-namespace']);
+  await dialog.getByRole('button', { name: 'Apply 3 manifests' }).click();
+
+  await expect(dialog.getByRole('status')).toHaveText(
+    '1 of 3 manifests could not be applied.',
+    { timeout: 60_000 }
+  );
+  const results = dialog
+    .getByRole('list', { name: 'Result of each manifest' })
+    .getByRole('listitem');
+  await expect(results).toHaveCount(3);
+  await expect(results.nth(0)).toContainText('c-namespace');
+  await expect(results.nth(0)).toContainText(
+    `namespace/${FOLDER_NAMESPACE} created`
+  );
+  await expect(results.nth(1)).toContainText(
+    `configmap/${FOLDER_CONFIG} created`
+  );
+  // The one kubectl refused has its reason, and did not stop the others.
+  await expect(results.nth(2)).toContainText('b-broken');
+  await expect(results.nth(2)).toContainText('NotAKind');
+  await expect(results.nth(2).getByLabel('Not applied')).toBeVisible();
+  expect(
+    kubectl('get', 'configmap', FOLDER_CONFIG, '-n', FOLDER_NAMESPACE).status
+  ).toBe(0);
+
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Back where the next tests work.
+  await openClusterDetails();
 });
 
 test('describe and YAML show the live Deployment', async () => {

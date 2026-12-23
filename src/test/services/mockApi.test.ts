@@ -160,6 +160,10 @@ describe('mockApi', () => {
 
   it('should support plugin system operations', async () => {
     expect((await mockApi.getPlugins()).success).toBe(true);
+    expect(await mockApi.getPluginConfigProblem()).toEqual({
+      success: true,
+      data: null,
+    });
     expect((await mockApi.enablePlugin('test')).success).toBe(true);
     expect((await mockApi.disablePlugin('test')).success).toBe(true);
     expect((await mockApi.checkForPluginUpdates()).success).toBe(true);
@@ -192,6 +196,10 @@ describe('mockApi', () => {
     expect((await mockApi.saveManifest({})).success).toBe(true);
     expect((await mockApi.deleteManifest(1)).success).toBe(true);
     expect((await mockApi.applyManifest(1)).success).toBe(true);
+    expect(await mockApi.applyManifestFolder(1)).toMatchObject({
+      success: true,
+      data: { outcomes: [{ name: 'web-deployment.yaml', applied: true }] },
+    });
   });
 
   it('should support manifest folder operations', async () => {
@@ -379,11 +387,65 @@ describe('mockApi', () => {
     expect(conversion.source).toBe('nomad');
     if (conversion.source !== 'nomad') return;
     expect(conversion.jobs.map((job) => job.id)).toEqual(['web']);
-    expect(conversion.failures).toHaveLength(1);
+    // One file that is not a job, and one job that lacks two values.
+    expect(conversion.failures.map((failure) => failure.fileName)).toEqual([
+      'notes.json',
+      'shop.nomad.hcl',
+    ]);
+    expect(conversion.failures[1].missingVariables).toEqual([
+      'image',
+      'replicas',
+    ]);
+    expect(conversion.typedVariables).toEqual([]);
     expect(conversion.warnings.map((warning) => warning.category)).toEqual([
       'security',
       'approximated',
     ]);
+    expect(conversion.variableFiles).toEqual([]);
+  });
+
+  it('reads the job that lacked values once they are typed', async () => {
+    const selection = await mockApi.migrationSelectFiles('nomad');
+    const convert = async (...names: string[]) => {
+      const conversion = dataOf(
+        await mockApi.migrationConvert(
+          dataOf(selection)!.token,
+          undefined,
+          names.map((name) => ({ name, value: 'x' }))
+        )
+      );
+      if (conversion.source !== 'nomad') throw new Error('not Nomad');
+      return conversion;
+    };
+
+    // One of the two is not enough.
+    expect((await convert('image')).failures).toHaveLength(2);
+
+    const whole = await convert('image', 'replicas');
+    expect(whole.failures.map((failure) => failure.fileName)).toEqual([
+      'notes.json',
+    ]);
+    expect(whole.typedVariables).toEqual(['image', 'replicas']);
+  });
+
+  it('walks through a Nomad migration with variable files', async () => {
+    const variables = dataOf(
+      await mockApi.migrationSelectVariableFiles('nomad')
+    );
+    expect(variables).toEqual({
+      token: 'mock-variables-token',
+      source: 'nomad',
+      filePaths: ['/mock/prod.vars.hcl'],
+    });
+    const selection = await mockApi.migrationSelectFiles('nomad');
+
+    const conversion = dataOf(
+      await mockApi.migrationConvert(dataOf(selection)!.token, variables!.token)
+    );
+
+    expect(conversion.source).toBe('nomad');
+    if (conversion.source !== 'nomad') return;
+    expect(conversion.variableFiles).toEqual(['prod.vars.hcl']);
   });
 
   it('walks through a migration', async () => {

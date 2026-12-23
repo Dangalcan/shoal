@@ -4,6 +4,8 @@ import { CheckCircle2, Container, Loader2 } from 'lucide-react';
 import { useApi } from '../services/api-context';
 import { useToolStatus } from '../hooks/useToolStatus';
 import { useMigration } from '../features/migration/useMigration';
+import type { UseMigrationResult } from '../features/migration/useMigration';
+import type { VariableValuesControl } from '../features/migration/components/VariableValuesBox';
 import {
   MIGRATION_SOURCES,
   NOMAD_WARNINGS_URL,
@@ -44,11 +46,21 @@ function DoneStep({
   );
 }
 
+/** What the review needs to ask for the values of variables. */
+const valuesControlOf = (
+  migration: UseMigrationResult
+): VariableValuesControl => ({
+  values: migration.variableValues,
+  onChange: migration.setVariableValue,
+  onConvertAgain: migration.convertAgain,
+  converting: migration.converting,
+});
+
 export function Migration() {
   const api = useApi();
   const navigate = useNavigate();
   const [source, setSource] = useState<MigrationSource>('compose');
-  const { tool, installUrl, toolRequired, defaultFolderName } =
+  const { tool, installUrl, toolRequired, defaultFolderName, variableFiles } =
     MIGRATION_SOURCES[source];
   const toolStatus = useToolStatus(tool);
   const migration = useMigration(source);
@@ -100,6 +112,15 @@ export function Migration() {
                 source={source}
                 converting={migration.converting}
                 onSelect={migration.selectAndConvert}
+                variableFiles={
+                  variableFiles
+                    ? {
+                        filePaths: migration.variableFilePaths,
+                        onAdd: migration.selectVariableFiles,
+                        onClear: migration.clearVariableFiles,
+                      }
+                    : undefined
+                }
               />
             )}
           </>
@@ -121,6 +142,7 @@ export function Migration() {
             }
             onReset={migration.reset}
             onOpenWarningDocs={() => api.openExternal(NOMAD_WARNINGS_URL)}
+            variableValues={valuesControlOf(migration)}
           />
         )}
 

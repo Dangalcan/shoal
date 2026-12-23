@@ -13,7 +13,7 @@ Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
 
 > **Public beta (0.9).** Windows and Linux (x64). An experimental macOS build (Apple silicon and Intel) comes out of CI but is not signed or notarized, and nobody has run it on a real Mac yet; signed macOS installers arrive with 1.0. Installers are not code-signed yet, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. The plugin marketplace and paid plugins also arrive with 1.0; the beta ships two bundled plugins. Please report problems on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
 
-![Shoal in action: a kind cluster created from the Clusters page, pod logs, a manifest applied in one click and kubectl in the terminal](docs/images/demo.gif)
+![Shoal in action: a kind cluster created from the Clusters page, pod logs, a manifest applied from the library and kubectl in the terminal](docs/images/demo.gif)
 
 **The whole tour in under 90 seconds, with sound:**
 
@@ -93,7 +93,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 - 🗂️ Organize manifests into nested folders (Drive-like hierarchy)
 - 📑 Start from ready-made manifest templates (Deployment, Service, ConfigMap, ...)
 - 📂 Drag-and-drop YAML/JSON file import
-- ▶️ Apply manifests to the active cluster with one click
+- ▶️ Apply manifests to their cluster, one by one or a whole folder at once, as written or into a namespace you choose
 - 💾 Persisted locally in SQLite
 
 ### Migration
@@ -184,7 +184,7 @@ shoal/
 │   │   ├── update/        # electron-updater integration
 │   │   └── security/      # License manager, signature verification, encryption
 │   ├── shared/            # Code shared with the renderer (plugin-file URLs)
-│   ├── utils/             # safe-exec, path helpers, Windows and macOS PATH refresh
+│   ├── utils/             # safe-exec, atomic file writes, path helpers, Windows and macOS PATH refresh
 │   ├── data/              # Sample marketplace catalog for development
 │   ├── __tests__/         # Main-process unit tests (Vitest)
 │   ├── types/             # Shared TypeScript types (plugin-types.ts, migration-types.ts, ...)

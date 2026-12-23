@@ -1,4 +1,7 @@
 import { useCallback, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
+import { toast } from 'sonner';
+import { handleError } from '../../lib/error-handler';
 import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
@@ -7,8 +10,11 @@ import { MIGRATION_SOURCES } from './sources';
 import type {
   MigrationConversion,
   MigrationImportResult,
+  MigrationSelection,
   MigrationSource,
+  MigrationVariableValue,
 } from '../../types';
+import type { Result } from '../../types/result';
 
 export type MigrationStep = 'select' | 'review' | 'done';
 
@@ -17,6 +23,21 @@ export interface UseMigrationResult {
   step: MigrationStep;
   /** The files that were converted, as picked in the dialog. */
   filePaths: string[];
+  /**
+   * The variable files the next conversion will use, as picked in their
+   * dialog; empty when none, and always for a source without them.
+   */
+  variableFilePaths: string[];
+  selectVariableFiles: () => Promise<void>;
+  clearVariableFiles: () => void;
+  /**
+   * What was typed for the variables that the files of the conversion lack,
+   * by name. Kept while those files are on the page, and nowhere else.
+   */
+  variableValues: Record<string, string>;
+  setVariableValue: (name: string, value: string) => void;
+  /** Converts the same files again, with the values typed. */
+  convertAgain: () => Promise<void>;
   conversion: MigrationConversion | null;
   converting: boolean;
   importing: boolean;
@@ -31,16 +52,152 @@ export interface UseMigrationResult {
 /** No usable kubectl context — getCurrentContext returns this literal. */
 const NO_CONTEXT = 'None';
 
+/**
+ * The files that give values to the variables of the files of a source
+ * (what Nomad takes as `-var-file`). Picked before those files, kept across
+ * conversions so the next jobs can use the same ones, and tied to the source
+ * they were picked for: another source never sees them.
+ */
+function useVariableFiles(source: MigrationSource) {
+  const api = useApi();
+  const [selection, setSelection] = useState<MigrationSelection | null>(null);
+  const current = selection?.source === source ? selection : null;
+  const variablesToken = current?.token;
+
+  const selectVariableFiles = useCallback(async () => {
+    // Each pick adds to the files of the one before.
+    const selected = await api.migrationSelectVariableFiles(
+      source,
+      variablesToken
+    );
+    if (!selected.success) {
+      errorToast(selected.error ?? 'Failed to open the file picker');
+      return;
+    }
+    // A cancelled dialog leaves the files that were there.
+    if (selected.data) setSelection(selected.data);
+  }, [api, source, variablesToken]);
+
+  const clearVariableFiles = useCallback(() => setSelection(null), []);
+
+  return {
+    variablesToken,
+    variableFilePaths: current?.filePaths ?? [],
+    selectVariableFiles,
+    clearVariableFiles,
+  };
+}
+
+const CONVERSION_FAILED = 'Conversion failed';
+
+/**
+ * Runs a conversion under one toast: loading, then what came of it. A
+ * conversion that gave no manifest did not fail (its files only lack
+ * values, which the page asks for), and did not succeed either.
+ */
+async function convertUnderToast(
+  run: () => Promise<Result<MigrationConversion>>,
+  texts: { converting: string; converted: string }
+): Promise<MigrationConversion | null> {
+  const id = toast.loading(texts.converting);
+  try {
+    const result = await run();
+    if (!result.success) {
+      handleError(result.error || CONVERSION_FAILED, CONVERSION_FAILED, { id });
+      return null;
+    }
+    if (result.data.manifests.length === 0) {
+      toast.info('Nothing converted yet: values are missing', { id });
+    } else {
+      toast.success(texts.converted, { id });
+    }
+    return result.data;
+  } catch (error: unknown) {
+    handleError(error, CONVERSION_FAILED, { id });
+    return null;
+  }
+}
+
+/** The values typed, as they are sent: the ones that hold something. */
+function typedValues(values: Record<string, string>): MigrationVariableValue[] {
+  return Object.entries(values)
+    .map(([name, value]) => ({ name, value: value.trim() }))
+    .filter(({ value }) => value !== '');
+}
+
+/** The edits of the review step: a manifest changed by hand, or left out. */
+function useManifestEdits(
+  setConversion: Dispatch<SetStateAction<MigrationConversion | null>>
+) {
+  const updateManifest = useCallback(
+    (index: number, content: string) => {
+      setConversion(
+        (prev) =>
+          prev && {
+            ...prev,
+            manifests: prev.manifests.map((manifest, i) =>
+              i === index ? { ...manifest, content } : manifest
+            ),
+          }
+      );
+    },
+    [setConversion]
+  );
+
+  const removeManifest = useCallback(
+    (index: number) => {
+      setConversion(
+        (prev) =>
+          prev && {
+            ...prev,
+            manifests: prev.manifests.filter((_, i) => i !== index),
+          }
+      );
+    },
+    [setConversion]
+  );
+
+  return { updateManifest, removeManifest };
+}
+
 /** Select step: pick the files of a source and convert them. */
 function useConversion(source: MigrationSource) {
   const api = useApi();
   const { convertingMessage, convertedMessage } = MIGRATION_SOURCES[source];
 
-  const [filePaths, setFilePaths] = useState<string[]>([]);
+  // What was converted last: a second conversion of it needs no new pick.
+  const [selection, setSelection] = useState<MigrationSelection | null>(null);
   const [conversion, setConversion] = useState<MigrationConversion | null>(
     null
   );
   const [converting, setConverting] = useState(false);
+  const [variableValues, setVariableValues] = useState<Record<string, string>>(
+    {}
+  );
+  const { variablesToken, ...variableFiles } = useVariableFiles(source);
+
+  const convert = useCallback(
+    async (picked: MigrationSelection, typed: Record<string, string>) => {
+      const values = typedValues(typed);
+      setConverting(true);
+      try {
+        const converted = await convertUnderToast(
+          () =>
+            values.length > 0
+              ? api.migrationConvert(picked.token, variablesToken, values)
+              : api.migrationConvert(picked.token, variablesToken),
+          { converting: convertingMessage, converted: convertedMessage }
+        );
+        if (converted) {
+          setSelection(picked);
+          setConversion(converted);
+        }
+      } finally {
+        setConverting(false);
+      }
+    },
+    [api, convertingMessage, convertedMessage, variablesToken]
+  );
 
   const selectAndConvert = useCallback(async () => {
     const selected = await api.migrationSelectFiles(source);
@@ -51,54 +208,33 @@ function useConversion(source: MigrationSource) {
     const picked = selected.data;
     if (!picked) return; // dialog cancelled
 
-    setConverting(true);
-    try {
-      const result = await handleAsyncOperation(
-        () => api.migrationConvert(picked.token),
-        {
-          loadingMessage: convertingMessage,
-          successMessage: convertedMessage,
-          errorTitle: 'Conversion failed',
-        }
-      );
-      if (result.success && result.data) {
-        setFilePaths(picked.filePaths);
-        setConversion(result.data);
-      }
-    } finally {
-      setConverting(false);
-    }
-  }, [api, source, convertingMessage, convertedMessage]);
+    // Other files, other variables: what was typed was for the last ones.
+    setVariableValues({});
+    await convert(picked, {});
+  }, [api, source, convert]);
 
-  const updateManifest = useCallback((index: number, content: string) => {
-    setConversion(
-      (prev) =>
-        prev && {
-          ...prev,
-          manifests: prev.manifests.map((manifest, i) =>
-            i === index ? { ...manifest, content } : manifest
-          ),
-        }
-    );
+  const convertAgain = useCallback(async () => {
+    if (selection) await convert(selection, variableValues);
+  }, [convert, selection, variableValues]);
+
+  const setVariableValue = useCallback((name: string, value: string) => {
+    setVariableValues((prev) => ({ ...prev, [name]: value }));
   }, []);
 
-  const removeManifest = useCallback((index: number) => {
-    setConversion(
-      (prev) =>
-        prev && {
-          ...prev,
-          manifests: prev.manifests.filter((_, i) => i !== index),
-        }
-    );
-  }, []);
+  const { updateManifest, removeManifest } = useManifestEdits(setConversion);
 
   const clear = useCallback(() => {
-    setFilePaths([]);
+    setSelection(null);
     setConversion(null);
+    setVariableValues({});
   }, []);
 
   return {
-    filePaths,
+    filePaths: selection?.filePaths ?? [],
+    ...variableFiles,
+    variableValues,
+    setVariableValue,
+    convertAgain,
     conversion,
     converting,
     selectAndConvert,

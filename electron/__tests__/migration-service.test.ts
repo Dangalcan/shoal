@@ -78,9 +78,31 @@ describe('MigrationService', () => {
     const files = ['C:/project/docker-compose.yml'];
 
     await expect(service.convert('compose', files)).resolves.toBe(conversion);
-    expect(compose.convert).toHaveBeenCalledWith(files);
+    expect(compose.convert).toHaveBeenCalledWith(files, {});
     expect(nomad.convert).not.toHaveBeenCalled();
     expect(service.picker('nomad')).toBe(nomad.picker);
+  });
+
+  it('hands the variable files of a conversion to its converter', async () => {
+    const input = { variableFiles: ['C:/jobs/prod.vars'] };
+
+    await service.convert('nomad', ['C:/jobs/web.nomad.hcl'], input);
+
+    expect(nomad.convert).toHaveBeenCalledWith(
+      ['C:/jobs/web.nomad.hcl'],
+      input
+    );
+  });
+
+  it('has a dialog for variable files only where a source takes them', () => {
+    const variablesPicker = { ...nomad.picker, title: 'Pick variable files' };
+    service = new MigrationService({
+      compose,
+      nomad: { ...nomad, variablesPicker },
+    });
+
+    expect(service.variablesPicker('nomad')).toBe(variablesPicker);
+    expect(service.variablesPicker('compose')).toBeNull();
   });
 
   it('lets the failure of a converter through', async () => {
@@ -96,5 +118,9 @@ describe('MigrationService', () => {
     expect(migrationService.picker('compose')).toBe(composeConverter.picker);
     expect(migrationService.isSource('nomad')).toBe(true);
     expect(migrationService.picker('nomad')).toBe(nomadConverter.picker);
+    expect(migrationService.variablesPicker('nomad')).toBe(
+      nomadConverter.variablesPicker
+    );
+    expect(migrationService.variablesPicker('compose')).toBeNull();
   });
 });

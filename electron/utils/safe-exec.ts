@@ -10,7 +10,7 @@
  */
 
 import { execFile } from 'child_process';
-import { readableLines } from './tool-output';
+import { OutputTooLargeError, readableLines } from './tool-output';
 
 /** External tools the app is allowed to invoke. */
 export const ALLOWED_TOOLS = new Set([
@@ -29,7 +29,11 @@ export const ALLOWED_TOOLS = new Set([
 ]);
 
 export interface SafeExecOptions {
-  /** Max buffer for stdout/stderr in bytes. Defaults to 10 MiB. */
+  /**
+   * The most the tool may print on stdout or stderr, in bytes. Defaults to
+   * 10 MiB. A tool that prints more is stopped and the call fails with an
+   * OutputTooLargeError.
+   */
   maxBuffer?: number;
   /** Timeout in milliseconds. Defaults to no timeout. */
   timeout?: number;
@@ -76,12 +80,13 @@ export async function safeExec(
     }
   }
 
+  const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER;
   return await new Promise((resolve, reject) => {
     const child = execFile(
       tool,
       args,
       {
-        maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
+        maxBuffer,
         timeout: options.timeout,
         cwd: options.cwd,
         env: options.env,
@@ -98,7 +103,8 @@ export async function safeExec(
         // The callback hands stderr over apart from the error.
         const described = describeExecError(
           tool,
-          Object.assign(error, { stderr })
+          Object.assign(error, { stderr }),
+          maxBuffer
         );
         reject(Object.assign(described, { stderr }));
       }
@@ -114,11 +120,17 @@ export async function safeExec(
 
 /**
  * Turns execFile's error into one a user can read in a toast: a missing
- * binary says so instead of "spawn kubectl ENOENT", and a failed command
- * keeps the tool's own message (the first line of stderr that is not debugging
- * output) instead of the full command line followed by the whole stderr.
+ * binary says so instead of "spawn kubectl ENOENT", a tool stopped for
+ * printing more than `maxBuffer` says that instead of "stdout maxBuffer
+ * length exceeded", and a failed command keeps the tool's own message (the
+ * first line of stderr that is not debugging output) instead of the full
+ * command line followed by the whole stderr.
  */
-export function describeExecError(tool: string, err: unknown): Error {
+export function describeExecError(
+  tool: string,
+  err: unknown,
+  maxBuffer: number = DEFAULT_MAX_BUFFER
+): Error {
   const e = err as {
     code?: unknown;
     stderr?: unknown;
@@ -128,6 +140,9 @@ export function describeExecError(tool: string, err: unknown): Error {
   };
   if (e?.code === 'ENOENT') {
     return new Error(`${tool} is not installed or not on the PATH`);
+  }
+  if (e?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+    return new OutputTooLargeError(tool, maxBuffer);
   }
   if (e?.killed && e.signal === 'SIGTERM') {
     return new Error(`${tool} did not answer in time`);

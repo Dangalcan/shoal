@@ -13,6 +13,8 @@ describe('convertNomadJobs', () => {
       source: 'nomad',
       manifests: [],
       warnings: [],
+      variableFiles: [],
+      typedVariables: [],
       jobs: [],
       failures: [],
     });
@@ -153,6 +155,73 @@ describe('convertNomadJobs', () => {
           'web.nomad.hcl reads files of this computer while it is parsed (file, fileset). What they hold is in the manifests: check that nothing private came along.',
       },
     ]);
+  });
+
+  it('says when a job file was read with the values of variable files', () => {
+    const result = convertNomadJobs([
+      {
+        fileName: 'web.nomad.hcl',
+        json: job({ ID: 'web' }),
+        variableFiles: ['common.vars', 'prod.vars'],
+      },
+      {
+        fileName: 'api.nomad.hcl',
+        json: job({ ID: 'api' }),
+        variableFiles: [],
+      },
+      { fileName: 'db.json', json: job({ ID: 'db' }) },
+    ]);
+
+    expect(
+      result.warnings.filter(
+        (warning) => warning.code === 'nomad.variable-files'
+      )
+    ).toEqual([
+      {
+        code: 'nomad.variable-files',
+        category: 'security',
+        origin: 'job web',
+        message:
+          'web.nomad.hcl was read with the values of common.vars, prod.vars. They are in the manifests as plain text: check for passwords and tokens before importing.',
+      },
+    ]);
+    // Which files a conversion used is for its caller to say.
+    expect(result.variableFiles).toEqual([]);
+  });
+
+  it('says when a job file was read with values typed on the page', () => {
+    const result = convertNomadJobs([
+      {
+        fileName: 'web.nomad.hcl',
+        json: job({ ID: 'web' }),
+        typedVariables: ['image', 'replicas'],
+      },
+      {
+        fileName: 'api.nomad.hcl',
+        json: job({ ID: 'api' }),
+        variableFiles: ['prod.vars'],
+        typedVariables: ['db_password'],
+      },
+    ]);
+
+    expect(
+      result.warnings
+        .filter((warning) => warning.code === 'nomad.variable-files')
+        .map(({ origin, message }) => ({ origin, message }))
+    ).toEqual([
+      {
+        origin: 'job web',
+        message:
+          'web.nomad.hcl was read with the values typed for "image", "replicas". They are in the manifests as plain text: check for passwords and tokens before importing.',
+      },
+      {
+        origin: 'job api',
+        message:
+          'api.nomad.hcl was read with the values of prod.vars and the values typed for "db_password". They are in the manifests as plain text: check for passwords and tokens before importing.',
+      },
+    ]);
+    // The names, never what was typed: this function is not given it.
+    expect(result.typedVariables).toEqual([]);
   });
 
   it('does not take a group for another whose name starts the same', () => {

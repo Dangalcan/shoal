@@ -50,6 +50,21 @@ export interface MigrationFileFailure {
   /** The name of the file, without its folder. */
   fileName: string;
   error: string;
+  /**
+   * The variables of the file that nothing gives a value to, when that is
+   * why it was left out. The page asks for them and converts again.
+   */
+  missingVariables?: string[];
+}
+
+/** A value typed on the page for a variable that no variable file sets. */
+export interface MigrationVariableValue {
+  name: string;
+  /**
+   * As typed. Text does for a number or a flag; a list or a map is written
+   * as JSON.
+   */
+  value: string;
 }
 
 /** A Nomad job that was converted. */
@@ -71,6 +86,16 @@ export interface NomadConversion {
   warnings: MigrationWarning[];
   jobs: NomadJobSummary[];
   failures: MigrationFileFailure[];
+  /**
+   * The variable files the job files were read with, by name and in the
+   * order they were applied. Empty when none was picked.
+   */
+  variableFiles: string[];
+  /**
+   * The variables that took a value typed on the page, by name. Never the
+   * values: they are in the manifests, and nowhere else.
+   */
+  typedVariables: string[];
 }
 
 /** Output of a conversion; `source` says which converter produced it. */

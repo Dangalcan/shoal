@@ -25,6 +25,7 @@ describe('FolderBreadcrumbs', () => {
   const onNavigate = vi.fn();
   const onDropManifest = vi.fn();
   const onDropFolder = vi.fn();
+  const onApplyFolder = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,8 +38,28 @@ describe('FolderBreadcrumbs', () => {
         onNavigate={onNavigate}
         onDropManifest={onDropManifest}
         onDropFolder={onDropFolder}
+        onApplyFolder={onApplyFolder}
       />
     );
+
+  it('offers to apply the folder being shown, and nothing at the root', () => {
+    const { unmount } = renderCrumbs();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply folder' }));
+
+    // The innermost folder of the path, not one of its ancestors.
+    expect(onApplyFolder).toHaveBeenCalledWith(path[1]);
+    expect(onNavigate).not.toHaveBeenCalled();
+    // It is an action on the folder, not a place to go: outside the path.
+    expect(
+      screen.getByRole('navigation', { name: 'Folder navigation' })
+    ).not.toContainElement(
+      screen.getByRole('button', { name: 'Apply folder' })
+    );
+
+    unmount();
+    renderCrumbs([]);
+    expect(screen.queryByRole('button', { name: 'Apply folder' })).toBeNull();
+  });
 
   it('renders the root and every ancestor', () => {
     renderCrumbs();

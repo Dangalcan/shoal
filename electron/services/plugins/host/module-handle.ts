@@ -8,6 +8,14 @@
 
 import type { PluginContext } from '../../../types/plugin-types';
 
+/**
+ * The longest one call into a plugin's module may take when the app is
+ * waiting for its answer: an action of any plugin, and every call into an
+ * isolated one. The lifecycle hooks of in-process plugins have their own
+ * budget (HOOK_TIMEOUT_MS in plugin-manager.ts).
+ */
+export const INVOKE_TIMEOUT_MS = 30_000;
+
 export interface PluginModuleInvokeOptions {
   /** Pass the plugin's context as the sole argument (lifecycle hooks). */
   withContext?: boolean;

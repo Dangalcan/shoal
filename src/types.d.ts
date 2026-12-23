@@ -2,6 +2,7 @@ import type { K8sResource } from './types/k8s-types';
 import type { Result } from './types/result';
 import type {
   Plugin,
+  PluginConfigProblem,
   PluginNotificationData,
   PluginModalData,
   PluginScaffoldOptions,
@@ -17,11 +18,17 @@ import type {
   MigrationImportResult,
   MigrationSelection,
   MigrationSource,
+  MigrationVariableValue,
   MigrationWarning,
   NomadConversion,
   NomadJobSummary,
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
+import type {
+  ManifestApplyOptions,
+  ManifestApplyOutcome,
+  ManifestFolderApplyResult,
+} from '../electron/types/manifest-types';
 import type {
   AppInfo,
   AppLogChunk,
@@ -32,6 +39,7 @@ import type {
 } from '../electron/types/app-types';
 
 export type {
+  PluginConfigProblem,
   PluginNotificationData,
   PluginModalData,
   PluginScaffoldOptions,
@@ -40,6 +48,9 @@ export type {
 };
 export type {
   ToolStatus,
+  ManifestApplyOptions,
+  ManifestApplyOutcome,
+  ManifestFolderApplyResult,
   AppInfo,
   AppLogChunk,
   AppLogCursor,
@@ -56,6 +67,7 @@ export type {
   MigrationImportResult,
   MigrationSelection,
   MigrationSource,
+  MigrationVariableValue,
   MigrationWarning,
   NomadConversion,
   NomadJobSummary,
@@ -235,6 +247,11 @@ export interface ElectronAPI {
 
   // Plugin System
   getPlugins: () => Promise<Result<Plugin[]>>;
+  /**
+   * Whether the saved plugin configuration could not be used at start-up
+   * (plugins then run with their defaults); null when it was read.
+   */
+  getPluginConfigProblem: () => Promise<Result<PluginConfigProblem | null>>;
   enablePlugin: (pluginId: string) => Promise<Result<boolean>>;
   disablePlugin: (pluginId: string) => Promise<Result<string[]>>;
   checkForPluginUpdates: () => Promise<Result<void>>;
@@ -308,8 +325,19 @@ export interface ElectronAPI {
   saveManifest: (manifest: Partial<Manifest>) => Promise<Result<number>>;
   deleteManifest: (id: number) => Promise<Result<boolean>>;
   applyManifest: (
-    id: number
+    id: number,
+    options?: ManifestApplyOptions
   ) => Promise<Result<{ stdout: string; stderr: string }>>;
+
+  /**
+   * Applies every manifest directly inside a folder, in the order of their
+   * kinds, and says what became of each. Fails as a whole only when nothing
+   * could be tried.
+   */
+  applyManifestFolder: (
+    folderId: number,
+    options?: ManifestApplyOptions
+  ) => Promise<Result<ManifestFolderApplyResult>>;
 
   // Manifest folders
   getManifestFolders: () => Promise<Result<ManifestFolder[]>>;
@@ -333,7 +361,25 @@ export interface ElectronAPI {
   migrationSelectFiles: (
     source: MigrationSource
   ) => Promise<Result<MigrationSelection | null>>;
-  migrationConvert: (token: string) => Promise<Result<MigrationConversion>>;
+  /**
+   * The files that give values to the variables of a source that has them.
+   * With `addTo` (the token of an earlier pick) the new files come after
+   * the ones of that pick.
+   */
+  migrationSelectVariableFiles: (
+    source: MigrationSource,
+    addTo?: string
+  ) => Promise<Result<MigrationSelection | null>>;
+  /**
+   * Converts the files of a selection. `variableValues` fill the variables
+   * that the variable files leave without a value; a file that still lacks
+   * one comes back as a failure with `missingVariables`.
+   */
+  migrationConvert: (
+    token: string,
+    variablesToken?: string,
+    variableValues?: MigrationVariableValue[]
+  ) => Promise<Result<MigrationConversion>>;
   migrationImportManifests: (
     args: MigrationImportArgs
   ) => Promise<Result<MigrationImportResult>>;

@@ -96,6 +96,9 @@ export function createMockElectronAPI(
 
     // Plugin System
     getPlugins: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    getPluginConfigProblem: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: null }),
     enablePlugin: vi.fn().mockResolvedValue({ success: true, data: true }),
     disablePlugin: vi.fn().mockResolvedValue({ success: true, data: [] }),
     checkForPluginUpdates: vi
@@ -141,6 +144,10 @@ export function createMockElectronAPI(
     getManifests: vi.fn().mockResolvedValue({ success: true, data: [] }),
     saveManifest: vi.fn().mockResolvedValue({ success: true, data: 1 }),
     deleteManifest: vi.fn().mockResolvedValue({ success: true, data: true }),
+    applyManifestFolder: vi.fn().mockResolvedValue({
+      success: true,
+      data: { context: 'kind-dev', outcomes: [] },
+    }),
     applyManifest: vi.fn().mockResolvedValue({
       success: true,
       data: { stdout: 'Mock apply', stderr: '' },
@@ -170,6 +177,14 @@ export function createMockElectronAPI(
         token: 'mock-compose-token',
         source: 'compose',
         filePaths: ['C:/project/docker-compose.yml'],
+      },
+    }),
+    migrationSelectVariableFiles: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        token: 'mock-variables-token',
+        source: 'nomad',
+        filePaths: ['C:/project/prod.vars.hcl'],
       },
     }),
     migrationConvert: vi.fn().mockResolvedValue({
