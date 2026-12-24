@@ -1,5 +1,5 @@
 {
-  "version": "0.9.3",
+  "version": "0.10.0",
   "description": "Desktop app for managing Kubernetes clusters",
   "homepage": "https://shoal.dangalcan.com",
   "license": {
@@ -12,8 +12,8 @@
   ],
   "architecture": {
     "64bit": {
-      "url": "https://github.com/Dangalcan/shoal/releases/download/v0.9.3/Shoal-0.9.3-portable.exe#/Shoal.exe",
-      "hash": "2476e42cdfaf6454990bcb6729755fa20ac2ea46b15a311250004b5dbb6f515a"
+      "url": "https://github.com/Dangalcan/shoal/releases/download/v0.10.0/Shoal-0.10.0-portable.exe#/Shoal.exe",
+      "hash": "432702bc8052b9697f86608dadd9a03ea606ee0bb6b90fc7dab6c444e91131f2"
     }
   },
   "bin": "Shoal.exe",

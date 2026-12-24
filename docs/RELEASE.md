@@ -183,6 +183,16 @@ in place by the one served and started as the new version. The first of those
 downloads is almost a full one (95%), because the compression changes from
 gzip to zstd.
 
+`0.9.3 → 0.10.0` on 2026-12-24 passed on both, with the published release. On
+Windows the installed 0.9.3 found 0.10.0 on its first check, downloaded 100.3
+of 121.0 MB, showed the toast, installed on quit and started as 0.10.0 with no
+further offer. The silent installer ran for almost a minute after the window
+had closed: an update is not finished the moment the app is gone. On Linux the
+0.9.3 AppImage, of the old runtime, downloaded 111.8 of 117.7 MB and on quit
+was replaced in place by a file with the checksum of the release asset, which
+started as 0.10.0. That file is a static executable, its runtime process maps
+no system `libfuse`, and no mount was left behind.
+
 A release candidate installed while a stable release exists (`0.9.2-rc.1` over
 0.9.1) asks the stable channel, finds the older version and stays where it is
 ("downgrade is disallowed") until the next stable version is published. So a

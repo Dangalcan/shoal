@@ -14,22 +14,22 @@ All three name a stable release, with its hashes, starting at **0.9.1** (31 Octo
 
 ## Release day
 
-After `v0.9.3` is published ([RELEASE.md](../docs/RELEASE.md)), in this order:
+After `v0.10.0` is published ([RELEASE.md](../docs/RELEASE.md)), in this order:
 
 1. **Get the SHA-256 of the three assets.** GitHub shows a digest next to each asset on the release page; from a shell:
 
    ```bash
-   gh api repos/Dangalcan/shoal/releases/tags/v0.9.3 --jq '.assets[] | "\(.name) \(.digest)"'
+   gh api repos/Dangalcan/shoal/releases/tags/v0.10.0 --jq '.assets[] | "\(.name) \(.digest)"'
    ```
 
    Or download the files and hash them: `certutil -hashfile <file> SHA256`, `Get-FileHash <file>`, `sha256sum <file>`.
 
 2. **Update the hashes:**
-   - `winget/0.9.3/Dangalcan.Shoal.installer.yaml`, `InstallerSha256`: digest of `Shoal-Setup-0.9.3.exe`
-   - `scoop/shoal.json`, `architecture.64bit.hash`: digest of `Shoal-0.9.3-portable.exe`
-   - `aur/PKGBUILD`, `sha256sums`: digest of `shoal_0.9.3_amd64.deb`, then regenerate `aur/.SRCINFO`
+   - `winget/0.10.0/Dangalcan.Shoal.installer.yaml`, `InstallerSha256`: digest of `Shoal-Setup-0.10.0.exe`
+   - `scoop/shoal.json`, `architecture.64bit.hash`: digest of `Shoal-0.10.0-portable.exe`
+   - `aur/PKGBUILD`, `sha256sums`: digest of `shoal_0.10.0_amd64.deb`, then regenerate `aur/.SRCINFO`
 
-3. **Validate** each one as its README says: `winget validate --manifest packaging/winget/0.9.3`, `scoop install .\packaging\scoop\shoal.json`, `makepkg` in `packaging/aur` (or the Docker command in its README).
+3. **Validate** each one as its README says: `winget validate --manifest packaging/winget/0.10.0`, `scoop install .\packaging\scoop\shoal.json`, `makepkg` in `packaging/aur` (or the Docker command in its README).
 
 4. **Submit**:
    - winget: `wingetcreate update Dangalcan.Shoal --version <v> --urls <url> --submit` opens the pull request to microsoft/winget-pkgs with the new version; the pipeline installs the package in a sandbox and moderators review it. (`wingetcreate submit` on the folder was for the first version.)

@@ -1,6 +1,6 @@
 # winget manifests (`Dangalcan.Shoal`)
 
-For Windows users who install with `winget install Dangalcan.Shoal`, which works since 24 December 2026. `0.9.3/` holds the manifest set of one version, in the layout [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) keeps under `manifests/d/Dangalcan/Shoal/<version>/`. The manifests sit in their own folder because `winget validate` and `wingetcreate submit` read every file in the folder they are given, this README included.
+For Windows users who install with `winget install Dangalcan.Shoal`, which works since 24 December 2026. `0.10.0/` holds the manifest set of one version, in the layout [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) keeps under `manifests/d/Dangalcan/Shoal/<version>/`. The manifests sit in their own folder because `winget validate` and `wingetcreate submit` read every file in the folder they are given, this README included.
 
 | File                                | Purpose                                                          |
 | ----------------------------------- | ---------------------------------------------------------------- |
@@ -13,9 +13,9 @@ Manifest schema 1.12.0, the version wingetcreate 1.12 writes and the manifests m
 ## What is fixed and what is filled in on release day
 
 - **`InstallerSha256`** comes from the published release, by any of:
-  - the digest GitHub shows next to the asset on the release page, also available as `gh api repos/Dangalcan/shoal/releases/tags/v0.9.3 --jq '.assets[] | "\(.name) \(.digest)"'`;
-  - `certutil -hashfile Shoal-Setup-0.9.3.exe SHA256` or `(Get-FileHash Shoal-Setup-0.9.3.exe).Hash` on a downloaded copy;
-  - `wingetcreate update Dangalcan.Shoal --version 0.9.3 --urls <installer url>`, now that the package exists in winget-pkgs: it downloads the installer and writes the hash itself.
+  - the digest GitHub shows next to the asset on the release page, also available as `gh api repos/Dangalcan/shoal/releases/tags/v0.10.0 --jq '.assets[] | "\(.name) \(.digest)"'`;
+  - `certutil -hashfile Shoal-Setup-0.10.0.exe SHA256` or `(Get-FileHash Shoal-Setup-0.10.0.exe).Hash` on a downloaded copy;
+  - `wingetcreate update Dangalcan.Shoal --version 0.10.0 --urls <installer url>`, now that the package exists in winget-pkgs: it downloads the installer and writes the hash itself.
 
   winget-pkgs stores hashes in upper case; either case validates.
 
@@ -35,30 +35,30 @@ Manifest schema 1.12.0, the version wingetcreate 1.12 writes and the manifests m
 - **`Scope: user`**: the installer is per user (`perMachine` is off in `package.json`), so winget needs no elevation.
 - **`Dependencies`**: `Kubernetes.kubectl`, because nothing cluster-related works without kubectl. winget installs it when it is missing; a kubectl that did not come from winget (Docker Desktop's, for example) does not count, so those users get a second one, and `PATH` order decides which one Shoal runs. `winget install Dangalcan.Shoal --skip-dependencies` leaves it out. kind, k3d, Docker and kompose are optional and stay in `Description` and `InstallationNotes`.
 - **`PrivacyUrl`**: [`PRIVACY.md`](../../PRIVACY.md) on `master`. The [winget policies](https://learn.microsoft.com/windows/package-manager/package/windows-package-manager-policies#151) (1.5.1) ask for one from any app that reads personal information, even if it sends none; Shoal reads kubeconfig credentials and Secrets.
-- **`ReleaseDate`**: the day the release was published (2026-11-17 for 0.9.3).
+- **`ReleaseDate`**: the day the release was published (2026-12-24 for 0.10.0).
 
 ## Validate
 
 ```powershell
-winget validate --manifest packaging/winget/0.9.3
+winget validate --manifest packaging/winget/0.10.0
 ```
 
 That is schema validation only; it does not check the hash. To install from the local manifests, enable local manifests once from an elevated shell (`winget settings --enable LocalManifestFiles`), then:
 
 ```powershell
-winget install --manifest packaging/winget/0.9.3
+winget install --manifest packaging/winget/0.10.0
 ```
 
 ## Submit
 
 The first version went in with `wingetcreate submit --token <github token> packaging/winget/0.9.3`, which opens the pull request against microsoft/winget-pkgs with the files in the right folder (`winget install wingetcreate`; a hand-made PR adding `manifests/d/Dangalcan/Shoal/0.9.3/` works too). The pipeline downloads the installer, checks the hash, installs it in a sandbox and compares the ARP entry; moderators may ask for changes on the PR.
 
-That submission is [microsoft/winget-pkgs#467315](https://github.com/microsoft/winget-pkgs/pull/467315), opened for 0.9.1 on 31 October 2026. The pipeline validated it, and in December the moderators asked for the kubectl dependency and a privacy policy. It went on with the manifests in `0.9.3/`, which have both, and not with 0.9.1: versions before 0.9.3 made requests the policy says Shoal does not make. It was merged and published on 24 December 2026, so 0.9.3 is the first version in winget. A release candidate is never submitted, and a stable release reaches winget when its own pull request is merged, some days after the release; the installed app updates itself in any case.
+That submission is [microsoft/winget-pkgs#467315](https://github.com/microsoft/winget-pkgs/pull/467315), opened for 0.9.1 on 31 October 2026. The pipeline validated it, and in December the moderators asked for the kubectl dependency and a privacy policy. It went on with the manifests in `0.9.3/`, which have both, and not with 0.9.1: versions before 0.9.3 made requests the policy says Shoal does not make. It was merged and published on 24 December 2026, so 0.9.3 is the first version in winget. A release candidate is never submitted, and a stable release reaches winget when its own pull request is merged, some days after the release; the installed app updates itself in any case. 0.10.0 followed as [microsoft/winget-pkgs#516413](https://github.com/microsoft/winget-pkgs/pull/516413), opened the day it was released, with the manifests of `0.10.0/` as they are here.
 
 Later versions, with the update command:
 
 ```powershell
-wingetcreate update Dangalcan.Shoal --version 0.9.3 --urls https://github.com/Dangalcan/shoal/releases/download/v0.9.3/Shoal-Setup-0.9.3.exe --submit
+wingetcreate update Dangalcan.Shoal --version 0.10.0 --urls https://github.com/Dangalcan/shoal/releases/download/v0.10.0/Shoal-Setup-0.10.0.exe --submit
 ```
 
 It copies the previous manifests, updates version, URL and hash and opens the PR. Keep the copy here in sync: `PackageVersion`, `InstallerUrl`, `InstallerSha256`, `ReleaseDate`, `ReleaseNotesUrl`, and `DisplayName`/`DisplayVersion` in `AppsAndFeaturesEntries`.
