@@ -241,6 +241,7 @@ describe('Plugin Context', () => {
         needsRead
       );
       expect(() => writeOnly.kubernetes.getPodMetrics('ns')).toThrow(needsRead);
+      expect(() => writeOnly.kubernetes.getCurrentContext()).toThrow(needsRead);
       expect(() =>
         writeOnly.kubernetes.watchResources('pods', () => {})
       ).toThrow(needsRead);
@@ -492,6 +493,27 @@ describe('Plugin Context', () => {
       await expect(
         context.kubernetes.executeCommand('p', 'ns', 'cmd')
       ).rejects.toThrow('Failed to execute command');
+    });
+
+    it('getCurrentContext gives the name, or null without one, and wraps its failures', async () => {
+      const spy = vi
+        .spyOn(kubernetesService, 'getCurrentContext')
+        .mockResolvedValueOnce('kind-dev')
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error('kubectl is not installed'));
+      try {
+        await expect(context.kubernetes.getCurrentContext()).resolves.toBe(
+          'kind-dev'
+        );
+        await expect(
+          context.kubernetes.getCurrentContext()
+        ).resolves.toBeNull();
+        await expect(context.kubernetes.getCurrentContext()).rejects.toThrow(
+          'Failed to get current context: kubectl is not installed'
+        );
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('getPodMetrics returns the service metrics and wraps its failures', async () => {

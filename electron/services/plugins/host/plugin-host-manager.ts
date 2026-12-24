@@ -45,6 +45,7 @@ export type ForkFn = (
 /** Context methods a host process may call, by exact dot-path. */
 const ALLOWED_CONTEXT_PATHS = new Set([
   'kubernetes.getResources',
+  'kubernetes.getCurrentContext',
   'kubernetes.createResource',
   'kubernetes.updateResource',
   'kubernetes.deleteResource',

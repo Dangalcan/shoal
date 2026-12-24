@@ -125,6 +125,7 @@ describe('plugin permission helpers', () => {
   it('maps every context.kubernetes method to a read or write permission', () => {
     const methods: Array<keyof KubernetesAPI> = [
       'getResources',
+      'getCurrentContext',
       'getPodMetrics',
       'watchResources',
       'createResource',
@@ -137,7 +138,12 @@ describe('plugin permission helpers', () => {
     );
     expect(
       methods.filter((m) => KUBERNETES_METHOD_PERMISSION[m] === 'kubernetes')
-    ).toEqual(['getResources', 'getPodMetrics', 'watchResources']);
+    ).toEqual([
+      'getResources',
+      'getCurrentContext',
+      'getPodMetrics',
+      'watchResources',
+    ]);
     expect(
       methods.filter(
         (m) => KUBERNETES_METHOD_PERMISSION[m] === 'kubernetes:write'

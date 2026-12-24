@@ -83,6 +83,11 @@ All notable changes to Shoal are documented here. The format follows
   names both versions instead of loading it, the marketplace shows it as
   needing a newer Shoal instead of installing it, and the update check
   passes the app version so the backend offers only updates it can run.
+- `context.kubernetes.getCurrentContext()` for a plugin's main-process
+  code: the kubeconfig's current context, or `null` when it has none. The
+  other methods talk to that context, so a plugin that reads the cluster on
+  a timer can tell "no cluster yet" from a cluster that does not answer.
+  It needs the `kubernetes` permission.
 - New plugins from the template use the kit, a `styles.css` and
   `engines.shoal`. The plugin guide has a Styling and Theming section.
 
@@ -229,6 +234,11 @@ All notable changes to Shoal are documented here. The format follows
 - An action of a plugin that runs inside Shoal (the bundled ones) fails after
   30 seconds without an answer instead of leaving whatever called it waiting
   for ever. Plugins that run in their own process already had that limit.
+- With a kubeconfig that has no current context (no cluster yet, for
+  example) Shoal no longer starts with the warning "Namespace Watcher cannot
+  reach the cluster", and the two bundled plugins no longer write a failed
+  read to the log at every refresh. They wait until there is a context: the
+  sidebar entry stays, without a count, and the log says so once.
 
 ### Security
 

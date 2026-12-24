@@ -146,6 +146,14 @@ export function createPluginContext(
       );
     },
 
+    getCurrentContext: () => {
+      gate('getCurrentContext');
+      return wrapK8sCall(
+        () => kubernetesService.getCurrentContext(),
+        'get current context'
+      );
+    },
+
     createResource: (manifest: unknown) => {
       gate('createResource');
       return wrapK8sCall(

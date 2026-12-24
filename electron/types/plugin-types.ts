@@ -296,6 +296,11 @@ export interface Plugin {
 
 export interface KubernetesAPI {
   getResources: (type: string, namespace: string) => Promise<unknown[]>;
+  /**
+   * The kubeconfig's current context, or null when there is none. The other
+   * methods talk to that context, so with null there is no cluster to read.
+   */
+  getCurrentContext: () => Promise<string | null>;
   createResource: (manifest: unknown) => Promise<void>;
   updateResource: (
     type: string,
