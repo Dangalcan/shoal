@@ -308,6 +308,120 @@ describe('namespace-watcher plugin', () => {
     });
   });
 
+  describe('a kubeconfig without a current context', () => {
+    const WAITING = 'No current context: namespaces are read once there is one';
+    const saidWaiting = (context: FakeContext) =>
+      context.logger.info.mock.calls.filter(([message]) => message === WAITING);
+
+    it('reads nothing, reports nothing and says so once in the log', async () => {
+      const { context } = fakeContext({
+        currentContext: null,
+        // What kubectl answers without a context: it tries localhost:8080.
+        resources: { namespaces: new Error('dial tcp [::1]:8080') },
+      });
+
+      await activateAndLoad(context);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(context.kubernetes.getCurrentContext).toHaveBeenCalledTimes(3);
+      expect(context.kubernetes.getResources).not.toHaveBeenCalled();
+      expect(context.ui.notifyOnce).not.toHaveBeenCalled();
+      expect(context.ui.showNotification).not.toHaveBeenCalled();
+      expect(context.logger.error).not.toHaveBeenCalled();
+      expect(saidWaiting(context)).toHaveLength(1);
+      // The entry is there, without a count.
+      expect(context.ui.registerSidebarItem).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: 'Namespaces' })
+      );
+    });
+
+    it('takes the count off the entry when the context goes, and reads again when one is back', async () => {
+      const { context } = fakeContext({
+        resources: { namespaces: NAMESPACES },
+      });
+      await activateAndLoad(context);
+      expect(context.ui.registerSidebarItem).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: 'Namespaces (3)' })
+      );
+
+      context.kubernetes.getCurrentContext!.mockResolvedValueOnce(null);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(context.ui.registerSidebarItem).toHaveBeenLastCalledWith({
+        id: 'ns-watcher-summary',
+        label: 'Namespaces',
+        icon: 'eye',
+        route: '/plugin/namespace-watcher',
+        order: 100,
+      });
+      expect(context.kubernetes.getResources).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(context.kubernetes.getResources).toHaveBeenCalledTimes(2);
+      expect(context.ui.registerSidebarItem).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: 'Namespaces (3)' })
+      );
+
+      // Gone a second time: the log says it again.
+      context.kubernetes.getCurrentContext!.mockResolvedValueOnce(null);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(saidWaiting(context)).toHaveLength(2);
+    });
+
+    it('reads as before on a Shoal without getCurrentContext, or when asking fails', async () => {
+      const old = fakeContext({
+        withoutCurrentContext: true,
+        resources: { namespaces: new Error('down') },
+      });
+      await activateAndLoad(old.context);
+      expect(old.context.ui.notifyOnce).toHaveBeenCalledWith(
+        'namespaces-unreachable',
+        'Namespace Watcher cannot reach the cluster',
+        'warning'
+      );
+
+      await plugin.deactivate!();
+      const failing = fakeContext({
+        currentContext: new Error('kubectl is not installed'),
+        resources: { namespaces: NAMESPACES },
+      });
+      await activateAndLoad(failing.context);
+      expect(failing.context.kubernetes.getResources).toHaveBeenCalledTimes(1);
+      expect(failing.context.ui.registerSidebarItem).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: 'Namespaces (3)' })
+      );
+    });
+
+    it('leaves the sidebar alone when it was stopped while it asked', async () => {
+      const { context } = fakeContext();
+      let answer!: (name: string | null) => void;
+      context.kubernetes.getCurrentContext!.mockReturnValue(
+        new Promise<string | null>((resolve) => {
+          answer = resolve;
+        })
+      );
+      await activateAndLoad(context);
+      context.ui.registerSidebarItem.mockClear();
+
+      await plugin.deactivate!();
+      answer(null);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(context.ui.registerSidebarItem).not.toHaveBeenCalled();
+      expect(saidWaiting(context)).toHaveLength(0);
+    });
+
+    it('says it again after a restart of the plugin', async () => {
+      const first = fakeContext({ currentContext: null });
+      await activateAndLoad(first.context);
+      await plugin.deactivate!();
+
+      const second = fakeContext({ currentContext: null });
+      await activateAndLoad(second.context);
+
+      expect(saidWaiting(second.context)).toHaveLength(1);
+    });
+  });
+
   describe('cluster events', () => {
     it('announces a connected cluster and refreshes', async () => {
       const { context, fire } = fakeContext({

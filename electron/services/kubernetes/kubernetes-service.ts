@@ -387,6 +387,32 @@ export class KubernetesService {
   }
 
   /**
+   * The current context of the kubeconfig, or null when it names none (no
+   * `current-context`, or no kubeconfig at all). Without one kubectl falls
+   * back to localhost:8080 and every read fails as if a cluster were down,
+   * so code that polls a cluster asks this first.
+   *
+   * Read with `config view`, which prints nothing and exits 0 when there is
+   * no current context; `config current-context` fails then, with a message
+   * that would have to be matched.
+   */
+  async getCurrentContext(): Promise<string | null> {
+    try {
+      const { stdout } = await safeExec('kubectl', [
+        'config',
+        'view',
+        '-o',
+        'jsonpath={.current-context}',
+      ]);
+      return stdout.trim() || null;
+    } catch (error: unknown) {
+      const msg = getErrorMessage(error);
+      log.error(`[KubernetesService] Failed to get current context: ${msg}`);
+      throw error;
+    }
+  }
+
+  /**
    * Execute command in a pod.
    *
    * The command string is split on whitespace and passed after `--`, so it

@@ -9,7 +9,10 @@ What it shows:
 - `index.js` (main process): lifecycle hooks, event subscriptions, a sidebar
   entry, a bundled data file (`data/default-config.json`, read from plugin
   storage as `data/default-config`) and settings declared in `plugin.json`
-  (read from storage under `settings`).
+  (read from storage under `settings`). Before each read it asks
+  `context.kubernetes.getCurrentContext()`: without a current context there
+  is no cluster to read, so it waits instead of reporting one it cannot
+  reach.
 - `renderer.js` (sandboxed iframe): a page built with the injected `React`,
   `K8sUI` and `LucideIcons` globals that talks to the host only through
   `window.k8sPlugin` (`kubernetes.getCurrentContext`, `kubernetes.getResources`,

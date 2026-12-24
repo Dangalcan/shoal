@@ -128,6 +128,7 @@ exports.k8sWrites = async () => {
   await ctx.kubernetes.updateResource('configmaps', 'cm', { kind: 'ConfigMap' });
   await ctx.kubernetes.deleteResource('configmaps', 'cm', 'default');
   await ctx.kubernetes.executeCommand('pod-a', 'default', 'ls /');
+  await ctx.kubernetes.getCurrentContext();
   return ctx.kubernetes.getPodMetrics('default');
 };
 
@@ -497,7 +498,14 @@ describe('PluginHostRuntime', () => {
     init(['kubernetes', 'kubernetes:write', 'ui']);
     invoke(1, 'activate', true);
     invoke(2, 'k8sWrites');
-    await answerCalls([null, null, null, 'ls output', [{ name: 'pod-a' }]]);
+    await answerCalls([
+      null,
+      null,
+      null,
+      'ls output',
+      'kind-dev',
+      [{ name: 'pod-a' }],
+    ]);
 
     const calls = port.ofType('context-call').map((c) => [c.path, c.args]);
     expect(calls).toEqual([
@@ -508,6 +516,7 @@ describe('PluginHostRuntime', () => {
       ],
       ['kubernetes.deleteResource', ['configmaps', 'cm', 'default']],
       ['kubernetes.executeCommand', ['pod-a', 'default', 'ls /']],
+      ['kubernetes.getCurrentContext', []],
       ['kubernetes.getPodMetrics', ['default']],
     ]);
     expect(resultFor(2)).toMatchObject({

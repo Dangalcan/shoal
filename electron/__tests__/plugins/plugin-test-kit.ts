@@ -49,6 +49,13 @@ export function fakeContext(
     metrics?: unknown[] | Error;
     /** Leave notifyOnce out, as an older Shoal did. */
     withoutNotifyOnce?: boolean;
+    /**
+     * What getCurrentContext answers: a name (the default), null for a
+     * kubeconfig without a current context, or the error it fails with.
+     */
+    currentContext?: string | null | Error;
+    /** Leave getCurrentContext out, as a Shoal before 0.10.0 did. */
+    withoutCurrentContext?: boolean;
   } = {}
 ) {
   const stored: Record<string, unknown> = { ...(options.stored ?? {}) };
@@ -58,6 +65,8 @@ export function fakeContext(
       (handlers[event] ??= []).push(handler);
     });
   const resources = options.resources ?? {};
+  const currentContext =
+    options.currentContext === undefined ? 'kind-test' : options.currentContext;
 
   const context = {
     pluginId: 'test-plugin',
@@ -99,6 +108,18 @@ export function fakeContext(
         if (options.metrics instanceof Error) throw options.metrics;
         return options.metrics ?? [];
       }),
+      ...(options.withoutCurrentContext
+        ? {}
+        : {
+            getCurrentContext: vi.fn(async () => {
+              if (currentContext instanceof Error) throw currentContext;
+              return currentContext;
+            }),
+          }),
+    } as {
+      getResources: ReturnType<typeof vi.fn>;
+      getPodMetrics: ReturnType<typeof vi.fn>;
+      getCurrentContext?: ReturnType<typeof vi.fn>;
     },
     events: {
       onClusterConnected: subscribe('cluster:connected'),

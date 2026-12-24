@@ -276,6 +276,12 @@ export class PluginHostRuntime {
           namespace,
         ]) as Promise<unknown[]>;
       },
+      getCurrentContext: () => {
+        gate('getCurrentContext');
+        return this.request('kubernetes.getCurrentContext', []) as Promise<
+          string | null
+        >;
+      },
       createResource: (manifest) => {
         gate('createResource');
         return this.request('kubernetes.createResource', [
