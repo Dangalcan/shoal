@@ -50,7 +50,7 @@ Deletes the specified cluster.
 
 ### `getCurrentContext()`
 
-Returns the name of the current kubeconfig context.
+Returns the name of the current kubeconfig context. When the kubeconfig names none (or there is no kubeconfig) the result is a failure with `kubectl: error: current-context is not set`; that case is not written to the log as an error, because somebody with no cluster yet starts Shoal like that.
 
 - **Returns**: `Promise<Result<string>>`
 
