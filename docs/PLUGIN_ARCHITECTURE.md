@@ -376,7 +376,7 @@ The marketplace is hidden during the beta (`MARKETPLACE_ENABLED`). It talks to a
 | ----------- | -------------------------------------------------------------------------------- | -------------------------------- |
 | **Phase 1** | Core plugin system: loader, registry, context, UI extensions, management page    | ✅ Complete                      |
 | **Phase 2** | Licensing & monetization: license manager, trial periods, plugin signing         | ✅ Implemented, hidden until 1.0 |
-| **Phase 3** | Marketplace client: browse catalog, install/update plugins (sample catalog)      | ✅ Complete (hidden in 0.9)      |
+| **Phase 3** | Marketplace client: browse catalog, install/update plugins (sample catalog)      | ✅ Complete (hidden in the beta) |
 | **Phase 4** | Production marketplace backend: payments, developer portal, CDN, review workflow | ⏳ Future                        |
 | **Phase 5** | Advanced features (see below)                                                    | ⚠️ Partial                       |
 

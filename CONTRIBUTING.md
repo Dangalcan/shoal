@@ -307,7 +307,7 @@ The scope specifies what part of the codebase is affected:
 - `plugin` - Plugin system
 - `ui` - UI components
 - `electron` - Main process
-- `marketplace` - Marketplace client (hidden in 0.9)
+- `marketplace` - Marketplace client (hidden during the beta)
 - `docs` - Documentation
 
 ### Examples
