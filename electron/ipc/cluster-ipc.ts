@@ -17,9 +17,16 @@ import {
   assertKubeconfigPath,
 } from '../services/settings/app-settings';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
+import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { wrapIpcHandler, assertContext } from './ipc-utils';
 import { isMarketplaceEnabled } from '../utils/env-utils';
 import { openExternalSafe } from '../utils/url-utils';
+
+/**
+ * What the caller is told when the kubeconfig names no current context, in
+ * the words kubectl has for it, which is what callers have always received.
+ */
+const NO_CURRENT_CONTEXT = 'kubectl: error: current-context is not set';
 
 export function registerClusterIpcHandlers(): void {
   ipcMain.handle(
@@ -60,11 +67,15 @@ export function registerClusterIpcHandlers(): void {
   ipcMain.handle(
     'get-current-context',
     wrapIpcHandler('get-current-context', async () => {
-      const { stdout } = await safeExec('kubectl', [
-        'config',
-        'current-context',
-      ]);
-      return stdout.trim();
+      const current = await kubernetesService.getCurrentContext();
+      // Somebody with no cluster yet starts Shoal like this, so it is an
+      // answer and not something that went wrong: the caller is refused as
+      // before, but the handler does not throw, and the log does not get an
+      // error at every start.
+      if (current === null) {
+        return { success: false, error: NO_CURRENT_CONTEXT };
+      }
+      return current;
     })
   );
 

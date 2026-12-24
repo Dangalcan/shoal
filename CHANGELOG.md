@@ -242,6 +242,9 @@ All notable changes to Shoal are documented here. The format follows
   reach the cluster", and the two bundled plugins no longer write a failed
   read to the log at every refresh. They wait until there is a context: the
   sidebar entry stays, without a count, and the log says so once.
+- Shoal's own check of the current context no longer writes an error to the
+  log at every start when the kubeconfig has none. A start with no cluster
+  yet now leaves no error in the log at all.
 
 ### Security
 

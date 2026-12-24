@@ -25,6 +25,7 @@ import {
   assertKubeconfigPath,
 } from '../services/settings/app-settings';
 import { safeExec } from '../utils/safe-exec';
+import log from '../logger';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
 
 type IpcHandler = (
@@ -213,6 +214,38 @@ describe('cluster IPC handlers', () => {
         success: true,
         data: 'kind-dev',
       });
+    });
+
+    it('refuses without an error in the log when the kubeconfig has no current context', async () => {
+      // kubectl prints nothing and exits 0, with or without a kubeconfig.
+      vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+
+      expect(await getHandler('get-current-context')(mockEvent)).toEqual({
+        success: false,
+        error: 'kubectl: error: current-context is not set',
+      });
+      expect(safeExec).toHaveBeenCalledWith('kubectl', [
+        'config',
+        'view',
+        '-o',
+        'jsonpath={.current-context}',
+      ]);
+      expect(log.error).not.toHaveBeenCalled();
+    });
+
+    it('reports a kubectl that cannot run, and logs it', async () => {
+      vi.mocked(safeExec).mockRejectedValue(
+        new Error('kubectl is not installed')
+      );
+
+      expect(await getHandler('get-current-context')(mockEvent)).toEqual({
+        success: false,
+        error: 'kubectl is not installed',
+      });
+      expect(log.error).toHaveBeenCalledWith(
+        expect.stringContaining('[IPC] [get-current-context] ERROR:'),
+        'kubectl is not installed'
+      );
     });
 
     it('switches to a valid context and rejects a flag-like name', async () => {
