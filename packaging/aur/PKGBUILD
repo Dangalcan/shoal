@@ -10,7 +10,7 @@
 # installs /usr/bin/shoal, so the command here is shoal-desktop.
 pkgname=shoal-desktop-bin
 _pkgname=shoal
-pkgver=0.9.3
+pkgver=0.10.0
 pkgrel=1
 pkgdesc='Desktop app for managing Kubernetes clusters'
 arch=('x86_64')
@@ -49,7 +49,7 @@ backup=('etc/apparmor.d/shoal-desktop')
 options=('!strip' '!debug')
 source=("https://github.com/Dangalcan/shoal/releases/download/v${pkgver}/${_pkgname}_${pkgver}_amd64.deb")
 # Release day: the digest GitHub shows next to the asset, or `updpkgsums`.
-sha256sums=('b91d474c4a49317f5f842404df682b0e35e143ec2c4ec58e4ec13afffbbd1736')
+sha256sums=('0854642cd1f3f0829a8db61b6e6e224f57981f0c3e854dabb552b1be9cd30099')
 
 package() {
   bsdtar -xf "${srcdir}/data.tar.xz" -C "${pkgdir}"

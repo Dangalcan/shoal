@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
 
 PackageIdentifier: Dangalcan.Shoal
-PackageVersion: 0.9.3
+PackageVersion: 0.10.0
 PackageLocale: en-US
 Publisher: Daniel Galván Cancio
 PublisherUrl: https://github.com/Dangalcan
@@ -28,7 +28,7 @@ Tags:
 - kompose
 - kubectl
 - kubernetes
-ReleaseNotesUrl: https://github.com/Dangalcan/shoal/releases/tag/v0.9.3
+ReleaseNotesUrl: https://github.com/Dangalcan/shoal/releases/tag/v0.10.0
 InstallationNotes: Shoal uses the kubectl on your PATH. To create local clusters, also install kind or k3d and have Docker running.
 Documentations:
 - DocumentLabel: User Guide

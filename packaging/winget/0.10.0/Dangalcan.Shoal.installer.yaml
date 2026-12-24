@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
 
 PackageIdentifier: Dangalcan.Shoal
-PackageVersion: 0.9.3
+PackageVersion: 0.10.0
 InstallerType: nullsoft
 Scope: user
 InstallerSwitches:
@@ -13,15 +13,15 @@ Dependencies:
   - PackageIdentifier: Kubernetes.kubectl
 ProductCode: 90e015ac-3412-5092-8824-ab2c56388eb8
 AppsAndFeaturesEntries:
-- DisplayName: Shoal 0.9.3
+- DisplayName: Shoal 0.10.0
   Publisher: Daniel Galván Cancio
-  DisplayVersion: 0.9.3
+  DisplayVersion: 0.10.0
   ProductCode: 90e015ac-3412-5092-8824-ab2c56388eb8
   InstallerType: nullsoft
-ReleaseDate: 2026-11-17
+ReleaseDate: 2026-12-24
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/Dangalcan/shoal/releases/download/v0.9.3/Shoal-Setup-0.9.3.exe
-  InstallerSha256: 24093A5DA129F7FB0888F5BFF059D63F33B0D722B26FC97E1572FC4C6C4D098F
+  InstallerUrl: https://github.com/Dangalcan/shoal/releases/download/v0.10.0/Shoal-Setup-0.10.0.exe
+  InstallerSha256: 0F6317B9ACC83ECEAFD0576EC705F312689E148E8D95A63C624049C463EBA9F5
 ManifestType: installer
 ManifestVersion: 1.12.0
