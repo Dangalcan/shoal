@@ -39,7 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         # Pinned: ubuntu-latest moves to Ubuntu 26 from 19 October 2026, and the
-        # Linux build and smoke test rely on 24.04 (libfuse2t64, AppArmor).
+        # Linux build and smoke test rely on 24.04 (glibc, AppArmor).
         os: [windows-latest, ubuntu-24.04]
 
     env:
@@ -148,7 +148,7 @@ jobs:
       fail-fast: false
       matrix:
         # Pinned: ubuntu-latest moves to Ubuntu 26 from 19 October 2026, and the
-        # Linux build and smoke test rely on 24.04 (libfuse2t64, AppArmor).
+        # Linux build and smoke test rely on 24.04 (glibc, AppArmor).
         os: [windows-latest, ubuntu-24.04]
 
     steps:
@@ -206,8 +206,12 @@ jobs:
           appimage=$(ls installers/*.AppImage | head -n 1)
           chmod +x "$appimage"
           echo "SHOAL_E2E_EXECUTABLE=$PWD/$appimage" >> "$GITHUB_ENV"
-          # The runner has no libfuse2; run the AppImage from an extracted copy.
-          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+          # Started as users start it, through its own FUSE mount. The runner
+          # has no libfuse2, so this also fails if the package ever goes back
+          # to a runtime that needs it (build.toolsets.appimage).
+          if ldconfig -p | grep -q 'libfuse\.so\.2'; then
+            echo "::warning::libfuse2 is installed on this runner: the AppImage is not tested without it."
+          fi
 
       - name: Install kind (Linux)
         if: runner.os == 'Linux'

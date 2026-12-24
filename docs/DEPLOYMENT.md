@@ -219,10 +219,16 @@ chmod +x Shoal-x86_64.AppImage
 ./Shoal-x86_64.AppImage
 ```
 
-- Ubuntu 22.04 and later do not install `libfuse2`, which AppImages need:
-  `sudo apt install libfuse2` (`libfuse2t64` on Ubuntu 24.04). Without FUSE
-  the AppImage can still run with `APPIMAGE_EXTRACT_AND_RUN=1`, as the CI
-  smoke job does.
+- The AppImage mounts itself with FUSE. `build.toolsets.appimage` in
+  `package.json` picks the static AppImage runtime, which carries its own
+  FUSE library and only needs `/dev/fuse` and `fusermount3` (package
+  `fuse3`, part of desktop installs). electron-builder 26 still defaults to
+  the old runtime (toolset `0.0.0`), which loads `libfuse2` from the system:
+  releases up to 0.9.3 used it, so they need `sudo apt install libfuse2`
+  (`libfuse2t64` on Ubuntu 24.04) on Ubuntu 22.04 and later. The Linux smoke
+  job runs the AppImage through its own mount on a runner without
+  `libfuse2`. Without FUSE, in a container for example, the AppImage can
+  still run with `APPIMAGE_EXTRACT_AND_RUN=1`.
 - The `.deb` lists its dependencies in `build.deb.depends` (package.json):
   electron-builder's default list plus `libasound2 (>= 1.0.17)` and
   `libgbm1`, which Electron links and minimal systems lack (2026-10-31:
