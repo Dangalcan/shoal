@@ -659,4 +659,4 @@ At runtime the app enforces the license state: an expired trial or missing licen
 
 ### Marketplace Submission
 
-There is no submission process in 0.9; publishing comes with 1.0, together with the marketplace. See [PLUGIN_ARCHITECTURE.md](./PLUGIN_ARCHITECTURE.md) for the architecture and the roadmap in the README for the release plan.
+There is no submission process during the beta; publishing comes with 1.0, together with the marketplace. See [PLUGIN_ARCHITECTURE.md](./PLUGIN_ARCHITECTURE.md) for the architecture and the roadmap in the README for the release plan.

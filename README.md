@@ -11,7 +11,7 @@ An open-source desktop workbench for local Kubernetes. Create kind or k3d cluste
 
 Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
 
-> **Public beta (0.9).** Windows and Linux (x64). An experimental macOS build (Apple silicon and Intel) comes out of CI but is not signed or notarized, and nobody has run it on a real Mac yet; signed macOS installers arrive with 1.0. Installers are not code-signed yet, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. The plugin marketplace and paid plugins also arrive with 1.0; the beta ships two bundled plugins. Please report problems on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
+> **Public beta.** Windows and Linux (x64). An experimental macOS build (Apple silicon and Intel) comes out of CI but is not signed or notarized, and nobody has run it on a real Mac yet; signed macOS installers arrive with 1.0. Installers are not code-signed yet, so Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. The plugin marketplace and paid plugins also arrive with 1.0; the beta ships two bundled plugins. Please report problems on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
 
 ![Shoal in action: a kind cluster created from the Clusters page, pod logs, a manifest applied from the library and kubectl in the terminal](docs/images/demo.gif)
 
@@ -183,7 +183,7 @@ shoal/
 │   │   ├── logs/          # kubectl logs -f streams (log viewer Follow mode), main.log reader
 │   │   ├── helm/          # helm CLI wrapper (used by the plugin SDK)
 │   │   ├── plugins/       # Plugin manager, loader, registry, context, events, sandbox, utility-process host
-│   │   ├── marketplace/   # Marketplace HTTP client (hidden in 0.9)
+│   │   ├── marketplace/   # Marketplace HTTP client (hidden during the beta)
 │   │   ├── migration/     # Migrations to Kubernetes, one converter per source (Docker Compose via kompose, Nomad jobs)
 │   │   ├── portforward/   # kubectl port-forward tunnel manager
 │   │   ├── settings/      # app-settings.json (kubeconfig path)
