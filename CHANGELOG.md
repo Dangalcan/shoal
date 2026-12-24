@@ -104,6 +104,10 @@ All notable changes to Shoal are documented here. The format follows
 
 - The Migrate page is titled **Migrate to Kubernetes** and asks what to
   migrate from. Docker Compose works as before.
+- The Linux AppImage no longer needs `libfuse2`, which Ubuntu 22.04 and
+  later do not install, so it starts there without installing anything
+  first. It is built with the static AppImage runtime
+  (`build.toolsets.appimage`), which carries its own FUSE library.
 - A plugin can write 100 messages to Shoal's log every 10 seconds, of up to
   8,000 characters each. One that logs in a loop no longer pushes everything
   else out of the file: the rest of its messages are dropped, and one line says

@@ -173,6 +173,16 @@ still be run without installing it, by unpacking the installer from that
 workflow's artifact with 7-Zip (the inner `app-64.7z` holds the app); that is
 how the net log of the Windows build was read before the tag.
 
+The AppImage changed its runtime after 0.9.3 (`build.toolsets.appimage`), so
+the update from 0.9.3 is the first that replaces a file of the old runtime with
+one of the static runtime. It was rehearsed on 2026-12-24 under WSL with
+throwaway builds that asked a local server for updates (`build.publish` with
+the `generic` provider): old runtime to static on quit, and static to static on
+quit and from the toast's **Restart** button. Each time the file was replaced
+in place by the one served and started as the new version. The first of those
+downloads is almost a full one (95%), because the compression changes from
+gzip to zstd.
+
 A release candidate installed while a stable release exists (`0.9.2-rc.1` over
 0.9.1) asks the stable channel, finds the older version and stays where it is
 ("downgrade is disallowed") until the next stable version is published. So a

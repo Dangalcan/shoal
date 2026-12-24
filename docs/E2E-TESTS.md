@@ -167,9 +167,9 @@ versions and checksums of the Linux smoke job), so a change to the Migrate
 page converts a real compose file and a real Nomad job file before it is
 merged.
 
-On Linux CI the AppImage runs under `xvfb-run -a` with
-`APPIMAGE_EXTRACT_AND_RUN=1` (no libfuse2 on the runners) and runs every
-spec. The Windows smoke job lists the specs it runs (`build.yml`) and leaves
+On Linux CI the AppImage runs under `xvfb-run -a`, through its own FUSE mount
+as users start it (the runners have no libfuse2, and it must not need it), and
+runs every spec. The Windows smoke job lists the specs it runs (`build.yml`) and leaves
 out `cluster-lifecycle`, `cluster-details` and `cluster-workloads`: the
 runner cannot run Linux containers for kind. A new spec that needs no
 cluster must be added to that list. It installs `kubectl` (setup-kubectl) for the first-run

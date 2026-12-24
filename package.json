@@ -168,6 +168,9 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true
     },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "beforePack": "scripts/third-party-notices.js",
     "extraResources": [
       {
