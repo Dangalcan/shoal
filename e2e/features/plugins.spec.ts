@@ -359,7 +359,7 @@ test('a paid plugin asks for a license key, which this beta cannot activate', as
   );
   await expect(activate).toBeDisabled();
 
-  // Licenses belong to the marketplace, which the 0.9 beta ships without
+  // Licenses belong to the marketplace, which the beta ships without
   // (MARKETPLACE_ENABLED): the main process refuses, and the dialog says
   // why and stays open.
   await key.fill('pro-ab12-cd34');

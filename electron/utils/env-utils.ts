@@ -10,7 +10,7 @@ export function isProduction(): boolean {
 
 /**
  * The plugin marketplace (catalog, installs, checkout, licenses, update
- * checks) is off unless MARKETPLACE_ENABLED=true. The 0.9 beta ships without
+ * checks) is off unless MARKETPLACE_ENABLED=true. The beta ships without
  * it; `npm run dev` turns it on against the local backend.
  */
 export function isMarketplaceEnabled(): boolean {

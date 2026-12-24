@@ -47,7 +47,7 @@ export function describeSignatureProblem(problem: string): string {
     return (
       'This plugin is not signed. Installed builds of Shoal only load plugins ' +
       'signed with the Shoal key, and third-party plugins cannot be signed ' +
-      'during the 0.9 beta. Develop and test your own plugins from source ' +
+      'during the beta. Develop and test your own plugins from source ' +
       'with "npm run dev" (see the plugin guide).'
     );
   }

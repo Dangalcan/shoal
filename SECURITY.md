@@ -4,15 +4,15 @@
 
 The following versions of Shoal are currently supported with security updates:
 
-| Version                | Supported                             |
-| ---------------------- | ------------------------------------- |
-| 0.9.x (latest release) | :white_check_mark:                    |
-| Pre-releases (`rc.*`)  | Until the stable release they lead to |
-| Older releases         | :x:                                   |
+| Version               | Supported                             |
+| --------------------- | ------------------------------------- |
+| The latest release    | :white_check_mark:                    |
+| Pre-releases (`rc.*`) | Until the stable release they lead to |
+| Older releases        | :x:                                   |
 
 ## Installers
 
-The 0.9 installers are **not code-signed**, so Windows SmartScreen warns on first start. Download them only from this repository's [Releases](https://github.com/Dangalcan/shoal/releases) page. To check a download, compare its SHA-512 with the one electron-builder publishes next to it: `latest.yml` lists the Windows installer, `latest-linux.yml` the AppImage. Both store the hash base64-encoded, so compute it the same way:
+The installers are **not code-signed**, so Windows SmartScreen warns on first start. Download them only from this repository's [Releases](https://github.com/Dangalcan/shoal/releases) page. To check a download, compare its SHA-512 with the one electron-builder publishes next to it: `latest.yml` lists the Windows installer, `latest-linux.yml` the AppImage. Both store the hash base64-encoded, so compute it the same way:
 
 ```bash
 openssl dgst -sha512 -binary Shoal-x86_64.AppImage | base64 -w0
@@ -58,7 +58,7 @@ Please include the following information in your report:
 ### For Users
 
 - **Keep Shoal up to date:** Always use the latest version to ensure you have the latest security patches.
-- **Only install plugins from trusted sources:** Plugins have significant access to your system and clusters. This applies from 1.0: installed builds of the 0.9 beta only run the two bundled plugins.
+- **Only install plugins from trusted sources:** Plugins have significant access to your system and clusters. This applies from 1.0: installed builds of the beta only run the two bundled plugins.
 - **Review plugin permissions:** Check what a plugin asks for before installing it (from 1.0, when third-party plugins can be installed).
 - **Kubeconfig Safety:** Your `.kube/config` file contains sensitive credentials. Ensure it's stored securely and not shared.
 - **Know what stays on disk:** Manifests saved in the library are not encrypted, Secret manifests included, and uninstalling does not delete them. [PRIVACY.md](PRIVACY.md) lists what Shoal stores, where, and how to delete it.

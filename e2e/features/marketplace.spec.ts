@@ -9,7 +9,7 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
 
 /**
  * The plugin marketplace of a development build: list, categories, search
- * and the detail dialog. The 0.9 beta ships without the marketplace, so the
+ * and the detail dialog. The beta ships without the marketplace, so the
  * spec turns it on (MARKETPLACE_ENABLED) and points it at a local port
  * nothing listens on. A development build then falls back to the catalogue
  * in electron/data/marketplace.json, which is what the spec expects to see;
