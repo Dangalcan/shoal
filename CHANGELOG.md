@@ -113,6 +113,9 @@ All notable changes to Shoal are documented here. The format follows
   later do not install, so it starts there without installing anything
   first. It is built with the static AppImage runtime
   (`build.toolsets.appimage`), which carries its own FUSE library.
+- The error for a plugin that is not signed, and the documentation, say "the
+  beta" where they said "the 0.9 beta": every version before 1.0 is the beta,
+  this one included.
 - A plugin can write 100 messages to Shoal's log every 10 seconds, of up to
   8,000 characters each. One that logs in a loop no longer pushes everything
   else out of the file: the rest of its messages are dropped, and one line says

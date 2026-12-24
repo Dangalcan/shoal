@@ -562,7 +562,7 @@ that came and went would pass a `toHaveCount(0)` retry; the page used to say
 copies that unsigned paid plugin into the profile, after which a second
 import is refused. Its **Activate License** dialog shows the price and the
 trial offer, checks the key format before sending anything, and reports that
-the 0.9 beta, which ships without the marketplace, cannot activate a license.
+the beta, which ships without the marketplace, cannot activate a license.
 **Uninstall** removes the card and the plugin's folder. Against a packaged
 build the import is refused as unsigned instead, and the license and
 uninstall tests skip.
@@ -579,7 +579,7 @@ the test flaky against packaged builds.
 
 ### `marketplace.spec.ts`
 
-The marketplace of a development build, which the 0.9 beta ships without:
+The marketplace of a development build, which the beta ships without:
 the spec sets `MARKETPLACE_ENABLED=true` and points
 `MARKETPLACE_BACKEND_URL` at a local port nothing listens on, so the app
 falls back to the catalogue in `electron/data/marketplace.json` and no
