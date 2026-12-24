@@ -17,7 +17,7 @@ CopyrightUrl: https://github.com/Dangalcan/shoal/blob/master/NOTICE
 ShortDescription: Desktop app for managing Kubernetes clusters
 Description: |-
   A desktop app for your Kubernetes clusters: local clusters with kind or k3d, resources, manifests, logs, terminals and port-forwards in one window.
-  Shoal drives your clusters through command-line tools: kubectl, which winget installs with it, and others you install separately: kind or k3d plus Docker to create local clusters, and kompose for the Docker Compose migration.
+  Shoal drives your clusters through command-line tools: kubectl, which winget installs with it, and others you install separately: kind or k3d plus Docker to create local clusters, kompose to convert Docker Compose files and nomad to convert Nomad job files.
 Moniker: shoal
 Tags:
 - cluster
