@@ -23,7 +23,10 @@ Welcome to **Shoal**, your modern cockpit for Kubernetes management. This guide 
 
 Shoal 0.9 is a public beta for **Windows** and **Linux**. A **macOS** build for Apple silicon and Intel is experimental: it is not signed with an Apple Developer ID or notarized, and it has only been tested by CI so far (signed macOS builds arrive with 1.0).
 
-On Windows you can install it with [Scoop](https://scoop.sh) instead: `scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal`, then `scoop install shoal`. This is the portable build, which `scoop update shoal` keeps up to date.
+On Windows you can install it with a package manager instead:
+
+- **winget**, which Windows 10 and 11 include: `winget install Dangalcan.Shoal`. It runs the installer of step 2 without questions, and installs kubectl too when winget has not installed it before (`--skip-dependencies` leaves it out). The app updates itself from then on. winget can offer the previous stable version for some days after a release.
+- **[Scoop](https://scoop.sh)**: `scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal`, then `scoop install shoal`. This is the portable build, which `scoop update shoal` keeps up to date.
 
 1. Download the latest release from the [Releases page](https://github.com/Dangalcan/shoal/releases).
 2. Install the application:

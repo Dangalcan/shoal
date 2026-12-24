@@ -36,7 +36,15 @@ Download the latest release from [Releases](https://github.com/Dangalcan/shoal/r
 
 - **macOS 13 (Ventura) or later, experimental:** `Shoal-<version>-arm64.dmg` (Apple silicon) or `Shoal-<version>-x64.dmg` (Intel). Releases do not carry them yet: until the build has been tried on a real Mac, the [macOS workflow](https://github.com/Dangalcan/shoal/actions/workflows/macos.yml) builds them for every change (the `shoal-macos` artifact of a run, kept for 7 days; downloading it needs a GitHub login). Open the `.dmg` and drag Shoal to Applications. The app is not signed with an Apple Developer ID or notarized, so macOS refuses to open it the first time: Control-click (or right-click) Shoal in Applications and choose **Open**, then **Open** again; on macOS 15 and later, open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**. Or clear the download quarantine flag in Terminal: `xattr -dr com.apple.quarantine /Applications/Shoal.app`. The macOS build does not update itself yet.
 
-On Windows you can also install it with [Scoop](https://scoop.sh):
+On Windows you can also install it with [winget](https://learn.microsoft.com/windows/package-manager/winget/), which Windows 10 and 11 include:
+
+```bash
+winget install Dangalcan.Shoal
+```
+
+That runs the installer above without questions, and installs kubectl too when winget has not installed it before. The app updates itself from then on. winget can offer the previous stable version for some days after a release.
+
+Or with [Scoop](https://scoop.sh), which installs the portable build and keeps it up to date with `scoop update shoal`:
 
 ```bash
 scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal
