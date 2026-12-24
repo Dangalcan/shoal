@@ -16,6 +16,7 @@ export const KUBERNETES_METHOD_PERMISSION: Record<
   PluginPermission
 > = {
   getResources: 'kubernetes',
+  getCurrentContext: 'kubernetes',
   getPodMetrics: 'kubernetes',
   watchResources: 'kubernetes',
   createResource: 'kubernetes:write',

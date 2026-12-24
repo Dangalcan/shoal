@@ -15,6 +15,9 @@ let refreshInterval = null;
 // and its result must not put a sidebar entry or a toast back for a plugin
 // that was stopped.
 let active = false;
+// True while the kubeconfig has no current context, so that the log says so
+// once and not at every refresh.
+let waitingForContext = false;
 
 module.exports = {
   /**
@@ -192,6 +195,7 @@ module.exports = {
    */
   deactivate: async () => {
     active = false;
+    waitingForContext = false;
     console.log('Namespace Watcher deactivating...');
 
     // Clear interval
@@ -212,6 +216,21 @@ module.exports = {
 };
 
 /**
+ * True when the kubeconfig has no current context: there is no cluster to
+ * read, which is not a cluster that does not answer. On a Shoal without
+ * getCurrentContext (before 0.10.0), or when asking fails, the answer is
+ * false and the read itself says what is wrong.
+ */
+async function hasNoContext(context) {
+  if (typeof context.kubernetes.getCurrentContext !== 'function') return false;
+  try {
+    return (await context.kubernetes.getCurrentContext()) === null;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Helper function to refresh namespace data
  */
 async function refreshNamespaces(context, config) {
@@ -224,6 +243,29 @@ async function refreshNamespaces(context, config) {
     sidebarConfig,
   } = config;
   try {
+    // Without a current context kubectl would try localhost:8080 and the
+    // failure would read as a cluster that is down. Nothing is read and
+    // nothing is reported; the entry goes back to its plain label, in case
+    // it had the count of a context that is gone.
+    if (await hasNoContext(context)) {
+      if (!active) return;
+      if (!waitingForContext) {
+        context.logger.info(
+          'No current context: namespaces are read once there is one'
+        );
+      }
+      waitingForContext = true;
+      context.ui.registerSidebarItem({
+        id: sidebarConfig.id,
+        label: 'Namespaces',
+        icon: sidebarConfig.icon,
+        route: sidebarConfig.route,
+        order: sidebarConfig.order,
+      });
+      return;
+    }
+    waitingForContext = false;
+
     const namespaces = await context.kubernetes.getResources(
       'namespaces',
       'all'

@@ -511,15 +511,24 @@ Passed to `activate(context)`.
 
 Each method needs the permission in the last column and throws `Permission denied` without it. Without `secrets`, the Secrets that `getResources` and `watchResources` return come without their data. `getResources` reads the list whole and rejects when kubectl prints more than 128 MiB for it; ask for one namespace then.
 
-| Method                                 | Description                                                         | Returns                 | Permission         |
-| -------------------------------------- | ------------------------------------------------------------------- | ----------------------- | ------------------ |
-| `getResources(type, namespace)`        | Fetch resources (`'all'` for every namespace)                       | `Promise<Resource[]>`   | `kubernetes`       |
-| `createResource(manifest)`             | Create resource                                                     | `Promise<void>`         | `kubernetes:write` |
-| `updateResource(type, name, manifest)` | Update resource                                                     | `Promise<void>`         | `kubernetes:write` |
-| `deleteResource(type, name, ns)`       | Delete resource                                                     | `Promise<void>`         | `kubernetes:write` |
-| `executeCommand(pod, namespace, cmd)`  | Run a command in a pod                                              | `Promise<string>`       | `kubernetes:write` |
-| `getPodMetrics(namespace)`             | CPU/memory per pod via metrics server (`[]` when unavailable)       | `Promise<PodMetrics[]>` | `kubernetes`       |
-| `watchResources(type, cb)`             | Watch resources (`kubectl get --watch`); returns the unsubscribe fn | `() => void`            | `kubernetes`       |
+| Method                                 | Description                                                         | Returns                   | Permission         |
+| -------------------------------------- | ------------------------------------------------------------------- | ------------------------- | ------------------ |
+| `getResources(type, namespace)`        | Fetch resources (`'all'` for every namespace)                       | `Promise<Resource[]>`     | `kubernetes`       |
+| `getCurrentContext()`                  | The kubeconfig's current context; `null` when it has none           | `Promise<string \| null>` | `kubernetes`       |
+| `createResource(manifest)`             | Create resource                                                     | `Promise<void>`           | `kubernetes:write` |
+| `updateResource(type, name, manifest)` | Update resource                                                     | `Promise<void>`           | `kubernetes:write` |
+| `deleteResource(type, name, ns)`       | Delete resource                                                     | `Promise<void>`           | `kubernetes:write` |
+| `executeCommand(pod, namespace, cmd)`  | Run a command in a pod                                              | `Promise<string>`         | `kubernetes:write` |
+| `getPodMetrics(namespace)`             | CPU/memory per pod via metrics server (`[]` when unavailable)       | `Promise<PodMetrics[]>`   | `kubernetes`       |
+| `watchResources(type, cb)`             | Watch resources (`kubectl get --watch`); returns the unsubscribe fn | `() => void`              | `kubernetes`       |
+
+Every other method talks to the kubeconfig's current context. Without one
+kubectl tries `localhost:8080`, so `getResources` fails as if a cluster were
+down. Code that reads the cluster on a timer asks `getCurrentContext()` first
+and waits while it is `null`, as the two bundled plugins do, instead of
+reporting a cluster that cannot be reached to somebody who has none yet. In a
+page, `k8sPlugin.kubernetes.getCurrentContext()` rejects in that case
+instead of resolving to `null`.
 
 #### context.ui
 

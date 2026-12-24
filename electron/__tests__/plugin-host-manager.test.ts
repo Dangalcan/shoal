@@ -91,6 +91,7 @@ describe('PluginHostManager', () => {
       pluginPath: '/plugins/p1',
       kubernetes: {
         getResources: vi.fn().mockResolvedValue([{ name: 'pod-a' }]),
+        getCurrentContext: vi.fn().mockResolvedValue(null),
         watchResources: vi.fn().mockReturnValue(watchCleanup),
       },
       ui: {
@@ -198,6 +199,23 @@ describe('PluginHostManager', () => {
       id: 5,
       ok: true,
       result: 'stored-value',
+    });
+  });
+
+  it('lets a host ask for the current context, and answers null when there is none', async () => {
+    await spawn();
+    child.emitHostMessage({
+      type: 'context-call',
+      id: 8,
+      path: 'kubernetes.getCurrentContext',
+      args: [],
+    });
+    await flush();
+    expect(context.kubernetes.getCurrentContext).toHaveBeenCalledWith();
+    expect(child.ofType('context-result')[0]).toMatchObject({
+      id: 8,
+      ok: true,
+      result: null,
     });
   });
 

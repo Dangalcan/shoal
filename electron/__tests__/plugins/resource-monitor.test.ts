@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fakeContext, loadBundledPlugin } from './plugin-test-kit';
-import type { PluginModule } from './plugin-test-kit';
+import type { FakeContext, PluginModule } from './plugin-test-kit';
 
 const pod = (
   name: string,
@@ -299,6 +299,75 @@ describe('resource-monitor plugin', () => {
       'Failed to fetch pods:',
       'connection refused'
     );
+  });
+
+  describe('a kubeconfig without a current context', () => {
+    const WAITING = 'No current context: pods are scanned once there is one';
+    const saidWaiting = (context: FakeContext) =>
+      context.logger.info.mock.calls.filter(([message]) => message === WAITING);
+
+    it('scans nothing, logs no failure and says so once', async () => {
+      const { context, stored } = fakeContext({
+        currentContext: null,
+        stored: { 'last-scan': { 'default/web': 2 } },
+        // What kubectl answers without a context: it tries localhost:8080.
+        resources: { pods: new Error('dial tcp [::1]:8080') },
+      });
+      await plugin.activate(context);
+
+      await vi.advanceTimersByTimeAsync(TICK * 3);
+
+      expect(context.kubernetes.getCurrentContext).toHaveBeenCalledTimes(3);
+      expect(context.kubernetes.getResources).not.toHaveBeenCalled();
+      expect(context.kubernetes.getPodMetrics).not.toHaveBeenCalled();
+      expect(context.logger.error).not.toHaveBeenCalled();
+      expect(context.ui.showNotification).not.toHaveBeenCalled();
+      expect(saidWaiting(context)).toHaveLength(1);
+      // The last scan stays the baseline.
+      expect(stored['last-scan']).toEqual({ 'default/web': 2 });
+    });
+
+    it('scans again when there is a context, and says it again when it goes', async () => {
+      const { context } = fakeContext({ currentContext: null });
+      await plugin.activate(context);
+      await vi.advanceTimersByTimeAsync(TICK);
+      expect(context.kubernetes.getResources).not.toHaveBeenCalled();
+
+      context.kubernetes.getCurrentContext!.mockResolvedValueOnce('kind-dev');
+      await vi.advanceTimersByTimeAsync(TICK);
+      expect(context.kubernetes.getResources).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(TICK);
+      expect(saidWaiting(context)).toHaveLength(2);
+    });
+
+    it('scans as before on a Shoal without getCurrentContext, or when asking fails', async () => {
+      const old = fakeContext({ withoutCurrentContext: true });
+      await plugin.activate(old.context);
+      await vi.advanceTimersByTimeAsync(TICK);
+      expect(old.context.kubernetes.getResources).toHaveBeenCalledTimes(1);
+
+      await plugin.deactivate!();
+      const failing = fakeContext({
+        currentContext: new Error('kubectl is not installed'),
+      });
+      await plugin.activate(failing.context);
+      await vi.advanceTimersByTimeAsync(TICK);
+      expect(failing.context.kubernetes.getResources).toHaveBeenCalledTimes(1);
+    });
+
+    it('says it again after a restart of the plugin', async () => {
+      const first = fakeContext({ currentContext: null });
+      await plugin.activate(first.context);
+      await vi.advanceTimersByTimeAsync(TICK);
+      await plugin.deactivate!();
+
+      const second = fakeContext({ currentContext: null });
+      await plugin.activate(second.context);
+      await vi.advanceTimersByTimeAsync(TICK);
+
+      expect(saidWaiting(second.context)).toHaveLength(1);
+    });
   });
 
   it('announces new pods outside the excluded namespaces', async () => {

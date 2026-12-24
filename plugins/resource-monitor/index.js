@@ -13,6 +13,24 @@ let interval;
 // The context handed to activate(): deactivate() receives none, so the
 // logger is kept here (see the plugin scaffold in template-service.ts).
 let activeContext = null;
+// True while the kubeconfig has no current context, so that the log says so
+// once and not at every scan.
+let waitingForContext = false;
+
+/**
+ * True when the kubeconfig has no current context: there is no cluster to
+ * scan, which is not a cluster that does not answer. On a Shoal without
+ * getCurrentContext (before 0.10.0), or when asking fails, the answer is
+ * false and the scan itself says what is wrong.
+ */
+async function hasNoContext(context) {
+  if (typeof context.kubernetes.getCurrentContext !== 'function') return false;
+  try {
+    return (await context.kubernetes.getCurrentContext()) === null;
+  } catch {
+    return false;
+  }
+}
 
 /** "250m" → 250 millicores; "1" → 1000; undefined → 0. */
 function cpuLimitToMillicores(v) {
@@ -108,6 +126,20 @@ module.exports = {
 
     interval = setInterval(async () => {
       try {
+        // Without a current context kubectl would try localhost:8080 and
+        // every scan would log a failure. Nothing is scanned until there
+        // is one, and the last scan stays the baseline.
+        if (await hasNoContext(context)) {
+          if (!waitingForContext) {
+            context.logger.info(
+              'No current context: pods are scanned once there is one'
+            );
+          }
+          waitingForContext = true;
+          return;
+        }
+        waitingForContext = false;
+
         const pods = await context.kubernetes.getResources('pods', 'all');
 
         // Filter excluded namespaces
@@ -216,5 +248,6 @@ module.exports = {
     }
     if (activeContext) activeContext.logger.info('Resource Monitor deactivated');
     activeContext = null;
+    waitingForContext = false;
   },
 };

@@ -7,9 +7,10 @@ uses too much CPU.
 
 What it shows:
 
-- `index.js` (main process): a periodic scan with `context.kubernetes`,
-  de-duplicated notifications with `context.ui.notifyOnce`, a sidebar entry,
-  state kept in plugin storage.
+- `index.js` (main process): a periodic scan with `context.kubernetes`
+  (skipped while `getCurrentContext()` says the kubeconfig has no current
+  context), de-duplicated notifications with `context.ui.notifyOnce`, a
+  sidebar entry, state kept in plugin storage.
 - `plugin.json`: a dashboard widget declared under `extensions.widgets` and
   an Inspect Pod action for the pods table under
   `extensions.resourceActions`.

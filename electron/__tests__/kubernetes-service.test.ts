@@ -452,6 +452,36 @@ describe('pod metrics', () => {
     ]);
   });
 
+  it('getCurrentContext reads the name from the kubeconfig', async () => {
+    const svc = new KubernetesService();
+    mockSafeExec.mockResolvedValue({ stdout: 'kind-dev\n', stderr: '' });
+
+    await expect(svc.getCurrentContext()).resolves.toBe('kind-dev');
+    expect(lastArgs()).toEqual([
+      'config',
+      'view',
+      '-o',
+      'jsonpath={.current-context}',
+    ]);
+  });
+
+  it('getCurrentContext is null when the kubeconfig names no current context', async () => {
+    const svc = new KubernetesService();
+    // kubectl prints nothing and exits 0, with or without a kubeconfig.
+    mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
+
+    await expect(svc.getCurrentContext()).resolves.toBeNull();
+  });
+
+  it('getCurrentContext rethrows a kubectl that cannot run', async () => {
+    const svc = new KubernetesService();
+    mockSafeExec.mockRejectedValue(new Error('kubectl is not installed'));
+
+    await expect(svc.getCurrentContext()).rejects.toThrow(
+      'kubectl is not installed'
+    );
+  });
+
   it('getPodMetrics runs kubectl top and parses output', async () => {
     const svc = new KubernetesService();
     mockSafeExec.mockResolvedValue({
