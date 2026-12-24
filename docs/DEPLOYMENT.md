@@ -196,7 +196,8 @@ and the AUR (`shoal-desktop-bin`, repackaging the `.deb`) live in
 [`packaging/`](../packaging/README.md), with the hashes of the release they
 name. That README has the steps per ecosystem: hashes, validation and submission
 (pull request to microsoft/winget-pkgs, push to the Scoop bucket, push to the
-AUR).
+AUR). winget has the package since 24 December 2026 (0.9.3), and each stable
+release goes in with a pull request of its own.
 
 ---
 
