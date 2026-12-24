@@ -101,7 +101,7 @@ the bundle's architecture. CI runs it after every macOS build.
 
 ## Code Signing
 
-The 0.9 beta installers are **not** code-signed: Windows SmartScreen shows
+The beta installers are **not** code-signed: Windows SmartScreen shows
 "Windows protected your PC" on first launch (More info → Run anyway). Signing
 is planned for 1.0 (see the roadmap in the README): a SignPath Foundation
 certificate or an OV/EV certificate on Windows, an Apple Developer

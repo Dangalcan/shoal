@@ -21,7 +21,7 @@ Welcome to **Shoal**, your modern cockpit for Kubernetes management. This guide 
 
 ### Installation
 
-Shoal 0.9 is a public beta for **Windows** and **Linux**. A **macOS** build for Apple silicon and Intel is experimental: it is not signed with an Apple Developer ID or notarized, and it has only been tested by CI so far (signed macOS builds arrive with 1.0).
+Shoal is in public beta (every version before 1.0) for **Windows** and **Linux**. A **macOS** build for Apple silicon and Intel is experimental: it is not signed with an Apple Developer ID or notarized, and it has only been tested by CI so far (signed macOS builds arrive with 1.0).
 
 On Windows you can install it with a package manager instead:
 
@@ -270,9 +270,9 @@ If Shoal cannot read its plugin settings file when it starts (a save cut short b
 
 ### Other Plugins
 
-Installed builds of the 0.9 beta only run plugins signed with the Shoal key, which means the two bundled ones. **Load Unpacked Plugin** checks the signature before copying anything and refuses an unsigned plugin. A plugin folder that fails the check some other way shows **Error** with the reason and cannot be enabled, only uninstalled. So does a plugin made for a newer Shoal: its card says which version it needs (for example `This plugin needs Shoal >=0.10.0`), and updating Shoal lets it load. To develop a plugin, run Shoal from source (`npm run dev`), which loads unsigned plugins; see the [Plugin Developer Guide](PLUGINS_GUIDE.md).
+Installed builds of the beta only run plugins signed with the Shoal key, which means the two bundled ones. **Load Unpacked Plugin** checks the signature before copying anything and refuses an unsigned plugin. A plugin folder that fails the check some other way shows **Error** with the reason and cannot be enabled, only uninstalled. So does a plugin made for a newer Shoal: its card says which version it needs (for example `This plugin needs Shoal >=0.10.0`), and updating Shoal lets it load. To develop a plugin, run Shoal from source (`npm run dev`), which loads unsigned plugins; see the [Plugin Developer Guide](PLUGINS_GUIDE.md).
 
-> **Planned for 1.0:** the plugin marketplace (browse, install and update plugins from inside the app), signing for third-party plugins, paid plugins, trials and licenses. In the 0.9 beta the Marketplace tab is hidden.
+> **Planned for 1.0:** the plugin marketplace (browse, install and update plugins from inside the app), signing for third-party plugins, paid plugins, trials and licenses. During the beta the Marketplace tab is hidden.
 
 ---
 

@@ -1,6 +1,6 @@
 # Plugin System Architecture
 
-A hybrid plugin architecture that extends Shoal through sandboxed third-party extensions. The marketplace and licensing side is implemented but hidden in the 0.9 beta; it ships with 1.0.
+A hybrid plugin architecture that extends Shoal through sandboxed third-party extensions. The marketplace and licensing side is implemented but hidden during the beta; it ships with 1.0.
 
 ---
 
@@ -22,7 +22,7 @@ The manifest `license` field already models what the marketplace will sell:
 - **Trial Periods**: Optional time-limited trials for paid plugins
 - **License types** (`license.type`): `free`, `paid`, `trial`, `subscription`; pricing models `one-time`, `subscription` (monthly or yearly) and `freemium`
 
-In 0.9 the marketplace is hidden (`MARKETPLACE_ENABLED`), so every plugin that runs is free and signed with the Shoal key.
+During the beta the marketplace is hidden (`MARKETPLACE_ENABLED`), so every plugin that runs is free and signed with the Shoal key.
 
 ### Security Model
 
@@ -366,7 +366,7 @@ without executing the plugin; the plugin registers the matching component in its
 
 ## Marketplace Backend
 
-The marketplace is hidden in the 0.9 beta (`MARKETPLACE_ENABLED`). It talks to a separate backend that is not public yet (`/v1` API: catalog, licensing, checkout), planned for 1.0. In development, when no backend answers at `MARKETPLACE_BACKEND_URL`, `marketplace-service.ts` falls back to the sample catalog in `electron/data/marketplace.json`.
+The marketplace is hidden during the beta (`MARKETPLACE_ENABLED`). It talks to a separate backend that is not public yet (`/v1` API: catalog, licensing, checkout), planned for 1.0. In development, when no backend answers at `MARKETPLACE_BACKEND_URL`, `marketplace-service.ts` falls back to the sample catalog in `electron/data/marketplace.json`.
 
 ---
 

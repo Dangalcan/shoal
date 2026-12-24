@@ -287,7 +287,7 @@ This produces the distribution files in `dist/` and `dist-electron/`.
 
 Shoal has a plugin system that lets developers extend the app. A plugin is a Node entry (`index.js`, run in a sandbox or in its own utility process) plus an optional UI (`renderer.js`, run in a sandboxed iframe behind the permission-gated `window.k8sPlugin` API).
 
-In the 0.9 beta, installed builds only run plugins signed with the Shoal key, which means the two bundled examples. Third-party plugins load in development builds (`npm run dev`); signing them through the marketplace arrives with 1.0.
+During the beta, installed builds only run plugins signed with the Shoal key, which means the two bundled examples. Third-party plugins load in development builds (`npm run dev`); signing them through the marketplace arrives with 1.0.
 
 ### Plugin Capabilities
 
@@ -400,9 +400,9 @@ Releases are built and published by CI from `v*` tags; see [docs/RELEASE.md](doc
 
 ## 🗺 Roadmap
 
-- **0.9.x** (beta fixes): whatever the beta feedback shows first. 0.9.1 split the plugin permissions (reads, writes, Helm and Secret data as separate grants) and moved plugin secrets to the OS keystore; 0.9.2 brings a real pseudo-terminal, keyboard access to the column resize handles and a Status column that says what `kubectl get` says; 0.9.3 stops two requests the app should not have made, a spelling dictionary fetched from a Google server and an install id in the update check. Report what you miss on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
+- **Beta** (every version before 1.0): whatever the beta feedback shows first. 0.9.1 split the plugin permissions (reads, writes, Helm and Secret data as separate grants) and moved plugin secrets to the OS keystore; 0.9.2 brings a real pseudo-terminal, keyboard access to the column resize handles and a Status column that says what `kubectl get` says; 0.9.3 stops two requests the app should not have made, a spelling dictionary fetched from a Google server and an install id in the update check. Report what you miss on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
 - **1.0** (planned for Q1 2027): code-signed installers (no more SmartScreen warning), signed and notarized macOS builds that update themselves (an experimental, unsigned build is already built by CI), the plugin marketplace with third-party and paid plugins.
-- **Marketplace** (planned for 1.0): the marketplace client (catalog, installs, trials, licenses and checkout) is in the code base but hidden in the 0.9 beta: the Marketplace tab only appears when the app runs with `MARKETPLACE_ENABLED=true`, which `npm run dev` sets. It talks to a separate backend that is not public yet, selected through `MARKETPLACE_BACKEND_URL`; without one, development builds fall back to the sample catalog in `electron/data/marketplace.json`.
+- **Marketplace** (planned for 1.0): the marketplace client (catalog, installs, trials, licenses and checkout) is in the code base but hidden during the beta: the Marketplace tab only appears when the app runs with `MARKETPLACE_ENABLED=true`, which `npm run dev` sets. It talks to a separate backend that is not public yet, selected through `MARKETPLACE_BACKEND_URL`; without one, development builds fall back to the sample catalog in `electron/data/marketplace.json`.
 - **Not planned**: telemetry or accounts. Shoal works offline and sends nothing anywhere except the update check against GitHub Releases; what it reads and stores on your computer is in the [privacy policy](PRIVACY.md).
 
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md). How to contribute, how to report a vulnerability, what happens to your data and how we treat each other: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
@@ -449,7 +449,7 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 **Issue: Windows says "Windows protected your PC"**
 
-The 0.9 installers are not code-signed yet, so SmartScreen warns on first start. Choose **More info → Run anyway**. Download installers only from this repository's [Releases](https://github.com/Dangalcan/shoal/releases); [SECURITY.md](SECURITY.md) explains how to check a file's hash.
+The installers are not code-signed yet, so SmartScreen warns on first start. Choose **More info → Run anyway**. Download installers only from this repository's [Releases](https://github.com/Dangalcan/shoal/releases); [SECURITY.md](SECURITY.md) explains how to check a file's hash.
 
 **Issue: macOS says Shoal cannot be opened, or that Apple could not verify it**
 
