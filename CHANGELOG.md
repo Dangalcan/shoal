@@ -7,6 +7,12 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Last Seen column of the Events table shows how long ago an event was
+  last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
+  the local date and time.
+
 ### Fixed
 
 - The Migrate page no longer says that loading a locally built image of a
