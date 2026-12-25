@@ -211,6 +211,8 @@ The review lists the other images as **not ready to load**. Their pods would end
 
 Give the service an `image:` like the one above, build and load it under that name, and convert the file again.
 
+If you already applied the old manifests, delete those workloads from the cluster before you apply the new ones. Kubernetes chooses when to pull an image as it creates the workload, and applying a manifest with another tag over it does not change that: the new pods would still ask a registry.
+
 ### From Nomad (beta)
 
 [Nomad](https://developer.hashicorp.com/nomad) jobs are converted by Shoal itself. A job and a manifest do not say the same things, so the result is a starting point that tells you what is left to do, not a finished migration: read the warnings.
