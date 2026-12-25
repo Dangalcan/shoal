@@ -429,7 +429,8 @@ conversion under review, and a compose file with a published service and a
 locally built one is converted, reviewed (kinds, the locally built image
 warning, the target context), trimmed (the built service is excluded) and
 imported, after which the library holds a folder named after the project with
-the remaining manifests.
+the remaining manifests. A compose file kompose cannot convert is refused with
+kompose's reason, not with the warning it writes before it.
 
 **Nomad.** A job exported as JSON (`web.json` of the converter's fixtures) is
 picked together with a file that is not a job, on every machine: the review

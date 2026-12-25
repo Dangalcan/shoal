@@ -1,19 +1,20 @@
 /**
  * Branch coverage for ComposeConverter: input validation, unusual kompose
  * output (empty documents, List items that are not objects, resources
- * without kind or name), logfmt-style warnings and compose services that
- * are declared without a body.
+ * without kind or name), logfmt-style warnings, what is said of a kompose that
+ * fails and compose services that are declared without a body.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'fs/promises';
-import { safeExec } from '../utils/safe-exec';
+import { describeExecError, safeExec } from '../utils/safe-exec';
 import { ComposeConverter } from '../services/migration/compose-converter';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('../utils/safe-exec', () => ({
+vi.mock('../utils/safe-exec', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/safe-exec')>()),
   safeExec: vi.fn(),
 }));
 
@@ -42,6 +43,20 @@ function mockFile(compose = 'services:\n  web:\n    image: nginx\n') {
 
 function komposeAnswers(stdout: string, stderr = '') {
   vi.mocked(safeExec).mockResolvedValue({ stdout, stderr });
+}
+
+/** Fails as safeExec does when the process ends with an error. */
+function komposeFails(
+  stderr: string,
+  how: Record<string, unknown> = { code: 1 }
+) {
+  const failure = Object.assign(new Error('Command failed: kompose convert'), {
+    ...how,
+    stderr,
+  });
+  vi.mocked(safeExec).mockRejectedValue(
+    Object.assign(describeExecError('kompose', failure), { stderr })
+  );
 }
 
 describe('ComposeConverter (branches)', () => {
@@ -268,21 +283,107 @@ describe('ComposeConverter (branches)', () => {
           "Unable to push image 'api' to registry 'docker.io'. Error: denied",
         ]);
       });
+    });
+  });
 
-      it('fails when kompose stops with a fatal error', async () => {
+  describe('a kompose that fails', () => {
+    /**
+     * What kompose 1.38.0 writes to a stderr that is not a terminal before it
+     * exits with 1. Only the folder of the file is changed.
+     */
+    const VERSION_WARNING =
+      '\u001b[33mWARN\u001b[0m C:\\project\\docker-compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion \n';
+
+    it('gives the reason it stopped, not the warnings before it', async () => {
+      mockFile();
+      komposeFails(
+        VERSION_WARNING +
+          "\u001b[33mWARN\u001b[0m Service \"worker\" won't be created because 'ports' is not specified \n" +
+          '\u001b[31mFATA\u001b[0m Error transforming Kubernetes objects: k.UpdateController failed: updateTemplate failed: Unknown restart policy on-failure:3 for service worker \n'
+      );
+
+      await expect(service.convert([COMPOSE_PATH])).rejects.toThrow(
+        /^kompose: Error transforming Kubernetes objects: k\.UpdateController failed: updateTemplate failed: Unknown restart policy on-failure:3 for service worker$/
+      );
+    });
+
+    it.each([
+      [
+        'one problem',
+        '\u001b[31mFATA\u001b[0m Unable to load files: decoding failed due to the following error(s):\n\n' +
+          '\'services[worker].deploy.resources.limits.cpus\' strconv.ParseFloat: parsing "lots": invalid syntax \n',
+        'kompose: Unable to load files: decoding failed due to the following error(s): ' +
+          '\'services[worker].deploy.resources.limits.cpus\' strconv.ParseFloat: parsing "lots": invalid syntax',
+      ],
+      [
+        'several problems',
+        '\u001b[31mFATA\u001b[0m Unable to load files: decoding failed due to the following error(s):\n\n' +
+          '\'services[worker].deploy.resources.limits.cpus\' strconv.ParseFloat: parsing "lots": invalid syntax\n' +
+          "'services[other].deploy.resources.limits.memory' invalid size: 'much' \n",
+        'kompose: Unable to load files: decoding failed due to the following error(s): ' +
+          '\'services[worker].deploy.resources.limits.cpus\' strconv.ParseFloat: parsing "lots": invalid syntax; ' +
+          "'services[other].deploy.resources.limits.memory' invalid size: 'much'",
+      ],
+      [
+        'an indented problem',
+        '\u001b[31mFATA\u001b[0m Unable to load files: yaml: unmarshal errors:\n' +
+          '  line 1: cannot unmarshal !!str `just text` into cli.named \n',
+        'kompose: Unable to load files: yaml: unmarshal errors: line 1: cannot unmarshal !!str `just text` into cli.named',
+      ],
+    ])(
+      'keeps the lines after the first one: %s',
+      async (_label, fatal, message) => {
         mockFile();
-        // kompose exits with 1 after a FATA line, so safeExec throws.
-        const failure = Object.assign(new Error('kompose: it failed'), {
-          stderr:
-            '\u001b[31mFATA\u001b[0m Unable to load files: yaml: line 1: did not find expected key \n',
-        });
-        vi.mocked(safeExec).mockRejectedValue(failure);
+        komposeFails(VERSION_WARNING + fatal);
 
         await expect(service.convert([COMPOSE_PATH])).rejects.toThrow(
-          'it failed'
+          expect.objectContaining({ message })
         );
-      });
+      }
+    );
+
+    it('reads a reason with neither colour nor warnings before it', async () => {
+      mockFile();
+      komposeFails(
+        'FATA[0000] Unable to load files: empty compose file     \r\n'
+      );
+
+      await expect(service.convert([COMPOSE_PATH])).rejects.toThrow(
+        /^kompose: Unable to load files: empty compose file$/
+      );
     });
+
+    it.each([
+      [
+        'is not installed',
+        '',
+        { code: 'ENOENT' },
+        'kompose is not installed or not on the PATH',
+      ],
+      [
+        'takes too long, after a warning',
+        VERSION_WARNING,
+        { killed: true, signal: 'SIGTERM' },
+        'kompose did not answer in time',
+      ],
+      [
+        // kompose 1.38.0 too, for a command it does not have.
+        'fails without a FATA line',
+        'unknown command "nope" for "kompose"\n',
+        { code: 1 },
+        'kompose: unknown command "nope" for "kompose"',
+      ],
+    ])(
+      'keeps the message of safeExec when kompose %s',
+      async (_label, stderr, how, message) => {
+        mockFile();
+        komposeFails(stderr, how);
+
+        await expect(service.convert([COMPOSE_PATH])).rejects.toThrow(
+          expect.objectContaining({ message })
+        );
+      }
+    );
   });
 
   describe('locally built images', () => {

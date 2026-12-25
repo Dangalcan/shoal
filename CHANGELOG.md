@@ -22,6 +22,11 @@ All notable changes to Shoal are documented here. The format follows
   Compose file. kompose writes them in colour, which Shoal did not read, so
   the review never said what had been left out. The services that get no
   Kubernetes Service because they have no `ports:` share one warning.
+- When kompose cannot convert a Docker Compose file, the Migrate page gives
+  the reason. It used to show the first thing kompose wrote, often a warning
+  about something else (a `version:` key), with its colour codes.
+- The colour codes of a command-line tool (k3d, kompose) no longer appear in
+  error messages.
 
 ## [0.10.0] - 2026-12-24
 
