@@ -362,6 +362,15 @@
   color: var(--text-muted);
 }
 
+/* Whole sentences, some with the path of a file. */
+.migration-page__warnings--kompose {
+  overflow-wrap: anywhere;
+
+  li + li {
+    margin-top: 6px;
+  }
+}
+
 /* What a converter says, by how much it matters. */
 .migration-page__warning-groups {
   display: flex;

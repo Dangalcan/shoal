@@ -208,6 +208,81 @@ describe('ComposeConverter (branches)', () => {
         'Could not parse the env file',
       ]);
     });
+
+    describe('of kompose 1.38', () => {
+      /**
+       * What kompose 1.38.0 writes to a stderr that is not a terminal for a
+       * compose file with a `version:`, a service called Web_Front and two
+       * services without ports. Only the folder of the file is changed.
+       */
+      const KOMPOSE_1_38_STDERR = [
+        '\u001b[33mWARN\u001b[0m C:\\project\\docker-compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion ',
+        '\u001b[36mINFO\u001b[0m Service name in docker-compose has been changed from "web_front" to "web-front" ',
+        "\u001b[33mWARN\u001b[0m Service \"db\" won't be created because 'ports' is not specified ",
+        "\u001b[33mWARN\u001b[0m Service \"worker\" won't be created because 'ports' is not specified ",
+        '\u001b[33mWARN\u001b[0m Volume mount on the host "C:\\\\project\\\\data" isn\'t supported - ignoring path on the host ',
+        '\u001b[33mWARN\u001b[0m Skip file in path /var/run/docker.sock       ',
+        '',
+      ].join('\n');
+
+      it('reads coloured warnings, leaves out info lines and joins the services without ports', async () => {
+        mockFile();
+        komposeAnswers(DEPLOYMENT, KOMPOSE_1_38_STDERR);
+
+        const result = await service.convert([COMPOSE_PATH]);
+
+        expect(result.warnings).toEqual([
+          'C:\\project\\docker-compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion',
+          'Services "db", "worker" won\'t be created because \'ports\' is not specified',
+          'Volume mount on the host "C:\\\\project\\\\data" isn\'t supported - ignoring path on the host',
+          'Skip file in path /var/run/docker.sock',
+        ]);
+      });
+
+      it('keeps the words of kompose for a single service without ports', async () => {
+        mockFile();
+        komposeAnswers(
+          DEPLOYMENT,
+          "\u001b[33mWARN\u001b[0m Service \"db\" won't be created because 'ports' is not specified \n"
+        );
+
+        const result = await service.convert([COMPOSE_PATH]);
+
+        expect(result.warnings).toEqual([
+          "Service \"db\" won't be created because 'ports' is not specified",
+        ]);
+      });
+
+      it('reads errors that do not stop the conversion', async () => {
+        mockFile();
+        // kompose 1.38 only has these for images it pushes, which Shoal does
+        // not ask for: the text is from its source, the format is the same.
+        komposeAnswers(
+          DEPLOYMENT,
+          "\u001b[31mERRO\u001b[0m Unable to push image 'api' to registry 'docker.io'. Error: denied \n"
+        );
+
+        const result = await service.convert([COMPOSE_PATH]);
+
+        expect(result.warnings).toEqual([
+          "Unable to push image 'api' to registry 'docker.io'. Error: denied",
+        ]);
+      });
+
+      it('fails when kompose stops with a fatal error', async () => {
+        mockFile();
+        // kompose exits with 1 after a FATA line, so safeExec throws.
+        const failure = Object.assign(new Error('kompose: it failed'), {
+          stderr:
+            '\u001b[31mFATA\u001b[0m Unable to load files: yaml: line 1: did not find expected key \n',
+        });
+        vi.mocked(safeExec).mockRejectedValue(failure);
+
+        await expect(service.convert([COMPOSE_PATH])).rejects.toThrow(
+          'it failed'
+        );
+      });
+    });
   });
 
   describe('locally built images', () => {

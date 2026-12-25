@@ -7,6 +7,13 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Migrate page shows the warnings of kompose when it converts a Docker
+  Compose file. kompose writes them in colour, which Shoal did not read, so
+  the review never said what had been left out. The services that get no
+  Kubernetes Service because they have no `ports:` share one warning.
+
 ## [0.10.0] - 2026-12-24
 
 The Migrate page converts Nomad jobs to Kubernetes manifests (beta), a
