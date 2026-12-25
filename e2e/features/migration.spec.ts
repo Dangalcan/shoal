@@ -253,6 +253,35 @@ test('converts a compose file and imports the reviewed manifests', async () => {
   expect(titles).toContain('web-deployment.yaml');
 });
 
+test('a compose file kompose cannot convert is refused with its reason', async () => {
+  await window.getByRole('link', { name: 'Dashboard' }).click();
+  await window.getByRole('link', { name: 'Migrate' }).click();
+  test.skip(!(await komposeFound()), 'kompose is not installed');
+  // kompose warns about the `version:` first and says why it stops last.
+  const broken = path.join(projectDir, 'broken-compose.yml');
+  fs.writeFileSync(
+    broken,
+    [
+      'version: "3"',
+      'services:',
+      '  worker:',
+      '    image: busybox',
+      '    restart: "on-failure:3"',
+      '',
+    ].join('\n')
+  );
+
+  await answerFilePicker(broken);
+  await window.getByRole('button', { name: 'Select compose file' }).click();
+
+  const toast = window.locator('[data-sonner-toast][data-type="error"]');
+  await expect(toast).toContainText('Conversion failed', { timeout: 60_000 });
+  await expect(toast.locator('[data-description]')).toHaveText(
+    /^kompose: .*Unknown restart policy on-failure:3 for service worker$/
+  );
+  await expect(window.locator('.migration-page__review')).toHaveCount(0);
+});
+
 test('Nomad jobs exported as JSON are converted, reviewed and imported', async () => {
   const notAJob = path.join(projectDir, 'notes.json');
   fs.writeFileSync(notAJob, JSON.stringify({ hello: 'world' }));

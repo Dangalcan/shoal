@@ -32,6 +32,15 @@ describe('readableLines', () => {
     ).toEqual(['error: context "x" does not exist', 'see: help']);
   });
 
+  it('leaves out the colour codes', () => {
+    // k3d and kompose write them even when stderr is not a terminal.
+    expect(
+      readableLines(
+        '\u001b[31mFATA\u001b[0m[0000] No nodes found for given cluster \n\u001b[0m\n'
+      )
+    ).toEqual(['FATA[0000] No nodes found for given cluster']);
+  });
+
   it('shows the first debugging line, without its header, when there is nothing else', () => {
     expect(
       readableLines(

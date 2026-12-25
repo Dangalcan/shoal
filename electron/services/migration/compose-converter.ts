@@ -16,8 +16,9 @@ import fs from 'fs/promises';
 import path from 'path';
 import { stripVTControlCharacters } from 'util';
 import { dump, load, loadAll, YAML11_SCHEMA } from 'js-yaml';
-import { safeExec } from '../../utils/safe-exec';
+import { safeExec, stderrOf } from '../../utils/safe-exec';
 import { getErrorMessage } from '../../utils/error-utils';
+import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
 import type {
   ComposeConversion,
@@ -37,6 +38,9 @@ const CONVERT_TIMEOUT_MS = 60_000;
 const NO_PORTS_WARNING =
   /^Service ("[^"]*") won't be created because 'ports' is not specified$/;
 
+/** How the line that says why kompose stopped begins. */
+const FATAL_LINE = /^FATA(?:\[\d+\])?\s+/;
+
 interface ComposeServiceDefinition {
   image?: unknown;
   build?: unknown;
@@ -50,6 +54,27 @@ interface K8sDocument {
   kind?: unknown;
   metadata?: { name?: unknown };
   items?: unknown[];
+}
+
+/**
+ * Why kompose stopped. It writes its warnings first and the reason last, on
+ * a `FATA` line that can go on in the lines after it, one for each problem:
+ *
+ *   WARN docker-compose.yaml: the attribute `version` is obsolete...
+ *   FATA Unable to load files: decoding failed due to the following error(s):
+ *
+ *   'services[web].deploy.resources.limits.cpus' strconv.ParseFloat: ...
+ *
+ * `null` when there is no such line: kompose is missing, or was stopped.
+ */
+function fatalReason(stderr: string): string | null {
+  const lines = readableLines(stderr);
+  const start = lines.findIndex((line) => FATAL_LINE.test(line));
+  if (start === -1) return null;
+  const [first, ...problems] = lines.slice(start);
+  return [first.replace(FATAL_LINE, ''), problems.join('; ')]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export class ComposeConverter implements MigrationSourceHandler {
@@ -73,17 +98,7 @@ export class ComposeConverter implements MigrationSourceHandler {
     const [filePath] = filePaths;
     await this.assertComposeFile(filePath);
 
-    const { stdout, stderr } = await safeExec(
-      'kompose',
-      [
-        'convert',
-        '--file',
-        filePath,
-        '--stdout',
-        '--with-kompose-annotation=false',
-      ],
-      { timeout: CONVERT_TIMEOUT_MS }
-    );
+    const { stdout, stderr } = await this.runKompose(filePath);
 
     const manifests = this.parseManifests(stdout);
     if (manifests.length === 0) {
@@ -99,6 +114,28 @@ export class ComposeConverter implements MigrationSourceHandler {
       warnings: this.parseKomposeWarnings(stderr),
       locallyBuiltImages: await this.findLocallyBuiltImages(filePath),
     };
+  }
+
+  private async runKompose(
+    filePath: string
+  ): Promise<{ stdout: string; stderr: string }> {
+    try {
+      return await safeExec(
+        'kompose',
+        [
+          'convert',
+          '--file',
+          filePath,
+          '--stdout',
+          '--with-kompose-annotation=false',
+        ],
+        { timeout: CONVERT_TIMEOUT_MS }
+      );
+    } catch (error: unknown) {
+      const reason = fatalReason(stderrOf(error));
+      if (reason === null) throw error;
+      throw new Error(`kompose: ${reason}`, { cause: error });
+    }
   }
 
   private async assertComposeFile(filePath: string): Promise<void> {
@@ -178,7 +215,7 @@ export class ComposeConverter implements MigrationSourceHandler {
    * `WARN Service "web" won't be created because ...`, with `WARN` in colour
    * even when stderr is not a terminal. logrus can also write `WARN[0000] ...`
    * and `level=warning msg="..."`. An error that stops kompose (`FATA`) makes
-   * safeExec throw, so it never gets here.
+   * safeExec throw, so it never gets here: `fatalReason` reads it.
    */
   private parseKomposeWarnings(stderr: string): string[] {
     const warnings: string[] = [];

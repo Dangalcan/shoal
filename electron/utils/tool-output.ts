@@ -10,7 +10,12 @@
  *
  * The debugging lines also carry the time and the process id, so the same
  * failure never reads the same twice.
+ *
+ * Some tools (kompose, k3d) write in colour even when nobody watches a
+ * terminal. The colour codes mean nothing in a toast.
  */
+
+import { stripVTControlCharacters } from 'util';
 
 const MIB = 1024 * 1024;
 
@@ -37,11 +42,12 @@ const DEBUG_HEADER =
   /^[IWEF]\d{4} \d{2}:\d{2}:\d{2}\.\d+\s+\d+ [^\s\]]+:\d+\]\s*/;
 
 /**
- * The lines of `output` written for people. When there are none, the first
- * debugging line without its header, which is better than nothing.
+ * The lines of `output` written for people, without colour codes. When there
+ * are none, the first debugging line without its header, which is better than
+ * nothing.
  */
 export function readableLines(output: string): string[] {
-  const lines = output
+  const lines = stripVTControlCharacters(output)
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
