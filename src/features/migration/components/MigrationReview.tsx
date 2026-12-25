@@ -4,6 +4,7 @@ import { ManifestEditor } from './ManifestEditor';
 import { VariableValuesBox } from './VariableValuesBox';
 import type { VariableValuesControl } from './VariableValuesBox';
 import { WarningsPanel } from './WarningsPanel';
+import { isReadyToLoad } from '../localImages';
 import type { MigrationConversion, NomadConversion } from '../../../types';
 
 export interface MigrationReviewProps {
@@ -43,8 +44,23 @@ function WarningsBox({ warnings }: { warnings: string[] }) {
   );
 }
 
+function ImageList({ images }: { images: string[] }) {
+  return (
+    <ul>
+      {images.map((image) => (
+        <li key={image}>
+          <code>{image}</code>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The images a cluster cannot pull, and what each of them still needs. */
 function LocalImagesBox({ images }: { images: string[] }) {
   if (images.length === 0) return null;
+  const ready = images.filter(isReadyToLoad);
+  const notReady = images.filter((image) => !isReadyToLoad(image));
   return (
     <div className="migration-page__warnings migration-page__warnings--images">
       <p className="migration-page__warnings-title">
@@ -53,18 +69,30 @@ function LocalImagesBox({ images }: { images: string[] }) {
       </p>
       <p className="migration-page__warnings-text">
         These images come from <code>build:</code> sections, so your cluster
-        cannot pull them. Load them first (e.g.{' '}
-        <code>kind load docker-image &lt;image&gt;</code> or{' '}
+        cannot pull them. Build them, then load them (
+        <code>kind load docker-image &lt;image&gt; --name &lt;cluster&gt;</code>
+        , <code>k3d image import &lt;image&gt; -c &lt;cluster&gt;</code> or{' '}
         <code>minikube image load &lt;image&gt;</code>) or push them to a
-        registry:
+        registry.
       </p>
-      <ul>
-        {images.map((image) => (
-          <li key={image}>
-            <code>{image}</code>
-          </li>
-        ))}
-      </ul>
+      {ready.length > 0 && (
+        <>
+          <p className="migration-page__warnings-text">Ready to load:</p>
+          <ImageList images={ready} />
+        </>
+      )}
+      {notReady.length > 0 && (
+        <>
+          <p className="migration-page__warnings-text">
+            Not ready to load: the cluster would still ask a registry for these.
+            Give their services an <code>image:</code> with a tag other than{' '}
+            <code>latest</code> in the compose file (for example{' '}
+            <code>image: shop-api:dev</code>), build and load them under that
+            name, and convert the file again:
+          </p>
+          <ImageList images={notReady} />
+        </>
+      )}
     </div>
   );
 }

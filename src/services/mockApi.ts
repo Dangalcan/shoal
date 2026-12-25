@@ -367,7 +367,7 @@ export const mockApi: ElectronAPI = {
         source: 'compose',
         manifests,
         warnings: ['Mock warning: restart policy ignored'],
-        locallyBuiltImages: ['api'],
+        locallyBuiltImages: ['shop-worker:dev', 'api'],
       },
     };
   },

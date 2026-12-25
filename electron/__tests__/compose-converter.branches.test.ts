@@ -231,6 +231,88 @@ describe('ComposeConverter (branches)', () => {
       expect(result.locallyBuiltImages).toEqual(['api']);
     });
 
+    it('names the images as the manifests ask for them', async () => {
+      mockFile(
+        [
+          'services:',
+          '  My_App.v2:',
+          '    build: .',
+          '  worker:',
+          '    build: .',
+          '    image: shop-worker:${TAG:-latest}',
+          '  report:',
+          '    build: .',
+          '    image: ${REGISTRY:-localhost:5000}/report:1.0',
+          '  once:',
+          '    build: .',
+          '    image: shop-once:${TAG:-latest}',
+          '',
+        ].join('\n')
+      );
+      // What kompose 1.38 writes for that file, cut down to what is read.
+      komposeAnswers(`
+kind: Service
+metadata:
+  name: my-app-v2
+  labels: { io.kompose.service: my-app-v2 }
+spec:
+  ports: [{ port: 80 }]
+---
+kind: Deployment
+metadata:
+  name: my-app-v2
+  labels: { io.kompose.service: my-app-v2 }
+spec:
+  template: { spec: { containers: [{ image: my-app-v2 }] } }
+---
+kind: StatefulSet
+metadata:
+  name: worker
+  labels: { io.kompose.service: worker }
+spec:
+  template: { spec: { containers: [{ image: shop-worker:latest }] } }
+---
+kind: CronJob
+metadata:
+  name: report
+  labels: { io.kompose.service: report }
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec: { containers: [{ image: localhost:5000/report:1.0 }] }
+---
+kind: Pod
+metadata:
+  name: once
+  labels: { io.kompose.service: once }
+spec:
+  containers: [{ image: shop-once:latest }]
+`);
+
+      const result = await service.convert([COMPOSE_PATH]);
+
+      expect(result.locallyBuiltImages).toEqual([
+        'my-app-v2',
+        'shop-worker:latest',
+        'localhost:5000/report:1.0',
+        'shop-once:latest',
+      ]);
+    });
+
+    it('lists once an image that several services build', async () => {
+      mockFile(
+        'services:\n' +
+          '  web:\n    build: .\n    image: shop:dev\n' +
+          '  worker:\n    build: .\n    image: shop:dev\n'
+      );
+      komposeAnswers(DEPLOYMENT);
+
+      const result = await service.convert([COMPOSE_PATH]);
+
+      expect(result.locallyBuiltImages).toEqual(['shop:dev']);
+    });
+
     it('returns no local images when services is not a mapping', async () => {
       mockFile('services: web\n');
       komposeAnswers(DEPLOYMENT);
