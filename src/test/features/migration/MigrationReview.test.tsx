@@ -121,6 +121,53 @@ describe('MigrationReview', () => {
     expect(screen.getByText('web-deployment.yaml')).toBeInTheDocument();
   });
 
+  describe('locally built images', () => {
+    function listAfter(text: RegExp) {
+      return screen.getByText(text).nextElementSibling;
+    }
+
+    it('tells the images ready to load from the ones that are not', () => {
+      renderReview({
+        conversion: {
+          ...conversion,
+          locallyBuiltImages: ['shop/web:dev', 'api', 'shop-worker:latest'],
+        },
+      });
+
+      expect(listAfter(/^Ready to load/)).toHaveTextContent(/^shop\/web:dev$/);
+      expect(
+        [...(listAfter(/^Not ready to load/)?.children ?? [])].map(
+          (item) => item.textContent
+        )
+      ).toEqual(['api', 'shop-worker:latest']);
+    });
+
+    it('leaves out the fix when every image is ready', () => {
+      renderReview();
+
+      expect(screen.getByText(/^Ready to load/)).toBeInTheDocument();
+      expect(screen.queryByText(/^Not ready to load/)).not.toBeInTheDocument();
+    });
+
+    it('keeps the load commands when no image is ready', () => {
+      renderReview({
+        conversion: { ...conversion, locallyBuiltImages: ['api'] },
+      });
+
+      expect(screen.queryByText(/^Ready to load/)).not.toBeInTheDocument();
+      expect(screen.getByText(/^Not ready to load/)).toBeInTheDocument();
+      expect(
+        screen.getByText('kind load docker-image <image> --name <cluster>')
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('k3d image import <image> -c <cluster>')
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('minikube image load <image>')
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('of a Nomad conversion', () => {
     const nomad: NomadConversion = {
       source: 'nomad',

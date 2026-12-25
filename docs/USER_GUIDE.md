@@ -180,8 +180,38 @@ A `docker-compose.yml` file is converted with the [kompose](https://kompose.io) 
 3. Review the conversion result:
    - One Kubernetes resource per generated manifest (Deployments, Services, ...).
    - **Warnings** for compose keys kompose could not convert.
-   - A list of **locally built images** (services with a `build:` key) — a cluster cannot pull these, so load or push them to a registry first.
+   - A list of **locally built images** (services with a `build:` key), named as the manifests ask for them. A cluster cannot pull these: load them into it, or push them to a registry, before you apply the manifests. The list says which ones are ready to load and which ones need a name first ([Locally Built Images](#locally-built-images)).
 4. Import the manifests. They are saved into a new **manifest folder** named after your project, tied to the selected cluster context, and you are taken to the Manifests page to review and apply them, one by one or the whole folder at once ([Applying a Folder](#applying-a-folder)).
+
+#### Locally Built Images
+
+An image you built yourself can be loaded into a local cluster when its service has an `image:` with a tag other than `latest`:
+
+```yaml
+services:
+  api:
+    build: ./api
+    image: shop-api:dev
+```
+
+Build it, load it, and only then apply the manifests:
+
+```bash
+docker compose build
+kind load docker-image shop-api:dev --name <cluster>   # kind
+k3d image import shop-api:dev -c <cluster>             # k3d
+minikube image load shop-api:dev                       # minikube
+```
+
+The review lists the other images as **not ready to load**. Their pods would end in `ErrImagePull` or `ImagePullBackOff` even with the image loaded, for one of these reasons:
+
+- **The service has no `image:`**. Compose builds `<project>-<service>` (`shop-api`), but the manifest that kompose writes asks for the name of the service (`api`).
+- **The image has no tag, or its tag is `latest`** (`shop-api`, `localhost:5000/api`, `shop-api:latest`). Kubernetes then asks a registry every time, even when the node already has the image.
+- **The image is given by its digest** (`shop/api@sha256:...`). That names an image of a registry, not one you build.
+
+Give the service an `image:` like the one above, build and load it under that name, and convert the file again.
+
+If you already applied the old manifests, delete those workloads from the cluster before you apply the new ones. Kubernetes chooses when to pull an image as it creates the workload, and applying a manifest with another tag over it does not change that: the new pods would still ask a registry.
 
 ### From Nomad (beta)
 
