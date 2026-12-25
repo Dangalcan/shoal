@@ -18,6 +18,10 @@ All notable changes to Shoal are documented here. The format follows
   need an `image:` with another tag, says how to fix those, and names the k3d
   command too. The names are the ones in the manifests, with the variables of
   the compose file already replaced.
+- The Migrate page shows the warnings of kompose when it converts a Docker
+  Compose file. kompose writes them in colour, which Shoal did not read, so
+  the review never said what had been left out. The services that get no
+  Kubernetes Service because they have no `ports:` share one warning.
 
 ## [0.10.0] - 2026-12-24
 

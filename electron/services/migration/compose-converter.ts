@@ -14,6 +14,7 @@
 
 import fs from 'fs/promises';
 import path from 'path';
+import { stripVTControlCharacters } from 'util';
 import { dump, load, loadAll, YAML11_SCHEMA } from 'js-yaml';
 import { safeExec } from '../../utils/safe-exec';
 import { getErrorMessage } from '../../utils/error-utils';
@@ -31,6 +32,10 @@ const COMPOSE_EXTENSIONS = new Set(['.yml', '.yaml']);
 /** Compose files are hand-written config; anything above 1 MiB is suspect. */
 const MAX_COMPOSE_FILE_SIZE = 1024 * 1024;
 const CONVERT_TIMEOUT_MS = 60_000;
+
+/** What kompose says of every service that publishes no port. */
+const NO_PORTS_WARNING =
+  /^Service ("[^"]*") won't be created because 'ports' is not specified$/;
 
 interface ComposeServiceDefinition {
   image?: unknown;
@@ -193,15 +198,18 @@ export class ComposeConverter implements MigrationSourceHandler {
   }
 
   /**
-   * Extract warning/error lines from kompose's logrus output on stderr,
-   * e.g. `WARN[0000] Service "web" won't be created because ...`.
+   * Extract warning/error lines from kompose's logrus output on stderr:
+   * `WARN Service "web" won't be created because ...`, with `WARN` in colour
+   * even when stderr is not a terminal. logrus can also write `WARN[0000] ...`
+   * and `level=warning msg="..."`. An error that stops kompose (`FATA`) makes
+   * safeExec throw, so it never gets here.
    */
   private parseKomposeWarnings(stderr: string): string[] {
     const warnings: string[] = [];
-    for (const line of stderr.split(/\r?\n/)) {
-      const bracketMatch = line.match(/^\s*(?:WARN|ERRO)\w*\[\d+\]\s*(.+)$/);
-      if (bracketMatch) {
-        warnings.push(bracketMatch[1].trim());
+    for (const line of stripVTControlCharacters(stderr).split(/\r?\n/)) {
+      const levelMatch = line.match(/^\s*(?:WARN|ERRO)\w*(?:\[\d+\])?\s+(.+)$/);
+      if (levelMatch) {
+        warnings.push(levelMatch[1].trim());
         continue;
       }
       if (/level=(warning|error)/.test(line)) {
@@ -209,7 +217,27 @@ export class ComposeConverter implements MigrationSourceHandler {
         if (msgMatch) warnings.push(msgMatch[1].trim());
       }
     }
-    return [...new Set(warnings)];
+    return this.joinNoPortsWarnings([...new Set(warnings)]);
+  }
+
+  /**
+   * One warning for all the services without ports, where the first of them
+   * was: most compose files have several, and a line for each of them hides
+   * the other warnings.
+   */
+  private joinNoPortsWarnings(warnings: string[]): string[] {
+    const names = warnings.flatMap(
+      (warning) => NO_PORTS_WARNING.exec(warning)?.[1] ?? []
+    );
+    if (names.length < 2) return warnings;
+    const joined = `Services ${names.join(', ')} won't be created because 'ports' is not specified`;
+    const first = warnings.findIndex((warning) =>
+      NO_PORTS_WARNING.test(warning)
+    );
+    return warnings.flatMap((warning, index) => {
+      if (index === first) return joined;
+      return NO_PORTS_WARNING.test(warning) ? [] : warning;
+    });
   }
 
   /** The image of every workload, by the compose service it comes from. */

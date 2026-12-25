@@ -202,6 +202,11 @@ test('converts a compose file and imports the reviewed manifests', async () => {
   expect(kinds).toContain('Service');
   const total = kinds.length;
 
+  // The api service has no ports, so kompose warns that it gets no Service.
+  await expect(
+    review.locator('.migration-page__warnings--kompose')
+  ).toContainText('Service "api" won\'t be created');
+
   // The api image is built locally: the cluster could not pull it.
   await expect(
     review.locator('.migration-page__warnings--images')

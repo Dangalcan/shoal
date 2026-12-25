@@ -30,7 +30,7 @@ export interface MigrationReviewProps {
 function WarningsBox({ warnings }: { warnings: string[] }) {
   if (warnings.length === 0) return null;
   return (
-    <div className="migration-page__warnings">
+    <div className="migration-page__warnings migration-page__warnings--kompose">
       <p className="migration-page__warnings-title">
         <AlertTriangle size={14} />
         kompose warnings
