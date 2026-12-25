@@ -838,7 +838,9 @@ refused.
     - `warnings`: `string[]` — kompose warnings for keys it could not convert
     - `locallyBuiltImages`: `string[]` — images from `build:` sections that a
       cluster cannot pull (load into kind or k3d, or push to a registry,
-      first)
+      first), each once and named as the manifests ask for it. Loading is only
+      enough for a name with a tag other than `latest`: the page tells them
+      apart with `isReadyToLoad` (`src/features/migration/localImages.ts`)
   - `NomadConversion` (`source: 'nomad'`):
     - `manifests`: `ConvertedManifest[]`, of every job that could be read
     - `warnings`: `MigrationWarning[]`, each with a `code`, a `category`

@@ -50,10 +50,27 @@ interface ComposeDocument {
   services?: Record<string, ComposeServiceDefinition | null>;
 }
 
+interface PodTemplate {
+  spec?: { containers?: { image?: unknown }[] };
+}
+
 interface K8sDocument {
   kind?: unknown;
-  metadata?: { name?: unknown };
+  metadata?: { name?: unknown; labels?: Record<string, unknown> };
+  /** Of a workload: a pod, or what holds the template of one. */
+  spec?: PodTemplate['spec'] & {
+    template?: PodTemplate;
+    jobTemplate?: { spec?: { template?: PodTemplate } };
+  };
   items?: unknown[];
+}
+
+/** The label kompose puts on every resource of a compose service. */
+const SERVICE_LABEL = 'io.kompose.service';
+
+/** The name kompose gives a compose service in the manifests. */
+function komposeServiceName(serviceName: string): string {
+  return serviceName.toLowerCase().replace(/[._]/g, '-');
 }
 
 /**
@@ -100,8 +117,8 @@ export class ComposeConverter implements MigrationSourceHandler {
 
     const { stdout, stderr } = await this.runKompose(filePath);
 
-    const manifests = this.parseManifests(stdout);
-    if (manifests.length === 0) {
+    const resources = this.parseResources(stdout);
+    if (resources.length === 0) {
       throw new Error(
         'kompose produced no Kubernetes resources. ' +
           'Check that the compose file defines at least one service with an image and ports.'
@@ -110,9 +127,12 @@ export class ComposeConverter implements MigrationSourceHandler {
 
     return {
       source: 'compose',
-      manifests,
+      manifests: this.toManifests(resources),
       warnings: this.parseKomposeWarnings(stderr),
-      locallyBuiltImages: await this.findLocallyBuiltImages(filePath),
+      locallyBuiltImages: await this.findLocallyBuiltImages(
+        filePath,
+        this.imagesByService(resources)
+      ),
     };
   }
 
@@ -161,11 +181,11 @@ export class ComposeConverter implements MigrationSourceHandler {
   }
 
   /**
-   * Split kompose stdout into one manifest per Kubernetes resource.
+   * Split kompose stdout into its Kubernetes resources.
    * Handles both multi-document YAML and the `kind: List` wrapper that
    * some kompose versions emit.
    */
-  private parseManifests(stdout: string): ConvertedManifest[] {
+  private parseResources(stdout: string): K8sDocument[] {
     let documents: unknown[];
     try {
       // YAML 1.1 schema: what js-yaml 4 used by default (merge keys,
@@ -191,7 +211,11 @@ export class ComposeConverter implements MigrationSourceHandler {
         resources.push(k8sDoc);
       }
     }
+    return resources;
+  }
 
+  /** One manifest per Kubernetes resource. */
+  private toManifests(resources: K8sDocument[]): ConvertedManifest[] {
     return resources.map((resource, index) => {
       const kind =
         typeof resource.kind === 'string' && resource.kind
@@ -253,13 +277,31 @@ export class ComposeConverter implements MigrationSourceHandler {
     });
   }
 
+  /** The image of every workload, by the compose service it comes from. */
+  private imagesByService(resources: K8sDocument[]): Map<unknown, string> {
+    const images = new Map<unknown, string>();
+    for (const { metadata, spec } of resources) {
+      const template = spec?.template ?? spec?.jobTemplate?.spec?.template;
+      const image = (template?.spec ?? spec)?.containers?.[0]?.image;
+      if (typeof image === 'string') {
+        images.set(metadata?.labels?.[SERVICE_LABEL], image);
+      }
+    }
+    return images;
+  }
+
   /**
    * Services with a `build:` key produce images that only exist in the
-   * local Docker daemon — a cluster cannot pull them. Best effort: a
-   * compose file we cannot parse yields an empty list, not an error
-   * (kompose itself already accepted the file).
+   * local Docker daemon — a cluster cannot pull them. They are named as the
+   * manifests ask for them, because the compose file may not say it: its
+   * `image:` can hold variables, and a service without one gets its own name
+   * as the image. Best effort: a compose file we cannot parse yields an empty
+   * list, not an error (kompose itself already accepted the file).
    */
-  private async findLocallyBuiltImages(filePath: string): Promise<string[]> {
+  private async findLocallyBuiltImages(
+    filePath: string,
+    manifestImages: Map<unknown, string>
+  ): Promise<string[]> {
     try {
       const raw = await fs.readFile(filePath, 'utf-8');
       // Compose files often reuse service settings with `<<: *anchor`; the
@@ -272,17 +314,19 @@ export class ComposeConverter implements MigrationSourceHandler {
         return [];
       }
 
-      const images: string[] = [];
+      const images = new Set<string>();
       for (const [serviceName, service] of Object.entries(compose.services)) {
         if (!service || typeof service !== 'object') continue;
         if (service.build === undefined) continue;
-        images.push(
+        const composeImage =
           typeof service.image === 'string' && service.image
             ? service.image
-            : serviceName
+            : serviceName;
+        images.add(
+          manifestImages.get(komposeServiceName(serviceName)) ?? composeImage
         );
       }
-      return images;
+      return [...images];
     } catch (error: unknown) {
       log.warn(
         '[Migration] Could not inspect compose file for local images:',

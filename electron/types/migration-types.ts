@@ -39,8 +39,10 @@ export interface ComposeConversion {
   /** Warnings kompose emitted for keys it could not convert. */
   warnings: string[];
   /**
-   * Images that are built locally (services with a `build:` key).
-   * A cluster cannot pull these, so the user must load or push them first.
+   * Images that are built locally (services with a `build:` key), named as
+   * the manifests ask for them. A cluster cannot pull these, so the user must
+   * load or push them first, and loading only works for some names
+   * (src/features/migration/localImages.ts).
    */
   locallyBuiltImages: string[];
 }

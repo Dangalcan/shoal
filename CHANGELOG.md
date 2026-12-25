@@ -9,6 +9,15 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- The Migrate page no longer says that loading a locally built image of a
+  Compose project is enough when it is not. For a service without `image:` it
+  named an image that does not exist (kompose asks for `api`, Compose builds
+  `shop-api`), and with no tag or with `latest` Kubernetes asks a registry even
+  after the image is loaded, so the pods ended in `ImagePullBackOff`. The
+  review now tells the images that are ready to load from the ones that first
+  need an `image:` with another tag, says how to fix those, and names the k3d
+  command too. The names are the ones in the manifests, with the variables of
+  the compose file already replaced.
 - The Migrate page shows the warnings of kompose when it converts a Docker
   Compose file. kompose writes them in colour, which Shoal did not read, so
   the review never said what had been left out. The services that get no
