@@ -59,6 +59,7 @@ export interface ContainerState {
     signal?: number;
     reason?: string;
     message?: string;
+    finishedAt?: string;
   };
 }
 

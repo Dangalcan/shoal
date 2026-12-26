@@ -5,6 +5,7 @@
 import React from 'react';
 import type { Pod } from '../../../types/k8s-types';
 import { TextCell } from '../ResourceCells';
+import { formatHumanDuration } from '../../../lib/human-duration';
 
 interface CellProps {
   resource: Pod;
@@ -12,15 +13,40 @@ interface CellProps {
 }
 
 /**
- * Renders the restart count for a pod
+ * Renders the restart count for a pod, with how long ago the last restart was
+ * (`4 (50s ago)`), as `kubectl get pods` does
  */
 export const RestartsCell: React.FC<CellProps> = ({ resource, style }) => {
-  const restarts =
-    resource.status?.containerStatuses?.reduce(
-      (acc, c) => acc + (c.restartCount || 0),
-      0
-    ) || 0;
-  return <TextCell key="restarts" content={String(restarts)} style={style} />;
+  const statuses = resource.status?.containerStatuses ?? [];
+  const restarts = statuses.reduce((acc, c) => acc + (c.restartCount || 0), 0);
+
+  // The latest time any container finished, which is its last restart.
+  let lastRestart: number | undefined;
+  for (const c of statuses) {
+    const finished = c.lastState?.terminated?.finishedAt;
+    const time = finished ? Date.parse(finished) : NaN;
+    if (
+      Number.isFinite(time) &&
+      (lastRestart === undefined || time > lastRestart)
+    ) {
+      lastRestart = time;
+    }
+  }
+
+  if (!restarts || lastRestart === undefined) {
+    return <TextCell key="restarts" content={String(restarts)} style={style} />;
+  }
+  // The table re-renders on every refresh, so the age is read during render.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  return (
+    <TextCell
+      key="restarts"
+      content={`${restarts} (${formatHumanDuration(now - lastRestart)} ago)`}
+      title={new Date(lastRestart).toLocaleString()}
+      style={style}
+    />
+  );
 };
 
 /**
