@@ -294,11 +294,15 @@ be trusted:
   package asked for ^9, ^10 or ^11 (`app-builder-lib`, `@electron/universal`,
   `@typescript-eslint/typescript-estree`), which the keys by version range
   keep away from the packages that need minimatch 3 or 5. A Windows `--dir`
-  build packed the same files with the same hashes before and after. Drop
-  each override once electron-builder and `@electron/rebuild` require those
-  versions themselves. `glob` 7.2.3 (through `@electron/asar` and `rimraf`)
-  stays: GHSA-c6wh-w8c3-cv3g lists every version up to 14.0.5, but the
-  flaw, a `root` path pasted into an ignore pattern, is in the rewrite
-  (`src/ignore.ts`, glob 9 and later); glob 7 compiles each ignore pattern
-  as given. The Dependabot alert is dismissed as inaccurate for that reason.
+  build packed the same files with the same hashes before and after.
+  `semver` ^7.8.6 only where a package asked for ~7.7.3 (`electron-updater`,
+  which ships in the app, and `app-builder-lib`): 7.7.4 has the slow range
+  parsing of GHSA-rfgr-cjwv-66j6, which `electron-updater` never calls. Drop
+  each override once electron-builder, `electron-updater` and
+  `@electron/rebuild` require those versions themselves. `glob` 7.2.3
+  (through `@electron/asar` and `rimraf`) stays: GHSA-c6wh-w8c3-cv3g lists
+  every version up to 14.0.5, but the flaw, a `root` path pasted into an
+  ignore pattern, is in the rewrite (`src/ignore.ts`, glob 9 and later); glob
+  7 compiles each ignore pattern as given. The Dependabot alert is dismissed
+  as inaccurate for that reason.
 - **Merges**: squash only, and branches are deleted after merge.
