@@ -112,9 +112,9 @@ describe('PluginDetailModal', () => {
     it('uses the theme colour for an unknown category and says Free without a rating', () => {
       renderModal({ ...freeEntry, category: 'FinOps' });
 
-      expect(screen.getByText('FinOps')).toHaveStyle({
-        color: 'var(--color-primary)',
-      });
+      expect(screen.getByText('FinOps').style.color).toBe(
+        'var(--color-primary)'
+      );
       expect(screen.queryByLabelText(/out of 5 stars/)).not.toBeInTheDocument();
       expect(screen.getByText('Free')).toBeInTheDocument();
     });

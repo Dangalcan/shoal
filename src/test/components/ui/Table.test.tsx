@@ -43,9 +43,9 @@ describe('Table primitives', () => {
       </Table>
     );
     expect(screen.getByRole('table')).toHaveClass('ui-table--dense');
-    expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveStyle({
-      width: '8rem',
-    });
+    expect(screen.getByRole('columnheader', { name: 'Name' }).style.width).toBe(
+      '8rem'
+    );
     expect(screen.getByRole('columnheader', { name: 'Pods' })).toHaveClass(
       'ui-align-right'
     );

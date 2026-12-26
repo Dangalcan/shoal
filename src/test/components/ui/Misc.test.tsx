@@ -86,6 +86,6 @@ describe('CodeBlock', () => {
       </CodeBlock>
     );
     expect(pre()).toHaveClass('ui-code--wrap', 'ui-code--fill');
-    expect(pre()).toHaveStyle({ maxHeight: '20rem' });
+    expect(pre().style.maxHeight).toBe('20rem');
   });
 });

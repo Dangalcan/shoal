@@ -34,6 +34,6 @@ describe('Animate', () => {
     const el = screen.getByText('Late');
     expect(el.tagName).toBe('SECTION');
     expect(el).toHaveClass('animate-fade-in extra', { exact: true });
-    expect(el).toHaveStyle({ animationDelay: '150ms' });
+    expect(el.style.animationDelay).toBe('150ms');
   });
 });
