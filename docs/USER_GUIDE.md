@@ -313,7 +313,7 @@ Click on **"Settings"** in the sidebar to customize your experience:
 - **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts.
 - **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context).
 - **Auto-Refresh Data** and **Refresh Interval**: Whether the UI polls for resource changes, and how often.
-- **About & Support**: Shows your Shoal version and platform, and lets you check for updates, view the application logs, open their folder, or report a problem.
+- **About & Support**: Shows your Shoal version and platform, and lets you check for updates, view the application logs, open their folder, report a problem, or star Shoal on GitHub.
 
 The light or dark theme is switched with the sun or moon button at the bottom of the sidebar.
 

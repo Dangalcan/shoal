@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Info, RefreshCw, FileText, FolderOpen, Bug } from 'lucide-react';
+import { Info, RefreshCw, FileText, FolderOpen, Bug, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
 import { Card, Button } from '../../components/ui';
@@ -9,15 +9,17 @@ import { useSupportActions } from './useSupportActions';
 import { VerboseLoggingSetting } from '../app-logs/VerboseLoggingSetting';
 import type { UpdateStatus } from '../../types.d';
 
+const REPO_URL = 'https://github.com/Dangalcan/shoal';
+
 /**
  * Where the macOS build, which cannot update itself yet, learns how to get a
  * new version: releases do not carry the .dmg files until the build has been
  * tried on a real Mac, and the README's Installation section says where they
  * are meanwhile (the macOS workflow's artifact) and once they are attached.
  */
-const MAC_INSTALL_URL = 'https://github.com/Dangalcan/shoal#-installation';
+const MAC_INSTALL_URL = `${REPO_URL}#-installation`;
 
-/** Settings card: version, update check, logs and bug reports. */
+/** Settings card: version, update check, logs, bug reports and the repository. */
 export function AboutCard() {
   const api = useApi();
   const { info, openLogsFolder, reportProblem } = useSupportActions();
@@ -148,6 +150,23 @@ export function AboutCard() {
             icon={<Bug size={16} />}
           >
             Report a problem
+          </Button>
+        </div>
+
+        <div className="settings-form__row">
+          <div>
+            <label className="settings-form__label">Enjoying Shoal?</label>
+            <p className="settings-form__hint">
+              A star on GitHub helps other people find it.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void api.openExternal(REPO_URL)}
+            icon={<Star size={16} />}
+          >
+            Star on GitHub
           </Button>
         </div>
       </div>

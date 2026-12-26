@@ -7,6 +7,11 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → About & Support** has a **Star on GitHub** button that opens the
+  repository in your browser.
+
 ### Changed
 
 - The Last Seen column of the Events table shows how long ago an event was
