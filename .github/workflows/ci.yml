@@ -54,6 +54,6 @@ jobs:
         run: npm run lint:eslint
 
       - name: Unit & integration tests
-        # With coverage: the job fails if a threshold in vitest.config.ts
+        # With coverage: the job fails if a threshold in vitest.config.mts
         # (97 lines/statements/functions, 95 branches) drops.
         run: npm run test:coverage

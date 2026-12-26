@@ -29,9 +29,9 @@
     "screenshots": "playwright test -c e2e/screenshots.config.ts",
     "demo-gif": "playwright test -c e2e/demo.config.ts && node scripts/demo-gif.js",
     "lint": "npm run lint:eslint && npm run lint:prettier",
-    "lint:eslint": "cross-env ESLINT_USE_FLAT_CONFIG=false eslint . --ext .js,.jsx,.ts,.tsx",
-    "lint:prettier": "prettier --check \"**/*.{cjs,js,ts,tsx,json,css,scss,md}\"",
-    "lint:fix": "npm run lint:eslint -- --fix && prettier --write \"**/*.{cjs,js,ts,tsx,json,css,scss,md}\"",
+    "lint:eslint": "cross-env ESLINT_USE_FLAT_CONFIG=false eslint . --ext .js,.jsx,.ts,.tsx,.mts",
+    "lint:prettier": "prettier --check \"**/*.{cjs,js,ts,tsx,mts,json,css,scss,md}\"",
+    "lint:fix": "npm run lint:eslint -- --fix && prettier --write \"**/*.{cjs,js,ts,tsx,mts,json,css,scss,md}\"",
     "prepare": "husky"
   },
   "repository": {
@@ -39,7 +39,7 @@
     "url": "git+https://github.com/Dangalcan/shoal.git"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx}": [
+    "*.{js,jsx,ts,tsx,mts}": [
       "prettier --write",
       "cross-env ESLINT_USE_FLAT_CONFIG=false eslint"
     ],

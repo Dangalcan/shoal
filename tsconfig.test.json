@@ -13,7 +13,13 @@
     // would just add `!` noise.
     "noUncheckedIndexedAccess": false
   },
-  "include": ["src", "e2e", "playwright.config.ts", "vitest.config.ts"],
+  "include": [
+    "src",
+    "e2e",
+    "playwright.config.ts",
+    "vitest.config.mts",
+    "vite.config.mts"
+  ],
   // The main-process tests under src/test/electron are checked with
   // electron/tsconfig.json (see electron/__tests__), not with the renderer
   // settings.
