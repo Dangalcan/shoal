@@ -41,10 +41,13 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: node-pty
         update-types: ['version-update:semver-major']
-      # These majors cannot be installed yet. ESLint 10 drops .eslintrc.json and
-      # eslint-plugin-react stops at ESLint 9; typescript-eslint stops before
-      # TypeScript 6.1. Remove each entry once its blocker is gone.
+      # `npm ci` refuses these majors for now (ERESOLVE). eslint-plugin-react
+      # stops at ESLint 9, and ESLint 10 drops .eslintrc.json; Vite 7 and 8
+      # take Sass 1 only; typescript-eslint stops before TypeScript 6.1.
+      # Remove each entry once its blocker is gone.
       - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: sass
         update-types: ['version-update:semver-major']
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
