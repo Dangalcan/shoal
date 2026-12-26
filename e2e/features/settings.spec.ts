@@ -76,7 +76,7 @@ test('About shows the running version and platform', async () => {
   );
 });
 
-test('the logs folder and the bug report open through the system shell', async () => {
+test('the logs folder, the bug report and the repository open through the system shell', async () => {
   // Record what the main process hands to the OS instead of opening a file
   // manager and a browser on the machine running the tests.
   await app.evaluate(({ shell }) => {
@@ -93,6 +93,7 @@ test('the logs folder and the bug report open through the system shell', async (
 
   await window.getByRole('button', { name: 'Open logs folder' }).click();
   await window.getByRole('button', { name: 'Report a problem' }).click();
+  await window.getByRole('button', { name: 'Star on GitHub' }).click();
 
   await expect
     .poll(() =>
@@ -100,8 +101,8 @@ test('the logs folder and the bug report open through the system shell', async (
         () => (globalThis as { __e2eOpened?: string[] }).__e2eOpened ?? []
       )
     )
-    .toHaveLength(2);
-  const [logs, report] = await app.evaluate(
+    .toHaveLength(3);
+  const [logs, report, repository] = await app.evaluate(
     () => (globalThis as { __e2eOpened?: string[] }).__e2eOpened ?? []
   );
 
@@ -121,6 +122,8 @@ test('the logs folder and the bug report open through the system shell', async (
   expect(url.searchParams.get('os')).toBe(
     `${process.platform} ${process.arch}`
   );
+
+  expect(repository).toBe('url:https://github.com/Dangalcan/shoal');
   await expect(toast('Could not open the logs folder')).toHaveCount(0);
 });
 

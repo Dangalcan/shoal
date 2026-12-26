@@ -7,6 +7,11 @@ All notable changes to Shoal are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → About & Support** has a **Star on GitHub** button that opens the
+  repository in your browser.
+
 ### Changed
 
 - The Restarts column of the Pods table shows how long ago the last restart
