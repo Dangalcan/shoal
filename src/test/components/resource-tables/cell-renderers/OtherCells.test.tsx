@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '../../../utils';
 import {
   HPAReferenceCell,
@@ -99,35 +99,45 @@ describe('OtherCells', () => {
     expect(screen.getByText('-')).toBeInTheDocument();
   });
 
-  it('CronJobLastScheduleCell shows time, else Never', () => {
-    const withTime = {
-      metadata: {},
-      status: { lastScheduleTime: '2024-01-01T00:00:00Z' },
-    } as any;
-    const { unmount } = render(
-      <table>
-        <tbody>
-          <tr>
-            <CronJobLastScheduleCell resource={withTime} style={style} />
-          </tr>
-        </tbody>
-      </table>
-    );
-    expect(screen.getByText('2024-01-01T00:00:00Z')).toBeInTheDocument();
-    unmount();
-    render(
-      <table>
-        <tbody>
-          <tr>
-            <CronJobLastScheduleCell
-              resource={{ metadata: {}, status: {} } as any}
-              style={style}
-            />
-          </tr>
-        </tbody>
-      </table>
-    );
-    expect(screen.getByText('Never')).toBeInTheDocument();
+  it('CronJobLastScheduleCell shows time since the last run, else <none>', () => {
+    vi.useFakeTimers();
+    try {
+      const lastRun = '2024-01-01T00:00:00Z';
+      vi.setSystemTime(new Date('2024-01-01T00:05:30Z'));
+      const withTime = {
+        metadata: {},
+        status: { lastScheduleTime: lastRun },
+      } as any;
+      const { unmount } = render(
+        <table>
+          <tbody>
+            <tr>
+              <CronJobLastScheduleCell resource={withTime} style={style} />
+            </tr>
+          </tbody>
+        </table>
+      );
+      expect(screen.getByText('5m30s')).toBeInTheDocument();
+      expect(
+        screen.getByTitle(new Date(lastRun).toLocaleString())
+      ).toBeInTheDocument();
+      unmount();
+      render(
+        <table>
+          <tbody>
+            <tr>
+              <CronJobLastScheduleCell
+                resource={{ metadata: {}, status: {} } as any}
+                style={style}
+              />
+            </tr>
+          </tbody>
+        </table>
+      );
+      expect(screen.getByText('<none>')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('HPATargetsCell shows <none> when no metrics are configured', () => {
