@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { getSorterForColumn, hasColumnSorter } from '../../../lib/sorting';
 import { RESOURCE_CONFIGS } from '../../../lib/resources/resource-configs';
@@ -188,9 +188,9 @@ const COLUMNS: [
     'cronjobs',
     'last-schedule',
     status({ lastScheduleTime: '2026-01-01T00:00:00Z' }),
-    '2026-01-01T00:00:00Z',
+    '31d',
     status({ lastScheduleTime: '2026-02-01T00:00:00Z' }),
-    '2026-02-01T00:00:00Z',
+    '5m30s',
   ],
   [
     'services',
@@ -471,17 +471,29 @@ describe('sorting the resource tables', () => {
     expect(sorter(object({}), object({}))).toBe(0);
   });
 
-  it.each(COLUMNS)(
-    '%s.%s orders its values and matches the cell',
-    (resourceType, colId, low, lowText, high, highText) => {
-      expect(cellText(resourceType, colId, low)).toBe(lowText);
-      expect(cellText(resourceType, colId, high)).toBe(highText);
+  describe('each column of COLUMNS', () => {
+    // Pins the clock so the relative times (such as Last Schedule) are fixed.
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-02-01T00:05:30Z'));
+    });
 
-      const sorter = getSorterForColumn(colId, resourceType);
-      expect(sorter(low, high)).toBeLessThan(0);
-      expect(sorter(high, low)).toBeGreaterThan(0);
-    }
-  );
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each(COLUMNS)(
+      '%s.%s orders its values and matches the cell',
+      (resourceType, colId, low, lowText, high, highText) => {
+        expect(cellText(resourceType, colId, low)).toBe(lowText);
+        expect(cellText(resourceType, colId, high)).toBe(highText);
+
+        const sorter = getSorterForColumn(colId, resourceType);
+        expect(sorter(low, high)).toBeLessThan(0);
+        expect(sorter(high, low)).toBeGreaterThan(0);
+      }
+    );
+  });
 
   it('covers every kind with Containers and Images columns', () => {
     const declared = RESOURCE_CONFIGS.filter((config) =>

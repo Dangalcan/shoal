@@ -15,6 +15,10 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- The Last Schedule column of CronJobs shows how long ago the CronJob last ran,
+  as `kubectl get cronjobs` does (`32s`, `5m30s`, `3d4h`), with the full local
+  date as the tooltip. A CronJob that has not run shows `<none>` instead of
+  `Never`.
 - The Migrate page no longer says that loading a locally built image of a
   Compose project is enough when it is not. For a service without `image:` it
   named an image that does not exist (kompose asks for `api`, Compose builds

@@ -6,6 +6,7 @@ import React from 'react';
 import { TextCell } from '../ResourceCells';
 import type { K8sResource } from '../../../types/k8s-types';
 import { hpaTargetsText } from '../../../lib/resources/hpa-targets';
+import { formatHumanDuration } from '../../../lib/human-duration';
 
 interface CellProps {
   resource: K8sResource;
@@ -64,9 +65,18 @@ export const CronJobLastScheduleCell: React.FC<CellProps> = ({
 }) => {
   const status = resource.status as unknown as
     Record<string, unknown> | undefined;
+  const lastSchedule = status?.lastScheduleTime as string | undefined;
+  if (!lastSchedule) {
+    return <TextCell content="<none>" style={style} />;
+  }
+  const last = new Date(lastSchedule);
+  // The table re-renders on every refresh, so the age is read during render.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
   return (
     <TextCell
-      content={(status?.lastScheduleTime as string) || 'Never'}
+      content={formatHumanDuration(now - last.getTime())}
+      title={last.toLocaleString()}
       style={style}
     />
   );

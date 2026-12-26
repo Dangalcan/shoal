@@ -231,7 +231,7 @@ describe('renderCell', () => {
     );
     expect(screen.getByText('* * * * *')).toBeInTheDocument();
     renderCol('last-schedule', baseMeta, 'cronjobs');
-    expect(screen.getByText('Never')).toBeInTheDocument();
+    expect(screen.getByText('<none>')).toBeInTheDocument();
   });
 
   it('renders workload desired/current cells', () => {
