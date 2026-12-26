@@ -179,6 +179,17 @@ describe('AboutCard', () => {
     expect(url.searchParams.get('version')).toBe('v1.0.0-test');
   });
 
+  it('opens the repository to star it', () => {
+    render(<AboutCard />, { api });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Star on GitHub' }));
+
+    expect(api.openExternal).toHaveBeenCalledTimes(1);
+    expect(api.openExternal).toHaveBeenCalledWith(
+      'https://github.com/Dangalcan/shoal'
+    );
+  });
+
   it('reports an update check that fails after it started', async () => {
     api.checkForAppUpdates = vi
       .fn()
