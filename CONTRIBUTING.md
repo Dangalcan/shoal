@@ -147,7 +147,7 @@ Before submitting, make sure:
 
 ### Prerequisites
 
-- Node.js v22.12+
+- Node.js v22.22.2+ or v24.15+
 - npm v9+
 - Git
 
