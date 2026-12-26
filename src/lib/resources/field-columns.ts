@@ -12,6 +12,7 @@
 import type { K8sResource } from '../../types/k8s-types';
 import { at, isRecord } from '../type-guards';
 import { hpaFirstCurrentValue } from './hpa-targets';
+import { formatHumanDuration } from '../human-duration';
 import { formatJobCompletions } from './job-completions';
 import type { ResourceType } from './resource-types';
 
@@ -271,8 +272,11 @@ const eventLastSeen = (r: K8sResource): string | undefined =>
   str(at(r, 'eventTime')) ??
   str(at(r, 'metadata', 'creationTimestamp'));
 
-const localTime = (iso: string | undefined): string =>
-  iso ? new Date(iso).toLocaleString() : MISSING_TEXT;
+/** How long ago an event was last seen, in kubectl's format (`29s`, `5m30s`). */
+const timeSince = (iso: string | undefined): string =>
+  iso
+    ? formatHumanDuration(Date.now() - new Date(iso).getTime())
+    : MISSING_TEXT;
 
 /** The object an event is about (`regarding` in events.k8s.io). */
 function eventObject(r: K8sResource): string | undefined {
@@ -414,7 +418,7 @@ const FIELD_COLUMNS: Partial<Record<ResourceType, ColumnMap>> = {
   events: {
     'last-seen': {
       value: eventLastSeen,
-      text: (r) => localTime(eventLastSeen(r)),
+      text: (r) => timeSince(eventLastSeen(r)),
     },
     type: stringAt('type'),
     reason: stringAt('reason'),

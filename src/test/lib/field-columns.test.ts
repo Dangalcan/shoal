@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   MISSING_TEXT,
   compareFieldValues,
@@ -43,8 +43,6 @@ interface Case {
   resource: K8sResource;
   text: string;
 }
-
-const local = (iso: string) => new Date(iso).toLocaleString();
 
 const owner = (fields: Record<string, unknown>) =>
   res({}, { ownerReferences: [fields] });
@@ -670,7 +668,7 @@ const CASES: Case[] = [
       lastTimestamp: '2026-10-31T10:00:00Z',
       eventTime: '2026-10-30T10:00:00.000000Z',
     }),
-    text: local('2026-10-31T10:00:00Z'),
+    text: '120m',
   },
   {
     type: 'events',
@@ -681,21 +679,21 @@ const CASES: Case[] = [
       series: { count: 4, lastObservedTime: '2026-10-31T11:00:00.000000Z' },
       eventTime: '2026-10-31T09:00:00.000000Z',
     }),
-    text: local('2026-10-31T11:00:00.000000Z'),
+    text: '60m',
   },
   {
     type: 'events',
     col: 'last-seen',
     name: 'then eventTime',
-    resource: res({ eventTime: '2026-10-31T12:00:00.000000Z' }),
-    text: local('2026-10-31T12:00:00.000000Z'),
+    resource: res({ eventTime: '2026-10-31T11:59:30.000000Z' }),
+    text: '30s',
   },
   {
     type: 'events',
     col: 'last-seen',
     name: 'then the creation time',
     resource: res({ type: 'Normal' }),
-    text: local(CREATED),
+    text: '30d',
   },
   {
     type: 'events',
@@ -974,6 +972,15 @@ const CASES: Case[] = [
 ];
 
 describe('field columns', () => {
+  // The clock is fixed so that the last-seen text is a known duration.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-31T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each(CASES)('$type/$col: $name', ({ type, col, resource, text }) => {
     expect(textOf(type, col, resource)).toBe(text);
   });
