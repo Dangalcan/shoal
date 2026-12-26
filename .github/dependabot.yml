@@ -23,6 +23,11 @@ updates:
             'sonner',
             'tailwind-merge',
           ]
+      # A major of the React plugin asks for the matching Vite major, so one
+      # without the other does not install.
+      vite-major:
+        patterns: ['vite', '@vitejs/*']
+        update-types: [major]
       # One PR for all dev tooling bumps instead of one per package.
       dev-dependencies:
         dependency-type: development
@@ -36,9 +41,15 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: node-pty
         update-types: ['version-update:semver-major']
-      # Every other major waits until after the 0.9 beta launch (November
-      # 2026); remove this entry afterwards so they come back as PRs.
-      - dependency-name: '*'
+      # `npm ci` refuses these majors for now (ERESOLVE). eslint-plugin-react
+      # stops at ESLint 9, and ESLint 10 drops .eslintrc.json; Vite 7 and 8
+      # take Sass 1 only; typescript-eslint stops before TypeScript 6.1.
+      # Remove each entry once its blocker is gone.
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: sass
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
