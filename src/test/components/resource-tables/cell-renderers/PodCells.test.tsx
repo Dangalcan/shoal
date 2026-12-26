@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen } from '../../../utils';
 import {
   RestartsCell,
@@ -87,6 +87,83 @@ describe('PodCells', () => {
       </table>
     );
     expect(screen.getByText('0')).toBeInTheDocument();
+  });
+
+  describe('RestartsCell last restart time', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const renderRestarts = (pod: unknown) =>
+      render(
+        <table>
+          <tbody>
+            <tr>
+              <RestartsCell resource={pod as any} style={style} />
+            </tr>
+          </tbody>
+        </table>
+      );
+
+    it('shows how long ago the latest restart was, from the later container', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-26T12:01:30Z'));
+      renderRestarts({
+        ...empty,
+        status: {
+          phase: 'Running',
+          containerStatuses: [
+            {
+              name: 'a',
+              restartCount: 3,
+              lastState: {
+                terminated: { finishedAt: '2026-12-26T12:00:00Z' },
+              },
+            },
+            {
+              name: 'b',
+              restartCount: 1,
+              lastState: {
+                terminated: { finishedAt: '2026-12-26T12:00:40Z' },
+              },
+            },
+          ],
+        },
+      });
+      expect(screen.getByText('4 (50s ago)')).toBeInTheDocument();
+    });
+
+    it('shows the count alone when restarts have no lastState time', () => {
+      renderRestarts({
+        ...empty,
+        status: {
+          phase: 'Running',
+          containerStatuses: [{ name: 'a', restartCount: 2 }],
+        },
+      });
+      expect(screen.getByText('2')).toBeInTheDocument();
+    });
+
+    it('shows 0 alone when there are no restarts', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-26T12:01:30Z'));
+      renderRestarts({
+        ...empty,
+        status: {
+          phase: 'Running',
+          containerStatuses: [
+            {
+              name: 'a',
+              restartCount: 0,
+              lastState: {
+                terminated: { finishedAt: '2026-12-26T12:00:40Z' },
+              },
+            },
+          ],
+        },
+      });
+      expect(screen.getByText('0')).toBeInTheDocument();
+    });
   });
 
   it('PodIPCell and NodeNameCell fall back to <none>', () => {

@@ -9,6 +9,9 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Changed
 
+- The Restarts column of the Pods table shows how long ago the last restart
+  was (`4 (50s ago)`), as `kubectl get pods` does. The full date is in the
+  tooltip.
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
