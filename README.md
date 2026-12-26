@@ -221,8 +221,8 @@ shoal/
 ├── dist-electron/          # 📦 Compiled Main Process (output)
 ├── dist/                   # 📦 Compiled Renderer (output)
 ├── package.json           # Dependencies, npm scripts and the electron-builder config
-├── vite.config.ts         # Vite renderer build config
-├── vitest.config.ts       # Unit test configuration
+├── vite.config.mts        # Vite renderer build config
+├── vitest.config.mts     # Unit test configuration
 ├── playwright.config.ts   # E2E test configuration
 └── postcss.config.cjs     # PostCSS config (Tailwind v4 adapter; Tailwind is set up in styles/tailwind.css)
 ```

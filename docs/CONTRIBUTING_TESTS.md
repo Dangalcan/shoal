@@ -39,7 +39,7 @@ electron/__tests__/   # Main-process service and IPC tests (node environment)
 e2e/                  # Playwright End-to-End tests
 ```
 
-`vitest.config.ts` runs the unit tests as two projects: `electron` covers
+`vitest.config.mts` runs the unit tests as two projects: `electron` covers
 `electron/**` on plain Node with `electron/__tests__/setup.ts`, and `src`
 covers `src/**` on jsdom with `src/test/setup.ts` (the jest-dom matchers, the
 `sonner` mock, `window.electron` from `createMockElectronAPI()`, cleanup after
@@ -187,7 +187,7 @@ npm run test:e2e:interactive
 ## Coverage Requirements
 
 We maintain high standards for core logic. The thresholds live in
-`vitest.config.ts`, and CI runs `npm run test:coverage`, so a pull request
+`vitest.config.mts`, and CI runs `npm run test:coverage`, so a pull request
 that drops below any of them fails:
 
 - **Lines**: 97%
@@ -205,7 +205,7 @@ same condition, a type-narrowing `if` on a value that is always set);
 cover a new one when a test can reach it, and do not bend a test to reach
 one that cannot.
 
-Every production file counts (`coverage.include` in `vitest.config.ts` lists
+Every production file counts (`coverage.include` in `vitest.config.mts` lists
 `electron/**`, `src/**`, the two bundled plugins and `scripts/*.js`), so a new
 page, IPC handler or script with no test drags the totals down from the
 moment it exists, not only once another test loads it. Only the two bundled
