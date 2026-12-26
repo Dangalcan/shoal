@@ -114,23 +114,26 @@ describe('PodCells', () => {
           phase: 'Running',
           containerStatuses: [
             {
-              name: 'a',
-              restartCount: 3,
-              lastState: {
-                terminated: { finishedAt: '2026-12-26T12:00:00Z' },
-              },
-            },
-            {
               name: 'b',
               restartCount: 1,
               lastState: {
                 terminated: { finishedAt: '2026-12-26T12:00:40Z' },
               },
             },
+            {
+              name: 'a',
+              restartCount: 3,
+              lastState: {
+                terminated: { finishedAt: '2026-12-26T12:00:00Z' },
+              },
+            },
           ],
         },
       });
       expect(screen.getByText('4 (50s ago)')).toBeInTheDocument();
+      expect(
+        screen.getByTitle(new Date('2026-12-26T12:00:40Z').toLocaleString())
+      ).toBeInTheDocument();
     });
 
     it('shows the count alone when restarts have no lastState time', () => {
