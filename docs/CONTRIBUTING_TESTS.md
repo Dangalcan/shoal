@@ -48,6 +48,11 @@ needs plain Node opts out per file with a `// @vitest-environment node`
 docblock. `npx vitest --run --project electron` (or `src`) runs one project
 alone.
 
+jsdom computes styles as a browser does: `8rem` reads back as `128px`, and a
+`var()` with no value as the default colour. To check a style that a component
+sets inline, read it from the element (`expect(el.style.width).toBe('8rem')`);
+`toHaveStyle` compares computed values.
+
 The main-process setup file keeps the real `electron` package out of the test
 workers. On plain Node that package is not the Electron API: its entry point
 locates the Electron binary and downloads it when it is missing. The setup
