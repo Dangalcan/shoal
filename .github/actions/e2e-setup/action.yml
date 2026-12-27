@@ -1,0 +1,79 @@
+name: End-to-end setup
+description: >-
+  Builds the dev build of the checked-out code and installs what its
+  end-to-end tests use: kind, kubectl, kompose and nomad. Shared by e2e.yml
+  and compatibility.yml.
+
+inputs:
+  kubectl:
+    description: Version of kubectl (default, the one of kind-action).
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Install Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+        cache: 'npm'
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    # Install scripts are off (.npmrc), so the Electron binary comes by hand.
+    - name: Install Electron
+      shell: bash
+      run: node node_modules/electron/install.js
+
+    - name: Build node-pty (Linux)
+      shell: bash
+      run: npm run rebuild:node-pty
+
+    - name: Build renderer and main process
+      shell: bash
+      run: npm run build:react && npm run build:electron
+
+    - name: Install kind and kubectl
+      # Third-party action: pinned to a commit (Dependabot bumps the pin).
+      uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+      with:
+        install_only: true
+        kubectl_version: ${{ inputs.kubectl }}
+
+    # The migration spec converts a real compose file where kompose is there.
+    # Same version and checksum as the smoke job of build.yml: change both.
+    - name: Install kompose
+      shell: bash
+      env:
+        KOMPOSE_VERSION: v1.38.0
+        KOMPOSE_SHA256: 65a6a720605bead3964e8b22d423a0763de451a236fe03de902e366cf3d9c147
+      run: |
+        curl -fsSL -o kompose "https://github.com/kubernetes/kompose/releases/download/$KOMPOSE_VERSION/kompose-linux-amd64"
+        echo "$KOMPOSE_SHA256  kompose" | sha256sum -c -
+        sudo install -m 755 kompose /usr/local/bin/kompose
+        rm kompose
+
+    # The migration spec converts a real Nomad job file where nomad is there
+    # (a job exported as JSON converts everywhere). HashiCorp's own build,
+    # used here and not shipped. Same version and checksum as the smoke job
+    # of build.yml: change both.
+    - name: Install nomad
+      shell: bash
+      env:
+        NOMAD_VERSION: 2.1.1
+        NOMAD_SHA256: 073084f7690fdaea756ff1eff8b669b25c3a6c17778f19ae0c47606973ed3f39
+      run: |
+        curl -fsSL -o nomad.zip "https://releases.hashicorp.com/nomad/$NOMAD_VERSION/nomad_${NOMAD_VERSION}_linux_amd64.zip"
+        echo "$NOMAD_SHA256  nomad.zip" | sha256sum -c -
+        unzip -q nomad.zip nomad
+        sudo install -m 755 nomad /usr/local/bin/nomad
+        rm nomad.zip nomad
+
+    # Ubuntu 24.04 restricts the unprivileged user namespaces Chromium's
+    # sandbox needs. A dev build has no AppArmor profile or SUID helper, and
+    # the sandbox specs must not run with the sandbox turned off.
+    - name: Allow Chromium's sandbox
+      shell: bash
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

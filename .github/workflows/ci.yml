@@ -53,6 +53,16 @@ jobs:
       - name: Lint (ESLint)
         run: npm run lint:eslint
 
+      # Against the branch the pull request goes to: a feature, or something
+      # plugins may use, does not go away unnoticed (docs/COMPATIBILITY.md).
+      - name: Compatibility lists
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          node scripts/compatibility.js check --against FETCH_HEAD
+
       - name: Unit & integration tests
         # With coverage: the job fails if a threshold in vitest.config.mts
         # (97 lines/statements/functions, 95 branches) drops.
