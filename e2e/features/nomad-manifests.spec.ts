@@ -76,14 +76,14 @@ test.afterAll(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('there are expected manifests to try', () => {
+test('there are expected manifests to try @migrate-nomad', () => {
   expect(JOBS.length).toBeGreaterThanOrEqual(8);
   for (const job of Object.keys(REFUSED)) expect(JOBS).toContain(job);
 });
 
 for (const job of JOBS) {
   const refusal = REFUSED[job];
-  test(`Kubernetes ${refusal ? 'refuses' : 'takes'} the manifests of ${job}`, () => {
+  test(`Kubernetes ${refusal ? 'refuses' : 'takes'} the manifests of ${job} @migrate-nomad`, () => {
     test.skip(!available, 'needs kind and a running container engine');
 
     const result = run('kubectl', [

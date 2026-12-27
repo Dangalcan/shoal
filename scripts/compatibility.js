@@ -1,0 +1,281 @@
+/**
+ * What Shoal promises to keep, checked against the end-to-end tests.
+ *
+ *   node scripts/compatibility.js check [--against <git ref>]
+ *   node scripts/compatibility.js skip
+ *   node scripts/compatibility.js table <docs file> <version>=<report.json>...
+ *
+ * compatibility/features.json lists what the app does. An end-to-end test
+ * says which feature it proves with a tag in its title
+ * (`test('a shell in a pod runs commands @pod-shell', ...)`).
+ *
+ * - `check` fails when a test has no feature, when a feature has no test and
+ *   does not say why (`gap`), and, compared with another commit, when a
+ *   feature or something plugins may use (compatibility/plugin-api.txt) is
+ *   gone without saying so.
+ * - `skip` prints a pattern for Playwright's --grep-invert: the tests of the
+ *   last release that compatibility/changes.json says no longer hold.
+ * - `table` writes the results of the runs into the document.
+ *
+ * docs/COMPATIBILITY.md explains how to use it.
+ */
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const FEATURES = 'compatibility/features.json';
+const PLUGIN_API = 'compatibility/plugin-api.txt';
+const CHANGES = 'compatibility/changes.json';
+const START = '<!-- results:start -->';
+const END = '<!-- results:end -->';
+
+/** The tests of a Playwright JSON report: file, title without tags, tags. */
+function testsOf(report) {
+  const tests = [];
+  const visit = (suite, titles) => {
+    for (const spec of suite.specs ?? []) {
+      const title = [...titles, spec.title].join(' › ');
+      tests.push({
+        file: path.posix.basename(suite.file ?? spec.file),
+        title: title.replace(/\s*@[\w-]+/g, ''),
+        tags: spec.tags ?? [],
+        // Every test runs once: no projects and no retries.
+        status: spec.tests?.[0]?.results?.at(-1)?.status ?? 'skipped',
+      });
+    }
+    for (const child of suite.suites ?? []) {
+      const named = child.title && child.title !== child.file;
+      visit(child, named ? [...titles, child.title] : titles);
+    }
+  };
+  for (const suite of report.suites ?? []) visit(suite, []);
+  return tests;
+}
+
+/** The lines of plugin-api.txt that name something, without its comments. */
+function apiLines(text) {
+  return text.split('\n').filter((line) => line && !line.startsWith('#'));
+}
+
+/**
+ * True when a new line is something a plugin must now pass: a required prop
+ * of a component that existed, or a required field of an object that did.
+ */
+function newRequirement(line, before) {
+  const name = /^((?:K8sUI|plugin\.json)\..+)\.[^.:?]+: /.exec(line);
+  if (!name) return false;
+  return before.some((old) => old === name[1] || old.startsWith(`${name[1]}.`));
+}
+
+/** What is wrong with the lists, as sentences. Empty when nothing is. */
+function problems({ features, tests, api, changes, base }) {
+  const found = [];
+  const known = new Map(features.map((feature) => [feature.id, feature]));
+  if (known.size !== features.length) {
+    found.push(`${FEATURES} has the same id twice.`);
+  }
+  const tested = new Set();
+  for (const test of tests) {
+    const name = `${test.file} › ${test.title}`;
+    if (test.tags.length === 0) {
+      found.push(`"${name}" does not say which feature it proves (@id).`);
+    }
+    for (const tag of test.tags) {
+      tested.add(tag);
+      if (!known.has(tag)) {
+        found.push(`"${name}" names @${tag}, which ${FEATURES} does not have.`);
+      } else if (known.get(tag).removed) {
+        found.push(`"${name}" proves ${tag}, which is marked as removed.`);
+      }
+    }
+  }
+  for (const { id, gap, removed } of features) {
+    if (removed) continue;
+    if (!tested.has(id) && !gap) {
+      found.push(`No test proves ${id}. Write one, or say why not in "gap".`);
+    }
+    if (tested.has(id) && gap) {
+      found.push(`${id} has a test now: remove its "gap".`);
+    }
+  }
+  for (const list of ['tests', 'pluginApi']) {
+    for (const change of changes[list]) {
+      if (!change.why) {
+        found.push(`${CHANGES}: "${change.was}" does not say why.`);
+      }
+    }
+  }
+  if (!base) return found;
+
+  for (const { id, since } of base.features ?? []) {
+    if (since !== 'unreleased' && !known.has(id)) {
+      found.push(
+        `${id} is gone from ${FEATURES}. A feature that is taken away stays, with "removed".`
+      );
+    }
+  }
+  const declared = new Set(changes.pluginApi.map((change) => change.was));
+  for (const line of base.api ?? []) {
+    if (!api.includes(line) && !declared.has(line)) {
+      found.push(
+        `Plugins could use "${line}". It is gone or different: say why in "pluginApi" of ${CHANGES}.`
+      );
+    }
+  }
+  for (const line of api) {
+    if (!base.api || base.api.includes(line) || declared.has(line)) continue;
+    if (newRequirement(line, base.api)) {
+      found.push(
+        `"${line}" is required, so plugins without it stop working: make it optional, or say why in "pluginApi" of ${CHANGES}.`
+      );
+    }
+  }
+  return found;
+}
+
+/**
+ * A pattern that matches the tests of the last release that no longer hold.
+ * Playwright compares it with the file and the titles, joined by spaces.
+ */
+function skipPattern(changes, tests) {
+  const names = new Set(tests.map((test) => `${test.file} › ${test.title}`));
+  const patterns = changes.tests.map(({ was }) => {
+    if (!names.has(was)) {
+      throw new Error(`${CHANGES}: the last release has no test "${was}".`);
+    }
+    return was
+      .split(' › ')
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*? ');
+  });
+  // Nothing to skip: a pattern that never matches.
+  return patterns.length > 0 ? patterns.join('|') : '(?!)';
+}
+
+/** Whether a feature works in one run: null when none of its tests ran. */
+function outcome(id, tests) {
+  const ran = tests.filter(
+    (test) => test.tags.includes(id) && test.status !== 'skipped'
+  );
+  if (ran.length === 0) return null;
+  return ran.every((test) => test.status === 'passed');
+}
+
+/** The Markdown table: a row for each feature and a column for each run. */
+function table(features, runs) {
+  const mark = (result) =>
+    result === null ? 'not run' : result ? 'works' : '**fails**';
+  const rows = features
+    .filter((feature) => feature.since !== 'unreleased' && !feature.removed)
+    .map((feature) => [
+      feature.area,
+      feature.name,
+      feature.since,
+      ...runs.map((run) =>
+        feature.gap ? 'no test' : mark(outcome(feature.id, run.tests))
+      ),
+    ]);
+  const head = ['Area', 'Feature', 'Since', ...runs.map((run) => run.name)];
+  return [head, head.map(() => '---'), ...rows]
+    .map((cells) => `| ${cells.join(' | ')} |`)
+    .join('\n');
+}
+
+/** Puts `content` between the markers of a document. */
+function between(document, content) {
+  const start = document.indexOf(START);
+  const end = document.indexOf(END);
+  if (start < 0 || end < start) {
+    throw new Error(`The document needs ${START} and ${END}.`);
+  }
+  return `${document.slice(0, start + START.length)}\n\n${content}\n\n${document.slice(end)}`;
+}
+
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+
+/** A file as it was in another commit, or null when that has no such file. */
+function readAt(ref, file) {
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  // Fails on a ref that does not exist, unlike a file it does not have.
+  git('rev-parse', '--verify', `${ref}^{commit}`);
+  return git('ls-tree', '--name-only', ref, '--', file).trim()
+    ? git('show', `${ref}:${file}`)
+    : null;
+}
+
+/** The tests of e2e/, without running them. */
+function listTests() {
+  const cli = require.resolve('@playwright/test/cli');
+  const env = { ...process.env };
+  delete env.PLAYWRIGHT_JSON_OUTPUT_NAME;
+  return testsOf(
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [cli, 'test', '--list', '--reporter=json'],
+        { cwd: ROOT, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 }
+      )
+    )
+  );
+}
+
+function main([command, ...args]) {
+  const { features } = JSON.parse(read(FEATURES));
+  const changes = JSON.parse(read(CHANGES));
+
+  if (command === 'check') {
+    const ref = args[0] === '--against' ? args[1] : null;
+    const base = ref && {
+      features: JSON.parse(readAt(ref, FEATURES) ?? '{}').features,
+      api: readAt(ref, PLUGIN_API) && apiLines(readAt(ref, PLUGIN_API)),
+    };
+    const tests = listTests();
+    const api = apiLines(read(PLUGIN_API));
+    const found = problems({ features, tests, api, changes, base });
+    if (found.length > 0) {
+      throw new Error(`\n- ${found.join('\n- ')}\n\nSee docs/COMPATIBILITY.md`);
+    }
+    return `${features.length} features, ${tests.length} tests, ${api.length} things plugins may use: nothing is missing${ref ? ` since ${ref}` : ''}.`;
+  }
+  if (command === 'skip') return skipPattern(changes, listTests());
+  if (command === 'table') {
+    const [file, ...reports] = args;
+    const runs = reports.map((report) => {
+      const [name, source] = report.split('=');
+      return {
+        name: `Kubernetes ${name}`,
+        tests: testsOf(JSON.parse(fs.readFileSync(source, 'utf8'))),
+      };
+    });
+    const content = table(features, runs);
+    fs.writeFileSync(file, between(fs.readFileSync(file, 'utf8'), content));
+    return content;
+  }
+  throw new Error('Usage: compatibility.js check | skip | table');
+}
+
+module.exports = {
+  apiLines,
+  between,
+  main,
+  outcome,
+  problems,
+  skipPattern,
+  table,
+  testsOf,
+};
+
+if (require.main === module) {
+  try {
+    console.log(main(process.argv.slice(2)));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

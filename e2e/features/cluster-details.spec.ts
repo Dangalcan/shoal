@@ -9,7 +9,8 @@ import { serverVersion } from '../fixtures/kubernetes-version';
 
 /**
  * The cluster details page on a real kind cluster: tabs, namespaces,
- * sorting, row actions, the log viewer and the Display Settings dropdown.
+ * sorting, row actions, the log viewer and the Display Settings dropdown, and
+ * the two bundled plugins with the data of that cluster.
  *
  * The app runs on a throwaway kubeconfig: kind writes the new context there
  * (and makes it current), never into the kubeconfig of the machine running
@@ -62,6 +63,16 @@ function tab(name: string, active = false) {
   return window.locator(active ? '.tab-button-active' : '.tab-button', {
     hasText: new RegExp(`^\\s*${name}\\s*$`),
   });
+}
+
+/** The details page of the cluster, from wherever the app is. */
+async function openDetails(): Promise<void> {
+  await window.getByRole('link', { name: 'Clusters' }).click();
+  await window
+    .locator('.cluster-card', { hasText: CLUSTER_NAME })
+    .locator('.cluster-card-info')
+    .click();
+  await expect(window.locator('.cluster-details-container')).toBeVisible();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -132,25 +143,25 @@ test.afterAll(async () => {
 // Tests
 // ─────────────────────────────────────────────────────────────────────────────
 
-test('shows cluster name in the header', async () => {
+test('shows cluster name in the header @browse-resources', async () => {
   // kind prefixes the cluster name with "kind-", so we check for containment
   await expect(window.locator('.header-title-section h2')).toContainText(
     CLUSTER_NAME
   );
 });
 
-test('default active tab is Pods', async () => {
+test('default active tab is Pods @browse-resources', async () => {
   await expect(tab('Pods', true)).toBeVisible();
 });
 
-test('resource tabs switch between types', async () => {
+test('resource tabs switch between types @browse-resources', async () => {
   for (const name of ['Deployments', 'Services', 'ConfigMaps', 'Pods']) {
     await tab(name).click();
     await expect(tab(name, true)).toBeVisible();
   }
 });
 
-test('namespace selector switches to kube-system and back', async () => {
+test('namespace selector switches to kube-system and back @filter-namespace', async () => {
   const selector = window.locator('#namespace-selector');
   await expect(selector).toBeVisible();
 
@@ -166,7 +177,7 @@ test('namespace selector switches to kube-system and back', async () => {
   await expect(selector).toHaveValue('all');
 });
 
-test('table sorts ascending and descending by Name column', async () => {
+test('table sorts ascending and descending by Name column @sort-resources', async () => {
   await tab('Pods').click();
   await expect(window.locator('.table-row').first()).toBeVisible({
     timeout: 15_000,
@@ -181,7 +192,7 @@ test('table sorts ascending and descending by Name column', async () => {
   await expect(window.locator('.sort-icon').first()).toBeVisible();
 });
 
-test('table sorts by Namespace column', async () => {
+test('table sorts by Namespace column @sort-resources', async () => {
   await tab('Pods').click();
   await expect(window.locator('.table-row').first()).toBeVisible({
     timeout: 15_000,
@@ -193,7 +204,7 @@ test('table sorts by Namespace column', async () => {
   await expect(window.locator('.sort-icon').first()).toBeVisible();
 });
 
-test('row actions appear on hover', async () => {
+test('row actions appear on hover @browse-resources', async () => {
   await tab('Pods').click();
   await expect(window.locator('.table-row').first()).toBeVisible({
     timeout: 15_000,
@@ -205,7 +216,7 @@ test('row actions appear on hover', async () => {
   await expect(window.locator('.action-button-logs').first()).toBeVisible();
 });
 
-test('log viewer follows a pod and stops following on request', async () => {
+test('log viewer follows a pod and stops following on request @follow-logs', async () => {
   await tab('Pods').click();
   // CoreDNS writes its version banner at startup, so the stream's first
   // batch (the last 200 lines) is never empty. The cluster was created a
@@ -244,7 +255,7 @@ test('log viewer follows a pod and stops following on request', async () => {
   await expect(modal).not.toBeVisible();
 });
 
-test('settings dropdown opens, filters resource list, and closes', async () => {
+test('settings dropdown opens, filters resource list, and closes @choose-columns', async () => {
   await window.locator('button[title="Display Settings"]').click();
   await expect(window.locator('.settings-dropdown')).toBeVisible();
 
@@ -262,7 +273,7 @@ test('settings dropdown opens, filters resource list, and closes', async () => {
   await expect(window.locator('.settings-dropdown')).not.toBeVisible();
 });
 
-test('settings dropdown toggles a resource tab on and off', async () => {
+test('settings dropdown toggles a resource tab on and off @choose-columns', async () => {
   await window.locator('button[title="Display Settings"]').click();
   await expect(window.locator('.settings-dropdown')).toBeVisible();
 
@@ -293,7 +304,7 @@ test('settings dropdown toggles a resource tab on and off', async () => {
   await window.locator('button[title="Close Settings"]').click();
 });
 
-test('settings dropdown shows column toggles for active tab', async () => {
+test('settings dropdown shows column toggles for active tab @choose-columns', async () => {
   // Switch to Deployments so we get deployment-specific columns
   await tab('Deployments').click();
 
@@ -311,7 +322,7 @@ test('settings dropdown shows column toggles for active tab', async () => {
   await tab('Pods').click();
 });
 
-test('the Nodes tab shows the Kubernetes version of the cluster', async () => {
+test('the Nodes tab shows the Kubernetes version of the cluster @browse-resources', async () => {
   const version = serverVersion(kubeconfig.file);
   await tab('Nodes').click();
   await expect(window.locator('.table-row')).toContainText(version, {
@@ -319,7 +330,35 @@ test('the Nodes tab shows the Kubernetes version of the cluster', async () => {
   });
 });
 
-test('every kind of resource opens on this version of Kubernetes', async () => {
+test('Namespace Watcher shows the namespaces and what runs in them @namespace-watcher', async () => {
+  await window.getByRole('link', { name: 'Namespace Watcher' }).click();
+  const plugin = window.frameLocator('iframe').first();
+  await plugin.getByRole('button', { name: 'Show system' }).click();
+
+  // Phase, pods, deployments and services, read through the plugin SDK.
+  const cells = plugin
+    .getByRole('row', { name: /^kube-system/ })
+    .getByRole('cell');
+  await expect(cells.nth(1)).toHaveText('Active', { timeout: 30_000 });
+  for (const count of [2, 3, 4]) {
+    await expect(cells.nth(count)).toHaveText(/^[1-9]\d*$/, {
+      timeout: 30_000,
+    });
+  }
+  await expect(plugin.getByRole('row', { name: /^default/ })).toBeVisible();
+});
+
+test('Pod Monitor shows the pods of the cluster @resource-monitor', async () => {
+  await window.getByRole('link', { name: 'Pod Monitor' }).click();
+  const plugin = window.frameLocator('iframe').first();
+  const server = plugin.getByRole('row', { name: /^kube-apiserver/ });
+  await expect(server).toContainText('kube-system', { timeout: 30_000 });
+  await expect(server).toContainText('Running');
+  await expect(server).toContainText('1/1');
+  await openDetails();
+});
+
+test('every kind of resource opens on this version of Kubernetes @browse-resources', async () => {
   test.setTimeout(240_000);
 
   // Turn on every kind Display Settings lists, so a new one is tried without

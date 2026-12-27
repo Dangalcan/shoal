@@ -147,7 +147,7 @@ function pluginHostFrame() {
     .find((frame) => frame.url().includes('plugin-host/index.html'));
 }
 
-test('a packaged build does not load the unsigned plugin', async () => {
+test('a packaged build does not load the unsigned plugin @plugin-sandbox', async () => {
   test.skip(!PACKAGED, 'dev builds load unsigned plugins on purpose');
 
   // The bundled (signed) plugins are there. The unsigned fixture is listed
@@ -188,7 +188,7 @@ test('a packaged build does not load the unsigned plugin', async () => {
   expect(ranActivate(userDataDir)).toBe(false);
 });
 
-test('a packaged build does not start an unsigned plugin saved as enabled', async () => {
+test('a packaged build does not start an unsigned plugin saved as enabled @plugin-sandbox', async () => {
   test.skip(!PACKAGED, 'dev builds load unsigned plugins on purpose');
 
   const dir = installFixture();
@@ -218,7 +218,7 @@ test('a packaged build does not start an unsigned plugin saved as enabled', asyn
   }
 });
 
-test('every escape attempt from the plugin frame is blocked', async () => {
+test('every escape attempt from the plugin frame is blocked @plugin-sandbox', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
   await enablePlugin(PLUGIN_NAME);
@@ -244,7 +244,7 @@ test('every escape attempt from the plugin frame is blocked', async () => {
   expect(window.url()).toContain('#/plugin/escape-probe');
 });
 
-test("a plugin cannot write entries in main.log in Shoal's name", async () => {
+test("a plugin cannot write entries in main.log in Shoal's name @plugin-sandbox", async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
   // The log-bridge probe above ran before this one, and the plugin's own
@@ -260,7 +260,7 @@ test("a plugin cannot write entries in main.log in Shoal's name", async () => {
   );
 });
 
-test('without clipboard and downloads, Copy and Save do nothing', async () => {
+test('without clipboard and downloads, Copy and Save do nothing @plugin-clipboard', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
   const content = window.frameLocator('.plugin-page-container iframe');
@@ -286,7 +286,7 @@ test('without clipboard and downloads, Copy and Save do nothing', async () => {
   expect(window.url()).toContain('#/plugin/escape-probe');
 });
 
-test('the frame cannot move to a host document of its own', async () => {
+test('the frame cannot move to a host document of its own @plugin-sandbox', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
   const frame = pluginHostFrame();
@@ -311,7 +311,7 @@ test('the frame cannot move to a host document of its own', async () => {
   ).toContainText('done=true');
 });
 
-test('the frame cannot navigate itself to an outside URL', async () => {
+test('the frame cannot navigate itself to an outside URL @plugin-sandbox', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
   const frame = pluginHostFrame();
@@ -343,7 +343,7 @@ test('the frame cannot navigate itself to an outside URL', async () => {
   expect(window.url()).toContain('#/plugin/escape-probe');
 });
 
-test('with clipboard and downloads, a click copies and saves', async () => {
+test('with clipboard and downloads, a click copies and saves @plugin-clipboard', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
   await window.evaluate(() => {
@@ -381,7 +381,7 @@ test('with clipboard and downloads, a click copies and saves', async () => {
   expect(window.url()).toContain(`#/plugin/${TOOLS_ID}`);
 });
 
-test('a plugin that logs in a loop cannot fill the log', async () => {
+test('a plugin that logs in a loop cannot fill the log @plugin-sandbox', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
   await window.evaluate(() => {

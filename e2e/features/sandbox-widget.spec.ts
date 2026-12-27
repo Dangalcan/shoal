@@ -11,7 +11,7 @@ import { test, expect } from '../fixtures/app.fixture';
  *
  * Runs against the real Electron app with the bundled plugins.
  */
-test('dashboard widget renders inside an iframe and is stable', async ({
+test('dashboard widget renders inside an iframe and is stable @plugin-widgets', async ({
   window,
 }) => {
   // Dashboard is the index route.
@@ -38,7 +38,7 @@ test('dashboard widget renders inside an iframe and is stable', async ({
   expect(await handleA?.evaluate((a, b) => a === b, handleB)).toBe(true);
 });
 
-test('plugin page frame is height-bounded so long pages scroll', async ({
+test('plugin page frame is height-bounded so long pages scroll @plugin-pages', async ({
   window,
 }) => {
   // Navigate to the resource-monitor plugin page (HashRouter).
@@ -60,7 +60,7 @@ test('plugin page frame is height-bounded so long pages scroll', async ({
   expect(box!.height).toBeGreaterThan(100);
 });
 
-test('a widget frame is transparent and as tall as its content', async ({
+test('a widget frame is transparent and as tall as its content @plugin-widgets', async ({
   window,
 }) => {
   const widgetFrame = window

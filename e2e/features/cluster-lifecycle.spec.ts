@@ -20,7 +20,7 @@ const CLUSTER_NAME = 'e2e-test-cluster';
  * and removes it again, so the kubeconfig of the machine running the spec
  * (its contexts and its current context) is never touched.
  */
-test('create and delete a cluster', async () => {
+test('create and delete a cluster @create-cluster @delete-cluster', async () => {
   test.setTimeout(300_000);
   const kubeconfig = writeKubeconfig('lifecycle', EMPTY_KUBECONFIG);
   let app: ElectronApplication | undefined;

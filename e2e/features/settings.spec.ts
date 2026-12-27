@@ -70,13 +70,13 @@ test.afterAll(async () => {
   }
 });
 
-test('About shows the running version and platform', async () => {
+test('About shows the running version and platform @about', async () => {
   await expect(window.locator('.settings-page')).toContainText(
     `Shoal v${VERSION} · ${process.platform}`
   );
 });
 
-test('the logs folder, the bug report and the repository open through the system shell', async () => {
+test('the logs folder, the bug report and the repository open through the system shell @about', async () => {
   // Record what the main process hands to the OS instead of opening a file
   // manager and a browser on the machine running the tests.
   await app.evaluate(({ shell }) => {
@@ -127,7 +127,7 @@ test('the logs folder, the bug report and the repository open through the system
   await expect(toast('Could not open the logs folder')).toHaveCount(0);
 });
 
-test('a development build says update checks need an installed build', async () => {
+test('a development build says update checks need an installed build @about', async () => {
   test.skip(PACKAGED, 'an installed build really asks GitHub for updates');
   await window.getByRole('button', { name: 'Check for updates' }).click();
   await expect(
@@ -135,7 +135,7 @@ test('a development build says update checks need an installed build', async () 
   ).toBeVisible();
 });
 
-test('a kubeconfig path that does not exist is refused', async () => {
+test('a kubeconfig path that does not exist is refused @settings', async () => {
   const missing = path.join(alternative.dir, 'no-such-config');
   const input = window.getByLabel('Kubeconfig Path');
   await expect(input).toHaveValue(startup.file);
@@ -151,7 +151,7 @@ test('a kubeconfig path that does not exist is refused', async () => {
   );
 });
 
-test('another kubeconfig path replaces the cluster list at once', async () => {
+test('another kubeconfig path replaces the cluster list at once @settings', async () => {
   await window.getByRole('link', { name: 'Settings' }).click();
   await window.getByLabel('Kubeconfig Path').fill(alternative.file);
   await window.getByRole('button', { name: 'Set', exact: true }).click();
@@ -163,7 +163,7 @@ test('another kubeconfig path replaces the cluster list at once', async () => {
   ).toBeVisible();
 });
 
-test('local preferences are saved as they change', async () => {
+test('local preferences are saved as they change @settings', async () => {
   await window.getByRole('link', { name: 'Settings' }).click();
   const saved = window.locator('.settings-footer', {
     hasText: 'Settings saved.',
@@ -193,7 +193,7 @@ test('local preferences are saved as they change', async () => {
   await expect(saved).toBeVisible();
 });
 
-test('the kubeconfig path, preferences and theme survive a restart', async () => {
+test('the kubeconfig path, preferences and theme survive a restart @settings', async () => {
   const theme = await window.locator('html').getAttribute('data-theme');
   await app.close();
   // The window state is saved on close, right before the process exits; an

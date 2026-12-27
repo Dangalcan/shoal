@@ -279,7 +279,7 @@ test.afterAll(async () => {
   fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
 });
 
-test('the new cluster becomes the current context', async () => {
+test('the new cluster becomes the current context @create-cluster', async () => {
   // The sidebar reads the current context with a kubectl call of its own,
   // started when the cluster list changes; on a busy machine that call
   // alone has taken longer than the default 5 seconds.
@@ -289,14 +289,14 @@ test('the new cluster becomes the current context', async () => {
   );
 });
 
-test('Port Forwards starts empty', async () => {
+test('Port Forwards starts empty @forward-port', async () => {
   await window.getByRole('link', { name: 'Port Forwards' }).click();
   await expect(window.locator('.port-forwards-page__empty-title')).toHaveText(
     'No active port forwards'
   );
 });
 
-test('a manifest kubectl rejects reports the error', async () => {
+test('a manifest kubectl rejects reports the error @apply-manifest', async () => {
   await window.getByRole('link', { name: 'Manifests' }).click();
   await createManifest(BROKEN_MANIFEST, BROKEN_YAML);
   const card = window.locator('.manifest-card', { hasText: BROKEN_MANIFEST });
@@ -314,7 +314,7 @@ test('a manifest kubectl rejects reports the error', async () => {
   await expect(dialog).toBeHidden();
 });
 
-test('a stored manifest is applied to the cluster', async () => {
+test('a stored manifest is applied to the cluster @apply-manifest', async () => {
   await createManifest(APPLIED_MANIFEST, DEPLOYMENT_YAML);
   const card = window.locator('.manifest-card', { hasText: APPLIED_MANIFEST });
   await expect(card).toContainText(`Context: ${CONTEXT}`);
@@ -337,7 +337,7 @@ test('a stored manifest is applied to the cluster', async () => {
   });
 });
 
-test('a manifest goes to a namespace chosen and created when it is applied', async () => {
+test('a manifest goes to a namespace chosen and created when it is applied @apply-manifest', async () => {
   await window.getByRole('link', { name: 'Manifests' }).click();
   await createManifest(
     PLACED_MANIFEST,
@@ -392,7 +392,7 @@ test('a manifest goes to a namespace chosen and created when it is applied', asy
   await again.getByRole('button', { name: 'Cancel' }).click();
 });
 
-test('a manifest written for another namespace is not split between two', async () => {
+test('a manifest written for another namespace is not split between two @apply-manifest', async () => {
   // The Deployment of the first test names "default".
   const dialog = await openApplyDialog(APPLIED_MANIFEST);
   await dialog.getByLabel(/Into this namespace/).check();
@@ -410,7 +410,7 @@ test('a manifest written for another namespace is not split between two', async 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 });
 
-test('a folder is applied whole, in the order of its kinds, with a result per manifest', async () => {
+test('a folder is applied whole, in the order of its kinds, with a result per manifest @apply-folder', async () => {
   test.setTimeout(120_000);
   await window.getByRole('button', { name: 'New Folder' }).click();
   await window
@@ -473,7 +473,7 @@ test('a folder is applied whole, in the order of its kinds, with a result per ma
   await openClusterDetails();
 });
 
-test('describe and YAML show the live Deployment', async () => {
+test('describe and YAML show the live Deployment @describe-resource @save-yaml', async () => {
   test.setTimeout(60_000);
   await openTab('Deployments');
   const deployment = row(WORKLOAD);
@@ -501,7 +501,7 @@ test('describe and YAML show the live Deployment', async () => {
   await expect(yaml).not.toBeVisible();
 });
 
-test('scaling the Deployment to 2 replicas starts a second pod', async () => {
+test('scaling the Deployment to 2 replicas starts a second pod @scale-workload', async () => {
   await openTab('Deployments');
   const deployment = row(WORKLOAD);
   await deployment.hover();
@@ -524,7 +524,7 @@ test('scaling the Deployment to 2 replicas starts a second pod', async () => {
   });
 });
 
-test('View Pods on the cluster list shows the workload with both containers ready', async () => {
+test('View Pods on the cluster list shows the workload with both containers ready @view-pods', async () => {
   await window.getByRole('link', { name: 'Clusters' }).click();
   const card = window.locator('.cluster-card', { hasText: CLUSTER });
   await card.locator('button[title="View Pods"]').click();
@@ -549,7 +549,7 @@ test('View Pods on the cluster list shows the workload with both containers read
   await expect(modal).not.toBeVisible();
 });
 
-test('a shell in a pod runs commands', async () => {
+test('a shell in a pod runs commands @pod-shell', async () => {
   test.setTimeout(90_000);
   await openClusterDetails();
   const [pod] = await waitForRunningPods(2);
@@ -577,7 +577,7 @@ test('a shell in a pod runs commands', async () => {
   await expect(modal).not.toBeVisible();
 });
 
-test('the log viewer picks a container, filters and copies the lines', async () => {
+test('the log viewer picks a container, filters and copies the lines @pod-logs', async () => {
   test.setTimeout(90_000);
   const [pod] = await waitForRunningPods(2);
   await podAction(pod, 'logs');
@@ -629,7 +629,7 @@ test('the log viewer picks a container, filters and copies the lines', async () 
   await expect(modal).not.toBeVisible();
 });
 
-test('following a pod reconnects after its container restarts and reports a deleted pod', async () => {
+test('following a pod reconnects after its container restarts and reports a deleted pod @follow-logs', async () => {
   test.setTimeout(180_000);
   const [pod] = await waitForRunningPods(2);
   await podAction(pod, 'logs');
@@ -688,7 +688,7 @@ test('following a pod reconnects after its container restarts and reports a dele
   await expect(modal).not.toBeVisible();
 });
 
-test('Rollout Restart replaces every pod of the Deployment', async () => {
+test('Rollout Restart replaces every pod of the Deployment @restart-workload', async () => {
   test.setTimeout(180_000);
   // The Deployment brought the deleted pod back.
   const before = await waitForRunningPods(2);
@@ -713,7 +713,7 @@ test('Rollout Restart replaces every pod of the Deployment', async () => {
     .toBe(true);
 });
 
-test('a port-forward to a pod reaches it; a busy local port keeps the form open', async () => {
+test('a port-forward to a pod reaches it; a busy local port keeps the form open @forward-port', async () => {
   test.setTimeout(120_000);
   const [pod] = await waitForRunningPods(2);
   const port = await freePort();
@@ -779,7 +779,7 @@ test('a port-forward to a pod reaches it; a busy local port keeps the form open'
   );
 });
 
-test('a port-forward to CoreDNS serves its metrics until it is stopped', async () => {
+test('a port-forward to CoreDNS serves its metrics until it is stopped @forward-port', async () => {
   test.setTimeout(90_000);
   const port = await freePort();
 
@@ -845,7 +845,7 @@ test('a port-forward to CoreDNS serves its metrics until it is stopped', async (
     .toBe('closed');
 });
 
-test('the PodSecurityAdmission tab shows the levels set on each namespace', async () => {
+test('the PodSecurityAdmission tab shows the levels set on each namespace @pod-security', async () => {
   // Pod Security Admission is configured through namespace labels; the tab
   // reads namespaces (there is no podsecurityadmission resource to list).
   const label = kubectl(
@@ -888,7 +888,7 @@ test('the PodSecurityAdmission tab shows the levels set on each namespace', asyn
   await expect(describe).not.toBeVisible();
 });
 
-test('deleting the Deployment removes it from the cluster', async () => {
+test('deleting the Deployment removes it from the cluster @delete-resource', async () => {
   test.setTimeout(90_000);
   await openClusterDetails();
   await openTab('Deployments');
@@ -908,7 +908,7 @@ test('deleting the Deployment removes it from the cluster', async () => {
   await expect(row(WORKLOAD)).toHaveCount(0, { timeout: 60_000 });
 });
 
-test('the saved YAML is in the library under the cluster context', async () => {
+test('the saved YAML is in the library under the cluster context @save-yaml', async () => {
   await window.getByRole('link', { name: 'Manifests' }).click();
   const saved = window.locator('.manifest-card').filter({
     has: window.locator('h3', { hasText: new RegExp(`^${WORKLOAD}$`) }),
@@ -920,7 +920,7 @@ test('the saved YAML is in the library under the cluster context', async () => {
   );
 });
 
-test('deleting the cluster from its details page removes it and its context', async () => {
+test('deleting the cluster from its details page removes it and its context @delete-cluster', async () => {
   test.setTimeout(150_000);
   await openClusterDetails();
   await window.locator('.delete-cluster-button-action').click();

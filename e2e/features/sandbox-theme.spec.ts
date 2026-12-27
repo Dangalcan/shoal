@@ -10,7 +10,7 @@ import { test, expect } from '../fixtures/app.fixture';
  * confirm the host toggle works while a widget frame is mounted (the regression
  * was that frames only got the theme at load time).
  */
-test('host theme toggle updates while a plugin frame is mounted', async ({
+test('host theme toggle updates while a plugin frame is mounted @theme @plugin-pages', async ({
   window,
 }) => {
   const widgetsSection = window.locator('.dashboard-widgets-section');
@@ -34,7 +34,7 @@ test('host theme toggle updates while a plugin frame is mounted', async ({
   await expect(widgetsSection.locator('iframe').first()).toBeVisible();
 });
 
-test('a plugin frame gets the theme, the kit styles and the utility contract', async ({
+test('a plugin frame gets the theme, the kit styles and the utility contract @plugin-pages', async ({
   window,
 }) => {
   await window.evaluate(() => {

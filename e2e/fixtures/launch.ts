@@ -13,6 +13,8 @@ export interface LaunchOptions {
   env?: NodeJS.ProcessEnv;
   /** Extra command-line switches for the app (for example --log-net-log). */
   args?: string[];
+  /** A packaged Shoal to start in place of the one under test. */
+  executablePath?: string;
 }
 
 /**
@@ -33,7 +35,8 @@ export async function launchApp(
 ): Promise<ElectronApplication> {
   const userDataDir =
     options.userDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-'));
-  const executablePath = process.env.SHOAL_E2E_EXECUTABLE;
+  const executablePath =
+    options.executablePath ?? process.env.SHOAL_E2E_EXECUTABLE;
   const extraArgs = options.args ?? [];
   const env = {
     ...process.env,
