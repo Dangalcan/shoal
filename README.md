@@ -56,7 +56,7 @@ scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal
 scoop install shoal
 ```
 
-Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. The [User Guide](docs/USER_GUIDE.md) covers the rest.
+Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. It is tested on Kubernetes 1.35 and 1.37, the oldest and newest [versions it supports](docs/USER_GUIDE.md#kubernetes-versions). The [User Guide](docs/USER_GUIDE.md) covers the rest.
 
 ## Table of Contents
 

@@ -11,6 +11,8 @@ All notable changes to Shoal are documented here. The format follows
 
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
+- The User Guide says which Kubernetes versions Shoal is tested on: 1.35 and
+  1.37 for this release, the oldest and newest of the supported range.
 
 ### Changed
 

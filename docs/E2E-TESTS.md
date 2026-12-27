@@ -23,6 +23,8 @@ e2e/
 │   ├── app.fixture.ts            # Shared Electron launch fixture (app + window)
 │   ├── kubeconfig.ts             # Throwaway kubeconfig files (empty, unreachable contexts)
 │   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
+│   ├── kubernetes-version.ts     # The Kubernetes version a run asks for, and the one it got
+│   ├── node-image/kind           # `kind` that creates clusters with SHOAL_E2E_NODE_IMAGE
 │   └── plugins/
 │       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
 │       ├── frame-tools-probe/    # Unsigned plugin with `clipboard` and `downloads`
@@ -184,6 +186,32 @@ list against the app copied out of each `.dmg`: Apple silicon on
 Docker either, so the kind specs stay out there as well. A new spec that needs
 no cluster goes into both lists.
 
+### Kubernetes versions
+
+`kubernetes.yml` runs the four specs that use a cluster (`cluster-lifecycle`,
+`cluster-details`, `cluster-workloads` and `nomad-manifests`) on the oldest and
+on the newest Kubernetes Shoal supports, on the dev build and with the kubectl
+of that version: every Monday, on every release tag, and on pull requests that
+change what talks to a cluster. Every other job uses the version kind brings.
+
+Shoal runs `kind create cluster` without an image, so the version comes from
+outside the app: `e2e/fixtures/node-image/kind`, first on the PATH, adds
+`--image $SHOAL_E2E_NODE_IMAGE`. The specs then ask the API server for its
+version and fail when it is another one, and in such a run `nomad-manifests`
+fails instead of being skipped when its cluster does not start. On Linux or
+macOS:
+
+```bash
+npm run build:react && npm run build:electron
+PATH="$PWD/e2e/fixtures/node-image:$PATH" \
+SHOAL_E2E_NODE_IMAGE=kindest/node:v1.35.8 \
+npx playwright test cluster-lifecycle cluster-details cluster-workloads nomad-manifests
+```
+
+When the range moves (a Kubernetes version reaches its end of life, or kind
+publishes an image of a new one), change the matrix of the workflow and
+"Kubernetes versions" in the [User Guide](USER_GUIDE.md#kubernetes-versions).
+
 ### Screenshots
 
 `npm run screenshots` regenerates `docs/images/*.png` (Dashboard, cluster
@@ -293,7 +321,7 @@ and its current context) is never touched. A `finally` block runs
 
 ### `cluster-details.spec.ts`
 
-Creates a cluster once (`beforeAll`), runs 11 UI tests against its details
+Creates a cluster once (`beforeAll`), runs 13 UI tests against its details
 page, then deletes it (`afterAll`). Like every spec that creates a cluster it
 runs on a throwaway `KUBECONFIG` and ends with a `kind delete cluster` safety
 net; serial mode keeps a failure from rerunning `beforeAll` (and creating a
@@ -312,6 +340,13 @@ second cluster) in a new worker.
 | Settings filter    | Typing in search narrows the resource list                   |
 | Settings toggle    | Jobs toggle switch changes CSS class (on → off → on)         |
 | Settings columns   | Column section title matches the active tab name             |
+| Kubernetes version | The Nodes tab shows the version the API server answers       |
+| Every kind         | Each kind of Display Settings opens without an error         |
+
+The last test turns on every kind the app lists, so a new one is tried without
+a change to the spec. The kinds a new cluster always has must show rows, and
+the only error allowed is the one of the VolumeSnapshot kinds, whose CRDs kind
+does not install.
 
 ### `cluster-workloads.spec.ts`
 
@@ -462,7 +497,7 @@ three, which it must refuse for the reason their warning gives the user: two
 jobs with a task that runs no container image (`image: Required value`) and
 one with a seconds field in its schedule (`expected exactly 5 fields`).
 Skipped where there is no kind or no container engine (the Windows and macOS
-jobs).
+jobs), except in a run that asks for a Kubernetes version.
 
 ### `navigation.spec.ts`
 

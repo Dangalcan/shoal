@@ -25,7 +25,9 @@ newest **non** pre-release.
 
 ## Cutting a release
 
-1. Make sure `master` is green: CI, gitleaks and Build/Release.
+1. Make sure `master` is green: CI, gitleaks and Build/Release. Run
+   **Kubernetes versions** by hand on `master` and wait for it too (the tag runs
+   it again), and check that its range is still the one Kubernetes supports.
 2. On a branch, bump `version` in `package.json` (and the two version fields at
    the top of `package-lock.json`), update `CHANGELOG.md`, open a PR and
    merge it. Changes accumulate under the `## [Unreleased]` heading. For a
