@@ -5,6 +5,7 @@ import fs from 'fs';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
+import { serverVersion } from '../fixtures/kubernetes-version';
 
 /**
  * The cluster details page on a real kind cluster: tabs, namespaces,
@@ -21,6 +22,36 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
 test.describe.configure({ mode: 'serial' });
 
 const CLUSTER_NAME = 'details-test-cluster';
+
+/** Kinds every new cluster has objects of: an empty list would be wrong. */
+const NEVER_EMPTY = [
+  'APIServices',
+  'ClusterRoleBindings',
+  'ClusterRoles',
+  'ConfigMaps',
+  'ControllerRevisions',
+  'DaemonSets',
+  'Deployments',
+  'EndpointSlices',
+  'Endpoints',
+  'Events',
+  'FlowSchemas',
+  'Leases',
+  'Nodes',
+  'PodSecurityAdmission',
+  'Pods',
+  'PriorityClasses',
+  'PriorityLevelConfigs',
+  'ReplicaSets',
+  'RoleBindings',
+  'Roles',
+  'ServiceAccounts',
+  'Services',
+  'StorageClasses',
+];
+
+/** Kinds that come with a CRD, which a kind cluster does not install. */
+const NEEDS_CRD = ['VolumeSnapshotClasses', 'VolumeSnapshots'];
 
 let app: ElectronApplication;
 let window: Page;
@@ -278,4 +309,65 @@ test('settings dropdown shows column toggles for active tab', async () => {
 
   // Back to Pods for remaining tests
   await tab('Pods').click();
+});
+
+test('the Nodes tab shows the Kubernetes version of the cluster', async () => {
+  const version = serverVersion(kubeconfig.file);
+  await tab('Nodes').click();
+  await expect(window.locator('.table-row')).toContainText(version, {
+    timeout: 30_000,
+  });
+});
+
+test('every kind of resource opens on this version of Kubernetes', async () => {
+  test.setTimeout(240_000);
+
+  // Turn on every kind Display Settings lists, so a new one is tried without
+  // a change here. Some categories start collapsed.
+  await window.locator('button[title="Display Settings"]').click();
+  const kinds: string[] = [];
+  for (const category of await window
+    .locator('.settings-dropdown .settings-category-group')
+    .all()) {
+    const items = category.locator('.settings-item-button');
+    if ((await items.count()) === 0) {
+      await category.locator('.settings-category-header').click();
+    }
+    await expect(items.first()).toBeVisible();
+    for (const item of await items.all()) {
+      kinds.push((await item.innerText()).trim());
+      if ((await item.locator('.settings-toggle-off').count()) > 0) {
+        await item.click();
+      }
+      await expect(item.locator('.settings-toggle-on')).toBeVisible();
+    }
+  }
+  await window.locator('button[title="Close Settings"]').click();
+  await expect(window.locator('.tab-button')).toHaveCount(kinds.length);
+  expect(kinds).toEqual(expect.arrayContaining([...NEVER_EMPTY, ...NEEDS_CRD]));
+
+  // A tab ends in rows, in "No ... found" or in the error of the load.
+  const rows = window.locator('.table-row').first();
+  const empty = window.locator('.empty-state');
+  const failure = window.locator('.error-state');
+  const failed: Record<string, string> = {};
+  const withoutRows: string[] = [];
+  for (const kind of kinds) {
+    await tab(kind).click();
+    await expect(tab(kind, true)).toBeVisible();
+    await expect(rows.or(empty).or(failure), kind).toBeVisible({
+      timeout: 40_000,
+    });
+    if (await failure.isVisible()) {
+      failed[kind] = await failure.locator('.error-message').innerText();
+    } else if (await empty.isVisible()) {
+      withoutRows.push(kind);
+    }
+  }
+
+  const missing = expect.stringContaining("doesn't have a resource type");
+  expect(failed).toEqual(
+    Object.fromEntries(NEEDS_CRD.map((kind) => [kind, missing]))
+  );
+  expect(NEVER_EMPTY.filter((kind) => withoutRows.includes(kind))).toEqual([]);
 });

@@ -8,6 +8,7 @@ import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
+import { serverVersion } from '../fixtures/kubernetes-version';
 
 /**
  * A workload's life on a real cluster, driven only through the UI: a stored
@@ -260,6 +261,8 @@ test.beforeAll(async () => {
   await expect(
     window.locator('.cluster-card', { hasText: CLUSTER })
   ).toBeVisible({ timeout: 240_000 });
+  // On the Kubernetes version the run asked for, when it asked for one.
+  serverVersion(kubeconfig.file);
 });
 
 test.afterAll(async () => {

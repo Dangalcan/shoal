@@ -4,6 +4,7 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
+import { serverVersion } from '../fixtures/kubernetes-version';
 
 const CLUSTER_NAME = 'e2e-test-cluster';
 
@@ -62,6 +63,8 @@ test('create and delete a cluster', async () => {
     expect(fs.readFileSync(kubeconfig.file, 'utf-8')).toContain(
       `kind-${CLUSTER_NAME}`
     );
+    // On the Kubernetes version the run asked for, when it asked for one.
+    serverVersion(kubeconfig.file);
 
     // ── 7. Click the Delete button (trash icon) on the card ──────────────
     await clusterCard.locator('.delete-cluster-button').click();

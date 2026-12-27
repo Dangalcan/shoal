@@ -1,0 +1,126 @@
+name: Kubernetes versions
+
+# The specs that use a cluster, on the oldest and on the newest Kubernetes
+# Shoal supports. Every other job runs on the version kind brings.
+#
+# The range is the one Kubernetes itself supports
+# (https://kubernetes.io/releases/), as far as kind has an image for it. When
+# it moves, change the matrix here and "Kubernetes versions" in
+# docs/USER_GUIDE.md: the images and their digests are in the notes of each
+# kind release, and kubectl goes at the minor version of the cluster.
+
+on:
+  schedule:
+    # Mondays: new patch releases, kind versions and runner images.
+    - cron: '17 5 * * 1'
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/kubernetes.yml'
+      - 'e2e/fixtures/**'
+      - 'e2e/features/cluster-*.spec.ts'
+      - 'e2e/features/nomad-manifests.spec.ts'
+      - 'electron/ipc/**'
+      - 'electron/services/cluster/**'
+      - 'electron/services/kubernetes/**'
+      - 'electron/services/logs/**'
+      - 'electron/services/manifests/**'
+      - 'electron/services/migration/**'
+      - 'electron/services/portforward/**'
+      - 'electron/services/terminal/**'
+      - 'src/lib/resources/**'
+  workflow_dispatch:
+
+# Nothing here writes to the repository, and it runs code from pull requests.
+permissions:
+  contents: read
+
+concurrency:
+  group: kubernetes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cluster-specs:
+    name: Kubernetes ${{ matrix.kubernetes }} (${{ matrix.age }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # Each version answers for itself.
+      fail-fast: false
+      matrix:
+        include:
+          - age: oldest
+            kubernetes: '1.35'
+            image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+            kubectl: v1.35.12
+          - age: newest
+            kubernetes: '1.37'
+            image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+            kubectl: v1.37.4
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Install scripts are off (.npmrc), so the Electron binary comes by hand.
+      - name: Install Electron
+        run: node node_modules/electron/install.js
+
+      - name: Build node-pty (Linux)
+        run: npm run rebuild:node-pty
+
+      - name: Build renderer and main process
+        run: npm run build:react && npm run build:electron
+
+      - name: Install kind and kubectl
+        # Third-party action: pinned to a commit (Dependabot bumps the pin).
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+          kubectl_version: ${{ matrix.kubectl }}
+
+      # Shoal runs `kind create cluster` without an image: this puts a `kind`
+      # that adds it first on the PATH (e2e/fixtures/node-image/kind). The
+      # specs check the version the cluster ends up with.
+      - name: Use the node image of this version
+        env:
+          KUBECTL_VERSION: ${{ matrix.kubectl }}
+        run: |
+          echo "$PWD/e2e/fixtures/node-image" >> "$GITHUB_PATH"
+          kubectl version --client | grep -F "$KUBECTL_VERSION"
+
+      # As in e2e.yml: Chromium's sandbox needs unprivileged user namespaces.
+      - name: Allow Chromium's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Run the cluster specs
+        env:
+          SHOAL_E2E_NODE_IMAGE: ${{ matrix.image }}
+        run: >-
+          xvfb-run -a npx playwright test
+          e2e/features/cluster-lifecycle.spec.ts
+          e2e/features/cluster-details.spec.ts
+          e2e/features/cluster-workloads.spec.ts
+          e2e/features/nomad-manifests.spec.ts
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report-kubernetes-${{ matrix.kubernetes }}
+          path: e2e-report
+          retention-days: 7
