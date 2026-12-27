@@ -26,15 +26,17 @@ newest **non** pre-release.
 ## Cutting a release
 
 1. Make sure `master` is green: CI, gitleaks and Build/Release. Run
-   **Kubernetes versions** by hand on `master` and wait for it too (the tag runs
-   it again), and check that its range is still the one Kubernetes supports.
+   **Compatibility** by hand on `master` and wait for it too (the tag runs it
+   again), and check that its range is still the one Kubernetes supports.
 2. On a branch, bump `version` in `package.json` (and the two version fields at
    the top of `package-lock.json`), update `CHANGELOG.md`, open a PR and
    merge it. Changes accumulate under the `## [Unreleased]` heading. For a
    stable release, retitle that heading with the version and the date, as in
    `## [0.9.2] - 2026-11-14`, add an empty `## [Unreleased]` above it and
    update the compare links at the bottom of the file
-   (`[0.9.2]: .../compare/v0.9.1...v0.9.2`).
+   (`[0.9.2]: .../compare/v0.9.1...v0.9.2`). In the same PR, replace
+   `docs/COMPATIBILITY.md` with the one in the `compatibility` artifact of the
+   run of step 1, so its table is the one of this version.
 3. Tag the merge commit and push the tag:
 
    ```bash
@@ -130,6 +132,9 @@ Playwright needs `--inspect` for the smoke tests.
 4. Check that `releases.atom` lists the new version first and that
    `releases/download/<tag>/latest.yml` serves it. Auto-update only sees
    published, non-draft releases.
+5. After a stable release, empty both lists of `compatibility/changes.json`:
+   from now on **Compatibility** compares with this release
+   ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 
 ## Verifying auto-update
 

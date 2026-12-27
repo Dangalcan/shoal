@@ -54,7 +54,7 @@ After installing a tool, press **Check again**. On Linux Shoal also looks in the
 
 ### Kubernetes versions
 
-Shoal works with the Kubernetes versions that [Kubernetes itself supports](https://kubernetes.io/releases/). Before each release, and every week, the tests that use a real cluster run on the oldest of them and on the newest one kind has an image for: today **1.35** and **1.37**. They create and delete a cluster, open every kind of resource Shoal lists, apply manifests, follow logs, open a shell in a pod, forward ports, and scale, restart and delete a Deployment.
+Shoal works with the Kubernetes versions that [Kubernetes itself supports](https://kubernetes.io/releases/). Before each release, and every week, the tests that use a real cluster run on the oldest of them and on the newest one kind has an image for: today **1.35** and **1.37**. They create and delete a cluster, open every kind of resource Shoal lists, apply manifests, follow logs, open a shell in a pod, forward ports, and scale, restart and delete a Deployment. [Compatibility](COMPATIBILITY.md) lists every feature with the versions it was tried on.
 
 Older clusters are not tested on every release, but nothing in Shoal refuses them: the same tests passed on 1.30 to 1.34 in December 2026.
 

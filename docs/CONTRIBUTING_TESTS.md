@@ -160,7 +160,9 @@ packaged executable when `SHOAL_E2E_EXECUTABLE` is set (see
 
 ### 1. Test Location
 
-E2E tests live in `e2e/features/` and use the `.spec.ts` extension.
+E2E tests live in `e2e/features/` and use the `.spec.ts` extension. The title of
+each one ends with the features it proves (`@edit-manifests`), from
+`compatibility/features.json`: see [COMPATIBILITY.md](COMPATIBILITY.md#for-contributors).
 
 ### 2. Using the App Fixture
 
@@ -169,7 +171,7 @@ Use the standard fixture from `e2e/fixtures/app.fixture.ts` to get access to the
 ```typescript
 import { test, expect } from '../fixtures/app.fixture';
 
-test('create a manifest', async ({ window }) => {
+test('create a manifest @edit-manifests', async ({ window }) => {
   await window.getByRole('link', { name: 'Manifests' }).click();
   await window.getByRole('button', { name: 'New Manifest' }).click();
   await window.getByPlaceholder('e.g., Nginx Deployment').fill('test-manifest');

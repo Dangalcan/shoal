@@ -56,7 +56,7 @@ scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal
 scoop install shoal
 ```
 
-Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. It is tested on Kubernetes 1.35 and 1.37, the oldest and newest [versions it supports](docs/USER_GUIDE.md#kubernetes-versions). The [User Guide](docs/USER_GUIDE.md) covers the rest.
+Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. It is tested on Kubernetes 1.35 and 1.37, the oldest and newest [versions it supports](docs/USER_GUIDE.md#kubernetes-versions), [feature by feature](docs/COMPATIBILITY.md). The [User Guide](docs/USER_GUIDE.md) covers the rest.
 
 ## Table of Contents
 
@@ -215,6 +215,7 @@ shoal/
 ├── public/                # Static assets, app icon, sandboxed plugin host page
 ├── styles/                # 🎨 SCSS stylesheets (variables, animations, components)
 ├── e2e/                   # 🎭 Playwright end-to-end tests and the screenshot capture (npm run screenshots)
+├── compatibility/         # 🤝 What the app does and what plugins may use, kept from one version to the next
 ├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks)
 ├── docs/                  # 📚 Guides (user, plugins, API, release, testing)
 ├── .github/               # CI, release, macOS, gitleaks and CodeQL workflows, issue forms, Dependabot
@@ -417,6 +418,7 @@ We welcome contributions! Please see our contribution guides:
 - [Styling Guide](docs/CONTRIBUTING_STYLES.md)
 - [Testing Guide](docs/CONTRIBUTING_TESTS.md)
 - [Plugin Development Guide](docs/PLUGINS_GUIDE.md)
+- [Compatibility](docs/COMPATIBILITY.md): what works on which Kubernetes, and how a feature or the plugin API may change
 
 Looking for somewhere to start? Issues labelled [`good first issue`](https://github.com/Dangalcan/shoal/labels/good%20first%20issue) are small and say where to look and how to test, and [Your First Contribution](CONTRIBUTING.md#your-first-contribution) has the rest.
 

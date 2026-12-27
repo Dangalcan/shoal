@@ -37,11 +37,12 @@ e2e/
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
 │   ├── app-logs.spec.ts          # Application logs page: live entries, filters, copy, menu
+│   ├── upgrade.spec.ts           # A profile of the last release opens in this version, and back
 │   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
-│   ├── context-switching.spec.ts # Context switcher and "Set as active context", no cluster
+│   ├── context-switching.spec.ts # Context switcher, "Set as active context", the dashboard and removing a context, no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
 │   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end
-│   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings
+│   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
@@ -64,8 +65,9 @@ e2e/
 
 Contains shared test setup. Always launch the app through `launch.ts`:
 
-- **`launchApp({ userDataDir?, env?, args? })`** starts the dev build, or the
-  executable in `SHOAL_E2E_EXECUTABLE`. Every launch gets a fresh temporary user data
+- **`launchApp({ userDataDir?, env?, args?, executablePath? })`** starts the dev
+  build, or the executable in `SHOAL_E2E_EXECUTABLE` (`executablePath` starts
+  another one: `upgrade.spec.ts` and the last release). Every launch gets a fresh temporary user data
   directory unless one is passed, so each test starts from a clean first run
   (bundled example plugins enabled, empty databases). On Linux the packaged app
   gets `--no-sandbox` (Ubuntu 24.04 blocks Chromium's sandbox in CI). `args`
@@ -186,13 +188,22 @@ list against the app copied out of each `.dmg`: Apple silicon on
 Docker either, so the kind specs stay out there as well. A new spec that needs
 no cluster goes into both lists.
 
-### Kubernetes versions
+### Compatibility
 
-`kubernetes.yml` runs the four specs that use a cluster (`cluster-lifecycle`,
-`cluster-details`, `cluster-workloads` and `nomad-manifests`) on the oldest and
-on the newest Kubernetes Shoal supports, on the dev build and with the kubectl
-of that version: every Monday, on every release tag, and on pull requests that
-change what talks to a cluster. Every other job uses the version kind brings.
+`compatibility.yml` checks what [COMPATIBILITY.md](COMPATIBILITY.md) promises,
+on the dev build: on pull requests that change code, every Monday and on every
+release tag.
+
+- **Kubernetes 1.35 (oldest)** and **1.37 (newest)** run every spec with the
+  kubectl of that version. Every other job uses the version kind brings.
+  `upgrade.spec.ts` only runs here: the job downloads the last release.
+- **Tests of the last release** swaps `e2e/`, `plugins/` and the converter
+  fixtures for those of the last release and runs them on this version of the
+  app, without the tests that `compatibility/changes.json` says no longer
+  hold.
+- **Compatibility table** writes what worked in the summary of the run, and
+  leaves the document with the table filled in as the artifact
+  `compatibility`.
 
 Shoal runs `kind create cluster` without an image, so the version comes from
 outside the app: `e2e/fixtures/node-image/kind`, first on the PATH, adds
@@ -206,6 +217,14 @@ npm run build:react && npm run build:electron
 PATH="$PWD/e2e/fixtures/node-image:$PATH" \
 SHOAL_E2E_NODE_IMAGE=kindest/node:v1.35.8 \
 npx playwright test cluster-lifecycle cluster-details cluster-workloads nomad-manifests
+```
+
+The update from an installed release (Git Bash on Windows; it uses a profile
+of its own, not yours):
+
+```bash
+SHOAL_PREVIOUS_EXECUTABLE="$LOCALAPPDATA/Programs/shoal/Shoal.exe" \
+SHOAL_PREVIOUS_VERSION=0.10.0 npx playwright test upgrade
 ```
 
 When the range moves (a Kubernetes version reaches its end of life, or kind
@@ -321,7 +340,7 @@ and its current context) is never touched. A `finally` block runs
 
 ### `cluster-details.spec.ts`
 
-Creates a cluster once (`beforeAll`), runs 13 UI tests against its details
+Creates a cluster once (`beforeAll`), runs 15 UI tests against its details
 page, then deletes it (`afterAll`). Like every spec that creates a cluster it
 runs on a throwaway `KUBECONFIG` and ends with a `kind delete cluster` safety
 net; serial mode keeps a failure from rerunning `beforeAll` (and creating a
@@ -341,9 +360,11 @@ second cluster) in a new worker.
 | Settings toggle    | Jobs toggle switch changes CSS class (on → off → on)         |
 | Settings columns   | Column section title matches the active tab name             |
 | Kubernetes version | The Nodes tab shows the version the API server answers       |
+| Namespace Watcher  | Its page shows the namespaces and what runs in them          |
+| Resource Monitor   | Its page (Pod Monitor) shows the pods of the cluster         |
 | Every kind         | Each kind of Display Settings opens without an error         |
 
-The last test turns on every kind the app lists, so a new one is tried without
+The **Every kind** test turns on every kind the app lists, so a new one is tried without
 a change to the spec. The kinds a new cluster always has must show rows, and
 the only error allowed is the one of the VolumeSnapshot kinds, whose CRDs kind
 does not install.
@@ -396,7 +417,9 @@ contexts, switches to the other one (toast, label, closed dropdown) and
 leaves that choice in the file; picking the current context again does
 nothing. On the cluster list the active card carries the **Active** badge and
 no **Set as active context** button, and the other card's button switches
-back, which the sidebar and the file follow. Runs on both smoke runners.
+back, which the sidebar and the file follow. The dashboard lists both contexts
+and marks the active one, and removing the other one leaves the active one
+alone in the file. Runs on both smoke runners.
 
 ### `create-cluster-tools.spec.ts`
 
@@ -439,6 +462,19 @@ restored). A kubeconfig path that does not exist shows an error, which is then
 in the log under **UI**. The last two tests export the log through a replaced
 save dialog (both files, in order, without the home folder) and delete it.
 Runs on pull requests and on every smoke runner.
+
+### `upgrade.spec.ts`
+
+Needs a packaged release in `SHOAL_PREVIOUS_EXECUTABLE` (and its version in
+`SHOAL_PREVIOUS_VERSION`), and is skipped without it. That release fills a
+profile through its own pages: the kubeconfig path, the refresh settings, the
+default namespace, the theme, a manifest at the root and another in a folder, a
+disabled plugin and the settings of another. The version under test opens the
+profile, shows all of it and adds a manifest; then the release opens it again
+and shows everything, the new manifest too.
+
+It does not cover the secrets of plugins, which no bundled plugin has, nor the
+download and the installer: those are tried by hand (`docs/RELEASE.md`).
 
 ### `verbose-logging.spec.ts`
 
@@ -756,7 +792,8 @@ Other pitfalls the suite ran into:
 ## Adding New Tests
 
 1. Create a new file under `e2e/features/` named after the feature area.
-2. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
-3. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
-4. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
-5. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.
+2. End the title of each test with the features it proves: `test('a pod opens a shell @pod-shell', …)`. They are in `compatibility/features.json`, and CI fails on a test without one ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
+3. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
+4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
+5. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
+6. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.

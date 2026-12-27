@@ -9,6 +9,12 @@ Shoal uses a **Hybrid Plugin Architecture**.
 - **Main Process**: Run plugin logic in a Node.js sandbox, through the `context` API.
 - **Renderer Process**: Extend the UI with React components.
 
+What this guide describes keeps working in later versions of Shoal.
+[`compatibility/plugin-api.txt`](../compatibility/plugin-api.txt) lists all of it,
+and a line only leaves that list on purpose and with a note in the changelog
+([Compatibility](COMPATIBILITY.md)). Anything that is not there can change in any
+release.
+
 ## Prerequisites
 
 Before developing plugins, ensure you have:
