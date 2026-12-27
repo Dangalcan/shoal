@@ -138,6 +138,11 @@ Playwright needs `--inspect` for the smoke tests.
 
 ## Verifying auto-update
 
+**Compatibility** updates the AppImage of the last release to the version under
+test, and that one to a later one, against a server that answers for GitHub
+(`auto-update.spec.ts`). What is left by hand is Windows, where the update runs
+the installer, and the published files on both.
+
 Install the previous version, publish the new one, start the old app and wait
 for the "Update v<version> is ready" toast, then restart. The sidebar must show
 the new version. This only works once the repository is public: electron-updater
@@ -168,13 +173,14 @@ the release asset.
 That rehearsal runs the updater of the **old** version. When a change touches
 the updater itself (its request headers, its channels, its download code), the
 new code first runs for real one release later, when every install already
-depends on it. 0.9.3 changed the headers of the update requests, so before the
-tag the new code was made to download an update: the AppImage built by
-Build/Release on `master` was extracted, the version inside its `app.asar`
-lowered to 0.9.1, and the app started with `APPIMAGE` pointing at a throwaway
-copy of the file. It found 0.9.2, downloaded it and replaced the copy, whose
-checksum matched the release asset, and Chromium's net log (`--log-net-log`)
-showed what every request carried. This works on Linux only: on Windows the
+depends on it. That is why **Compatibility** also updates the version under
+test. It did not exist yet when 0.9.3 changed the headers of the update
+requests, so before that tag the new code was made to download an update: the
+AppImage built by Build/Release on `master` was extracted, the version inside
+its `app.asar` lowered to 0.9.1, and the app started with `APPIMAGE` pointing at
+a throwaway copy of the file. It found 0.9.2, downloaded it and replaced the
+copy, whose checksum matched the release asset, and Chromium's net log
+(`--log-net-log`) showed what every request carried. This works on Linux only: on Windows the
 asar integrity fuse refuses a repacked `app.asar`. A packaged Windows build can
 still be run without installing it, by unpacking the installer from that
 workflow's artifact with 7-Zip (the inner `app-64.7z` holds the app); that is

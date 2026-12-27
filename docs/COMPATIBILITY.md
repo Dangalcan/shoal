@@ -9,9 +9,9 @@ What works on which Kubernetes, and what a new version of Shoal keeps from the o
 | A feature works on every Kubernetes version Shoal supports | Each feature of the [table](#features) has end-to-end tests. They run on the oldest and on the newest [supported version](USER_GUIDE.md#kubernetes-versions)                                                                                              |
 | What worked in the last release works in the next one      | The end-to-end tests **of the last release**, as they were then, run on the new version                                                                                                                                                                   |
 | A plugin keeps working after an update                     | [`plugin-api.txt`](../compatibility/plugin-api.txt) lists what a plugin may use and [`plugin-utilities.txt`](plugin-utilities.txt) the classes, and nothing leaves them unnoticed. The plugins that came with the last release run on the new version too |
-| An update keeps what you had                               | The last release fills a profile, the new version opens it with everything in place, and the last release can open it again                                                                                                                               |
+| An update keeps what you had                               | The last release downloads the new version and installs it. A profile it filled opens in the new version with everything in place, and the last release can open it again                                                                                 |
 
-These are tests, so they promise what they try and nothing else. A row that says "no test" is a feature that works as far as we know, and that nothing checks. The plugins of the marketplace are separate projects: Shoal keeps the API they use, and each of them has its own tests.
+These are tests, so they promise what they try and nothing else. A row that says "no test" is a feature that works as far as we know, and that nothing checks. They run on Linux. On Windows and macOS the tests that need no cluster also run, on the installed app, and the update of the Windows installer is tried by hand on each release. The plugins of the marketplace are separate projects: Shoal keeps the API they use, and each of them has its own tests.
 
 All of it runs in [`compatibility.yml`](../.github/workflows/compatibility.yml): on every pull request that changes code, every Monday, and before a release.
 
@@ -25,7 +25,7 @@ The table is the one of the version of Shoal this document comes with. "Since" i
 | --------- | -------------------------------------------------------------------------------------- | ------ | --------------- | --------------- |
 | Clusters  | Create a kind cluster                                                                  | 0.10.0 | works           | works           |
 | Clusters  | Delete a kind cluster                                                                  | 0.10.0 | works           | works           |
-| Clusters  | Create and delete a k3d cluster                                                        | 0.10.0 | no test         | no test         |
+| Clusters  | Create and delete a k3d cluster                                                        | 0.10.0 | works           | works           |
 | Clusters  | Say which tool is missing to create a cluster                                          | 0.10.0 | works           | works           |
 | Clusters  | Dashboard with the contexts and the active one                                         | 0.10.0 | works           | works           |
 | Clusters  | List the contexts of the kubeconfig and switch between them                            | 0.10.0 | works           | works           |
@@ -76,7 +76,7 @@ The table is the one of the version of Shoal this document comes with. "Since" i
 | App       | Version, bug report and links                                                          | 0.10.0 | works           | works           |
 | App       | Contact nothing but GitHub Releases                                                    | 0.10.0 | works           | works           |
 | App       | Refuse to leave the app or to open other windows                                       | 0.10.0 | works           | works           |
-| App       | Update the app by itself                                                               | 0.10.0 | no test         | no test         |
+| App       | Update the app by itself                                                               | 0.10.0 | works           | works           |
 
 <!-- results:end -->
 
