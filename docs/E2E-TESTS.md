@@ -340,7 +340,7 @@ and its current context) is never touched. A `finally` block runs
 
 ### `cluster-details.spec.ts`
 
-Creates a cluster once (`beforeAll`), runs 15 UI tests against its details
+Creates a cluster once (`beforeAll`), runs 16 UI tests against its details
 page, then deletes it (`afterAll`). Like every spec that creates a cluster it
 runs on a throwaway `KUBECONFIG` and ends with a `kind delete cluster` safety
 net; serial mode keeps a failure from rerunning `beforeAll` (and creating a
@@ -360,6 +360,7 @@ second cluster) in a new worker.
 | Settings toggle    | Jobs toggle switch changes CSS class (on → off → on)         |
 | Settings columns   | Column section title matches the active tab name             |
 | Kubernetes version | The Nodes tab shows the version the API server answers       |
+| Plugin action      | Inspect Pod, on a pod's row, opens the plugin's own dialog   |
 | Namespace Watcher  | Its page shows the namespaces and what runs in them          |
 | Resource Monitor   | Its page (Pod Monitor) shows the pods of the cluster         |
 | Every kind         | Each kind of Display Settings opens without an error         |

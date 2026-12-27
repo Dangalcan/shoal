@@ -239,8 +239,7 @@
       "id": "plugin-actions",
       "area": "Plugins",
       "name": "Actions a plugin adds to the rows of a table",
-      "since": "0.10.0",
-      "gap": "No bundled plugin has one: only unit tests"
+      "since": "0.10.0"
     },
     {
       "id": "plugin-sandbox",

@@ -330,8 +330,24 @@ test('the Nodes tab shows the Kubernetes version of the cluster @browse-resource
   });
 });
 
+test('Resource Monitor adds an action to the pods, which opens its own dialog @plugin-actions', async () => {
+  await tab('Pods').click();
+  const row = window.locator('.table-row', { hasText: 'kube-apiserver' });
+  await row.hover();
+  await row.getByTitle('Inspect Pod').click();
+
+  const dialog = window.locator('.plugin-modal-dialog');
+  const pod = dialog.frameLocator('iframe');
+  const details = pod.getByTestId('rm-inspect-modal');
+  await expect(details).toContainText('Running', { timeout: 30_000 });
+  await expect(details).toContainText('kube-system');
+  await pod.getByTestId('rm-inspect-close').click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test('Namespace Watcher shows the namespaces and what runs in them @namespace-watcher', async () => {
-  await window.getByRole('link', { name: 'Namespace Watcher' }).click();
+  // "Namespaces (1)": the plugin counts them in the sidebar.
+  await window.getByRole('link', { name: /^Namespaces/ }).click();
   const plugin = window.frameLocator('iframe').first();
   await plugin.getByRole('button', { name: 'Show system' }).click();
 
