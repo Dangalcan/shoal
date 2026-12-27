@@ -16,8 +16,7 @@
       "id": "k3d-cluster",
       "area": "Clusters",
       "name": "Create and delete a k3d cluster",
-      "since": "0.10.0",
-      "gap": "CI has no k3d: only the check that it is installed has a test"
+      "since": "0.10.0"
     },
     {
       "id": "cluster-tools",
@@ -335,8 +334,7 @@
       "id": "auto-update",
       "area": "App",
       "name": "Update the app by itself",
-      "since": "0.10.0",
-      "gap": "Tried by hand on each release (docs/RELEASE.md)"
+      "since": "0.10.0"
     }
   ]
 }

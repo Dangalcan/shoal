@@ -3,8 +3,10 @@ name: Compatibility
 # What Shoal promises to keep working (docs/COMPATIBILITY.md):
 #
 # - every end-to-end test on the oldest and on the newest Kubernetes Shoal
-#   supports, the update from the last release included. Every other job runs
-#   on the version kind brings;
+#   supports, with a profile of the last release included. Every other job
+#   runs on the version kind brings;
+# - the update itself: the AppImage of the last release downloads and
+#   installs this version, and this version a later one;
 # - the end-to-end tests of the last release, with the plugins it shipped, on
 #   this version of the app;
 # - a table of what worked on each Kubernetes, in the summary of the run.
@@ -13,7 +15,8 @@ name: Compatibility
 # (https://kubernetes.io/releases/), as far as kind has an image for it. When
 # it moves, change the matrix here and "Kubernetes versions" in
 # docs/USER_GUIDE.md: the images and their digests are in the notes of each
-# kind release, and kubectl goes at the minor version of the cluster.
+# kind release and among the tags of rancher/k3s, and kubectl goes at the minor
+# version of the cluster.
 
 on:
   schedule:
@@ -70,10 +73,12 @@ jobs:
           - age: oldest
             kubernetes: '1.35'
             image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+            k3s: rancher/k3s:v1.35.12-k3s1@sha256:e3b28e9af06f7e25ca4a056d340ef52ca43d47f85b68455b723d72ef4e96a49a
             kubectl: v1.35.12
           - age: newest
             kubernetes: '1.37'
             image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+            k3s: rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
             kubectl: v1.37.4
     steps:
       - name: Check out git repository
@@ -86,8 +91,8 @@ jobs:
         with:
           kubectl: ${{ matrix.kubectl }}
 
-      # Shoal runs `kind create cluster` without an image: this puts a `kind`
-      # that adds it first on the PATH (e2e/fixtures/node-image/kind). The
+      # Shoal creates clusters without naming an image: this puts a `kind` and
+      # a `k3d` that add it first on the PATH (e2e/fixtures/node-image). The
       # specs check the version the cluster ends up with.
       - name: Use the node image of this version
         env:
@@ -113,6 +118,7 @@ jobs:
       - name: Run every spec
         env:
           SHOAL_E2E_NODE_IMAGE: ${{ matrix.image }}
+          SHOAL_E2E_K3S_IMAGE: ${{ matrix.k3s }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: results-${{ matrix.kubernetes }}.json
           PLAYWRIGHT_HTML_OUTPUT_DIR: e2e-report
           PLAYWRIGHT_HTML_OPEN: never
@@ -132,6 +138,71 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-report-kubernetes-${{ matrix.kubernetes }}
+          path: e2e-report
+          retention-days: 7
+
+  auto-update:
+    name: Update from the last release
+    needs: last-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the app and install the tools
+        uses: ./.github/actions/e2e-setup
+
+      # Two of them: one for the last release to take, and one for this
+      # version to take after it. No release will ever have these numbers.
+      - name: Package this version as two later releases
+        run: |
+          for version in 1000.0.1 1000.0.2; do
+            npx electron-builder --linux AppImage --publish never \
+              -c.extraMetadata.version="$version" \
+              -c.directories.output="$RUNNER_TEMP/packages/$version"
+            mkdir -p "$RUNNER_TEMP/updates/v$version"
+            mv "$RUNNER_TEMP/packages/$version"/{*.AppImage,latest-linux.yml} \
+              "$RUNNER_TEMP/updates/v$version"
+          done
+          ls -l "$RUNNER_TEMP"/updates/*
+
+      - name: Download the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.last-release.outputs.tag }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.AppImage' \
+            -D "$RUNNER_TEMP/last-release"
+          echo "SHOAL_PREVIOUS_APPIMAGE=$(ls "$RUNNER_TEMP"/last-release/*.AppImage)" >> "$GITHUB_ENV"
+          echo "SHOAL_PREVIOUS_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Update
+        env:
+          SHOAL_UPDATES: ${{ runner.temp }}/updates
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-all.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: e2e-report
+          PLAYWRIGHT_HTML_OPEN: never
+        run: >-
+          xvfb-run -a npx playwright test
+          e2e/features/auto-update.spec.ts --reporter=list,html,json
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-all
+          path: results-all.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report-update
           path: e2e-report
           retention-days: 7
 
@@ -176,7 +247,7 @@ jobs:
 
   table:
     name: Compatibility table
-    needs: kubernetes
+    needs: [kubernetes, auto-update]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:

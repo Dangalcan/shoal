@@ -364,26 +364,41 @@ describe('this repository', () => {
     const file = path.join(dir, 'doc.md');
     const report = path.join(dir, 'report.json');
     fs.writeFileSync(file, '<!-- results:start -->\n<!-- results:end -->\n');
-    fs.writeFileSync(
-      report,
-      JSON.stringify({
-        suites: [
-          {
-            file: 'terminal.spec.ts',
-            specs: [
-              {
-                title: 'echo @local-terminal',
-                tags: ['local-terminal'],
-                tests: [{ results: [{ status: 'passed' }] }],
-              },
-            ],
-          },
-        ],
-      })
+    const shared = path.join(dir, 'shared.json');
+    const write = (to: string, tag: string) =>
+      fs.writeFileSync(
+        to,
+        JSON.stringify({
+          suites: [
+            {
+              file: 'a.spec.ts',
+              specs: [
+                {
+                  title: `works @${tag}`,
+                  tags: [tag],
+                  tests: [{ results: [{ status: 'passed' }] }],
+                },
+              ],
+            },
+          ],
+        })
+      );
+    write(report, 'local-terminal');
+    write(shared, 'auto-update');
+    script.main(['table', file, `1.35=${report}`, `all=${shared}`]);
+    const written = fs.readFileSync(file, 'utf8');
+    expect(written).toContain('| Since | Kubernetes 1.35 |\n');
+    expect(written).toContain(
+      '| Terminal | Run a local shell | 0.10.0 | works |'
     );
+    // Its tests ran once, for every version.
+    expect(written).toContain(
+      '| App | Update the app by itself | 0.10.0 | works |'
+    );
+
     script.main(['table', file, `1.35=${report}`]);
     expect(fs.readFileSync(file, 'utf8')).toContain(
-      '| Terminal | Run a local shell | 0.10.0 | works |'
+      '| App | Update the app by itself | 0.10.0 | not run |'
     );
   });
 

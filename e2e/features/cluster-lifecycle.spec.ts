@@ -4,25 +4,28 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
-import { serverVersion } from '../fixtures/kubernetes-version';
+import { requiredVersion, serverVersion } from '../fixtures/kubernetes-version';
+import type { Provider } from '../fixtures/kubernetes-version';
+import { toolInstalled } from '../fixtures/tool-stubs';
 
 const CLUSTER_NAME = 'e2e-test-cluster';
 
 /**
- * Full lifecycle test: create a cluster, then delete it.
+ * Full lifecycle test: create a cluster, look inside, then delete it.
  *
  * Prerequisites:
  *   - kubectl in PATH
- *   - kind installed, with a container runtime for it
+ *   - kind and k3d installed, with a container runtime for them (without
+ *     k3d its test is skipped)
  *   - App built: npm run build:react && npm run build:electron
  *
- * The app runs on a throwaway kubeconfig: kind writes the new context there
- * and removes it again, so the kubeconfig of the machine running the spec
- * (its contexts and its current context) is never touched.
+ * The app runs on a throwaway kubeconfig: the tool writes the new context
+ * there and removes it again, so the kubeconfig of the machine running the
+ * spec (its contexts and its current context) is never touched.
  */
-test('create and delete a cluster @create-cluster @delete-cluster', async () => {
+async function createAndDelete(provider: Provider): Promise<void> {
   test.setTimeout(300_000);
-  const kubeconfig = writeKubeconfig('lifecycle', EMPTY_KUBECONFIG);
+  const kubeconfig = writeKubeconfig(`lifecycle-${provider}`, EMPTY_KUBECONFIG);
   let app: ElectronApplication | undefined;
   try {
     app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
@@ -42,10 +45,10 @@ test('create and delete a cluster @create-cluster @delete-cluster', async () => 
     );
     await nameInput.fill(CLUSTER_NAME);
 
-    // ── 4. Select provider (kind) ─────────────────────────────────────────
-    await window.locator('.provider-button', { hasText: 'kind' }).click();
+    // ── 4. Select the provider ────────────────────────────────────────────
+    await window.locator('.provider-button', { hasText: provider }).click();
     await expect(
-      window.locator('.provider-button-selected', { hasText: 'kind' })
+      window.locator('.provider-button-selected', { hasText: provider })
     ).toBeVisible();
 
     // ── 5. Submit — cluster creation can take 1-3 minutes ────────────────
@@ -59,36 +62,58 @@ test('create and delete a cluster @create-cluster @delete-cluster', async () => 
       hasText: CLUSTER_NAME,
     });
     await expect(clusterCard).toBeVisible({ timeout: 10_000 });
-    // kind wrote its context into the kubeconfig the app was given.
+    // The tool wrote its context into the kubeconfig the app was given.
     expect(fs.readFileSync(kubeconfig.file, 'utf-8')).toContain(
-      `kind-${CLUSTER_NAME}`
+      `${provider}-${CLUSTER_NAME}`
     );
     // On the Kubernetes version the run asked for, when it asked for one.
-    serverVersion(kubeconfig.file);
+    serverVersion(kubeconfig.file, provider);
 
-    // ── 7. Click the Delete button (trash icon) on the card ──────────────
+    // ── 7. Look inside: the DNS pods every cluster has ───────────────────
+    await clusterCard.locator('.cluster-card-info').click();
+    await expect(
+      window.locator('.table-row', { hasText: 'coredns' }).first()
+    ).toBeVisible({ timeout: 120_000 });
+    await window.getByRole('link', { name: 'Clusters' }).click();
+
+    // ── 8. Click the Delete button (trash icon) on the card ──────────────
     await clusterCard.locator('.delete-cluster-button').click();
 
-    // ── 8. Confirm deletion in the modal ─────────────────────────────────
+    // ── 9. Confirm deletion in the modal ─────────────────────────────────
     await expect(window.locator('.confirm-modal-body')).toBeVisible();
     await expect(window.locator('.confirm-modal-title')).toHaveText(
       'Delete Cluster'
     );
     await window.getByRole('button', { name: 'Delete Cluster' }).last().click();
 
-    // ── 9. Verify the cluster is gone ─────────────────────────────────────
+    // ── 10. Verify the cluster is gone ────────────────────────────────────
     await expect(clusterCard).not.toBeVisible({ timeout: 60_000 });
     expect(fs.readFileSync(kubeconfig.file, 'utf-8')).not.toContain(
-      `kind-${CLUSTER_NAME}`
+      `${provider}-${CLUSTER_NAME}`
     );
   } finally {
     await app?.close();
     // A run that failed before the UI could delete it must not leave the
     // cluster's containers behind (a no-op when it is already gone).
-    spawnSync('kind', ['delete', 'cluster', '--name', CLUSTER_NAME], {
+    const remove =
+      provider === 'kind'
+        ? ['delete', 'cluster', '--name', CLUSTER_NAME]
+        : ['cluster', 'delete', CLUSTER_NAME];
+    spawnSync(provider, remove, {
       env: { ...process.env, KUBECONFIG: kubeconfig.file },
       stdio: 'ignore',
     });
     fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
   }
+}
+
+test('create and delete a kind cluster @create-cluster @delete-cluster', () =>
+  createAndDelete('kind'));
+
+test('create and delete a k3d cluster @k3d-cluster', async () => {
+  test.skip(
+    !requiredVersion('k3d') && !toolInstalled('k3d', ['version']),
+    'k3d is not installed on this machine'
+  );
+  await createAndDelete('k3d');
 });

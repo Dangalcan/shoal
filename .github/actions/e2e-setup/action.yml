@@ -1,7 +1,7 @@
 name: End-to-end setup
 description: >-
   Builds the dev build of the checked-out code and installs what its
-  end-to-end tests use: kind, kubectl, kompose and nomad. Shared by e2e.yml
+  end-to-end tests use: kind, k3d, kubectl, kompose and nomad. Shared by e2e.yml
   and compatibility.yml.
 
 inputs:
@@ -41,6 +41,17 @@ runs:
       with:
         install_only: true
         kubectl_version: ${{ inputs.kubectl }}
+
+    - name: Install k3d
+      shell: bash
+      env:
+        K3D_VERSION: v5.9.0
+        K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+      run: |
+        curl -fsSL -o k3d "https://github.com/k3d-io/k3d/releases/download/$K3D_VERSION/k3d-linux-amd64"
+        echo "$K3D_SHA256  k3d" | sha256sum -c -
+        sudo install -m 755 k3d /usr/local/bin/k3d
+        rm k3d
 
     # The migration spec converts a real compose file where kompose is there.
     # Same version and checksum as the smoke job of build.yml: change both.

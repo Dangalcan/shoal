@@ -15,7 +15,9 @@
  *   docs/plugin-utilities.txt) is gone without saying so.
  * - `skip` prints a pattern for Playwright's --grep-invert: the tests of the
  *   last release that compatibility/changes.json says no longer hold.
- * - `table` writes the results of the runs into the document.
+ * - `table` writes the results of the runs into the document. A run called
+ *   `all` holds the tests that use no cluster and run once: they count for
+ *   every version.
  *
  * docs/COMPATIBILITY.md explains how to use it.
  */
@@ -266,13 +268,18 @@ function main([command, ...args]) {
   if (command === 'skip') return skipPattern(changes, listTests());
   if (command === 'table') {
     const [file, ...reports] = args;
-    const runs = reports.map((report) => {
-      const [name, source] = report.split('=');
-      return {
-        name: `Kubernetes ${name}`,
-        tests: testsOf(JSON.parse(fs.readFileSync(source, 'utf8'))),
-      };
-    });
+    const results = new Map(
+      reports.map((report) => {
+        const [name, source] = report.split('=');
+        return [name, testsOf(JSON.parse(fs.readFileSync(source, 'utf8')))];
+      })
+    );
+    const shared = results.get('all') ?? [];
+    results.delete('all');
+    const runs = [...results].map(([name, tests]) => ({
+      name: `Kubernetes ${name}`,
+      tests: [...tests, ...shared],
+    }));
     const content = table(features, runs);
     fs.writeFileSync(file, between(fs.readFileSync(file, 'utf8'), content));
     return content;
