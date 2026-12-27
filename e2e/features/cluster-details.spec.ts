@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import { launchApp, mainWindow } from '../fixtures/launch';
@@ -63,6 +63,21 @@ function tab(name: string, active = false) {
   return window.locator(active ? '.tab-button-active' : '.tab-button', {
     hasText: new RegExp(`^\\s*${name}\\s*$`),
   });
+}
+
+/**
+ * Clicks inside a plugin's frame until the click has its effect. While a
+ * frame that has just opened is still growing, Chromium can hand the click to
+ * the page around it, and a test is fast enough to run into that.
+ */
+async function clickInFrame(
+  target: Locator,
+  done: () => Promise<boolean>
+): Promise<void> {
+  await expect(async () => {
+    if (!(await done())) await target.click({ timeout: 3_000 });
+    await expect.poll(done, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 30_000 });
 }
 
 /** The details page of the cluster, from wherever the app is. */
@@ -341,15 +356,21 @@ test('Resource Monitor adds an action to the pods, which opens its own dialog @p
   const details = pod.getByTestId('rm-inspect-modal');
   await expect(details).toContainText('Running', { timeout: 30_000 });
   await expect(details).toContainText('kube-system');
-  await pod.getByTestId('rm-inspect-close').click();
-  await expect(dialog).toHaveCount(0);
+  await clickInFrame(
+    pod.getByTestId('rm-inspect-close'),
+    async () => (await dialog.count()) === 0
+  );
 });
 
 test('Namespace Watcher shows the namespaces and what runs in them @namespace-watcher', async () => {
   // "Namespaces (1)": the plugin counts them in the sidebar.
   await window.getByRole('link', { name: /^Namespaces/ }).click();
   const plugin = window.frameLocator('iframe').first();
-  await plugin.getByRole('button', { name: 'Show system' }).click();
+  const system = plugin.getByRole('button', { name: 'Show system' });
+  await clickInFrame(
+    system,
+    async () => (await system.getAttribute('aria-pressed')) === 'true'
+  );
 
   // Phase, pods, deployments and services, read through the plugin SDK.
   const cells = plugin
