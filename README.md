@@ -248,7 +248,7 @@ shoal/
 
 To use Shoal, see [Installation](#-installation). To develop it:
 
-- **Node.js** v22.12+ ([Download](https://nodejs.org/)), see `.nvmrc`
+- **Node.js** v22.22.2+ or v24.15+ ([Download](https://nodejs.org/)), see `.nvmrc`
 - **npm** v9+ (comes with Node.js)
 
 ### Development

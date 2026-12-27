@@ -4,7 +4,8 @@ This guide covers building and distributing Shoal for production environments.
 
 ## Prerequisites
 
-- **Node.js**: v22.12+ (CI and local development use Node 22, see `.nvmrc`)
+- **Node.js**: v22.22.2+ or v24.15+, the range that jsdom and node-gyp ask for
+  (CI and local development use Node 22, see `.nvmrc`)
 - **npm**: v9+
 - A C++ toolchain only on Linux (`make`, `g++`, `python3`). Two native
   modules ship: better-sqlite3 has prebuilt binaries for every platform,

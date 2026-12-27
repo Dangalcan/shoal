@@ -1,9 +1,11 @@
 import { defineConfig, configDefaults } from 'vitest/config';
-import react from '@vitejs/plugin-react';
 import path from 'path';
 
 export default defineConfig({
-  plugins: [react()],
+  // No react() here: Vite compiles the JSX by itself, and the plugin makes it
+  // rewrite plain .js files too. The tests load those with Node's `require`
+  // (scripts, the bundled plugins' index.js), so their coverage would be read
+  // at the wrong positions.
   test: {
     exclude: [
       ...configDefaults.exclude,
