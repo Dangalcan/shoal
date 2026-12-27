@@ -11,8 +11,8 @@
  *
  * - `check` fails when a test has no feature, when a feature has no test and
  *   does not say why (`gap`), and, compared with another commit, when a
- *   feature or something plugins may use (compatibility/plugin-api.txt) is
- *   gone without saying so.
+ *   feature or something plugins may use (compatibility/plugin-api.txt and
+ *   docs/plugin-utilities.txt) is gone without saying so.
  * - `skip` prints a pattern for Playwright's --grep-invert: the tests of the
  *   last release that compatibility/changes.json says no longer hold.
  * - `table` writes the results of the runs into the document.
@@ -25,7 +25,11 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const FEATURES = 'compatibility/features.json';
-const PLUGIN_API = 'compatibility/plugin-api.txt';
+// The API of the plugins, and the utility classes they can use.
+const PLUGIN_LISTS = [
+  'compatibility/plugin-api.txt',
+  'docs/plugin-utilities.txt',
+];
 const CHANGES = 'compatibility/changes.json';
 const START = '<!-- results:start -->';
 const END = '<!-- results:end -->';
@@ -64,7 +68,7 @@ function testsOf(report) {
   return tests;
 }
 
-/** The lines of plugin-api.txt that name something, without its comments. */
+/** The lines of a list that name something, without its comments. */
 function apiLines(text) {
   return text.split('\n').filter((line) => line && !line.startsWith('#'));
 }
@@ -119,7 +123,7 @@ function problems({ features, tests, api, changes, base }) {
   }
   if (!base) return found;
 
-  for (const { id, since } of base.features ?? []) {
+  for (const { id, since } of base.features) {
     if (since !== 'unreleased' && !known.has(id)) {
       found.push(
         `${id} is gone from ${FEATURES}. A feature that is taken away stays, with "removed".`
@@ -127,7 +131,7 @@ function problems({ features, tests, api, changes, base }) {
     }
   }
   const declared = new Set(changes.pluginApi.map((change) => change.was));
-  for (const line of base.api ?? []) {
+  for (const line of base.api) {
     if (!api.includes(line) && !declared.has(line)) {
       found.push(
         `Plugins could use "${line}". It is gone or different: say why in "pluginApi" of ${CHANGES}.`
@@ -135,7 +139,7 @@ function problems({ features, tests, api, changes, base }) {
     }
   }
   for (const line of api) {
-    if (!base.api || base.api.includes(line) || declared.has(line)) continue;
+    if (base.api.includes(line) || declared.has(line)) continue;
     if (newRequirement(line, base.api)) {
       found.push(
         `"${line}" is required, so plugins without it stop working: make it optional, or say why in "pluginApi" of ${CHANGES}.`
@@ -248,11 +252,11 @@ function main([command, ...args]) {
   if (command === 'check') {
     const ref = args[0] === '--against' ? args[1] : null;
     const base = ref && {
-      features: JSON.parse(readAt(ref, FEATURES) ?? '{}').features,
-      api: readAt(ref, PLUGIN_API) && apiLines(readAt(ref, PLUGIN_API)),
+      features: JSON.parse(readAt(ref, FEATURES) ?? '{"features":[]}').features,
+      api: PLUGIN_LISTS.flatMap((file) => apiLines(readAt(ref, file) ?? '')),
     };
     const tests = listTests();
-    const api = apiLines(read(PLUGIN_API));
+    const api = PLUGIN_LISTS.flatMap((file) => apiLines(read(file)));
     const found = problems({ features, tests, api, changes, base });
     if (found.length > 0) {
       throw new Error(`\n- ${found.join('\n- ')}\n\nSee docs/COMPATIBILITY.md`);

@@ -10,8 +10,9 @@ Shoal uses a **Hybrid Plugin Architecture**.
 - **Renderer Process**: Extend the UI with React components.
 
 What this guide describes keeps working in later versions of Shoal.
-[`compatibility/plugin-api.txt`](../compatibility/plugin-api.txt) lists all of it,
-and a line only leaves that list on purpose and with a note in the changelog
+[`compatibility/plugin-api.txt`](../compatibility/plugin-api.txt) lists the API and
+the CSS variables, and [`plugin-utilities.txt`](plugin-utilities.txt) the utility
+classes. A line only leaves them on purpose and with a note in the changelog
 ([Compatibility](COMPATIBILITY.md)). Anything that is not there can change in any
 release.
 
@@ -486,14 +487,14 @@ Put anything else in your own `styles.css`.
 **Your own `styles.css`.** Prefix your classes with your plugin's initials
 (`hm-`, `la-`) and use the design tokens instead of colours:
 
-| Tokens                                                                                                                                         | For                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--card-bg`                                                                                 | Page, secondary surface, hover, cards |
-| `--text-primary`, `--text-secondary`, `--text-muted`, `--border-color`                                                                         | Text and borders                      |
-| `--color-primary`, `--color-success`, `--color-warning`, `--color-error`, `--color-info`, `--color-purple` (each with a `-bg` soft background) | Status and accent                     |
-| `--color-primary-subtle`, `--series-1` … `--series-8`                                                                                          | Selected rows; categorical colours    |
-| `--font-sans`, `--font-mono`, `--font-size-xs` … `--font-size-2xl`, `--spacing-xs` … `--spacing-2xl`                                           | Type and spacing                      |
-| `--border-radius-sm` … `--border-radius-xl`, `--card-shadow`, `--shadow-sm` … `--shadow-xl`                                                    | Radii and shadows                     |
+| Tokens                                                                                                                                                     | For                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--card-bg`                                                                                             | Page, secondary surface, hover, cards            |
+| `--text-primary`, `--text-secondary`, `--text-muted`, `--border-color`                                                                                     | Text and borders                                 |
+| `--color-primary`, `--color-success`, `--color-warning`, `--color-error`, `--color-info`, `--color-purple` (each but primary with a `-bg` soft background) | Status and accent                                |
+| `--color-primary-subtle`, `--series-1` … `--series-8`                                                                                                      | Soft primary, selected rows; categorical colours |
+| `--font-sans`, `--font-mono`, `--font-size-xs` … `--font-size-2xl`, `--spacing-xs` … `--spacing-2xl`                                                       | Type and spacing                                 |
+| `--border-radius-sm` … `--border-radius-xl`, `--card-shadow`, `--shadow-sm` … `--shadow-xl`                                                                | Radii and shadows                                |
 
 Kit styles live in the `components` cascade layer, so a utility class or a
 rule in your `styles.css` overrides them without `!important`.

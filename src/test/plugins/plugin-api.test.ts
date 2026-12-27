@@ -3,8 +3,8 @@
  *
  * The list comes from the types plugins are given: the K8sUI kit and its
  * props, the `k8sPlugin` SDK of the frames, the `context` of index.js, the
- * fields of plugin.json, the permissions, and the older `window.electron`
- * and `pluginUIRegistry`. A change to any of them changes the file, and
+ * fields of plugin.json, the permissions, the CSS variables the guide names,
+ * and the older `window.electron` and `pluginUIRegistry`. A change to any of them changes the file, and
  * `node scripts/compatibility.js check` refuses a line that is gone or
  * different unless compatibility/changes.json says why.
  *
@@ -148,6 +148,17 @@ function declared(file: string, name: string): ts.Type {
   return checker.getDeclaredTypeOfSymbol(symbol);
 }
 
+/** The CSS variables of docs/PLUGINS_GUIDE.md. Their values can change. */
+const VARIABLES =
+  /^\s*(--(?:bg-(?:primary|secondary|tertiary)|card-bg|text-(?:primary|secondary|muted)|border-color|color-(?:primary|success|warning|error|info|purple)(?:-bg)?|color-primary-subtle|series-\d|font-(?:sans|mono|size-\w+)|spacing-\w+|border-radius-\w+|card-shadow|shadow-\w+)):/gm;
+const variables = new Set(
+  [
+    ...fs
+      .readFileSync(path.join(ROOT, 'styles/variables.scss'), 'utf8')
+      .matchAll(VARIABLES),
+  ].map((match) => `CSS ${match[1]}`)
+);
+
 const react = (
   JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
     devDependencies: Record<string, string>;
@@ -161,6 +172,7 @@ const lines = [
   ...describeObject(declared(TYPES, 'PluginContext'), 'context'),
   ...describeObject(declared(SDK, 'K8sPluginSdk'), 'k8sPlugin'),
   ...kit(),
+  ...variables,
   ...Object.keys(makeElectronShim({} as never)).map(
     (name) => `window.electron.${name}`
   ),
@@ -178,6 +190,8 @@ describe('what plugins may use', () => {
       'k8sPlugin.kubernetes.getPods(contextName: string): Promise<unknown>',
       'K8sUI.Button takes HTML attributes',
       'K8sUI.Td.align?: "center" | "left" | "right"',
+      'CSS --color-error-bg',
+      'CSS --series-8',
       'window.electron.getPods',
       'pluginUIRegistry.registerPage',
     ]) {

@@ -41,7 +41,7 @@ interface CompatibilityScript {
     tests: Result[];
     api: string[];
     changes: Changes;
-    base?: { features?: Feature[] | null; api?: string[] | null } | null;
+    base?: { features: Feature[]; api: string[] } | null;
   }) => string[];
   skipPattern: (changes: Changes, tests: Result[]) => string;
   table: (
@@ -202,19 +202,19 @@ describe('problems', () => {
     ],
     [
       'a feature that left the list',
-      { base: { features: [feature('logs'), feature('shell')] } },
+      { base: { features: [feature('logs'), feature('shell')], api: [] } },
       /shell is gone/,
     ],
     [
       'something plugins used that is gone',
-      { api: ['a'], base: { api: ['a', 'b'] } },
+      { api: ['a'], base: { features: [], api: ['a', 'b'] } },
       /Plugins could use "b"/,
     ],
     [
       'a new required prop of an old component',
       {
         api: ['K8sUI.Card', 'K8sUI.Card.icon: string'],
-        base: { api: ['K8sUI.Card'] },
+        base: { features: [], api: ['K8sUI.Card'] },
       },
       /"K8sUI\.Card\.icon: string" is required/,
     ],
@@ -222,7 +222,7 @@ describe('problems', () => {
       'a new required field of an old object',
       {
         api: ['plugin.json.engine?.a: string', 'plugin.json.engine?.b: string'],
-        base: { api: ['plugin.json.engine?.a: string'] },
+        base: { features: [], api: ['plugin.json.engine?.a: string'] },
       },
       /"plugin\.json\.engine\?\.b: string" is required/,
     ],
@@ -263,9 +263,7 @@ describe('problems', () => {
   });
 
   it('compares nothing with a commit that has no lists', () => {
-    expect(check({ api: ['a'], base: { features: null, api: null } })).toEqual(
-      []
-    );
+    expect(check({ api: ['a'], base: { features: [], api: [] } })).toEqual([]);
   });
 });
 

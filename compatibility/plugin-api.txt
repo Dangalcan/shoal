@@ -2,6 +2,57 @@
 # do not edit. Update with `npx vitest run src/test/plugins/plugin-api -u`.
 # A line that goes or changes needs an entry in changes.json.
 
+CSS --bg-primary
+CSS --bg-secondary
+CSS --bg-tertiary
+CSS --border-color
+CSS --border-radius-lg
+CSS --border-radius-md
+CSS --border-radius-sm
+CSS --border-radius-xl
+CSS --card-bg
+CSS --card-shadow
+CSS --color-error
+CSS --color-error-bg
+CSS --color-info
+CSS --color-info-bg
+CSS --color-primary
+CSS --color-primary-subtle
+CSS --color-purple
+CSS --color-purple-bg
+CSS --color-success
+CSS --color-success-bg
+CSS --color-warning
+CSS --color-warning-bg
+CSS --font-mono
+CSS --font-sans
+CSS --font-size-2xl
+CSS --font-size-base
+CSS --font-size-lg
+CSS --font-size-sm
+CSS --font-size-xl
+CSS --font-size-xs
+CSS --series-1
+CSS --series-2
+CSS --series-3
+CSS --series-4
+CSS --series-5
+CSS --series-6
+CSS --series-7
+CSS --series-8
+CSS --shadow-lg
+CSS --shadow-md
+CSS --shadow-sm
+CSS --shadow-xl
+CSS --spacing-2xl
+CSS --spacing-lg
+CSS --spacing-md
+CSS --spacing-sm
+CSS --spacing-xl
+CSS --spacing-xs
+CSS --text-muted
+CSS --text-primary
+CSS --text-secondary
 K8sUI.Animate
 K8sUI.Animate.as?: ElementType<any, keyof IntrinsicElements>
 K8sUI.Animate.children: ReactNode

@@ -4,12 +4,12 @@ What works on which Kubernetes, and what a new version of Shoal keeps from the o
 
 ## What is promised
 
-| Promise                                                    | How it is checked                                                                                                                                                                        |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A feature works on every Kubernetes version Shoal supports | Each feature of the [table](#features) has end-to-end tests. They run on the oldest and on the newest [supported version](USER_GUIDE.md#kubernetes-versions)                             |
-| What worked in the last release works in the next one      | The end-to-end tests **of the last release**, as they were then, run on the new version                                                                                                  |
-| A plugin keeps working after an update                     | [`plugin-api.txt`](../compatibility/plugin-api.txt) lists what a plugin may use, and nothing leaves it unnoticed. The plugins that came with the last release run on the new version too |
-| An update keeps what you had                               | The last release fills a profile, the new version opens it with everything in place, and the last release can open it again                                                              |
+| Promise                                                    | How it is checked                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A feature works on every Kubernetes version Shoal supports | Each feature of the [table](#features) has end-to-end tests. They run on the oldest and on the newest [supported version](USER_GUIDE.md#kubernetes-versions)                                                                                              |
+| What worked in the last release works in the next one      | The end-to-end tests **of the last release**, as they were then, run on the new version                                                                                                                                                                   |
+| A plugin keeps working after an update                     | [`plugin-api.txt`](../compatibility/plugin-api.txt) lists what a plugin may use and [`plugin-utilities.txt`](plugin-utilities.txt) the classes, and nothing leaves them unnoticed. The plugins that came with the last release run on the new version too |
+| An update keeps what you had                               | The last release fills a profile, the new version opens it with everything in place, and the last release can open it again                                                                                                                               |
 
 These are tests, so they promise what they try and nothing else. A row that says "no test" is a feature that works as far as we know, and that nothing checks. The plugins of the marketplace are separate projects: Shoal keeps the API they use, and each of them has its own tests.
 
@@ -36,7 +36,7 @@ The table is the one of the version of Shoal this document comes with. "Since" i
 
 ### Something that goes away or changes
 
-CI compares every pull request with `master` and fails when a feature or a line of `plugin-api.txt` is gone or different, or when plugins must pass something new. When that is what you want, say so:
+CI compares every pull request with `master` and fails when a feature or a line of `plugin-api.txt` or [`plugin-utilities.txt`](plugin-utilities.txt) is gone or different, or when plugins must pass something new. When that is what you want, say so:
 
 - **A feature is removed.** It stays in `features.json` with `"removed": { "version": "0.12.0", "why": "..." }`, and its tests go.
 - **Plugins lose something, or it changes.** Add the old line to `pluginApi` in [`changes.json`](../compatibility/changes.json): `{ "was": "K8sUI.Card.icon?: ReactNode", "why": "..." }`. For something new and required, `was` is the new line. Breaking plugins needs a good reason and a note in the changelog.
