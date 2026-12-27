@@ -17,7 +17,7 @@ All of it runs in [`compatibility.yml`](../.github/workflows/compatibility.yml):
 
 ## Features
 
-"Since" is the first version with the promise, not the version that added the feature.
+The table is the one of the version of Shoal this document comes with. "Since" is the first version with the promise, not the version that added the feature.
 
 <!-- results:start -->
 <!-- results:end -->

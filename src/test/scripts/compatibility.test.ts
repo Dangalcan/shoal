@@ -96,7 +96,26 @@ describe('testsOf', () => {
             {
               title: 'no cluster',
               file: 'features/pods.spec.ts',
-              specs: [{ title: 'says so', tests: [{ results: [] }] }],
+              specs: [
+                {
+                  title: 'says so',
+                  tests: [
+                    {
+                      expectedStatus: 'skipped',
+                      results: [{ status: 'skipped' }],
+                    },
+                  ],
+                },
+                {
+                  title: 'comes after a failure',
+                  tests: [
+                    {
+                      expectedStatus: 'passed',
+                      results: [{ status: 'skipped' }],
+                    },
+                  ],
+                },
+              ],
             },
           ],
         },
@@ -115,6 +134,12 @@ describe('testsOf', () => {
         tags: [],
         status: 'skipped',
       },
+      {
+        file: 'pods.spec.ts',
+        title: 'no cluster › comes after a failure',
+        tags: [],
+        status: 'notRun',
+      },
     ]);
     expect(script.testsOf({})).toEqual([]);
   });
@@ -123,7 +148,7 @@ describe('testsOf', () => {
     const [test] = script.testsOf({
       suites: [{ specs: [{ title: 'a', file: 'features/b.spec.ts' }] }],
     });
-    expect(test).toMatchObject({ file: 'b.spec.ts', status: 'skipped' });
+    expect(test).toMatchObject({ file: 'b.spec.ts', status: 'notRun' });
   });
 });
 
@@ -278,6 +303,7 @@ describe('table', () => {
       feature('logs'),
       feature('shell'),
       feature('scale'),
+      feature('browse'),
       feature('k3d', { gap: 'no k3d in CI' }),
       feature('market', { since: 'unreleased' }),
       feature('old', { removed: { version: '0.11.0', why: 'unused' } }),
@@ -291,6 +317,8 @@ describe('table', () => {
           result(['shell']),
           result(['shell'], 'timedOut'),
           result(['scale'], 'skipped'),
+          result(['browse']),
+          result(['browse'], 'notRun'),
         ],
       },
     ];
@@ -300,6 +328,7 @@ describe('table', () => {
       '| Pods | Do logs | 0.10.0 | works |',
       '| Pods | Do shell | 0.10.0 | **fails** |',
       '| Pods | Do scale | 0.10.0 | not run |',
+      '| Pods | Do browse | 0.10.0 | not run |',
       '| Pods | Do k3d | 0.10.0 | no test |',
     ]);
   });

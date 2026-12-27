@@ -30,6 +30,18 @@ const CHANGES = 'compatibility/changes.json';
 const START = '<!-- results:start -->';
 const END = '<!-- results:end -->';
 
+/**
+ * How a test ended. Each one runs once: no projects and no retries. A test
+ * nobody asked to skip and that has no result did not get to run.
+ */
+function statusOf(spec) {
+  const [test] = spec.tests ?? [];
+  const status = test?.results?.at(-1)?.status ?? 'skipped';
+  return status === 'skipped' && test?.expectedStatus !== 'skipped'
+    ? 'notRun'
+    : status;
+}
+
 /** The tests of a Playwright JSON report: file, title without tags, tags. */
 function testsOf(report) {
   const tests = [];
@@ -40,8 +52,7 @@ function testsOf(report) {
         file: path.posix.basename(suite.file ?? spec.file),
         title: title.replace(/\s*@[\w-]+/g, ''),
         tags: spec.tags ?? [],
-        // Every test runs once: no projects and no retries.
-        status: spec.tests?.[0]?.results?.at(-1)?.status ?? 'skipped',
+        status: statusOf(spec),
       });
     }
     for (const child of suite.suites ?? []) {
@@ -153,13 +164,18 @@ function skipPattern(changes, tests) {
   return patterns.length > 0 ? patterns.join('|') : '(?!)';
 }
 
-/** Whether a feature works in one run: null when none of its tests ran. */
+/**
+ * Whether a feature works in one run. Null when no test tried it, or when
+ * one that had to run did not, after the failure of another.
+ */
 function outcome(id, tests) {
-  const ran = tests.filter(
-    (test) => test.tags.includes(id) && test.status !== 'skipped'
-  );
-  if (ran.length === 0) return null;
-  return ran.every((test) => test.status === 'passed');
+  const statuses = tests
+    .filter((test) => test.tags.includes(id) && test.status !== 'skipped')
+    .map((test) => test.status);
+  if (statuses.some((status) => !['passed', 'notRun'].includes(status))) {
+    return false;
+  }
+  return statuses.length === 0 || statuses.includes('notRun') ? null : true;
 }
 
 /** The Markdown table: a row for each feature and a column for each run. */
