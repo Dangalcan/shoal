@@ -4,6 +4,19 @@ import { getErrorMessage } from '../../utils/error-utils';
 import type { Result } from '../../types/plugin-types';
 import { pluginEventBus } from '../plugins/plugin-events';
 import log from '../../logger';
+import { clusterToolReason } from './cluster-tool-reason';
+import type { ClusterTool } from './cluster-tool-reason';
+
+/** Runs kind or k3d. When it fails, the error says why. */
+async function runClusterTool(tool: ClusterTool, args: string[]) {
+  try {
+    await safeExec(tool, args);
+  } catch (error: unknown) {
+    const reason = clusterToolReason(tool, error);
+    if (reason === null) throw error;
+    throw new Error(`${tool}: ${reason}`, { cause: error });
+  }
+}
 
 export class ClusterManagementService {
   async deleteCluster(contextName: string): Promise<Result<void>> {
@@ -32,7 +45,12 @@ export class ClusterManagementService {
         log.info(
           `[ClusterManager] Executing: kind delete cluster --name ${clusterName}`
         );
-        await safeExec('kind', ['delete', 'cluster', '--name', clusterName]);
+        await runClusterTool('kind', [
+          'delete',
+          'cluster',
+          '--name',
+          clusterName,
+        ]);
         log.info(
           `[ClusterManager] Kind deletion command completed for ${clusterName}`
         );
@@ -41,7 +59,7 @@ export class ClusterManagementService {
         log.info(
           `[ClusterManager] Executing: k3d cluster delete ${clusterName}`
         );
-        await safeExec('k3d', ['cluster', 'delete', clusterName]);
+        await runClusterTool('k3d', ['cluster', 'delete', clusterName]);
         log.info(
           `[ClusterManager] K3d deletion command completed for ${clusterName}`
         );
@@ -138,9 +156,9 @@ export class ClusterManagementService {
       }
 
       if (provider === 'k3d') {
-        await safeExec('k3d', ['cluster', 'create', name]);
+        await runClusterTool('k3d', ['cluster', 'create', name]);
       } else {
-        await safeExec('kind', ['create', 'cluster', '--name', name]);
+        await runClusterTool('kind', ['create', 'cluster', '--name', name]);
       }
       log.info(`[ClusterManager] Successfully created cluster ${name}`);
 
