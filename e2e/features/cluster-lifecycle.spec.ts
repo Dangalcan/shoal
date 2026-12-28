@@ -210,3 +210,72 @@ test('say why kind failed halfway @create-cluster', () =>
 
 test('say why k3d failed halfway @k3d-cluster', () =>
   failHalfway('k3d', 'SHOAL_E2E_K3S_IMAGE', 'rancher/k3s:v9.9.9-k3s1'));
+
+/**
+ * With Docker out of reach k3d deletes nothing and still exits with code 0:
+ * the window must not say that the cluster is deleted, nor take its context
+ * away. Once Docker is back, the same dialog deletes it.
+ */
+test('say why k3d could not delete a cluster @k3d-cluster', async () => {
+  test.skip(
+    !requiredVersion('k3d') && !toolInstalled('k3d', ['version']),
+    'k3d is not installed on this machine'
+  );
+  test.setTimeout(240_000);
+  const name = 'e2e-no-docker';
+  const context = `k3d-${name}`;
+  const containers = () =>
+    spawnSync(
+      'docker',
+      ['ps', '--all', '--quiet', '--filter', `name=${context}`],
+      { encoding: 'utf-8' }
+    ).stdout.trim();
+  const kubeconfig = writeKubeconfig('no-docker', EMPTY_KUBECONFIG);
+  let app: ElectronApplication | undefined;
+  try {
+    const created = spawnSync('k3d', ['cluster', 'create', name], {
+      env: { ...process.env, KUBECONFIG: kubeconfig.file },
+      encoding: 'utf-8',
+    });
+    expect(created.status, created.stderr).toBe(0);
+
+    app = await launchApp({
+      env: {
+        KUBECONFIG: kubeconfig.file,
+        DOCKER_HOST: 'tcp://127.0.0.1:1',
+      },
+    });
+    const window = await mainWindow(app);
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    const clusterCard = window.locator('.cluster-card', { hasText: name });
+    await clusterCard.locator('.delete-cluster-button').click();
+    const confirm = window
+      .getByRole('button', { name: 'Delete Cluster' })
+      .last();
+    await confirm.click();
+
+    await expect(
+      toast(window, 'error', 'Failed to delete cluster')
+    ).toContainText('Cannot connect to the Docker daemon', { timeout: 60_000 });
+    await expect(toast(window, 'success', name)).toHaveCount(0);
+    await expect(clusterCard).toBeVisible();
+    expect(fs.readFileSync(kubeconfig.file, 'utf-8')).toContain(context);
+    expect(containers()).not.toBe('');
+
+    // Docker is back: the tools the app runs inherit its environment.
+    await app.evaluate(() => {
+      delete process.env.DOCKER_HOST;
+    });
+    await confirm.click();
+    await expect(
+      toast(window, 'success', `Cluster "${context}" deleted.`)
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(clusterCard).not.toBeVisible();
+    expect(fs.readFileSync(kubeconfig.file, 'utf-8')).not.toContain(context);
+    expect(containers()).toBe('');
+  } finally {
+    await app?.close();
+    removeCluster('k3d', name, kubeconfig.file);
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
+});

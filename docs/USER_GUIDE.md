@@ -83,7 +83,7 @@ If you have multiple clusters, you can switch between them with the context swit
 
 ### Deleting a Cluster or Removing a Context
 
-The trash icon on a cluster card deletes kind and k3d clusters (containers included). For any other context it only removes the entry from your kubeconfig; the cluster itself is untouched. The dialog says which of the two will happen.
+The trash icon on a cluster card deletes kind and k3d clusters (containers included). For any other context it only removes the entry from your kubeconfig; the cluster itself is untouched. The dialog says which of the two will happen. If Docker is not running, nothing is deleted: the error message says so and the context stays, so you can try again.
 
 ---
 
