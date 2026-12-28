@@ -78,7 +78,23 @@ jobs:
           # secret (there is none in this workflow), and without it the
           # pull request would test an app Apple silicon refuses to run.
           CSC_FOR_PULL_REQUEST: 'true'
-        run: npx electron-builder --mac --publish never
+        # macOS sometimes keeps a new disk image busy for longer than dmgbuild
+        # waits ("couldn't eject", twice on 28 December 2026). That failure,
+        # and no other, gets a second try, without the image it left mounted.
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/package.log"
+          package() { npx electron-builder --mac --publish never 2>&1 | tee "$log"; }
+
+          if package; then exit 0; fi
+          grep -q "hdiutil: couldn't eject" "$log" || exit 1
+
+          echo "::warning::macOS kept a disk image busy: packaging once more"
+          for volume in /Volumes/Shoal*; do
+            if [ -d "$volume" ]; then hdiutil detach -force "$volume" || true; fi
+          done
+          rm -rf release
+          package
 
       - name: Check the app bundles
         run: |
