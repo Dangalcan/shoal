@@ -49,13 +49,11 @@ export function useClusterCreation(): UseClusterCreationResult {
 
   const create = async (name: string, provider: string) => {
     setSubmitting(true);
-    // One toast that turns green or red with the result. toast.promise used
-    // to report success for a resolved-but-failed Result, so a green and a
-    // red toast appeared together.
+    // No loading toast: the page shows more, and for minutes the toast would
+    // cover the button of the Clusters page that leads back here.
     const result = await handleAsyncOperation(
       () => api.createCluster(name, provider),
       {
-        loadingMessage: `Creating cluster "${name}"...`,
         successMessage: `Cluster "${name}" created.`,
         cancelledMessage: (outcome) =>
           outcome === 'cancelled'

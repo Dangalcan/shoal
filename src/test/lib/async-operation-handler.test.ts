@@ -44,6 +44,18 @@ describe('handleAsyncOperation', () => {
     expect(mockToast.success).toHaveBeenCalledTimes(1);
   });
 
+  it('shows only the result when the page shows the progress', async () => {
+    await handleAsyncOperation(async () => ({ success: true, data: 1 }), {
+      ...options,
+      loadingMessage: undefined,
+    });
+
+    expect(mockToast.loading).not.toHaveBeenCalled();
+    expect(mockToast.success).toHaveBeenCalledWith('Cluster deleted.', {
+      id: undefined,
+    });
+  });
+
   it('says it was cancelled, neither green nor red', async () => {
     const onSuccess = vi.fn();
     const cancelledMessage = vi.fn((data: string) =>

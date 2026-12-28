@@ -5,8 +5,11 @@ import { handleError } from './error-handler';
  * Options for handling async operations.
  */
 export interface AsyncOperationOptions<T = unknown> {
-  /** Message to show in loading toast */
-  loadingMessage: string;
+  /**
+   * Message to show in loading toast. Without one there is no such toast: for
+   * an operation that takes minutes and whose progress the page shows.
+   */
+  loadingMessage?: string;
   /** Message to show in success toast */
   successMessage: string;
   /** Title for error toast */
@@ -55,7 +58,9 @@ export async function handleAsyncOperation<T = void>(
   operation: () => Promise<Result<T>>,
   options: AsyncOperationOptions<T>
 ): Promise<Result<T>> {
-  const toastId = toast.loading(options.loadingMessage);
+  const toastId = options.loadingMessage
+    ? toast.loading(options.loadingMessage)
+    : undefined;
 
   try {
     const result = await operation();

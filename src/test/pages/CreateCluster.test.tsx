@@ -402,6 +402,8 @@ describe('CreateCluster Page', () => {
       const panel = await screen.findByRole('status');
       expect(panel).toHaveTextContent('Creating the kind cluster "demo"');
       expect(panel).toHaveTextContent('Starting kind...');
+      // A toast would cover the button that leads back to this page.
+      expect(mockToast.loading).not.toHaveBeenCalled();
 
       change(creation);
       expect(panel).toHaveTextContent('Starting control-plane');

@@ -26,11 +26,7 @@ const NO_K3D = 'k3d is not installed on this machine';
 const k3dMissing = () =>
   !requiredVersion('k3d') && !toolInstalled('k3d', ['version']);
 
-function toast(
-  window: Page,
-  type: 'loading' | 'success' | 'error' | 'info',
-  text: string
-) {
+function toast(window: Page, type: 'success' | 'error' | 'info', text: string) {
   return window.locator(`[data-sonner-toast][data-type="${type}"]`, {
     hasText: text,
   });
@@ -117,9 +113,9 @@ async function createAndDelete(provider: Provider): Promise<void> {
 
     // ── 1. Ask for the cluster ────────────────────────────────────────────
     await submitCluster(window, provider, CLUSTER_NAME);
-    await expect(
-      toast(window, 'loading', `Creating cluster "${CLUSTER_NAME}"...`)
-    ).toBeVisible();
+    await expect(window.locator('.creation-progress__title')).toHaveText(
+      `Creating the ${provider} cluster "${CLUSTER_NAME}"`
+    );
 
     // ── 2. Creation can take 1-3 minutes, and says what it is doing ──────
     await nodeStarts(window, provider);
@@ -165,9 +161,10 @@ async function createAndDelete(provider: Provider): Promise<void> {
     // cancel, the cluster that has the name is not touched.
     await submitCluster(window, provider, CLUSTER_NAME);
     await window.locator('.cancel-button').click();
+    // The button says "Creating..." until it ends.
     await expect(
-      toast(window, 'loading', `Creating cluster "${CLUSTER_NAME}"...`)
-    ).toHaveCount(0, { timeout: 60_000 });
+      window.getByRole('button', { name: 'Create Cluster' })
+    ).toBeVisible({ timeout: 60_000 });
     expect(containersOf(CLUSTER_NAME)).toBe(containers);
     await window.getByRole('link', { name: 'Clusters' }).click();
 
