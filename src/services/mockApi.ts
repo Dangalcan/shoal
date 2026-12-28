@@ -31,8 +31,11 @@ export const mockApi: ElectronAPI = {
     if (!mockClusters.includes(name)) {
       mockClusters.push(name);
     }
-    return { success: true, data: undefined };
+    return { success: true, data: 'created' };
   },
+  getClusterCreation: async () => ({ success: true, data: null }),
+  cancelClusterCreation: async () => ({ success: true, data: false }),
+  onClusterCreationChanged: () => () => {},
   getClusters: async () => {
     console.log('[MockAPI] getClusters');
     return { success: true, data: [...mockClusters] };

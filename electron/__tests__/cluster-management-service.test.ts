@@ -53,58 +53,6 @@ describe('ClusterManagementService', () => {
     mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
   });
 
-  describe('createCluster', () => {
-    it('should create a kind cluster successfully', async () => {
-      const result = await service.createCluster('test-cluster', 'kind');
-
-      expect(mockSafeExec).toHaveBeenCalledWith('kind', [
-        'create',
-        'cluster',
-        '--name',
-        'test-cluster',
-      ]);
-      expect(result).toEqual({ success: true });
-    });
-
-    it('should create a k3d cluster successfully', async () => {
-      const result = await service.createCluster('test-cluster', 'k3d');
-
-      expect(mockSafeExec).toHaveBeenCalledWith('k3d', [
-        'cluster',
-        'create',
-        'test-cluster',
-      ]);
-      expect(result).toEqual({ success: true });
-    });
-
-    it('should handle creation errors', async () => {
-      mockSafeExec.mockRejectedValue(new Error('Creation failed'));
-
-      const result = await service.createCluster('test-cluster', 'kind');
-
-      expect(result).toEqual({ success: false, error: 'Creation failed' });
-    });
-
-    it('should reject invalid cluster names (injection attempt)', async () => {
-      const result = await service.createCluster('x; rm -rf /', 'kind');
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('Invalid cluster name');
-      expect(mockSafeExec).not.toHaveBeenCalled();
-    });
-
-    it('should reject unknown providers', async () => {
-      const result = await service.createCluster(
-        'test-cluster',
-        'evil' as 'kind'
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('Invalid provider');
-      expect(mockSafeExec).not.toHaveBeenCalled();
-    });
-  });
-
   describe('deleteCluster', () => {
     it('should delete a kind cluster and verify context removal', async () => {
       let getContextsCallCount = 0;

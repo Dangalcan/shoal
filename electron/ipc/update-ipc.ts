@@ -7,6 +7,7 @@
  */
 
 import { ipcMain } from 'electron';
+import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { updateService } from '../services/update';
 import { wrapIpcHandler } from './ipc-utils';
 
@@ -29,6 +30,8 @@ export function registerUpdateIpcHandlers(): void {
   ipcMain.handle(
     'install-update',
     wrapIpcHandler('install-update', async () => {
+      // The installer does not wait for Shoal to close, as cluster-ipc.ts does.
+      await clusterCreationService.cancelAndWait();
       updateService.quitAndInstall();
       return true;
     })

@@ -29,7 +29,14 @@ export function createMockElectronAPI(
     openExternal: vi.fn().mockResolvedValue({ success: true, data: true }),
     createCluster: vi
       .fn()
-      .mockResolvedValue({ success: true, data: undefined }),
+      .mockResolvedValue({ success: true, data: 'created' }),
+    getClusterCreation: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: null }),
+    cancelClusterCreation: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: true }),
+    onClusterCreationChanged: vi.fn(() => () => {}),
     getClusters: vi.fn().mockResolvedValue({ success: true, data: [] }),
     deleteCluster: vi
       .fn()

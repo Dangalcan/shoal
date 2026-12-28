@@ -44,6 +44,45 @@ describe('handleAsyncOperation', () => {
     expect(mockToast.success).toHaveBeenCalledTimes(1);
   });
 
+  it('shows only the result when the page shows the progress', async () => {
+    await handleAsyncOperation(async () => ({ success: true, data: 1 }), {
+      ...options,
+      loadingMessage: undefined,
+    });
+
+    expect(mockToast.loading).not.toHaveBeenCalled();
+    expect(mockToast.success).toHaveBeenCalledWith('Cluster deleted.', {
+      id: undefined,
+    });
+  });
+
+  it('says it was cancelled, neither green nor red', async () => {
+    const onSuccess = vi.fn();
+    const cancelledMessage = vi.fn((data: string) =>
+      data === 'cancelled' ? 'Cancelled.' : null
+    );
+    const result = await handleAsyncOperation(
+      async () => ({ success: true, data: 'cancelled' }),
+      { ...options, onSuccess, cancelledMessage }
+    );
+
+    expect(result).toEqual({ success: true, data: 'cancelled' });
+    expect(mockToast.info).toHaveBeenCalledWith('Cancelled.', {
+      id: 'toast-1',
+    });
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(mockToast.error).not.toHaveBeenCalled();
+
+    await handleAsyncOperation(async () => ({ success: true, data: 'done' }), {
+      ...options,
+      onSuccess,
+      cancelledMessage,
+    });
+    expect(mockToast.success).toHaveBeenCalledTimes(1);
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
   it('reports the error of a failed result on the same toast', async () => {
     const onSuccess = vi.fn();
     const result = await handleAsyncOperation(

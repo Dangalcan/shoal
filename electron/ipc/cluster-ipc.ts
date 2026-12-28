@@ -4,6 +4,12 @@
  * Covers: cluster CRUD, context switching, feature flags, app version, and
  * kubeconfig path management. Tool detection lives in tool-ipc.ts.
  *
+ * `create-cluster` answers when the creation has ended. Meanwhile the window
+ * that asked gets a `cluster-creation:changed` event at each step, in its main
+ * frame only, and `cluster-creation:cancel` stops it. The creation belongs to
+ * the app and not to the page: it goes on when the user looks at another one
+ * or the window reloads, and `cluster-creation:get` finds it again.
+ *
  * The former generic `run-command` handler was removed on purpose: a
  * marketplace app must not expose arbitrary command execution to the
  * renderer. Add a dedicated, validated handler instead if a new tool
@@ -11,14 +17,16 @@
  */
 
 import { ipcMain, app } from 'electron';
+import type { Event as ElectronEvent, WebContents } from 'electron';
 import { safeExec } from '../utils/safe-exec';
 import {
   appSettings,
   assertKubeconfigPath,
 } from '../services/settings/app-settings';
+import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
-import { wrapIpcHandler, assertContext } from './ipc-utils';
+import { wrapIpcHandler, assertContext, sendToMainFrame } from './ipc-utils';
 import { isMarketplaceEnabled } from '../utils/env-utils';
 import { openExternalSafe } from '../utils/url-utils';
 
@@ -28,19 +36,62 @@ import { openExternalSafe } from '../utils/url-utils';
  */
 const NO_CURRENT_CONTEXT = 'kubectl: error: current-context is not set';
 
+/**
+ * Closing Shoal cancels the cluster that is being created. The tool would not
+ * outlive the app, and half a cluster would stay in Docker, out of sight:
+ * nothing puts it in the kubeconfig.
+ */
+function cancelCreationOnQuit(): void {
+  let cancelled = false;
+  app.on('will-quit', (event: ElectronEvent) => {
+    if (cancelled || !clusterCreationService.current()) return;
+    cancelled = true;
+    event.preventDefault();
+    void clusterCreationService.cancelAndWait().then(() => app.quit());
+  });
+}
+
+function registerClusterCreationHandlers(): void {
+  // The window that shows the creation: the last one that asked about it.
+  let watcher: WebContents | null = null;
+  clusterCreationService.onChange((creation) => {
+    if (watcher) sendToMainFrame(watcher, 'cluster-creation:changed', creation);
+  });
+
+  ipcMain.handle(
+    'create-cluster',
+    wrapIpcHandler('create-cluster', async (event, { name, provider }) => {
+      watcher = event.sender;
+      return await clusterCreationService.create(name, provider);
+    })
+  );
+
+  ipcMain.handle(
+    'cluster-creation:get',
+    wrapIpcHandler('cluster-creation:get', async (event) => {
+      watcher = event.sender;
+      return clusterCreationService.current();
+    })
+  );
+
+  ipcMain.handle(
+    'cluster-creation:cancel',
+    wrapIpcHandler('cluster-creation:cancel', async () =>
+      clusterCreationService.cancel()
+    )
+  );
+
+  cancelCreationOnQuit();
+}
+
 export function registerClusterIpcHandlers(): void {
+  registerClusterCreationHandlers();
+
   ipcMain.handle(
     'open-external',
     wrapIpcHandler('open-external', async (_event, url: string) => {
       await openExternalSafe(url);
       return true;
-    })
-  );
-
-  ipcMain.handle(
-    'create-cluster',
-    wrapIpcHandler('create-cluster', async (_event, { name, provider }) => {
-      return await clusterManagementService.createCluster(name, provider);
     })
   );
 

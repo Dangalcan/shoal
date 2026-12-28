@@ -80,7 +80,7 @@ export const mockToolStatus = (
 export const resetElectronMocks = () => {
   mockElectronAPI.createCluster.mockResolvedValue({
     success: true,
-    data: undefined,
+    data: 'created',
   });
   mockElectronAPI.getClusters.mockResolvedValue({ success: true, data: [] });
   mockElectronAPI.deleteCluster.mockResolvedValue({
@@ -128,7 +128,7 @@ export const mockSuccessfulClusterCreation = (
 ) => {
   mockElectronAPI.createCluster.mockResolvedValue({
     success: true,
-    data: undefined,
+    data: 'created',
   });
 };
 
