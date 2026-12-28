@@ -198,6 +198,34 @@ describe('ClusterManagementService', () => {
       expect(pluginEventBus.emitClusterDisconnected).not.toHaveBeenCalled();
     });
 
+    it('should fail when k3d left a container, although it says it is done', async () => {
+      k3dEndsWell({
+        stdout:
+          k3dInfo("Deleting cluster 'demo'") +
+          k3dInfo('Successfully deleted cluster demo!'),
+        stderr:
+          k3dError(
+            'error getting loadbalancer config from k3d-demo-serverlb: runtime failed to read loadbalancer config'
+          ) +
+          k3dError(
+            "docker failed to remove the container 'k3d-demo-server-0': Error response from daemon: cannot remove container: permission denied"
+          ) +
+          k3dError(
+            'Could not remove fake files folder for node k3d-demo-server-0: access denied'
+          ),
+      });
+
+      const result = await service.deleteCluster('k3d-demo');
+
+      expect(result).toEqual({
+        success: false,
+        error:
+          "k3d: docker failed to remove the container 'k3d-demo-server-0': cannot remove container: permission denied",
+      });
+      expect(calledCommands()).toEqual(['k3d cluster delete demo']);
+      expect(pluginEventBus.emitClusterDisconnected).not.toHaveBeenCalled();
+    });
+
     it.each([
       [
         'no longer exists',

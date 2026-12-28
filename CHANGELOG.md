@@ -53,7 +53,8 @@ All notable changes to Shoal are documented here. The format follows
 - Deleting a k3d cluster while Docker is not running now fails with the reason
   k3d gives, and the context stays in the kubeconfig. Shoal used to say that the
   cluster was deleted and to remove its context, and the containers were still
-  there when Docker came back.
+  there when Docker came back. The same goes for a container that Docker does
+  not remove: the error names it.
 
 ## [0.10.0] - 2026-12-24
 

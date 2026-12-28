@@ -48,7 +48,7 @@ Deletes the specified cluster, then removes its context from the kubeconfig. For
 
 - **Parameters**: `name`: `string`, the name of the context (`kind-demo`, `k3d-demo`)
 - **Returns**: `Promise<Result<void>>`
-- **Errors**: when kind or k3d could not delete the cluster, `error` is the reason it gave and the context stays. That includes a k3d that could not reach Docker, although it exits with code 0 then: `k3d: Failed to get nodes for cluster 'demo': ... Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?`. A cluster that no longer exists is not an error.
+- **Errors**: when kind or k3d could not delete the cluster, `error` is the reason it gave and Shoal does not remove the context. That includes two cases in which k3d exits with code 0: it could not reach Docker (`k3d: Failed to get nodes for cluster 'demo': ... Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?`), or Docker did not remove a container (`k3d: docker failed to remove the container 'k3d-demo-server-0': ...`; k3d has removed the context itself by then). A cluster that no longer exists is not an error.
 
 ### `getCurrentContext()`
 

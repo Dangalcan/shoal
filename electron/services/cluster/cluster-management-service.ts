@@ -4,7 +4,7 @@ import { getErrorMessage } from '../../utils/error-utils';
 import type { Result } from '../../types/plugin-types';
 import { pluginEventBus } from '../plugins/plugin-events';
 import log from '../../logger';
-import { clusterToolReason, k3dDeletedNothing } from './cluster-tool-reason';
+import { clusterToolReason, k3dDeleteFailure } from './cluster-tool-reason';
 import type { ClusterTool } from './cluster-tool-reason';
 
 /** Runs kind or k3d. When it fails, the error says why. */
@@ -64,9 +64,9 @@ export class ClusterManagementService {
           'delete',
           clusterName,
         ]);
-        // The containers are still there: without the context, nothing in the
-        // app would show them once Docker is back.
-        const reason = k3dDeletedNothing(output);
+        // There are containers left: without the context, nothing in the app
+        // would show them once Docker is back.
+        const reason = k3dDeleteFailure(output);
         if (reason !== null) throw new Error(`k3d: ${reason}`);
         log.info(
           `[ClusterManager] K3d deletion command completed for ${clusterName}`
