@@ -27,6 +27,7 @@
     "test:e2e:interactive": "npm run build:react && npm run build:electron && playwright test -c e2e/explore.config.ts --debug",
     "test:e2e:report": "playwright show-report e2e-report",
     "compat": "node scripts/compatibility.js check",
+    "compat:readme": "node scripts/compatibility.js readme docs/COMPATIBILITY.md README.md && prettier --write README.md",
     "screenshots": "playwright test -c e2e/screenshots.config.ts",
     "demo-gif": "playwright test -c e2e/demo.config.ts && node scripts/demo-gif.js",
     "lint": "npm run lint:eslint && npm run lint:prettier",

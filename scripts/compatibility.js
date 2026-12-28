@@ -4,6 +4,7 @@
  *   node scripts/compatibility.js check [--against <git ref>]
  *   node scripts/compatibility.js skip
  *   node scripts/compatibility.js table <docs file> <version>=<report.json>...
+ *   node scripts/compatibility.js readme <docs file> <README>
  *
  * compatibility/features.json lists what the app does. An end-to-end test
  * says which feature it proves with a tag in its title
@@ -12,12 +13,15 @@
  * - `check` fails when a test has no feature, when a feature has no test and
  *   does not say why (`gap`), and, compared with another commit, when a
  *   feature or something plugins may use (compatibility/plugin-api.txt and
- *   docs/plugin-utilities.txt) is gone without saying so.
+ *   docs/plugin-utilities.txt) is gone without saying so. It also fails when
+ *   the tables of the README are not the ones of docs/COMPATIBILITY.md.
  * - `skip` prints a pattern for Playwright's --grep-invert: the tests of the
  *   last release that compatibility/changes.json says no longer hold.
  * - `table` writes the results of the runs into the document. A run called
  *   `all` holds the tests that use no cluster and run once: they count for
  *   every version.
+ * - `readme` copies the results of the document into the README, with a
+ *   summary by area above them.
  *
  * docs/COMPATIBILITY.md explains how to use it.
  */
@@ -33,6 +37,8 @@ const PLUGIN_LISTS = [
   'docs/plugin-utilities.txt',
 ];
 const CHANGES = 'compatibility/changes.json';
+const DOCUMENT = 'docs/COMPATIBILITY.md';
+const README = 'README.md';
 const START = '<!-- results:start -->';
 const END = '<!-- results:end -->';
 
@@ -86,8 +92,13 @@ function newRequirement(line, before) {
 }
 
 /** What is wrong with the lists, as sentences. Empty when nothing is. */
-function problems({ features, tests, api, changes, base }) {
+function problems({ features, tests, api, changes, base, texts }) {
   const found = [];
+  if (texts && !readmeIsCurrent(texts.readme, texts.document)) {
+    found.push(
+      `The tables of ${README} are not the ones of ${DOCUMENT}: run "npm run compat:readme".`
+    );
+  }
   const known = new Map(features.map((feature) => [feature.id, feature]));
   if (known.size !== features.length) {
     found.push(`${FEATURES} has the same id twice.`);
@@ -184,6 +195,10 @@ function outcome(id, tests) {
   return statuses.length === 0 || statuses.includes('notRun') ? null : true;
 }
 
+/** A Markdown table with these rows. */
+const markdown = (rows) =>
+  rows.map((cells) => `| ${cells.join(' | ')} |`).join('\n');
+
 /** The Markdown table: a row for each feature and a column for each run. */
 function table(features, runs) {
   const mark = (result) =>
@@ -199,19 +214,79 @@ function table(features, runs) {
       ),
     ]);
   const head = ['Area', 'Feature', 'Since', ...runs.map((run) => run.name)];
-  return [head, head.map(() => '---'), ...rows]
-    .map((cells) => `| ${cells.join(' | ')} |`)
-    .join('\n');
+  return markdown([head, head.map(() => '---'), ...rows]);
+}
+
+/** A document in three parts: up to the first marker, inside, and the rest. */
+function split(document) {
+  const start = document.indexOf(START) + START.length;
+  const end = document.indexOf(END);
+  if (!document.includes(START) || end < start) {
+    throw new Error(`The document needs ${START} and ${END}.`);
+  }
+  return [
+    document.slice(0, start),
+    document.slice(start, end),
+    document.slice(end),
+  ];
 }
 
 /** Puts `content` between the markers of a document. */
 function between(document, content) {
-  const start = document.indexOf(START);
-  const end = document.indexOf(END);
-  if (start < 0 || end < start) {
-    throw new Error(`The document needs ${START} and ${END}.`);
-  }
-  return `${document.slice(0, start + START.length)}\n\n${content}\n\n${document.slice(end)}`;
+  const [before, , after] = split(document);
+  return `${before}\n\n${content}\n\n${after}`;
+}
+
+/** The cells of the Markdown tables of a text, without their padding. */
+function cellsOf(text) {
+  return text
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim().replace(/^-+$/, '---'))
+    );
+}
+
+/**
+ * What the README shows of the results: how many features of each area work
+ * on each version, and the whole table, folded.
+ */
+function readmeTables(results) {
+  const rows = cellsOf(results);
+  const [head, , ...features] = rows;
+  // The columns after Area, Feature and Since are the versions.
+  const versions = head.slice(3);
+  const count = (list) =>
+    versions.map((_, index) => {
+      const works = list.filter((cells) => cells[index + 3] === 'works');
+      return `${works.length} of ${list.length}`;
+    });
+  const areas = [...new Set(features.map(([area]) => area))];
+  const summary = [
+    ['Area', ...versions],
+    ['---', ...versions.map(() => '---')],
+    ...areas.map((area) => [
+      area,
+      ...count(features.filter((cells) => cells[0] === area)),
+    ]),
+    ['**All**', ...count(features).map((cell) => `**${cell}**`)],
+  ];
+  return [
+    markdown(summary),
+    '<details>',
+    '<summary>Every feature, one by one</summary>',
+    markdown(rows),
+    '</details>',
+  ].join('\n\n');
+}
+
+/** Whether the README has the tables that the results give. */
+function readmeIsCurrent(readme, document) {
+  const tables = (text) => JSON.stringify(cellsOf(text));
+  return tables(split(readme)[1]) === tables(readmeTables(split(document)[1]));
 }
 
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -259,7 +334,8 @@ function main([command, ...args]) {
     };
     const tests = listTests();
     const api = PLUGIN_LISTS.flatMap((file) => apiLines(read(file)));
-    const found = problems({ features, tests, api, changes, base });
+    const texts = { readme: read(README), document: read(DOCUMENT) };
+    const found = problems({ features, tests, api, changes, base, texts });
     if (found.length > 0) {
       throw new Error(`\n- ${found.join('\n- ')}\n\nSee docs/COMPATIBILITY.md`);
     }
@@ -284,7 +360,15 @@ function main([command, ...args]) {
     fs.writeFileSync(file, between(fs.readFileSync(file, 'utf8'), content));
     return content;
   }
-  throw new Error('Usage: compatibility.js check | skip | table');
+  if (command === 'readme') {
+    const [document, readme] = args.map((file) =>
+      fs.readFileSync(file, 'utf8')
+    );
+    const content = readmeTables(split(document)[1]);
+    fs.writeFileSync(args[1], between(readme, content));
+    return `${args[1]} has the results of ${args[0]}.`;
+  }
+  throw new Error('Usage: compatibility.js check | skip | table | readme');
 }
 
 module.exports = {
@@ -293,6 +377,7 @@ module.exports = {
   main,
   outcome,
   problems,
+  readmeTables,
   skipPattern,
   table,
   testsOf,
