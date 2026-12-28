@@ -40,6 +40,7 @@ Creates a new Kubernetes cluster using the specified provider.
   - `name`: `string`
   - `provider`: `string` ('kind', 'k3d')
 - **Returns**: `Promise<Result<void>>`
+- **Errors**: `error` is the reason kind or k3d gave, without its progress and without the `docker` command that failed: `kind: failed to create cluster: failed to pull image "kindest/node:v9.9.9": manifest for kindest/node:v9.9.9 not found: manifest unknown: manifest unknown`. The same goes for `deleteCluster`.
 
 ### `deleteCluster(name)`
 

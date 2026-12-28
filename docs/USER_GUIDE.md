@@ -75,7 +75,7 @@ Shoal makes it easy to spin up local development clusters.
 1. Open **"Clusters"** in the left sidebar and click **"Create Cluster"**.
 2. Select your preferred provider (**kind** or **k3d**). If its CLI is missing, or Docker is not running, a notice explains what to install or start.
 3. Give your cluster a name.
-4. Click **"Create Cluster"**. The application will handle the setup in the background.
+4. Click **"Create Cluster"**. The application will handle the setup in the background. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
 
 ### Switching Contexts
 

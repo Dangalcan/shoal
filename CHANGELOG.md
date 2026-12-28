@@ -50,6 +50,11 @@ All notable changes to Shoal are documented here. The format follows
   about something else (a `version:` key), with its colour codes.
 - The colour codes of a command-line tool (k3d, kompose) no longer appear in
   error messages.
+- When kind fails after it has started to create or delete a cluster, the error
+  gives the reason: the image that does not exist, the port already in use, or
+  what Kubernetes could not start. It used to show only
+  `kind: Creating cluster "demo" ...`. k3d errors give the reason too when k3d
+  writes a warning before it.
 
 ## [0.10.0] - 2026-12-24
 
