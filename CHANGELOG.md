@@ -9,11 +9,33 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- Create Cluster shows the step kind or k3d is at while it creates a cluster,
+  and says when it is downloading an image, which can take several minutes. You
+  can leave the page: the creation goes on, and the page shows it again when you
+  come back.
+- **Cancel** in Create Cluster stops the creation and deletes what it had made:
+  the containers and, with k3d, the network and the volume. A cluster that
+  already had that name is not touched. Closing Shoal, or installing an update,
+  while a cluster is being created does the same. Before, the tool stopped
+  halfway and its containers kept running.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
+- [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and
+  1.37, the oldest and newest versions Shoal supports, feature by feature. From
+  0.10.0 on, every version is also tried with the tests and the plugins of the
+  one before, and with an update from it. What plugins may use is written down
+  in `compatibility/plugin-api.txt` and stays.
+- The tables of a cluster have a search box that leaves only the rows whose name
+  contains what you type, and says how many they are (`3 of 40`). The text stays
+  when you change the tab or the namespace. Events are searched by the object
+  they are about.
 
 ### Changed
 
+- The Kubernetes API of a new k3d cluster listens on `127.0.0.1` only, as that
+  of a kind cluster does. k3d opens it to every network the computer is on. The
+  clusters you already have stay as they are.
+- Shoal creates one cluster at a time.
 - The Restarts column of the Pods table shows how long ago the last restart
   was (`4 (50s ago)`), as `kubectl get pods` does. The full date is in the
   tooltip.
@@ -45,6 +67,16 @@ All notable changes to Shoal are documented here. The format follows
   about something else (a `version:` key), with its colour codes.
 - The colour codes of a command-line tool (k3d, kompose) no longer appear in
   error messages.
+- When kind fails after it has started to create or delete a cluster, the error
+  gives the reason: the image that does not exist, the port already in use, or
+  what Kubernetes could not start. It used to show only
+  `kind: Creating cluster "demo" ...`. k3d errors give the reason too when k3d
+  writes a warning before it.
+- Deleting a k3d cluster while Docker is not running now fails with the reason
+  k3d gives, and the context stays in the kubeconfig. Shoal used to say that the
+  cluster was deleted and to remove its context, and the containers were still
+  there when Docker came back. The same goes for a container that Docker does
+  not remove: the error names it.
 
 ## [0.10.0] - 2026-12-24
 

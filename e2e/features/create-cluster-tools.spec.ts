@@ -73,7 +73,7 @@ test.afterAll(async () => {
   if (kubeconfig) fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
 });
 
-test('kind missing: the form says so and cannot be submitted', async () => {
+test('kind missing: the form says so and cannot be submitted @cluster-tools', async () => {
   await expect(
     window.locator('.provider-button-selected', { hasText: 'kind' })
   ).toBeVisible();
@@ -92,7 +92,7 @@ test('kind missing: the form says so and cannot be submitted', async () => {
   await expect.poll(openedUrls).toEqual([INSTALL_URLS.kind]);
 });
 
-test('a Docker that is installed but stopped gets its own notice', async () => {
+test('a Docker that is installed but stopped gets its own notice @cluster-tools', async () => {
   const docker = panel('Docker is not running');
   await expect(docker).toBeVisible({ timeout: 30_000 });
   await expect(docker).toContainText('kind runs the cluster nodes');
@@ -103,7 +103,7 @@ test('a Docker that is installed but stopped gets its own notice', async () => {
     .toEqual([INSTALL_URLS.kind, INSTALL_URLS.docker]);
 });
 
-test('switching to k3d probes k3d instead', async () => {
+test('switching to k3d probes k3d instead @cluster-tools', async () => {
   await window.locator('.provider-button', { hasText: 'k3d' }).click();
   const k3d = panel('k3d not found');
   await expect(k3d).toBeVisible({ timeout: 30_000 });
@@ -120,7 +120,7 @@ test('switching to k3d probes k3d instead', async () => {
     .toBe(INSTALL_URLS.k3d);
 });
 
-test('"Check again" finds kind once it is installed', async () => {
+test('"Check again" finds kind once it is installed @cluster-tools', async () => {
   test.skip(
     !toolInstalled('kind', ['version']),
     'kind is not installed on this machine'

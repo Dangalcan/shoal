@@ -52,6 +52,14 @@ Shoal drives your clusters through the usual command-line tools, which you insta
 
 After installing a tool, press **Check again**. On Linux Shoal also looks in the usual install locations (`/usr/local/bin`, `~/.local/bin`, `/snap/bin`, Homebrew...) even when it is started from the desktop menu. On macOS an app opened from the Dock or Finder does not get your shell's `PATH`, so Shoal asks your login shell (zsh unless you changed it) for its `PATH` at start-up, the way Terminal would, and also looks in Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), MacPorts and Docker Desktop's folders; a tool your shell profile finds is found by Shoal too, including the credential helpers a kubeconfig runs (`gke-gcloud-auth-plugin`, `aws`, `kubelogin`). On Windows, **Check again** re-reads the user and system `PATH` from the registry, so a tool installed while Shoal was running is found without a restart; terminals that were already open keep the old `PATH` until you open a new one.
 
+### Kubernetes versions
+
+Shoal works with the Kubernetes versions that [Kubernetes itself supports](https://kubernetes.io/releases/). Before each release, and every week, the tests that use a real cluster run on the oldest of them and on the newest one kind has an image for: today **1.35** and **1.37**. They create and delete a cluster, open every kind of resource Shoal lists, apply manifests, follow logs, open a shell in a pod, forward ports, and scale, restart and delete a Deployment. [Compatibility](COMPATIBILITY.md) lists every feature with the versions it was tried on.
+
+Older clusters are not tested on every release, but nothing in Shoal refuses them: the same tests passed on 1.30 to 1.34 in December 2026.
+
+Shoal uses the `kubectl` you have installed, and `kubectl` supports clusters [one minor version older or newer](https://kubernetes.io/releases/version-skew-policy/#kubectl) than itself. If something fails only on one cluster, compare both with `kubectl version`.
+
 ### The Dashboard
 
 Upon launching, you will be greeted by the **Dashboard**. It shows a summary of the active context, whether Docker or Podman is installed and running, and the widgets of the enabled plugins. The sun or moon button at the bottom of the sidebar switches between the light and dark theme.
@@ -67,7 +75,13 @@ Shoal makes it easy to spin up local development clusters.
 1. Open **"Clusters"** in the left sidebar and click **"Create Cluster"**.
 2. Select your preferred provider (**kind** or **k3d**). If its CLI is missing, or Docker is not running, a notice explains what to install or start.
 3. Give your cluster a name.
-4. Click **"Create Cluster"**. The application will handle the setup in the background.
+4. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
+
+Shoal creates one cluster at a time. The Kubernetes API of the new cluster listens on `127.0.0.1`, so other computers on your network cannot reach it.
+
+**Cancelling**: **Cancel** stops the creation and deletes what it had made so far, which takes a few seconds. The images that were downloaded stay, for the next time. If there was already a cluster with that name, it is not touched. Closing Shoal while a cluster is being created cancels it too, and Shoal takes up to 20 seconds to close.
+
+If Shoal could not finish (the computer lost power, or the process was killed), some containers of the half-made cluster may stay in Docker, and the cluster is not in the list. Delete them with `kind delete cluster --name <name>` or `k3d cluster delete <name>`.
 
 ### Switching Contexts
 
@@ -75,7 +89,7 @@ If you have multiple clusters, you can switch between them with the context swit
 
 ### Deleting a Cluster or Removing a Context
 
-The trash icon on a cluster card deletes kind and k3d clusters (containers included). For any other context it only removes the entry from your kubeconfig; the cluster itself is untouched. The dialog says which of the two will happen.
+The trash icon on a cluster card deletes kind and k3d clusters (containers included). For any other context it only removes the entry from your kubeconfig; the cluster itself is untouched. The dialog says which of the two will happen. If Docker is not running, nothing is deleted: the error message says so and the context stays, so you can try again.
 
 ---
 
@@ -86,6 +100,7 @@ The trash icon on a cluster card deletes kind and k3d clusters (containers inclu
 Navigate to **"Clusters"** in the sidebar to see a list of your connected clusters. Each card shows the tool behind the context when its name tells (`kind-…` or `k3d-…`), or "kubeconfig context" for any other cluster. Click on any cluster to enter the **Cluster Details** view.
 
 - **Namespace Filter**: Use the dropdown at the top to filter resources by namespace (e.g., `default`, `kube-system`). The namespace selected on start comes from **Default Namespace** in Settings.
+- **Search by name**: Type in the box at the top right to leave only the rows whose name contains the text, in capitals or not. The number beside it says how many are left (`3 of 40`). It searches the rows of the selected namespace and tab, and the text stays when you change either, so you can follow one application from its Deployment to its pods and Services. Events have no name of their own to show, so they are searched by the **Object** column. Escape or the cross empties the box, and so does leaving the page of the cluster.
 - **Resource Tabs**: Switch between the resource kinds: workloads (Pods, Deployments, ReplicaSets, DaemonSets, StatefulSets, Jobs, CronJobs), networking (Services, Ingresses, EndpointSlices, NetworkPolicies), configuration (ConfigMaps, Secrets, ServiceAccounts), storage (PVs, PVCs, StorageClasses), RBAC, cluster objects (Nodes, Events, CRDs) and more. The gear button lets you hide tabs and columns you do not use. The hidden-by-default **PodSecurityAdmission** tab lists namespaces with the Pod Security level each one enforces, audits and warns about (its `pod-security.kubernetes.io/*` labels); its rows can be described and viewed as YAML but not deleted, since each row is a namespace.
 - **Columns**: Click a header to sort by that column (again to reverse the order) and drag the handle on its right edge to change its width; Shoal remembers the widths. From the keyboard, Tab moves through the headers (Enter or Space sorts) and the resize handle that follows each one: Left and Right change the width by 10 px, by 50 px with Shift, and Home restores the default width.
 - **Refresh**: Tables refresh on their own at the interval set in Settings (**Auto-Refresh Data**), or on demand with the refresh button. They pause while the window is minimized or hidden, and refresh once when it comes back. A refresh waits for the previous one to finish, so a cluster that answers slowly (or not at all) ends in its result or its error instead of a table that keeps loading.

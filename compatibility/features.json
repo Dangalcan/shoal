@@ -1,0 +1,352 @@
+{
+  "features": [
+    {
+      "id": "create-cluster",
+      "area": "Clusters",
+      "name": "Create a kind cluster",
+      "since": "0.10.0"
+    },
+    {
+      "id": "delete-cluster",
+      "area": "Clusters",
+      "name": "Delete a kind cluster",
+      "since": "0.10.0"
+    },
+    {
+      "id": "k3d-cluster",
+      "area": "Clusters",
+      "name": "Create and delete a k3d cluster",
+      "since": "0.10.0"
+    },
+    {
+      "id": "cluster-tools",
+      "area": "Clusters",
+      "name": "Say which tool is missing to create a cluster",
+      "since": "0.10.0"
+    },
+    {
+      "id": "create-progress",
+      "area": "Clusters",
+      "name": "Say which step a new cluster is at, and cancel it with nothing left behind",
+      "since": "0.11.0"
+    },
+    {
+      "id": "dashboard",
+      "area": "Clusters",
+      "name": "Dashboard with the contexts and the active one",
+      "since": "0.10.0"
+    },
+    {
+      "id": "switch-context",
+      "area": "Clusters",
+      "name": "List the contexts of the kubeconfig and switch between them",
+      "since": "0.10.0"
+    },
+    {
+      "id": "remove-context",
+      "area": "Clusters",
+      "name": "Remove a context from the kubeconfig",
+      "since": "0.10.0"
+    },
+    {
+      "id": "kubeconfig-problems",
+      "area": "Clusters",
+      "name": "Explain a kubeconfig that is empty, broken or points to a cluster that does not answer",
+      "since": "0.10.0"
+    },
+    {
+      "id": "missing-kubectl",
+      "area": "Clusters",
+      "name": "Say that kubectl is missing, and find it once it is installed",
+      "since": "0.10.0"
+    },
+    {
+      "id": "cluster-down",
+      "area": "Clusters",
+      "name": "Show one readable error when a cluster stops answering, and keep the last data",
+      "since": "0.10.0"
+    },
+    {
+      "id": "browse-resources",
+      "area": "Resources",
+      "name": "Browse every kind of resource",
+      "since": "0.10.0"
+    },
+    {
+      "id": "filter-namespace",
+      "area": "Resources",
+      "name": "Filter by namespace",
+      "since": "0.10.0"
+    },
+    {
+      "id": "search-by-name",
+      "area": "Resources",
+      "name": "Search a table by name",
+      "since": "0.11.0"
+    },
+    {
+      "id": "sort-resources",
+      "area": "Resources",
+      "name": "Sort a table by its columns",
+      "since": "0.10.0"
+    },
+    {
+      "id": "choose-columns",
+      "area": "Resources",
+      "name": "Choose which kinds and columns are shown",
+      "since": "0.10.0"
+    },
+    {
+      "id": "auto-refresh",
+      "area": "Resources",
+      "name": "Refresh the lists by themselves",
+      "since": "0.10.0"
+    },
+    {
+      "id": "describe-resource",
+      "area": "Resources",
+      "name": "Describe a resource and read its YAML",
+      "since": "0.10.0"
+    },
+    {
+      "id": "save-yaml",
+      "area": "Resources",
+      "name": "Save the YAML of a resource as a manifest",
+      "since": "0.10.0"
+    },
+    {
+      "id": "delete-resource",
+      "area": "Resources",
+      "name": "Delete a resource",
+      "since": "0.10.0"
+    },
+    {
+      "id": "scale-workload",
+      "area": "Resources",
+      "name": "Scale a Deployment",
+      "since": "0.10.0"
+    },
+    {
+      "id": "restart-workload",
+      "area": "Resources",
+      "name": "Restart the pods of a Deployment",
+      "since": "0.10.0"
+    },
+    {
+      "id": "pod-security",
+      "area": "Resources",
+      "name": "Show the Pod Security levels of each namespace",
+      "since": "0.10.0"
+    },
+    {
+      "id": "view-pods",
+      "area": "Pods",
+      "name": "View the pods of a cluster from the cluster list",
+      "since": "0.10.0"
+    },
+    {
+      "id": "pod-logs",
+      "area": "Pods",
+      "name": "Read, filter and copy the logs of a container",
+      "since": "0.10.0"
+    },
+    {
+      "id": "follow-logs",
+      "area": "Pods",
+      "name": "Follow the logs of a pod as they are written",
+      "since": "0.10.0"
+    },
+    {
+      "id": "pod-shell",
+      "area": "Pods",
+      "name": "Open a shell in a pod",
+      "since": "0.10.0"
+    },
+    {
+      "id": "forward-port",
+      "area": "Pods",
+      "name": "Forward a local port to a pod or a service",
+      "since": "0.10.0"
+    },
+    {
+      "id": "edit-manifests",
+      "area": "Manifests",
+      "name": "Create, edit and delete manifests",
+      "since": "0.10.0"
+    },
+    {
+      "id": "manifest-templates",
+      "area": "Manifests",
+      "name": "Start a manifest from a template",
+      "since": "0.10.0"
+    },
+    {
+      "id": "manifest-folders",
+      "area": "Manifests",
+      "name": "Organize manifests in folders",
+      "since": "0.10.0"
+    },
+    {
+      "id": "import-manifests",
+      "area": "Manifests",
+      "name": "Import YAML files",
+      "since": "0.10.0"
+    },
+    {
+      "id": "apply-manifest",
+      "area": "Manifests",
+      "name": "Apply a manifest, as written or in a chosen namespace",
+      "since": "0.10.0"
+    },
+    {
+      "id": "apply-folder",
+      "area": "Manifests",
+      "name": "Apply a whole folder",
+      "since": "0.10.0"
+    },
+    {
+      "id": "migrate-compose",
+      "area": "Migration",
+      "name": "Convert a Docker Compose project",
+      "since": "0.10.0"
+    },
+    {
+      "id": "migrate-nomad",
+      "area": "Migration",
+      "name": "Convert Nomad jobs (beta)",
+      "since": "0.10.0"
+    },
+    {
+      "id": "local-terminal",
+      "area": "Terminal",
+      "name": "Run a local shell",
+      "since": "0.10.0"
+    },
+    {
+      "id": "manage-plugins",
+      "area": "Plugins",
+      "name": "Enable, disable and reload a plugin",
+      "since": "0.10.0"
+    },
+    {
+      "id": "plugin-settings",
+      "area": "Plugins",
+      "name": "Change the settings of a plugin",
+      "since": "0.10.0"
+    },
+    {
+      "id": "plugin-pages",
+      "area": "Plugins",
+      "name": "Show the page of a plugin, in the theme of the app",
+      "since": "0.10.0"
+    },
+    {
+      "id": "plugin-widgets",
+      "area": "Plugins",
+      "name": "Show the widgets of plugins on the dashboard",
+      "since": "0.10.0"
+    },
+    {
+      "id": "plugin-actions",
+      "area": "Plugins",
+      "name": "Actions a plugin adds to the rows of a table",
+      "since": "0.10.0"
+    },
+    {
+      "id": "plugin-sandbox",
+      "area": "Plugins",
+      "name": "Keep a plugin inside its frame and refuse unsigned ones",
+      "since": "0.10.0"
+    },
+    {
+      "id": "plugin-clipboard",
+      "area": "Plugins",
+      "name": "Let a plugin copy and save files when it has permission",
+      "since": "0.10.0"
+    },
+    {
+      "id": "namespace-watcher",
+      "area": "Plugins",
+      "name": "Namespace Watcher, with the namespaces of a cluster",
+      "since": "0.10.0"
+    },
+    {
+      "id": "resource-monitor",
+      "area": "Plugins",
+      "name": "Resource Monitor, with the pods of a cluster",
+      "since": "0.10.0"
+    },
+    {
+      "id": "import-plugins",
+      "area": "Plugins",
+      "name": "Import and uninstall an unpacked plugin (development builds)",
+      "since": "unreleased"
+    },
+    {
+      "id": "marketplace",
+      "area": "Plugins",
+      "name": "Marketplace and paid plugins (development builds)",
+      "since": "unreleased"
+    },
+    {
+      "id": "navigation",
+      "area": "App",
+      "name": "Reach every page from the sidebar",
+      "since": "0.10.0"
+    },
+    {
+      "id": "settings",
+      "area": "App",
+      "name": "Change the settings and keep them after a restart",
+      "since": "0.10.0"
+    },
+    {
+      "id": "keep-data",
+      "area": "App",
+      "name": "Keep settings, manifests and plugins after an update",
+      "since": "0.10.0"
+    },
+    {
+      "id": "theme",
+      "area": "App",
+      "name": "Light and dark theme",
+      "since": "0.10.0"
+    },
+    {
+      "id": "app-logs",
+      "area": "App",
+      "name": "Read, filter, export and delete the log of the app",
+      "since": "0.10.0"
+    },
+    {
+      "id": "verbose-logging",
+      "area": "App",
+      "name": "Verbose logging, without what the user types",
+      "since": "0.10.0"
+    },
+    {
+      "id": "about",
+      "area": "App",
+      "name": "Version, bug report and links",
+      "since": "0.10.0"
+    },
+    {
+      "id": "network-privacy",
+      "area": "App",
+      "name": "Contact nothing but GitHub Releases",
+      "since": "0.10.0"
+    },
+    {
+      "id": "window-guards",
+      "area": "App",
+      "name": "Refuse to leave the app or to open other windows",
+      "since": "0.10.0"
+    },
+    {
+      "id": "auto-update",
+      "area": "App",
+      "name": "Update the app by itself",
+      "since": "0.10.0"
+    }
+  ]
+}

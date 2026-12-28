@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ClusterManagementService } from '../services/cluster/cluster-management-service';
+import { pluginEventBus } from '../services/plugins/plugin-events';
 import { safeExec } from '../utils/safe-exec';
 
-vi.mock('../utils/safe-exec', () => ({
+vi.mock('../utils/safe-exec', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/safe-exec')>()),
   safeExec: vi.fn(),
-  ALLOWED_TOOLS: new Set(['kubectl', 'kind', 'k3d']),
 }));
 
 vi.mock('../services/plugins/plugin-events', () => ({
@@ -23,6 +24,25 @@ function calledCommands(): string[] {
   );
 }
 
+/** A line as k3d 5.9.0 writes it, in colour even without a terminal. */
+const k3dLine = (colour: number, level: string, text: string) =>
+  `\x1b[${colour}m${level}\x1b[0m[0000] ${text} \n`;
+const k3dInfo = (text: string) => k3dLine(36, 'INFO', text);
+const k3dError = (text: string) => k3dLine(31, 'ERRO', text);
+
+/** k3d ends well with this output, and the kubeconfig has its context. */
+function k3dEndsWell(output: { stdout: string; stderr: string }) {
+  let contexts = ['k3d-demo', 'other-context'];
+  mockSafeExec.mockImplementation(async (tool, args) => {
+    if (tool === 'k3d') return output;
+    if (args.includes('delete-context')) {
+      contexts = contexts.filter((context) => !args.includes(context));
+      return { stdout: '', stderr: '' };
+    }
+    return { stdout: contexts.join('\n'), stderr: '' };
+  });
+}
+
 describe('ClusterManagementService', () => {
   let service: ClusterManagementService;
 
@@ -31,58 +51,6 @@ describe('ClusterManagementService', () => {
     service = new ClusterManagementService();
     // Default success for exec
     mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
-  });
-
-  describe('createCluster', () => {
-    it('should create a kind cluster successfully', async () => {
-      const result = await service.createCluster('test-cluster', 'kind');
-
-      expect(mockSafeExec).toHaveBeenCalledWith('kind', [
-        'create',
-        'cluster',
-        '--name',
-        'test-cluster',
-      ]);
-      expect(result).toEqual({ success: true });
-    });
-
-    it('should create a k3d cluster successfully', async () => {
-      const result = await service.createCluster('test-cluster', 'k3d');
-
-      expect(mockSafeExec).toHaveBeenCalledWith('k3d', [
-        'cluster',
-        'create',
-        'test-cluster',
-      ]);
-      expect(result).toEqual({ success: true });
-    });
-
-    it('should handle creation errors', async () => {
-      mockSafeExec.mockRejectedValue(new Error('Creation failed'));
-
-      const result = await service.createCluster('test-cluster', 'kind');
-
-      expect(result).toEqual({ success: false, error: 'Creation failed' });
-    });
-
-    it('should reject invalid cluster names (injection attempt)', async () => {
-      const result = await service.createCluster('x; rm -rf /', 'kind');
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('Invalid cluster name');
-      expect(mockSafeExec).not.toHaveBeenCalled();
-    });
-
-    it('should reject unknown providers', async () => {
-      const result = await service.createCluster(
-        'test-cluster',
-        'evil' as 'kind'
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('Invalid provider');
-      expect(mockSafeExec).not.toHaveBeenCalled();
-    });
   });
 
   describe('deleteCluster', () => {
@@ -156,6 +124,93 @@ describe('ClusterManagementService', () => {
       expect(calledCommands()).toContain('k3d cluster delete test');
       expect(result.success).toBe(true);
     });
+
+    it('should fail and keep the context when k3d could not ask Docker', async () => {
+      k3dEndsWell({
+        stdout: k3dInfo(
+          "No nodes found for cluster 'demo', nothing to delete."
+        ),
+        stderr: k3dError(
+          "Failed to get nodes for cluster 'demo': docker failed to get containers with labels 'map[k3d.cluster:demo]': failed to list containers: Cannot connect to the Docker daemon at tcp://127.0.0.1:1. Is the docker daemon running?"
+        ),
+      });
+
+      const result = await service.deleteCluster('k3d-demo');
+
+      expect(result).toEqual({
+        success: false,
+        error:
+          "k3d: Failed to get nodes for cluster 'demo': docker failed to get containers with labels 'map[k3d.cluster:demo]': failed to list containers: Cannot connect to the Docker daemon at tcp://127.0.0.1:1. Is the docker daemon running?",
+      });
+      expect(calledCommands()).toEqual(['k3d cluster delete demo']);
+      expect(pluginEventBus.emitClusterDisconnected).not.toHaveBeenCalled();
+    });
+
+    it('should fail when k3d left a container, although it says it is done', async () => {
+      k3dEndsWell({
+        stdout:
+          k3dInfo("Deleting cluster 'demo'") +
+          k3dInfo('Successfully deleted cluster demo!'),
+        stderr:
+          k3dError(
+            'error getting loadbalancer config from k3d-demo-serverlb: runtime failed to read loadbalancer config'
+          ) +
+          k3dError(
+            "docker failed to remove the container 'k3d-demo-server-0': Error response from daemon: cannot remove container: permission denied"
+          ) +
+          k3dError(
+            'Could not remove fake files folder for node k3d-demo-server-0: access denied'
+          ),
+      });
+
+      const result = await service.deleteCluster('k3d-demo');
+
+      expect(result).toEqual({
+        success: false,
+        error:
+          "k3d: docker failed to remove the container 'k3d-demo-server-0': cannot remove container: permission denied",
+      });
+      expect(calledCommands()).toEqual(['k3d cluster delete demo']);
+      expect(pluginEventBus.emitClusterDisconnected).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'no longer exists',
+        {
+          stdout: k3dInfo(
+            "No nodes found for cluster 'demo', nothing to delete."
+          ),
+          stderr: '',
+        },
+      ],
+      [
+        'was deleted, after an error about its load balancer',
+        {
+          stdout:
+            k3dInfo("Deleting cluster 'demo'") +
+            k3dInfo('Successfully deleted cluster demo!'),
+          stderr: k3dError(
+            'error getting loadbalancer config from k3d-demo-serverlb: runtime failed to read loadbalancer config'
+          ),
+        },
+      ],
+    ])(
+      'should remove the context of a k3d cluster that %s',
+      async (_what, output) => {
+        k3dEndsWell(output);
+
+        const result = await service.deleteCluster('k3d-demo');
+
+        expect(result).toEqual({ success: true });
+        expect(calledCommands()).toContain(
+          'kubectl config delete-context k3d-demo'
+        );
+        expect(pluginEventBus.emitClusterDisconnected).toHaveBeenCalledWith({
+          name: 'k3d-demo',
+        });
+      }
+    );
 
     it.each([
       ['kind', 'kind delete cluster --name kind'],

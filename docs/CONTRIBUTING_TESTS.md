@@ -160,7 +160,9 @@ packaged executable when `SHOAL_E2E_EXECUTABLE` is set (see
 
 ### 1. Test Location
 
-E2E tests live in `e2e/features/` and use the `.spec.ts` extension.
+E2E tests live in `e2e/features/` and use the `.spec.ts` extension. The title of
+each one ends with the features it proves (`@edit-manifests`), from
+`compatibility/features.json`: see [COMPATIBILITY.md](COMPATIBILITY.md#for-contributors).
 
 ### 2. Using the App Fixture
 
@@ -169,7 +171,7 @@ Use the standard fixture from `e2e/fixtures/app.fixture.ts` to get access to the
 ```typescript
 import { test, expect } from '../fixtures/app.fixture';
 
-test('create a manifest', async ({ window }) => {
+test('create a manifest @edit-manifests', async ({ window }) => {
   await window.getByRole('link', { name: 'Manifests' }).click();
   await window.getByRole('button', { name: 'New Manifest' }).click();
   await window.getByPlaceholder('e.g., Nginx Deployment').fill('test-manifest');
@@ -200,11 +202,11 @@ that drops below any of them fails:
 - **Functions**: 97%
 - **Branches**: 95%
 
-They sit a few points under what the suite reaches (in December 2026,
-with the bundled plugins and the scripts counted: 99.7% statements, 99.1%
-branches, 100% functions and lines), so they
-catch a change that arrives without tests rather than demand every last
-arm. The arms still uncovered are defensive checks no input can reach (a
+They sit a few points under what the suite reaches, which the badges of the
+[README](../README.md#-testing) show: every push to `master` writes it to
+`coverage.json` on the `badges` branch (`ci.yml`), which nobody edits by hand.
+The gap is there to catch a change that arrives without tests rather than to
+demand every last arm. The arms still uncovered are defensive checks no input can reach (a
 `?? ''` after `split()`, a guard on a button that is disabled under the
 same condition, a type-narrowing `if` on a value that is always set);
 cover a new one when a test can reach it, and do not bend a test to reach

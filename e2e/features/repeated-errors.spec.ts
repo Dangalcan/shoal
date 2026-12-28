@@ -89,7 +89,7 @@ test.afterAll(async () => {
   }
 });
 
-test('the error is the one kubectl wrote for people, and is shown once', async () => {
+test('the error is the one kubectl wrote for people, and is shown once @cluster-down', async () => {
   await window.evaluate((context) => {
     globalThis.location.hash = `#/cluster/${context}`;
   }, CONTEXT);
@@ -105,7 +105,7 @@ test('the error is the one kubectl wrote for people, and is shown once', async (
   await expect(toasts()).toHaveCount(0);
 });
 
-test('the log has the failure once from each source', async () => {
+test('the log has the failure once from each source @cluster-down @app-logs', async () => {
   for (const tag of [
     '[KubernetesService]',
     '[IPC] [get-resources]',
@@ -116,7 +116,7 @@ test('the log has the failure once from each source', async () => {
   expect(readLog()).not.toContain('memcache.go');
 });
 
-test('an exported log says how often it came back', async () => {
+test('an exported log says how often it came back @cluster-down @app-logs', async () => {
   const target = path.join(userDataDir, 'exported.txt');
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = (async () => ({
@@ -143,7 +143,7 @@ test('an exported log says how often it came back', async () => {
   expect(counted).toBeDefined();
 });
 
-test('after deleting the log, the next failure is written in full', async () => {
+test('after deleting the log, the next failure is written in full @cluster-down @app-logs', async () => {
   // The toast of the export covers the buttons, and stays while the mouse is
   // on it, which is where the click on Export left it.
   await window.getByRole('region', { name: 'Log entries' }).hover();
@@ -163,7 +163,7 @@ test('after deleting the log, the next failure is written in full', async () => 
     .toHaveLength(1);
 });
 
-test('a list that was loaded stays, under a notice that says it is old', async () => {
+test('a list that was loaded stays, under a notice that says it is old @cluster-down @auto-refresh', async () => {
   // The cluster "answers" once: the next request gets a pod, and the ones
   // after it go back to the real handler, which fails as before.
   await app.evaluate(({ ipcMain }) => {

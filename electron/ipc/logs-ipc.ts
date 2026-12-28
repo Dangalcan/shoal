@@ -14,7 +14,7 @@
 
 import { app, ipcMain } from 'electron';
 import type { WebContents } from 'electron';
-import { onRendererUnload, wrapIpcHandler } from './ipc-utils';
+import { onRendererUnload, sendToMainFrame, wrapIpcHandler } from './ipc-utils';
 import {
   logStreamService,
   LogStreamArgs,
@@ -32,21 +32,6 @@ function stopStreamsOnUnload(sender: WebContents): void {
     const stopped = logStreamService.stopOwnedBy(ownerId);
     if (stopped > 0) log.info(`[LogStream] ${why}: stopped ${stopped}`);
   });
-}
-
-/** Sends to the main frame only. False when the window is gone. */
-function sendToMainFrame(
-  sender: WebContents,
-  channel: string,
-  payload: unknown
-): boolean {
-  if (sender.isDestroyed()) return false;
-  try {
-    sender.mainFrame.send(channel, payload);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export function registerLogsIpcHandlers(): void {

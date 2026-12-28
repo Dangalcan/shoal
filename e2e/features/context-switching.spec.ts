@@ -11,7 +11,8 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
 
 /**
  * Switching the active context, from the sidebar's context switcher and from
- * the cluster list. Switching runs `kubectl config use-context`, which only
+ * the cluster list, and what the dashboard and the list do with the contexts:
+ * show them and remove one. Switching runs `kubectl config use-context`, which only
  * rewrites the kubeconfig, so no cluster is needed: both contexts point at an
  * address that never answers. The spec checks the file kubectl wrote, since
  * that is what a terminal opened afterwards uses.
@@ -53,11 +54,11 @@ test.afterAll(async () => {
   if (kubeconfig) fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
 });
 
-test('the sidebar shows the kubeconfig current context', async () => {
+test('the sidebar shows the kubeconfig current context @switch-context', async () => {
   await expect(window.locator('.context-switcher__current')).toHaveText(FIRST);
 });
 
-test('the context switcher lists every context and switches to another', async () => {
+test('the context switcher lists every context and switches to another @switch-context', async () => {
   const switcher = window.locator('.context-switcher');
   await switcher.locator('.context-switcher__trigger').click();
   const items = switcher.locator('.context-switcher__item');
@@ -80,7 +81,7 @@ test('the context switcher lists every context and switches to another', async (
   await expect.poll(() => currentContextOf(kubeconfig.file)).toBe(SECOND);
 });
 
-test('picking the current context again changes nothing', async () => {
+test('picking the current context again changes nothing @switch-context', async () => {
   const switcher = window.locator('.context-switcher');
   await switcher.locator('.context-switcher__trigger').click();
   await switcher
@@ -91,7 +92,7 @@ test('picking the current context again changes nothing', async () => {
   expect(currentContextOf(kubeconfig.file)).toBe(SECOND);
 });
 
-test('the cluster list marks the active context and sets another one', async () => {
+test('the cluster list marks the active context and sets another one @switch-context', async () => {
   await window.getByRole('link', { name: 'Clusters' }).click();
   const active = card(SECOND);
   const other = card(FIRST);
@@ -114,4 +115,28 @@ test('the cluster list marks the active context and sets another one', async () 
   await expect(active.locator(setActive)).toHaveCount(1);
   await expect(window.locator('.context-switcher__current')).toHaveText(FIRST);
   await expect.poll(() => currentContextOf(kubeconfig.file)).toBe(FIRST);
+});
+
+test('the dashboard lists the contexts and marks the active one @dashboard', async () => {
+  await window.getByRole('link', { name: 'Dashboard' }).click();
+  const items = window.locator('.cluster-item');
+  await expect(items.locator('.cluster-item-name')).toHaveText([FIRST, SECOND]);
+  await expect(items.filter({ hasText: FIRST })).toContainText('Active');
+  await expect(items.filter({ hasText: SECOND })).toContainText('Available');
+});
+
+test('removing a context leaves the others in the kubeconfig @remove-context', async () => {
+  await window.getByRole('link', { name: 'Clusters' }).click();
+  await card(SECOND).locator('.delete-cluster-button').click();
+  await expect(window.locator('.confirm-modal-title')).toHaveText(
+    'Remove Context'
+  );
+  await window.getByRole('button', { name: 'Remove Context' }).last().click();
+
+  await expect(card(SECOND)).toHaveCount(0, { timeout: 30_000 });
+  await expect(card(FIRST)).toBeVisible();
+  const left = fs.readFileSync(kubeconfig.file, 'utf-8');
+  expect(left).toContain(FIRST);
+  expect(left).not.toContain(SECOND);
+  expect(currentContextOf(kubeconfig.file)).toBe(FIRST);
 });

@@ -4,6 +4,7 @@ import { getErrorMessage } from '../../utils/error-utils';
 import type { Result } from '../../types/plugin-types';
 import { pluginEventBus } from '../plugins/plugin-events';
 import log from '../../logger';
+import { deleteWithTool } from './cluster-tool';
 
 export class ClusterManagementService {
   async deleteCluster(contextName: string): Promise<Result<void>> {
@@ -32,7 +33,7 @@ export class ClusterManagementService {
         log.info(
           `[ClusterManager] Executing: kind delete cluster --name ${clusterName}`
         );
-        await safeExec('kind', ['delete', 'cluster', '--name', clusterName]);
+        await deleteWithTool('kind', clusterName);
         log.info(
           `[ClusterManager] Kind deletion command completed for ${clusterName}`
         );
@@ -41,7 +42,7 @@ export class ClusterManagementService {
         log.info(
           `[ClusterManager] Executing: k3d cluster delete ${clusterName}`
         );
-        await safeExec('k3d', ['cluster', 'delete', clusterName]);
+        await deleteWithTool('k3d', clusterName);
         log.info(
           `[ClusterManager] K3d deletion command completed for ${clusterName}`
         );
@@ -116,41 +117,6 @@ export class ClusterManagementService {
     } catch (error: unknown) {
       log.error(
         `[ClusterManager] Unexpected error during cluster deletion: ${getErrorMessage(error)}`
-      );
-      return {
-        success: false,
-        error: getErrorMessage(error),
-      };
-    }
-  }
-
-  async createCluster(
-    name: string,
-    provider: 'kind' | 'k3d'
-  ): Promise<Result<void>> {
-    log.info(
-      `[ClusterManager] Creating cluster ${name} with provider ${provider}`
-    );
-    try {
-      assertClusterName(name);
-      if (provider !== 'kind' && provider !== 'k3d') {
-        throw new Error(`Invalid provider: "${provider}"`);
-      }
-
-      if (provider === 'k3d') {
-        await safeExec('k3d', ['cluster', 'create', name]);
-      } else {
-        await safeExec('kind', ['create', 'cluster', '--name', name]);
-      }
-      log.info(`[ClusterManager] Successfully created cluster ${name}`);
-
-      // Emit event
-      pluginEventBus.emitClusterConnected({ name, provider });
-
-      return { success: true };
-    } catch (error: unknown) {
-      log.error(
-        `[ClusterManager] Failed to create cluster ${name}: ${getErrorMessage(error)}`
       );
       return {
         success: false,

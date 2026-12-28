@@ -60,6 +60,22 @@ describe('mockApi', () => {
     await mockApi.createCluster('minikube', 'minikube');
   });
 
+  it('creates clusters at once, so there is never one to follow or cancel', async () => {
+    expect(await mockApi.createCluster('minikube', 'kind')).toEqual({
+      success: true,
+      data: 'created',
+    });
+    expect(await mockApi.getClusterCreation()).toEqual({
+      success: true,
+      data: null,
+    });
+    expect(await mockApi.cancelClusterCreation()).toEqual({
+      success: true,
+      data: false,
+    });
+    mockApi.onClusterCreationChanged(() => undefined)();
+  });
+
   it('should manage contexts', async () => {
     const clusters = await mockApi.getClusters();
     if (!clusters.success) throw new Error('Failed to get clusters');

@@ -69,14 +69,14 @@ test.afterAll(async () => {
 
 test.beforeEach(openFromSettings);
 
-test('shows the log this run is writing', async () => {
+test('shows the log this run is writing @app-logs', async () => {
   await expect(entry('Registering IPC handlers...')).toContainText('Main');
   await expect(window.getByTestId('app-logs-count')).toContainText(
     /^[\d,]+ of [\d,]+ entries$/
   );
 });
 
-test('the Help menu opens it from any page', async () => {
+test('the Help menu opens it from any page @app-logs', async () => {
   await window.getByRole('link', { name: 'Dashboard' }).click();
   await expect(window.locator('.dashboard-title')).toBeVisible();
 
@@ -94,7 +94,7 @@ test('the Help menu opens it from any page', async () => {
   ).toBeVisible();
 });
 
-test('a new entry appears on its own, with its stack trace one click away', async () => {
+test('a new entry appears on its own, with its stack trace one click away @app-logs', async () => {
   await expect(entry('Registering IPC handlers...')).toHaveCount(1);
   await writeEntries(['Error: live entry'], '    at e2e (app-logs.spec.ts)');
 
@@ -108,7 +108,7 @@ test('a new entry appears on its own, with its stack trace one click away', asyn
   await expect(added).toContainText('at e2e (app-logs.spec.ts)');
 });
 
-test('filters by level, source and text', async () => {
+test('filters by level, source and text @app-logs', async () => {
   await writeEntries(['Error: to be found'], '    at needle (haystack.js)');
   await expect(entry('to be found')).toBeVisible();
 
@@ -130,7 +130,7 @@ test('filters by level, source and text', async () => {
   await expect(window.getByText('No entries match')).toBeVisible();
 });
 
-test('follows the newest entry until the user scrolls up', async () => {
+test('follows the newest entry until the user scrolls up @app-logs', async () => {
   const many = (name: string) =>
     Array.from({ length: 60 }, (_, i) => `${name} ${i}.`);
 
@@ -152,7 +152,7 @@ test('follows the newest entry until the user scrolls up', async () => {
   await expect(jumpButton()).toHaveCount(0);
 });
 
-test('reads nothing while Live is off', async () => {
+test('reads nothing while Live is off @app-logs', async () => {
   const live = window.getByRole('button', { name: 'Live' });
   await expect(entry('Registering IPC handlers...')).toHaveCount(1);
   await live.click();
@@ -168,7 +168,7 @@ test('reads nothing while Live is off', async () => {
   await newestInView();
 });
 
-test('what is shown and copied does not name the home folder', async () => {
+test('what is shown and copied does not name the home folder @app-logs', async () => {
   const before = await app.evaluate(({ clipboard }) => clipboard.readText());
   try {
     await writeEntries([`ENOENT: ${path.join(os.homedir(), 'some', 'file')}`]);
@@ -198,7 +198,7 @@ test('what is shown and copied does not name the home folder', async () => {
   }
 });
 
-test('an error shown on screen is in the log', async () => {
+test('an error shown on screen is in the log @app-logs', async () => {
   await window.getByRole('link', { name: 'Back to Settings' }).click();
   const missing = path.join(userDataDir, 'no-such-config');
   await window.getByLabel('Kubeconfig Path').fill(missing);
@@ -214,7 +214,7 @@ test('an error shown on screen is in the log', async () => {
   await expect(entry('Error updating Kubeconfig')).toContainText('warn');
 });
 
-test('exports the whole log, rotated file included', async () => {
+test('exports the whole log, rotated file included @app-logs', async () => {
   const target = path.join(userDataDir, 'exported.txt');
   const rotated = path.join(userDataDir, 'logs', 'main.old.log');
   fs.writeFileSync(
@@ -242,7 +242,7 @@ test('exports the whole log, rotated file included', async () => {
   expect(text.toLowerCase()).not.toContain(os.homedir().toLowerCase());
 });
 
-test('deletes the log after a confirmation and goes on with a new one', async () => {
+test('deletes the log after a confirmation and goes on with a new one @app-logs', async () => {
   await expect(entry('Registering IPC handlers...')).toHaveCount(1);
   await window.getByRole('button', { name: 'Delete logs' }).click();
   await window.getByRole('button', { name: 'Cancel' }).click();

@@ -7,6 +7,12 @@
 [![Electron](https://img.shields.io/badge/electron-44-blue.svg)](https://electronjs.org)
 [![React](https://img.shields.io/badge/react-19-blue.svg)](https://react.dev)
 
+[![CI](https://github.com/Dangalcan/shoal/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Dangalcan/shoal/actions/workflows/ci.yml)
+[![Line coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.lines&suffix=%25&label=line%20coverage&color=brightgreen)](#-testing)
+[![Branch coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.branches&suffix=%25&label=branch%20coverage&color=brightgreen)](#-testing)
+[![Compatibility](https://github.com/Dangalcan/shoal/actions/workflows/compatibility.yml/badge.svg?branch=master)](docs/COMPATIBILITY.md)
+[![Tested on Kubernetes](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fmaster%2F.github%2Fworkflows%2Fcompatibility.yml&query=%24.jobs.kubernetes.strategy.matrix.include%5B%2A%5D.kubernetes&label=tested%20on%20Kubernetes&color=326ce5)](docs/COMPATIBILITY.md#features)
+
 An open-source desktop workbench for local Kubernetes. Create kind or k3d clusters, move a Docker Compose project or Nomad jobs to Kubernetes, browse resources, follow logs, port-forward and run kubectl or k9s in the built-in terminal, all in one window. It is a free alternative to Lens and the retired Kubernetes Dashboard for day-to-day local work. Built with Electron, React, TypeScript and Vite.
 
 Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
@@ -56,12 +62,13 @@ scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal
 scoop install shoal
 ```
 
-Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. The [User Guide](docs/USER_GUIDE.md) covers the rest.
+Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. It is tested on Kubernetes 1.35 and 1.37, the oldest and newest [versions it supports](docs/USER_GUIDE.md#kubernetes-versions): the [compatibility table](#-compatibility) says which features work on each. The [User Guide](docs/USER_GUIDE.md) covers the rest.
 
 ## Table of Contents
 
 - [Installation](#-installation)
 - [Features](#-features)
+- [Compatibility](#-compatibility)
 - [Architecture](#-architecture)
 - [Project Structure](#-project-structure)
 - [Tech Stack](#-tech-stack)
@@ -80,7 +87,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 
 ### Cluster Management
 
-- 🚀 Create local clusters with kind or k3d
+- 🚀 Create local clusters with kind or k3d, see each step, and cancel with nothing left behind
 - 📋 List every kubeconfig context, with the provider shown for kind and k3d clusters
 - 🔄 Switch between kubeconfig contexts from the sidebar
 - 🗑️ Delete kind and k3d clusters, or remove any other context from the kubeconfig
@@ -89,7 +96,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 ### Resource Management
 
 - 👁️ Browse the core resource kinds (Pods, Deployments, Services, ConfigMaps, Secrets, Ingresses, PVCs, RBAC, CRDs and more), with sortable columns and a per-tab column picker
-- 🔍 Filter by namespace, with a default namespace in Settings
+- 🔍 Search any table by name, and filter by namespace, with a default namespace in Settings
 - 🔁 Auto-refresh with a configurable interval
 - 📝 Describe, YAML and recent logs for any resource
 - 📡 Live log streaming (Follow, like `kubectl logs -f`) with a container picker and auto-scroll that pauses while you read
@@ -145,6 +152,91 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 - 📚 Detailed contribution guides
 - 🎯 Type-safe IPC communication
 - 🔧 Hot-reload development mode
+
+## 🧭 Compatibility
+
+Every feature is tried on the oldest and the newest Kubernetes that Shoal supports, with end-to-end tests that use the real app. This is how many work on each:
+
+<!-- results:start -->
+
+| Area      | Kubernetes 1.35 | Kubernetes 1.37 |
+| --------- | --------------- | --------------- |
+| Clusters  | 10 of 10        | 10 of 10        |
+| Resources | 11 of 11        | 11 of 11        |
+| Pods      | 5 of 5          | 5 of 5          |
+| Manifests | 6 of 6          | 6 of 6          |
+| Migration | 2 of 2          | 2 of 2          |
+| Terminal  | 1 of 1          | 1 of 1          |
+| Plugins   | 9 of 9          | 9 of 9          |
+| App       | 10 of 10        | 10 of 10        |
+| **All**   | **54 of 54**    | **54 of 54**    |
+
+<details>
+
+<summary>Every feature, one by one</summary>
+
+| Area      | Feature                                                                                | Since  | Kubernetes 1.35 | Kubernetes 1.37 |
+| --------- | -------------------------------------------------------------------------------------- | ------ | --------------- | --------------- |
+| Clusters  | Create a kind cluster                                                                  | 0.10.0 | works           | works           |
+| Clusters  | Delete a kind cluster                                                                  | 0.10.0 | works           | works           |
+| Clusters  | Create and delete a k3d cluster                                                        | 0.10.0 | works           | works           |
+| Clusters  | Say which tool is missing to create a cluster                                          | 0.10.0 | works           | works           |
+| Clusters  | Dashboard with the contexts and the active one                                         | 0.10.0 | works           | works           |
+| Clusters  | List the contexts of the kubeconfig and switch between them                            | 0.10.0 | works           | works           |
+| Clusters  | Remove a context from the kubeconfig                                                   | 0.10.0 | works           | works           |
+| Clusters  | Explain a kubeconfig that is empty, broken or points to a cluster that does not answer | 0.10.0 | works           | works           |
+| Clusters  | Say that kubectl is missing, and find it once it is installed                          | 0.10.0 | works           | works           |
+| Clusters  | Show one readable error when a cluster stops answering, and keep the last data         | 0.10.0 | works           | works           |
+| Resources | Browse every kind of resource                                                          | 0.10.0 | works           | works           |
+| Resources | Filter by namespace                                                                    | 0.10.0 | works           | works           |
+| Resources | Sort a table by its columns                                                            | 0.10.0 | works           | works           |
+| Resources | Choose which kinds and columns are shown                                               | 0.10.0 | works           | works           |
+| Resources | Refresh the lists by themselves                                                        | 0.10.0 | works           | works           |
+| Resources | Describe a resource and read its YAML                                                  | 0.10.0 | works           | works           |
+| Resources | Save the YAML of a resource as a manifest                                              | 0.10.0 | works           | works           |
+| Resources | Delete a resource                                                                      | 0.10.0 | works           | works           |
+| Resources | Scale a Deployment                                                                     | 0.10.0 | works           | works           |
+| Resources | Restart the pods of a Deployment                                                       | 0.10.0 | works           | works           |
+| Resources | Show the Pod Security levels of each namespace                                         | 0.10.0 | works           | works           |
+| Pods      | View the pods of a cluster from the cluster list                                       | 0.10.0 | works           | works           |
+| Pods      | Read, filter and copy the logs of a container                                          | 0.10.0 | works           | works           |
+| Pods      | Follow the logs of a pod as they are written                                           | 0.10.0 | works           | works           |
+| Pods      | Open a shell in a pod                                                                  | 0.10.0 | works           | works           |
+| Pods      | Forward a local port to a pod or a service                                             | 0.10.0 | works           | works           |
+| Manifests | Create, edit and delete manifests                                                      | 0.10.0 | works           | works           |
+| Manifests | Start a manifest from a template                                                       | 0.10.0 | works           | works           |
+| Manifests | Organize manifests in folders                                                          | 0.10.0 | works           | works           |
+| Manifests | Import YAML files                                                                      | 0.10.0 | works           | works           |
+| Manifests | Apply a manifest, as written or in a chosen namespace                                  | 0.10.0 | works           | works           |
+| Manifests | Apply a whole folder                                                                   | 0.10.0 | works           | works           |
+| Migration | Convert a Docker Compose project                                                       | 0.10.0 | works           | works           |
+| Migration | Convert Nomad jobs (beta)                                                              | 0.10.0 | works           | works           |
+| Terminal  | Run a local shell                                                                      | 0.10.0 | works           | works           |
+| Plugins   | Enable, disable and reload a plugin                                                    | 0.10.0 | works           | works           |
+| Plugins   | Change the settings of a plugin                                                        | 0.10.0 | works           | works           |
+| Plugins   | Show the page of a plugin, in the theme of the app                                     | 0.10.0 | works           | works           |
+| Plugins   | Show the widgets of plugins on the dashboard                                           | 0.10.0 | works           | works           |
+| Plugins   | Actions a plugin adds to the rows of a table                                           | 0.10.0 | works           | works           |
+| Plugins   | Keep a plugin inside its frame and refuse unsigned ones                                | 0.10.0 | works           | works           |
+| Plugins   | Let a plugin copy and save files when it has permission                                | 0.10.0 | works           | works           |
+| Plugins   | Namespace Watcher, with the namespaces of a cluster                                    | 0.10.0 | works           | works           |
+| Plugins   | Resource Monitor, with the pods of a cluster                                           | 0.10.0 | works           | works           |
+| App       | Reach every page from the sidebar                                                      | 0.10.0 | works           | works           |
+| App       | Change the settings and keep them after a restart                                      | 0.10.0 | works           | works           |
+| App       | Keep settings, manifests and plugins after an update                                   | 0.10.0 | works           | works           |
+| App       | Light and dark theme                                                                   | 0.10.0 | works           | works           |
+| App       | Read, filter, export and delete the log of the app                                     | 0.10.0 | works           | works           |
+| App       | Verbose logging, without what the user types                                           | 0.10.0 | works           | works           |
+| App       | Version, bug report and links                                                          | 0.10.0 | works           | works           |
+| App       | Contact nothing but GitHub Releases                                                    | 0.10.0 | works           | works           |
+| App       | Refuse to leave the app or to open other windows                                       | 0.10.0 | works           | works           |
+| App       | Update the app by itself                                                               | 0.10.0 | works           | works           |
+
+</details>
+
+<!-- results:end -->
+
+The tests that need a cluster run on Linux. A new version also has to pass the tests of the one before, run the plugins that came with it and open what it saved: [Compatibility](docs/COMPATIBILITY.md) has what is promised, how each thing is checked and what is not.
 
 ## 🏗 Architecture
 
@@ -215,6 +307,7 @@ shoal/
 ├── public/                # Static assets, app icon, sandboxed plugin host page
 ├── styles/                # 🎨 SCSS stylesheets (variables, animations, components)
 ├── e2e/                   # 🎭 Playwright end-to-end tests and the screenshot capture (npm run screenshots)
+├── compatibility/         # 🤝 What the app does and what plugins may use, kept from one version to the next
 ├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks)
 ├── docs/                  # 📚 Guides (user, plugins, API, release, testing)
 ├── .github/               # CI, release, macOS, gitleaks and CodeQL workflows, issue forms, Dependabot
@@ -333,14 +426,16 @@ For the architecture (sandbox, isolation, signing), see [Plugin Architecture](do
 
 ## 🧪 Testing
 
-Shoal maintains high test coverage standards:
+The unit and integration tests run nearly all of the code. CI measures it on every change and fails below the minimum:
 
-| Metric     | Minimum Threshold |
-| ---------- | ----------------- |
-| Lines      | 97%               |
-| Statements | 97%               |
-| Functions  | 97%               |
-| Branches   | 95%               |
+| Metric     | On `master`                                                                                                                                                                                                                  | Minimum |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Lines      | ![Line coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.lines&suffix=%25&label=lines&color=brightgreen)                | 97%     |
+| Statements | ![Statement coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.statements&suffix=%25&label=statements&color=brightgreen) | 97%     |
+| Functions  | ![Function coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.functions&suffix=%25&label=functions&color=brightgreen)    | 97%     |
+| Branches   | ![Branch coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.branches&suffix=%25&label=branches&color=brightgreen)        | 95%     |
+
+The end-to-end tests drive the built app, on real clusters where a feature needs one. Each says which feature it proves, and the [compatibility table](docs/COMPATIBILITY.md#features) shows what worked on each Kubernetes version.
 
 ### Running Tests
 
@@ -361,7 +456,7 @@ npm run typecheck:test
 npm run test:ui
 ```
 
-For more information, see the [Testing Guide](docs/CONTRIBUTING_TESTS.md).
+For more information, see the [Testing Guide](docs/CONTRIBUTING_TESTS.md) and [E2E Tests](docs/E2E-TESTS.md).
 
 ## 📦 Deployment
 
@@ -417,6 +512,7 @@ We welcome contributions! Please see our contribution guides:
 - [Styling Guide](docs/CONTRIBUTING_STYLES.md)
 - [Testing Guide](docs/CONTRIBUTING_TESTS.md)
 - [Plugin Development Guide](docs/PLUGINS_GUIDE.md)
+- [Compatibility](docs/COMPATIBILITY.md): what works on which Kubernetes, and how a feature or the plugin API may change
 
 Looking for somewhere to start? Issues labelled [`good first issue`](https://github.com/Dangalcan/shoal/labels/good%20first%20issue) are small and say where to look and how to test, and [Your First Contribution](CONTRIBUTING.md#your-first-contribution) has the rest.
 

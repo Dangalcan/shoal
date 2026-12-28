@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, AlertCircle, Box } from 'lucide-react';
+import { Loader2, AlertCircle, Box, SearchX } from 'lucide-react';
 import { ResourceTable } from '../resource-tables/ResourceTable';
 import { ResourceRow } from '../resource-tables/ResourceRows';
 import { StaleDataNotice } from './StaleDataNotice';
@@ -9,6 +9,7 @@ import {
 } from '../../lib/resources/resource-definitions';
 import { K8sResource } from '../../types/k8s-types';
 import { SortConfig } from '../../lib/sorting/types';
+import type { NameSearchState } from '../../features/clusters/useNameSearch';
 
 interface ClusterResourceDisplayProps {
   loading: boolean;
@@ -16,7 +17,9 @@ interface ClusterResourceDisplayProps {
   /** When `items` was read (epoch milliseconds). */
   updatedAt: number | null;
   items: K8sResource[];
+  /** The rows on screen: `items` that match the search, sorted. */
   sortedItems: K8sResource[];
+  nameSearch: NameSearchState;
   activeTab: ResourceType;
   visibleColumns: string[];
   sortConfig: SortConfig | null;
@@ -63,12 +66,46 @@ function LoadError({
   );
 }
 
+/** The first load, with nothing to show yet. */
+function Loading({ what }: { what: string }) {
+  return (
+    <div className="loading-state">
+      <Loader2 className="loading-spinner" size={40} />
+      <p className="loading-text">Loading {what}...</p>
+    </div>
+  );
+}
+
+/** There are rows, and the search leaves none of them. */
+function NoMatches({
+  what,
+  text,
+  onClear,
+}: {
+  what: string;
+  text: string;
+  onClear: () => void;
+}) {
+  return (
+    <div className="empty-state">
+      <SearchX size={48} className="empty-icon" />
+      <p className="empty-title">
+        No {what} match “{text}”
+      </p>
+      <button type="button" onClick={onClear} className="empty-action">
+        Show all
+      </button>
+    </div>
+  );
+}
+
 export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
   loading,
   error,
   updatedAt,
   items,
   sortedItems,
+  nameSearch,
   activeTab,
   visibleColumns,
   sortConfig,
@@ -96,12 +133,7 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
   }
 
   if (loading && items.length === 0) {
-    return (
-      <div className="loading-state">
-        <Loader2 className="loading-spinner" size={40} />
-        <p className="loading-text">Loading {activeTab}...</p>
-      </div>
-    );
+    return <Loading what={activeTab} />;
   }
 
   if (items.length > 0) {
@@ -116,34 +148,42 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
             onRetry={onRetry}
           />
         )}
-        <ResourceTable
-          columns={COLUMN_DEFINITIONS[activeTab]}
-          visibleColumns={visibleColumns}
-          sortConfig={sortConfig}
-          onSort={onSort}
-          getColumnWidth={getColumnWidth}
-          onResize={onResize}
-          onResizeTo={onResizeTo}
-          resizingId={resizingId}
-        >
-          {sortedItems.map((item, idx) => (
-            <ResourceRow
-              key={`${item.metadata.uid || idx}`}
-              item={item}
-              activeTab={activeTab}
-              visibleColumns={visibleColumns}
-              getColumnWidth={getColumnWidth}
-              onDescribe={onDescribe}
-              onYaml={onYaml}
-              onRestart={onRestart}
-              onLogs={onLogs}
-              onExec={onExec}
-              onForward={onForward}
-              onScale={onScale}
-              onDelete={onDelete}
-            />
-          ))}
-        </ResourceTable>
+        {sortedItems.length === 0 ? (
+          <NoMatches
+            what={activeTab}
+            text={nameSearch.applied}
+            onClear={() => nameSearch.setText('')}
+          />
+        ) : (
+          <ResourceTable
+            columns={COLUMN_DEFINITIONS[activeTab]}
+            visibleColumns={visibleColumns}
+            sortConfig={sortConfig}
+            onSort={onSort}
+            getColumnWidth={getColumnWidth}
+            onResize={onResize}
+            onResizeTo={onResizeTo}
+            resizingId={resizingId}
+          >
+            {sortedItems.map((item, idx) => (
+              <ResourceRow
+                key={`${item.metadata.uid || idx}`}
+                item={item}
+                activeTab={activeTab}
+                visibleColumns={visibleColumns}
+                getColumnWidth={getColumnWidth}
+                onDescribe={onDescribe}
+                onYaml={onYaml}
+                onRestart={onRestart}
+                onLogs={onLogs}
+                onExec={onExec}
+                onForward={onForward}
+                onScale={onScale}
+                onDelete={onDelete}
+              />
+            ))}
+          </ResourceTable>
+        )}
       </>
     );
   }
