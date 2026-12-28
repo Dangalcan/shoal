@@ -3,6 +3,7 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { requiredVersion, serverVersion } from '../fixtures/kubernetes-version';
 
 /**
  * The manifests the Nomad converter is expected to give
@@ -16,7 +17,8 @@ import path from 'path';
  * a schedule with a seconds field is not one a CronJob takes.
  *
  * Needs kind and a container engine; skipped without them (the Windows and
- * macOS jobs). The app is not started.
+ * macOS jobs), but never in a run that asks for a Kubernetes version: there a
+ * cluster that does not start is a failure. The app is not started.
  */
 
 const FIXTURES = path.join(
@@ -56,13 +58,17 @@ test.beforeAll(() => {
   // A kubeconfig of its own: the one of this machine is not touched.
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-nomad-'));
   kubeconfig = path.join(dir, 'kubeconfig');
-  if (run('kind', ['version']).status !== 0) return;
+  const optional = requiredVersion() === null;
+  if (optional && run('kind', ['version']).status !== 0) return;
   const created = run(
     'kind',
     ['create', 'cluster', '--name', CLUSTER, '--wait', '120s'],
     240_000
   );
   available = created.status === 0;
+  if (optional && !available) return;
+  expect(created.status, created.stderr).toBe(0);
+  serverVersion(kubeconfig);
 });
 
 test.afterAll(() => {
@@ -70,14 +76,14 @@ test.afterAll(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('there are expected manifests to try', () => {
+test('there are expected manifests to try @migrate-nomad', () => {
   expect(JOBS.length).toBeGreaterThanOrEqual(8);
   for (const job of Object.keys(REFUSED)) expect(JOBS).toContain(job);
 });
 
 for (const job of JOBS) {
   const refusal = REFUSED[job];
-  test(`Kubernetes ${refusal ? 'refuses' : 'takes'} the manifests of ${job}`, () => {
+  test(`Kubernetes ${refusal ? 'refuses' : 'takes'} the manifests of ${job} @migrate-nomad`, () => {
     test.skip(!available, 'needs kind and a running container engine');
 
     const result = run('kubectl', [

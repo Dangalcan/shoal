@@ -91,7 +91,7 @@ test.afterAll(async () => {
   if (kubeconfig) fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
 });
 
-test('the Plugins page offers the marketplace next to the installed list', async () => {
+test('the Plugins page offers the marketplace next to the installed list @marketplace', async () => {
   await expect(window.locator('.plugins__subtitle')).toHaveText(
     'Manage your installed plugins or discover new ones.'
   );
@@ -100,7 +100,7 @@ test('the Plugins page offers the marketplace next to the installed list', async
   await expect(tabs.first()).toHaveClass(/active/);
 });
 
-test('an unreachable backend falls back to the bundled catalogue', async () => {
+test('an unreachable backend falls back to the bundled catalogue @marketplace', async () => {
   await window
     .locator('.plugins-tabs .tab-btn', { hasText: 'Marketplace' })
     .click();
@@ -120,7 +120,7 @@ test('an unreachable backend falls back to the bundled catalogue', async () => {
   await expect(window.locator('.marketplace-main .error-state')).toHaveCount(0);
 });
 
-test('the bundled plugins show as installed', async () => {
+test('the bundled plugins show as installed @marketplace', async () => {
   // Every entry of the catalogue is a plugin that ships with Shoal.
   for (const entry of CATALOGUE) {
     await expect(card(entry.name).locator('.btn--success')).toHaveText(
@@ -129,7 +129,7 @@ test('the bundled plugins show as installed', async () => {
   }
 });
 
-test('categories count their plugins and filter the grid', async () => {
+test('categories count their plugins and filter the grid @marketplace', async () => {
   const sidebar = window.locator('.marketplace-sidebar');
   const all = sidebar.locator('.marketplace-sidebar__item', {
     has: window.locator('.marketplace-sidebar__item-name', {
@@ -160,7 +160,7 @@ test('categories count their plugins and filter the grid', async () => {
   await all.click();
 });
 
-test('search narrows the grid and says when nothing matches', async () => {
+test('search narrows the grid and says when nothing matches @marketplace', async () => {
   const search = window.getByPlaceholder('Search plugins, tags...');
   // A phrase only one description contains.
   const target = CATALOGUE.find(
@@ -190,7 +190,7 @@ test('search narrows the grid and says when nothing matches', async () => {
   await expect(cards()).toHaveCount(CATALOGUE.length);
 });
 
-test('a card opens the plugin detail', async () => {
+test('a card opens the plugin detail @marketplace', async () => {
   const entry = CATALOGUE[CATALOGUE.length - 1];
   await card(entry.name).locator('.marketplace-card__title').click();
 

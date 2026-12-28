@@ -55,7 +55,7 @@ test.afterAll(async () => {
   }
 });
 
-test('is off until it is turned on in Settings', async () => {
+test('is off until it is turned on in Settings @verbose-logging', async () => {
   await expect(verboseSwitch()).not.toBeChecked();
   expect(readLog()).not.toContain('[debug]');
 
@@ -64,7 +64,7 @@ test('is off until it is turned on in Settings', async () => {
   expect(readLog()).toContain('Verbose logging turned on');
 });
 
-test('logs requests without what was typed or saved', async () => {
+test('logs requests without what was typed or saved @verbose-logging', async () => {
   const done = await window.evaluate(async (mark) => {
     const { electron } = globalThis as unknown as { electron: Bridge };
     const terminal = await electron.terminalCreate({ kind: 'local' });
@@ -91,7 +91,7 @@ test('logs requests without what was typed or saved', async () => {
   expect(text).not.toContain('terminal:input');
 });
 
-test('the page shows the debug entries and does not feed on itself', async () => {
+test('the page shows the debug entries and does not feed on itself @verbose-logging', async () => {
   await window.getByRole('link', { name: 'View logs' }).click();
   await expect(window.getByRole('button', { name: /^Debug/ })).toBeVisible();
   await expect(
@@ -119,7 +119,7 @@ test('the page shows the debug entries and does not feed on itself', async () =>
   expect(readLog()).toContain('Verbose logging turned off');
 });
 
-test('is off again after a restart', async () => {
+test('is off again after a restart @verbose-logging', async () => {
   await window.getByRole('link', { name: 'Back to Settings' }).click();
   await verboseSwitch().click();
   await expect(verboseSwitch()).toBeChecked();

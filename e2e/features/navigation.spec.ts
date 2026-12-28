@@ -5,7 +5,7 @@ import { test, expect } from '../fixtures/app.fixture';
  *
  * No cluster required. One app launch, one walk through the sidebar.
  */
-test('sidebar navigates to every page', async ({ window }) => {
+test('sidebar navigates to every page @navigation', async ({ window }) => {
   // Dashboard is the index route.
   await expect(window.locator('.dashboard-title')).toBeVisible();
 
@@ -39,7 +39,7 @@ test('sidebar navigates to every page', async ({ window }) => {
   await expect(window.locator('.dashboard-title')).toBeVisible();
 });
 
-test('the window refuses navigation away and new windows', async ({
+test('the window refuses navigation away and new windows @window-guards', async ({
   app,
   window,
 }) => {
@@ -67,7 +67,9 @@ test('the window refuses navigation away and new windows', async ({
   expect(app.windows()).toHaveLength(1);
 });
 
-test('theme toggle switches between light and dark', async ({ window }) => {
+test('theme toggle switches between light and dark @theme', async ({
+  window,
+}) => {
   const html = window.locator('html');
   const initial = await html.getAttribute('data-theme');
 

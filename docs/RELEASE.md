@@ -25,14 +25,18 @@ newest **non** pre-release.
 
 ## Cutting a release
 
-1. Make sure `master` is green: CI, gitleaks and Build/Release.
+1. Make sure `master` is green: CI, gitleaks and Build/Release. Run
+   **Compatibility** by hand on `master` and wait for it too (the tag runs it
+   again), and check that its range is still the one Kubernetes supports.
 2. On a branch, bump `version` in `package.json` (and the two version fields at
    the top of `package-lock.json`), update `CHANGELOG.md`, open a PR and
    merge it. Changes accumulate under the `## [Unreleased]` heading. For a
    stable release, retitle that heading with the version and the date, as in
    `## [0.9.2] - 2026-11-14`, add an empty `## [Unreleased]` above it and
    update the compare links at the bottom of the file
-   (`[0.9.2]: .../compare/v0.9.1...v0.9.2`).
+   (`[0.9.2]: .../compare/v0.9.1...v0.9.2`). In the same PR, replace
+   `docs/COMPATIBILITY.md` with the one in the `compatibility` artifact of the
+   run of step 1, so its table is the one of this version.
 3. Tag the merge commit and push the tag:
 
    ```bash
@@ -128,8 +132,16 @@ Playwright needs `--inspect` for the smoke tests.
 4. Check that `releases.atom` lists the new version first and that
    `releases/download/<tag>/latest.yml` serves it. Auto-update only sees
    published, non-draft releases.
+5. After a stable release, empty both lists of `compatibility/changes.json`:
+   from now on **Compatibility** compares with this release
+   ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 
 ## Verifying auto-update
+
+**Compatibility** updates the AppImage of the last release to the version under
+test, and that one to a later one, against a server that answers for GitHub
+(`auto-update.spec.ts`). What is left by hand is Windows, where the update runs
+the installer, and the published files on both.
 
 Install the previous version, publish the new one, start the old app and wait
 for the "Update v<version> is ready" toast, then restart. The sidebar must show
@@ -161,13 +173,14 @@ the release asset.
 That rehearsal runs the updater of the **old** version. When a change touches
 the updater itself (its request headers, its channels, its download code), the
 new code first runs for real one release later, when every install already
-depends on it. 0.9.3 changed the headers of the update requests, so before the
-tag the new code was made to download an update: the AppImage built by
-Build/Release on `master` was extracted, the version inside its `app.asar`
-lowered to 0.9.1, and the app started with `APPIMAGE` pointing at a throwaway
-copy of the file. It found 0.9.2, downloaded it and replaced the copy, whose
-checksum matched the release asset, and Chromium's net log (`--log-net-log`)
-showed what every request carried. This works on Linux only: on Windows the
+depends on it. That is why **Compatibility** also updates the version under
+test. It did not exist yet when 0.9.3 changed the headers of the update
+requests, so before that tag the new code was made to download an update: the
+AppImage built by Build/Release on `master` was extracted, the version inside
+its `app.asar` lowered to 0.9.1, and the app started with `APPIMAGE` pointing at
+a throwaway copy of the file. It found 0.9.2, downloaded it and replaced the
+copy, whose checksum matched the release asset, and Chromium's net log
+(`--log-net-log`) showed what every request carried. This works on Linux only: on Windows the
 asar integrity fuse refuses a repacked `app.asar`. A packaged Windows build can
 still be run without installing it, by unpacking the installer from that
 workflow's artifact with 7-Zip (the inner `app-64.7z` holds the app); that is
