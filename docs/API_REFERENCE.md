@@ -44,10 +44,11 @@ Creates a new Kubernetes cluster using the specified provider.
 
 ### `deleteCluster(name)`
 
-Deletes the specified cluster.
+Deletes the specified cluster, then removes its context from the kubeconfig. For a context that is not of kind or k3d it only removes the context.
 
-- **Parameters**: `name`: `string`
+- **Parameters**: `name`: `string`, the name of the context (`kind-demo`, `k3d-demo`)
 - **Returns**: `Promise<Result<void>>`
+- **Errors**: when kind or k3d could not delete the cluster, `error` is the reason it gave and the context stays. That includes a k3d that could not reach Docker, although it exits with code 0 then: `k3d: Failed to get nodes for cluster 'demo': ... Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?`. A cluster that no longer exists is not an error.
 
 ### `getCurrentContext()`
 
