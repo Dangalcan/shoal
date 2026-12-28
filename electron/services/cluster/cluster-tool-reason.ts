@@ -38,6 +38,12 @@ const DOCKER_HELP = /^(?:Run|See) 'docker .*--help'/;
 /** How k3d begins a line about an error: `ERRO[0003] ` or `FATA[0000] `. */
 const K3D_ERROR = /^(?:ERRO|FATA)\[[^\]]*\]\s*/;
 
+/** What k3d ends a deletion with, on stdout. */
+const K3D_DELETED = 'Successfully deleted cluster ';
+
+/** The error of a container that Docker did not remove. */
+const K3D_CONTAINER_LEFT = 'failed to remove the container ';
+
 /** Drops what Docker adds around its reason: who says it, and long ids. */
 function withoutDockerNoise(text: string): string {
   return text
@@ -117,6 +123,33 @@ function k3dReason(lines: string[]): string | null {
   const rollback = errors.findIndex((line) => line.endsWith('Rolling Back'));
   const reason = errors.at(rollback > 0 ? rollback - 1 : -1);
   return reason ? withoutDockerNoise(reason.replace(K3D_ERROR, '')) : null;
+}
+
+/**
+ * Why a `k3d cluster delete` that ended with code 0 did not do its work. When
+ * k3d cannot ask Docker for the containers it takes the cluster for one that
+ * is gone:
+ *
+ *   ERRO[0000] Failed to get nodes for cluster 'demo': ... Cannot connect to
+ *   the Docker daemon at ... Is the docker daemon running?
+ *   INFO[0000] No nodes found for cluster 'demo', nothing to delete.
+ *
+ * And when Docker does not remove a container, k3d goes on as if it had:
+ *
+ *   ERRO[0001] docker failed to remove the container 'k3d-demo-server-0': ...
+ *   INFO[0002] Successfully deleted cluster demo!
+ *
+ * `null` when there is nothing to report: the cluster was really gone, or it
+ * was deleted, which k3d can do after an error about its load balancer.
+ */
+export function k3dDeleteFailure(output: {
+  stdout: string;
+  stderr: string;
+}): string | null {
+  const lines = readableLines(output.stderr);
+  const left = lines.filter((line) => line.includes(K3D_CONTAINER_LEFT));
+  if (left.length > 0) return k3dReason(left);
+  return output.stdout.includes(K3D_DELETED) ? null : k3dReason(lines);
 }
 
 /**

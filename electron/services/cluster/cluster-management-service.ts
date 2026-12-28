@@ -4,13 +4,13 @@ import { getErrorMessage } from '../../utils/error-utils';
 import type { Result } from '../../types/plugin-types';
 import { pluginEventBus } from '../plugins/plugin-events';
 import log from '../../logger';
-import { clusterToolReason } from './cluster-tool-reason';
+import { clusterToolReason, k3dDeleteFailure } from './cluster-tool-reason';
 import type { ClusterTool } from './cluster-tool-reason';
 
 /** Runs kind or k3d. When it fails, the error says why. */
 async function runClusterTool(tool: ClusterTool, args: string[]) {
   try {
-    await safeExec(tool, args);
+    return await safeExec(tool, args);
   } catch (error: unknown) {
     const reason = clusterToolReason(tool, error);
     if (reason === null) throw error;
@@ -59,7 +59,15 @@ export class ClusterManagementService {
         log.info(
           `[ClusterManager] Executing: k3d cluster delete ${clusterName}`
         );
-        await runClusterTool('k3d', ['cluster', 'delete', clusterName]);
+        const output = await runClusterTool('k3d', [
+          'cluster',
+          'delete',
+          clusterName,
+        ]);
+        // There are containers left: without the context, nothing in the app
+        // would show them once Docker is back.
+        const reason = k3dDeleteFailure(output);
+        if (reason !== null) throw new Error(`k3d: ${reason}`);
         log.info(
           `[ClusterManager] K3d deletion command completed for ${clusterName}`
         );
