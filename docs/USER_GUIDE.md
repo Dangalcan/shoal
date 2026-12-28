@@ -52,6 +52,14 @@ Shoal drives your clusters through the usual command-line tools, which you insta
 
 After installing a tool, press **Check again**. On Linux Shoal also looks in the usual install locations (`/usr/local/bin`, `~/.local/bin`, `/snap/bin`, Homebrew...) even when it is started from the desktop menu. On macOS an app opened from the Dock or Finder does not get your shell's `PATH`, so Shoal asks your login shell (zsh unless you changed it) for its `PATH` at start-up, the way Terminal would, and also looks in Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), MacPorts and Docker Desktop's folders; a tool your shell profile finds is found by Shoal too, including the credential helpers a kubeconfig runs (`gke-gcloud-auth-plugin`, `aws`, `kubelogin`). On Windows, **Check again** re-reads the user and system `PATH` from the registry, so a tool installed while Shoal was running is found without a restart; terminals that were already open keep the old `PATH` until you open a new one.
 
+### Kubernetes versions
+
+Shoal works with the Kubernetes versions that [Kubernetes itself supports](https://kubernetes.io/releases/). Before each release, and every week, the tests that use a real cluster run on the oldest of them and on the newest one kind has an image for: today **1.35** and **1.37**. They create and delete a cluster, open every kind of resource Shoal lists, apply manifests, follow logs, open a shell in a pod, forward ports, and scale, restart and delete a Deployment. [Compatibility](COMPATIBILITY.md) lists every feature with the versions it was tried on.
+
+Older clusters are not tested on every release, but nothing in Shoal refuses them: the same tests passed on 1.30 to 1.34 in December 2026.
+
+Shoal uses the `kubectl` you have installed, and `kubectl` supports clusters [one minor version older or newer](https://kubernetes.io/releases/version-skew-policy/#kubectl) than itself. If something fails only on one cluster, compare both with `kubectl version`.
+
 ### The Dashboard
 
 Upon launching, you will be greeted by the **Dashboard**. It shows a summary of the active context, whether Docker or Podman is installed and running, and the widgets of the enabled plugins. The sun or moon button at the bottom of the sidebar switches between the light and dark theme.

@@ -224,5 +224,6 @@ See [Plugins Guide](./PLUGINS_GUIDE.md) and [Plugin Architecture](./PLUGIN_ARCHI
 2. ✅ Read [Testing Guide](./CONTRIBUTING_TESTS.md).
 3. ✅ Check existing features in `src/features/` and IPC handlers in `electron/ipc/`.
 4. ✅ Read [Styling Guide](./CONTRIBUTING_STYLES.md)
-5. ✅ Run tests: `npm run test`
-6. ✅ Run linter: `npm run lint`
+5. ✅ Add the feature to `compatibility/features.json` and tag its end-to-end tests ([Compatibility](./COMPATIBILITY.md#for-contributors))
+6. ✅ Run tests: `npm run test`
+7. ✅ Run linter: `npm run lint`

@@ -223,7 +223,7 @@ jobs:
 
       # The migration spec converts a real compose file where kompose is there.
       # The Windows runner stays without it, for the "kompose not found" case.
-      # Same version and checksum as the pull request job of e2e.yml: change both.
+      # Same version and checksum as .github/actions/e2e-setup: change both.
       - name: Install kompose (Linux)
         if: runner.os == 'Linux'
         env:
@@ -236,8 +236,8 @@ jobs:
 
       # Likewise for a real Nomad job file (a job exported as JSON converts
       # everywhere, the Windows runner included). HashiCorp's own build, used
-      # here and not shipped. Same version and checksum as the pull request
-      # job of e2e.yml: change both.
+      # here and not shipped. Same version and checksum as
+      # .github/actions/e2e-setup: change both.
       - name: Install nomad (Linux)
         if: runner.os == 'Linux'
         env:

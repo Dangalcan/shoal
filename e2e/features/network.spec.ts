@@ -80,7 +80,7 @@ test.describe('network on a first run', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  test('contacts nothing but GitHub Releases', () => {
+  test('contacts nothing but GitHub Releases @network-privacy', () => {
     expect(log).toContain('"constants"');
     const unexpected = requestedHosts(log).filter(
       (host) => !ALLOWED_HOSTS.some((allowed) => allowed.test(host))
@@ -88,7 +88,7 @@ test.describe('network on a first run', () => {
     expect(unexpected).toEqual([]);
   });
 
-  test('the update check does not identify the install', () => {
+  test('the update check does not identify the install @network-privacy', () => {
     // The app says in its log why it does not check: a dev build, the
     // portable build, a Linux package and the unsigned macOS build never do.
     const skipped = /Skipping update check \(([^)]+)\)/.exec(mainLog);

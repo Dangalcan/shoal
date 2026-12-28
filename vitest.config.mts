@@ -45,7 +45,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
+      // json-summary: the totals the README badges show (ci.yml).
+      reporter: ['text', 'json', 'json-summary', 'html'],
       // Every production file counts, not only the ones a test happens to
       // import; the process entry points are exercised by the e2e suite.
       // The two bundled plugins ship with the app, so their code counts too.

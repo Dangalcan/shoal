@@ -37,14 +37,14 @@ test.describe('empty kubeconfig', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  test('the dashboard says where contexts come from', async () => {
+  test('the dashboard says where contexts come from @kubeconfig-problems', async () => {
     await expect(window.locator('.dashboard-title')).toBeVisible();
     await expect(window.locator('.dashboard-empty-state__hint')).toContainText(
       'kubeconfig'
     );
   });
 
-  test('the cluster list says how to add one', async () => {
+  test('the cluster list says how to add one @kubeconfig-problems', async () => {
     await window.getByRole('link', { name: 'Clusters' }).click();
     // The list waits on the run's first kubectl call, which a cold Windows
     // runner can take well over the default 5 s to start.
@@ -57,7 +57,7 @@ test.describe('empty kubeconfig', () => {
     );
   });
 
-  test('nothing errors on an empty first run', async () => {
+  test('nothing errors on an empty first run @kubeconfig-problems', async () => {
     await window.waitForTimeout(2000);
     expect(
       await window.locator('[data-sonner-toast][data-type="error"]').count()
@@ -82,7 +82,7 @@ test.describe('broken kubeconfig', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  test('the cluster list says it could not read them, not that there are none', async () => {
+  test('the cluster list says it could not read them, not that there are none @kubeconfig-problems', async () => {
     await window.getByRole('link', { name: 'Clusters' }).click();
     await expect(window.locator('.clusters-empty-title')).toHaveText(
       'Could not read your clusters',
@@ -114,14 +114,14 @@ test.describe('unreachable current context', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  test('the window opens without waiting for the cluster', async () => {
+  test('the window opens without waiting for the cluster @kubeconfig-problems', async () => {
     // The bundled Namespace Watcher runs kubectl as it starts; the window
     // used to wait for it (up to the 30-second kubectl timeout).
     expect(launchMs).toBeLessThan(20_000);
     await expect(window.locator('.dashboard-title')).toBeVisible();
   });
 
-  test('cluster details settle on an error instead of looping', async () => {
+  test('cluster details settle on an error instead of looping @kubeconfig-problems', async () => {
     test.setTimeout(120_000);
     await window.getByRole('link', { name: 'Clusters' }).click();
     const card = window.locator('.cluster-card', { hasText: 'unreachable' });
@@ -136,7 +136,7 @@ test.describe('unreachable current context', () => {
     await expect(window.locator('.loading-state')).toHaveCount(0);
   });
 
-  test('Namespace Watcher runs all the same, with its sidebar entry', async () => {
+  test('Namespace Watcher runs all the same, with its sidebar entry @kubeconfig-problems', async () => {
     // Where the address hangs, its first read of the cluster takes kubectl's
     // 30 seconds, which is all an activation may last: waiting for the read
     // ended in Error, with no sidebar entry until the next start. By now
@@ -232,7 +232,7 @@ test.describe('plugin settings that cannot be read', () => {
     fs.rmSync(userDataDir, { recursive: true, force: true });
   });
 
-  test('the window says so, and the plugins run on their defaults', async () => {
+  test('the window says so, and the plugins run on their defaults @plugin-settings', async () => {
     await expect(
       window.locator('[data-sonner-toast]', {
         hasText: 'Plugin settings could not be read',
@@ -257,7 +257,7 @@ test.describe('plugin settings that cannot be read', () => {
     }
   });
 
-  test('the file is kept beside a new one, and the notice can be dismissed', async () => {
+  test('the file is kept beside a new one, and the notice can be dismissed @plugin-settings', async () => {
     const kept = fs
       .readdirSync(userDataDir)
       .filter((name) => name.startsWith('plugin-config.json.unreadable-'));
@@ -317,7 +317,7 @@ test.describe('kubectl missing', () => {
     }
   });
 
-  test('the dashboard explains it once, without an error toast', async () => {
+  test('the dashboard explains it once, without an error toast @missing-kubectl', async () => {
     const notice = window.locator('.tool-missing');
     await expect(notice).toBeVisible({ timeout: 15_000 });
     await expect(notice.locator('.tool-missing__title')).toHaveText(
@@ -337,7 +337,7 @@ test.describe('kubectl missing', () => {
     ).toBe(0);
   });
 
-  test('the cluster list shows the same notice', async () => {
+  test('the cluster list shows the same notice @missing-kubectl', async () => {
     await window.getByRole('link', { name: 'Clusters' }).click();
     await expect(window.locator('.tool-missing')).toBeVisible();
     await expect(window.locator('.clusters-empty-title')).toHaveText(
@@ -348,7 +348,7 @@ test.describe('kubectl missing', () => {
     ).toBe(0);
   });
 
-  test('"Check again" picks kubectl up once it is installed', async () => {
+  test('"Check again" picks kubectl up once it is installed @missing-kubectl', async () => {
     test.skip(
       hidden.kubectl === null,
       'kubectl is not installed on this machine'

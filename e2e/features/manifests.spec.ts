@@ -52,7 +52,7 @@ test.afterAll(async () => {
   fs.rmSync(userDataDir, { recursive: true, force: true });
 });
 
-test('creates a manifest through the editor modal', async () => {
+test('creates a manifest through the editor modal @edit-manifests', async () => {
   await window.getByRole('button', { name: 'New Manifest' }).click();
   await expect(
     window.locator('.base-modal-title', { hasText: 'Create New Manifest' })
@@ -67,7 +67,7 @@ test('creates a manifest through the editor modal', async () => {
   ).toBeVisible();
 });
 
-test('save button stays disabled while the form is incomplete', async () => {
+test('save button stays disabled while the form is incomplete @edit-manifests', async () => {
   await window.getByRole('button', { name: 'New Manifest' }).click();
 
   const save = window.getByRole('button', { name: 'Save Manifest' });
@@ -86,7 +86,7 @@ test('save button stays disabled while the form is incomplete', async () => {
   ).not.toBeVisible();
 });
 
-test('edits an existing manifest', async () => {
+test('edits an existing manifest @edit-manifests', async () => {
   const card = window.locator('.manifest-card', { hasText: MANIFEST_NAME });
   await card.hover();
   await card.locator('button[title="Edit Manifest"]').click();
@@ -108,7 +108,7 @@ test('edits an existing manifest', async () => {
   await expect(card).toBeVisible();
 });
 
-test('Apply asks where the manifest goes, and Cancel applies nothing', async () => {
+test('Apply asks where the manifest goes, and Cancel applies nothing @apply-manifest', async () => {
   const card = window.locator('.manifest-card', { hasText: MANIFEST_NAME });
   await card.hover();
   await card.locator('button[title="Apply to Cluster"]').click();
@@ -132,7 +132,7 @@ test('Apply asks where the manifest goes, and Cancel applies nothing', async () 
   await expect(window.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
-test('example template pre-fills the create modal', async () => {
+test('example template pre-fills the create modal @manifest-templates', async () => {
   await window.getByRole('button', { name: 'Examples' }).click();
   await expect(
     window.locator('.base-modal-title', { hasText: 'Example Manifests' })
@@ -157,7 +157,7 @@ test('example template pre-fills the create modal', async () => {
   await window.getByRole('button', { name: 'Cancel' }).click();
 });
 
-test('creates a folder, opens it, and navigates back via breadcrumbs', async () => {
+test('creates a folder, opens it, and navigates back via breadcrumbs @manifest-folders', async () => {
   await window.getByRole('button', { name: 'New Folder' }).click();
   await expect(
     window.locator('.base-modal-title', { hasText: 'New Folder' })
@@ -183,7 +183,7 @@ test('creates a folder, opens it, and navigates back via breadcrumbs', async () 
   ).toBeVisible();
 });
 
-test('Apply folder is offered inside a folder, and says when it holds no manifests', async () => {
+test('Apply folder is offered inside a folder, and says when it holds no manifests @apply-folder', async () => {
   const applyFolder = window.getByRole('button', { name: 'Apply folder' });
   // The root is not a folder.
   await expect(applyFolder).toHaveCount(0);
@@ -200,7 +200,7 @@ test('Apply folder is offered inside a folder, and says when it holds no manifes
   await window.locator('.folder-breadcrumbs__crumb').first().click();
 });
 
-test('moves a manifest into a folder and back to the root', async () => {
+test('moves a manifest into a folder and back to the root @manifest-folders', async () => {
   const card = window.locator('.manifest-card', { hasText: MANIFEST_NAME });
   const folderCard = window.locator('.folder-card', { hasText: FOLDER_NAME });
   const modal = window.locator('.base-modal-overlay');
@@ -247,7 +247,7 @@ test('moves a manifest into a folder and back to the root', async () => {
   await expect(folderCard).toBeVisible();
 });
 
-test('uploads YAML files and reports the ones it cannot import', async () => {
+test('uploads YAML files and reports the ones it cannot import @import-manifests', async () => {
   const uploaded = `e2e-upload-${RUN_ID}`;
   await window.locator('input[type="file"]').setInputFiles([
     {
@@ -286,7 +286,7 @@ test('uploads YAML files and reports the ones it cannot import', async () => {
   await expect(card).not.toBeVisible();
 });
 
-test('deletes the folder and the manifest', async () => {
+test('deletes the folder and the manifest @edit-manifests @manifest-folders', async () => {
   // Delete the folder.
   const folderCard = window.locator('.folder-card', { hasText: FOLDER_NAME });
   await folderCard.hover();

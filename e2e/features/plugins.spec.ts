@@ -137,13 +137,13 @@ async function answerFolderPicker(folder: string | null): Promise<void> {
   }, folder);
 }
 
-test('lists the bundled plugins', async () => {
+test('lists the bundled plugins @manage-plugins', async () => {
   await expect(pluginCard()).toBeVisible({ timeout: 15_000 });
   const cardCount = await window.locator('.plugin-card').count();
   expect(cardCount).toBeGreaterThanOrEqual(1);
 });
 
-test('disable/enable round-trip updates state and sidebar', async () => {
+test('disable/enable round-trip updates state and sidebar @manage-plugins', async () => {
   const card = pluginCard();
   const stateBadge = card.locator('.plugin-state');
   // One locator per action. A single toggle locator that matched both labels
@@ -178,7 +178,7 @@ test('disable/enable round-trip updates state and sidebar', async () => {
   await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
 });
 
-test('enabled plugin page renders its sandboxed frame', async () => {
+test('enabled plugin page renders its sandboxed frame @plugin-pages', async () => {
   await sidebarEntry().click();
 
   // The plugin UI is hosted in the sandboxed iframe; the host page mounts
@@ -205,7 +205,7 @@ test('enabled plugin page renders its sandboxed frame', async () => {
   );
 });
 
-test('Reload Plugin restarts an enabled plugin', async () => {
+test('Reload Plugin restarts an enabled plugin @manage-plugins', async () => {
   await window.getByRole('link', { name: 'Plugins' }).click();
   const card = pluginCard();
   await expect(card.locator('.plugin-state')).toHaveText('Enabled');
@@ -215,7 +215,7 @@ test('Reload Plugin restarts an enabled plugin', async () => {
   await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
 });
 
-test('plugin settings are validated, saved and shown again after a reload', async () => {
+test('plugin settings are validated, saved and shown again after a reload @plugin-settings', async () => {
   const settings = modal(`Settings: ${SETTINGS_PLUGIN}`);
   const interval = settings.getByLabel('Refresh Interval (seconds)');
   const system = settings.getByRole('checkbox', {
@@ -273,7 +273,7 @@ test('plugin settings are validated, saved and shown again after a reload', asyn
   await expect(settings).not.toBeVisible();
 });
 
-test('bundled plugins cannot be uninstalled', async () => {
+test('bundled plugins cannot be uninstalled @manage-plugins', async () => {
   for (const name of [PLUGIN_NAME, SETTINGS_PLUGIN]) {
     await expect(
       pluginCard(name).locator('button[title="Uninstall Plugin"]')
@@ -281,7 +281,7 @@ test('bundled plugins cannot be uninstalled', async () => {
   }
 });
 
-test('a cancelled folder picker imports nothing and says nothing', async () => {
+test('a cancelled folder picker imports nothing and says nothing @import-plugins', async () => {
   const cards = await window.locator('.plugin-card').count();
   await answerFolderPicker(null);
   await clearToasts();
@@ -296,7 +296,7 @@ test('a cancelled folder picker imports nothing and says nothing', async () => {
   await expect(window.locator('.plugin-card')).toHaveCount(cards);
 });
 
-test('an unpacked plugin is imported from the folder picker', async () => {
+test('an unpacked plugin is imported from the folder picker @import-plugins', async () => {
   await answerFolderPicker(IMPORT_SOURCE);
   await window.getByRole('button', { name: 'Load Unpacked Plugin' }).click();
 
@@ -333,7 +333,7 @@ test('an unpacked plugin is imported from the folder picker', async () => {
   await expect(pluginCard(IMPORTED_NAME)).toHaveCount(1);
 });
 
-test('a paid plugin asks for a license key, which this beta cannot activate', async () => {
+test('a paid plugin asks for a license key, which this beta cannot activate @marketplace', async () => {
   test.skip(PACKAGED, 'an installed build refuses the unsigned fixture');
   await clearToasts();
   const card = pluginCard(IMPORTED_NAME);
@@ -388,7 +388,7 @@ test('a paid plugin asks for a license key, which this beta cannot activate', as
   ).toHaveCount(0);
 });
 
-test('an imported plugin is uninstalled with its files', async () => {
+test('an imported plugin is uninstalled with its files @import-plugins', async () => {
   test.skip(PACKAGED, 'an installed build refuses the unsigned fixture');
   await clearToasts();
   const card = pluginCard(IMPORTED_NAME);

@@ -135,7 +135,7 @@ test.afterAll(async () => {
   }
 });
 
-test('without kompose the page says how to get it', async () => {
+test('without kompose the page says how to get it @migrate-compose', async () => {
   test.skip(await komposeFound(), 'kompose is installed on this machine');
 
   const panel = window.locator('.tool-missing');
@@ -153,7 +153,7 @@ test('without kompose the page says how to get it', async () => {
   ).toHaveCount(0);
 });
 
-test('cancelling the file picker leaves the page as it was', async () => {
+test('cancelling the file picker leaves the page as it was @migrate-compose', async () => {
   test.skip(!(await komposeFound()), 'kompose is not installed');
 
   await answerFilePicker(null);
@@ -167,7 +167,7 @@ test('cancelling the file picker leaves the page as it was', async () => {
   ).toHaveCount(0);
 });
 
-test('"Start over" drops a conversion under review', async () => {
+test('"Start over" drops a conversion under review @migrate-compose', async () => {
   test.skip(!(await komposeFound()), 'kompose is not installed');
 
   await answerFilePicker(composeFile);
@@ -182,7 +182,7 @@ test('"Start over" drops a conversion under review', async () => {
   ).toBeEnabled();
 });
 
-test('converts a compose file and imports the reviewed manifests', async () => {
+test('converts a compose file and imports the reviewed manifests @migrate-compose', async () => {
   test.skip(!(await komposeFound()), 'kompose is not installed');
 
   await answerFilePicker(composeFile);
@@ -253,7 +253,7 @@ test('converts a compose file and imports the reviewed manifests', async () => {
   expect(titles).toContain('web-deployment.yaml');
 });
 
-test('a compose file kompose cannot convert is refused with its reason', async () => {
+test('a compose file kompose cannot convert is refused with its reason @migrate-compose', async () => {
   await window.getByRole('link', { name: 'Dashboard' }).click();
   await window.getByRole('link', { name: 'Migrate' }).click();
   test.skip(!(await komposeFound()), 'kompose is not installed');
@@ -282,7 +282,7 @@ test('a compose file kompose cannot convert is refused with its reason', async (
   await expect(window.locator('.migration-page__review')).toHaveCount(0);
 });
 
-test('Nomad jobs exported as JSON are converted, reviewed and imported', async () => {
+test('Nomad jobs exported as JSON are converted, reviewed and imported @migrate-nomad', async () => {
   const notAJob = path.join(projectDir, 'notes.json');
   fs.writeFileSync(notAJob, JSON.stringify({ hello: 'world' }));
   await openNomad();
@@ -340,7 +340,7 @@ test('Nomad jobs exported as JSON are converted, reviewed and imported', async (
   await expect(window.locator('.manifest-card')).toHaveCount(6);
 });
 
-test('without the nomad CLI the page says what it is for', async () => {
+test('without the nomad CLI the page says what it is for @migrate-nomad', async () => {
   await openNomad();
   test.skip(await nomadFound(), 'nomad is installed on this machine');
 
@@ -355,7 +355,7 @@ test('without the nomad CLI the page says what it is for', async () => {
   ).toBeEnabled();
 });
 
-test('a Nomad job file is converted with the nomad CLI', async () => {
+test('a Nomad job file is converted with the nomad CLI @migrate-nomad', async () => {
   await openNomad();
   test.skip(!(await nomadFound()), 'nomad is not installed');
   await expect(window.locator('.tool-missing')).toHaveCount(0);
@@ -381,7 +381,7 @@ test('a Nomad job file is converted with the nomad CLI', async () => {
   ).toHaveValue(/listen 8080;/);
 });
 
-test('a job file with variables is converted with its variable files', async () => {
+test('a job file with variables is converted with its variable files @migrate-nomad', async () => {
   await openNomad();
   test.skip(!(await nomadFound()), 'nomad is not installed');
   const jobFile = path.join(projectDir, 'shop.nomad.hcl');
@@ -489,7 +489,7 @@ test('a job file with variables is converted with its variable files', async () 
   ).toBeVisible();
 });
 
-test('the values a job file lacks are typed on the page', async () => {
+test('the values a job file lacks are typed on the page @migrate-nomad', async () => {
   await openNomad();
   test.skip(!(await nomadFound()), 'nomad is not installed');
   const jobFile = path.join(projectDir, 'typed.nomad.hcl');
@@ -585,7 +585,7 @@ test('the values a job file lacks are typed on the page', async () => {
   await window.getByRole('button', { name: 'Remove all' }).click();
 });
 
-test('a job file Nomad does not accept is refused with its reason', async () => {
+test('a job file Nomad does not accept is refused with its reason @migrate-nomad', async () => {
   await openNomad();
   test.skip(!(await nomadFound()), 'nomad is not installed');
   const broken = path.join(projectDir, 'broken.nomad.hcl');

@@ -50,21 +50,21 @@ test.afterAll(async () => {
   await app.close();
 });
 
-test('starts a session and shows the active shell badge', async () => {
+test('starts a session and shows the active shell badge @local-terminal', async () => {
   await expect(window.locator('.terminal-page__session-badge')).toBeVisible({
     timeout: 30_000,
   });
   await expect(window.locator('.xterm')).toBeVisible();
 });
 
-test('shell picker lists the detected shells', async () => {
+test('shell picker lists the detected shells @local-terminal', async () => {
   const select = window.locator('.terminal-page__shell-select');
   await expect(select).toBeVisible();
   const optionCount = await select.locator('option').count();
   expect(optionCount).toBeGreaterThan(0);
 });
 
-test('echo round-trips through the real shell', async () => {
+test('echo round-trips through the real shell @local-terminal', async () => {
   const marker = `e2e-marker-${Date.now().toString(36)}`;
 
   // xterm captures keys through a hidden helper textarea. Output (not just
@@ -74,7 +74,7 @@ test('echo round-trips through the real shell', async () => {
   await expectMarker(marker, 2);
 });
 
-test('Ctrl+C stops a running command and the shell keeps working', async () => {
+test('Ctrl+C stops a running command and the shell keeps working @local-terminal', async () => {
   // A child process that would hold the shell for a minute. With a
   // pseudo-terminal the shell delivers the interrupt to it as any terminal
   // would; without one (pod-exec, or a build whose node-pty binary is
@@ -101,7 +101,7 @@ test('Ctrl+C stops a running command and the shell keeps working', async () => {
   await expectMarker(marker, 2);
 });
 
-test('a program flooding the terminal can still be stopped', async () => {
+test('a program flooding the terminal can still be stopped @local-terminal', async () => {
   const errors: string[] = [];
   const onConsole = (message: ConsoleMessage) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -126,7 +126,7 @@ test('a program flooding the terminal can still be stopped', async () => {
   );
 });
 
-test('New Terminal starts a fresh session', async () => {
+test('New Terminal starts a fresh session @local-terminal', async () => {
   const marker = `e2e-old-session-${Date.now().toString(36)}`;
   await window.locator('.xterm').click();
   await window.keyboard.type(`echo ${marker}`);
