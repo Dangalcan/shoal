@@ -22,6 +22,7 @@ import {
   assertNamespace,
   assertResourceName,
 } from '../../utils/k8s-validate';
+import { LineSplitter } from '../../utils/line-splitter';
 import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
 
@@ -29,8 +30,6 @@ import log from '../../logger';
 export const LOG_STREAM_TAIL_LINES = 200;
 /** Lines that may wait for the next flush; older ones are dropped. */
 export const MAX_PENDING_LINES = 5_000;
-/** A "line" this long without a newline is handed over as it is. */
-export const MAX_LINE_LENGTH = 64 * 1024;
 /** Streams that may run at once (the viewer only needs one). */
 export const MAX_ACTIVE_STREAMS = 10;
 /** How often batched lines are handed to the caller. */
@@ -62,39 +61,6 @@ interface Session {
   ownerId?: number;
   flushTimer: ReturnType<typeof setTimeout> | null;
   pending: string[];
-}
-
-/**
- * Turns stdout chunks into lines. A StringDecoder holds the bytes of a
- * multibyte character split across two chunks, and the text after the last
- * newline waits for the next chunk (up to MAX_LINE_LENGTH).
- */
-export class LineSplitter {
-  private decoder = new StringDecoder('utf8');
-  private partial = '';
-
-  push(chunk: Buffer): string[] {
-    return this.split(this.decoder.write(chunk));
-  }
-
-  /** The rest of the output once the stream closed. */
-  end(): string[] {
-    const lines = this.split(this.decoder.end());
-    if (this.partial) lines.push(this.partial.replace(/\r$/, ''));
-    this.partial = '';
-    return lines;
-  }
-
-  private split(text: string): string[] {
-    const parts = (this.partial + text).split('\n');
-    this.partial = parts.pop() ?? '';
-    const lines = parts.map((line) => line.replace(/\r$/, ''));
-    while (this.partial.length >= MAX_LINE_LENGTH) {
-      lines.push(this.partial.slice(0, MAX_LINE_LENGTH));
-      this.partial = this.partial.slice(MAX_LINE_LENGTH);
-    }
-    return lines;
-  }
 }
 
 export class LogStreamService {

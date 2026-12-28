@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ClusterCreationService } from '../services/cluster/cluster-creation-service';
 import { ClusterManagementService } from '../services/cluster/cluster-management-service';
-import { describeExecError, safeExec } from '../utils/safe-exec';
+import { describeExecError, safeExec, safeSpawn } from '../utils/safe-exec';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -9,6 +10,7 @@ vi.mock('../logger', () => ({
 vi.mock('../utils/safe-exec', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/safe-exec')>()),
   safeExec: vi.fn(),
+  safeSpawn: vi.fn(),
 }));
 
 vi.mock('../services/plugins/plugin-events', () => ({
@@ -18,7 +20,7 @@ vi.mock('../services/plugins/plugin-events', () => ({
   },
 }));
 
-/** Fails as safeExec does when the process ends with an error. */
+/** Fails as safeExec and safeSpawn do when the process ends with an error. */
 function toolFails(
   tool: string,
   stderr: string,
@@ -28,11 +30,15 @@ function toolFails(
     ...how,
     stderr,
   });
-  vi.mocked(safeExec).mockRejectedValue(
-    Object.assign(describeExecError(tool, failure), { stderr })
-  );
+  const error = Object.assign(describeExecError(tool, failure), { stderr });
+  vi.mocked(safeExec).mockRejectedValue(error);
+  vi.mocked(safeSpawn).mockImplementation(() => ({
+    done: Promise.reject(error),
+    stop: vi.fn(),
+  }));
 }
 
+const creations = new ClusterCreationService();
 const service = new ClusterManagementService();
 
 /** The message of a create that fails after kind or k3d wrote `stderr`. */
@@ -42,7 +48,7 @@ async function createError(
   how?: Record<string, unknown>
 ) {
   toolFails(provider, stderr, how);
-  return (await service.createCluster('demo', provider)).error;
+  return (await creations.create('demo', provider)).error;
 }
 
 async function deleteError(context: string, stderr: string) {

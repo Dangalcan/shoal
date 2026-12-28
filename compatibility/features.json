@@ -25,6 +25,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "create-progress",
+      "area": "Clusters",
+      "name": "Say which step a new cluster is at, and cancel it with nothing left behind",
+      "since": "0.11.0"
+    },
+    {
       "id": "dashboard",
       "area": "Clusters",
       "name": "Dashboard with the contexts and the active one",

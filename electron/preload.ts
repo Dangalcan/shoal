@@ -18,6 +18,7 @@ import type {
   ShownError,
 } from './types/app-types';
 import type { ManifestApplyOptions } from './types/manifest-types';
+import type { ClusterCreation } from './types/cluster-types';
 
 // Plugin frames have no network, and their CSP cannot say so for WebRTC: it has
 // no directive for it, so a peer connection reaches any address over UDP and
@@ -37,6 +38,18 @@ const electronApi = {
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
   createCluster: (name: string, provider: string) =>
     ipcRenderer.invoke('create-cluster', { name, provider }),
+  getClusterCreation: () => ipcRenderer.invoke('cluster-creation:get'),
+  cancelClusterCreation: () => ipcRenderer.invoke('cluster-creation:cancel'),
+  onClusterCreationChanged: (
+    callback: (creation: ClusterCreation | null) => void
+  ) => {
+    const handler = (
+      _event: IpcRendererEvent,
+      creation: ClusterCreation | null
+    ) => callback(creation);
+    ipcRenderer.on('cluster-creation:changed', handler);
+    return () => ipcRenderer.off('cluster-creation:changed', handler);
+  },
   getClusters: () => ipcRenderer.invoke('get-clusters'),
   deleteCluster: (name: string) => ipcRenderer.invoke('delete-cluster', name),
   getCurrentContext: () => ipcRenderer.invoke('get-current-context'),

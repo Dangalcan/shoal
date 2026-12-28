@@ -16,9 +16,19 @@ const ALREADY_EXISTS = {
   k3d: `Failed to create cluster '${CLUSTER_NAME}' because a cluster with that name already exists`,
 };
 
+/** The step in which each tool waits for its first node, some seconds long. */
+const NODE_STARTS = {
+  kind: 'Starting control-plane',
+  k3d: "Starting node 'k3d-",
+};
+
+const NO_K3D = 'k3d is not installed on this machine';
+const k3dMissing = () =>
+  !requiredVersion('k3d') && !toolInstalled('k3d', ['version']);
+
 function toast(
   window: Page,
-  type: 'loading' | 'success' | 'error',
+  type: 'loading' | 'success' | 'error' | 'info',
   text: string
 ) {
   return window.locator(`[data-sonner-toast][data-type="${type}"]`, {
@@ -42,6 +52,35 @@ async function submitCluster(
     window.locator('.provider-button-selected', { hasText: provider })
   ).toBeVisible();
   await window.getByRole('button', { name: 'Create Cluster' }).click();
+}
+
+function docker(...args: string[]): string {
+  const { status, stdout, stderr } = spawnSync('docker', args, {
+    encoding: 'utf-8',
+  });
+  expect(status, stderr).toBe(0);
+  return stdout.trim();
+}
+
+/** The containers of a cluster, running or not. */
+const containersOf = (name: string) =>
+  docker('ps', '--all', '--quiet', '--filter', `name=${name}`);
+
+/** Everything a cluster has in Docker. k3d also makes a network and a volume. */
+const madeInDocker = (name: string) =>
+  [
+    containersOf(name),
+    docker('network', 'ls', '--quiet', '--filter', `name=k3d-${name}`),
+    docker('volume', 'ls', '--quiet', '--filter', `name=k3d-${name}`),
+  ].join('');
+
+/** Waits until the page says that the first node is starting. */
+async function nodeStarts(window: Page, provider: Provider): Promise<void> {
+  await expect(window.locator('.creation-progress__step')).toContainText(
+    NODE_STARTS[provider],
+    // The image may have to be downloaded first.
+    { timeout: 180_000 }
+  );
 }
 
 function removeCluster(provider: Provider, name: string, kubeconfig: string) {
@@ -82,7 +121,8 @@ async function createAndDelete(provider: Provider): Promise<void> {
       toast(window, 'loading', `Creating cluster "${CLUSTER_NAME}"...`)
     ).toBeVisible();
 
-    // ── 2. Creation can take 1-3 minutes ─────────────────────────────────
+    // ── 2. Creation can take 1-3 minutes, and says what it is doing ──────
+    await nodeStarts(window, provider);
     await expect(
       toast(window, 'success', `Cluster "${CLUSTER_NAME}" created.`)
     ).toBeVisible({ timeout: 180_000 });
@@ -99,13 +139,36 @@ async function createAndDelete(provider: Provider): Promise<void> {
     );
     // On the Kubernetes version the run asked for, when it asked for one.
     serverVersion(kubeconfig.file, provider);
+    // Only this computer reaches it, on every port the containers publish.
+    expect(fs.readFileSync(kubeconfig.file, 'utf-8')).toMatch(
+      /server: https:\/\/127\.0\.0\.1:\d+/
+    );
+    const ports = docker(
+      'ps',
+      '--filter',
+      `name=${CLUSTER_NAME}`,
+      '--format',
+      '{{.Ports}}'
+    );
+    expect(ports).toContain('127.0.0.1:');
+    expect(ports).not.toMatch(/0\.0\.0\.0:|\[?::\]?:/);
 
     // ── 4. The same name again: the tool refuses, and says why ───────────
+    const containers = containersOf(CLUSTER_NAME);
     await submitCluster(window, provider, CLUSTER_NAME);
     await expect(
       toast(window, 'error', 'Cluster creation failed')
     ).toContainText(ALREADY_EXISTS[provider], { timeout: 60_000 });
     await expect(window.locator('.create-cluster-form')).toBeVisible();
+
+    // Once more, cancelled at once. Whichever comes first, the refusal or the
+    // cancel, the cluster that has the name is not touched.
+    await submitCluster(window, provider, CLUSTER_NAME);
+    await window.locator('.cancel-button').click();
+    await expect(
+      toast(window, 'loading', `Creating cluster "${CLUSTER_NAME}"...`)
+    ).toHaveCount(0, { timeout: 60_000 });
+    expect(containersOf(CLUSTER_NAME)).toBe(containers);
     await window.getByRole('link', { name: 'Clusters' }).click();
 
     // ── 5. The first one is still there, with the DNS pods inside ────────
@@ -142,16 +205,79 @@ async function createAndDelete(provider: Provider): Promise<void> {
   }
 }
 
-test('create and delete a kind cluster @create-cluster @delete-cluster', () =>
+test('create and delete a kind cluster @create-cluster @delete-cluster @create-progress', () =>
   createAndDelete('kind'));
 
 test('create and delete a k3d cluster @k3d-cluster', async () => {
-  test.skip(
-    !requiredVersion('k3d') && !toolInstalled('k3d', ['version']),
-    'k3d is not installed on this machine'
-  );
+  test.skip(k3dMissing(), NO_K3D);
   await createAndDelete('k3d');
 });
+
+/**
+ * A creation that stops while the first node starts, so that there is something
+ * to delete. `stop` stops it. Docker and the kubeconfig end as they were.
+ */
+async function stopHalfway(
+  provider: Provider,
+  name: string,
+  stop: (app: ElectronApplication, window: Page) => Promise<void>
+): Promise<void> {
+  test.setTimeout(300_000);
+  const kubeconfig = writeKubeconfig(name, EMPTY_KUBECONFIG);
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
+    const window = await mainWindow(app);
+    await submitCluster(window, provider, name);
+    await nodeStarts(window, provider);
+    expect(containersOf(name)).not.toBe('');
+
+    await stop(app, window);
+    expect(madeInDocker(name)).toBe('');
+    expect(fs.readFileSync(kubeconfig.file, 'utf-8')).not.toContain(name);
+    expect(fs.readdirSync(kubeconfig.dir)).toHaveLength(1);
+  } finally {
+    // It may be closed already.
+    await app?.close().catch(() => undefined);
+    removeCluster(provider, name, kubeconfig.file);
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
+}
+
+async function cancelHalfway(provider: Provider): Promise<void> {
+  const name = `e2e-cancel-${provider}`;
+  await stopHalfway(provider, name, async (_app, window) => {
+    // It goes on without the page, which finds it again on the way back.
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    await window.getByRole('button', { name: 'Create Cluster' }).click();
+    await expect(window.locator('.creation-progress__title')).toHaveText(
+      `Creating the ${provider} cluster "${name}"`
+    );
+    await expect(
+      window.getByRole('button', { name: 'Creating...' })
+    ).toBeDisabled();
+
+    await window.locator('.cancel-button').click();
+    await expect(
+      toast(window, 'info', `The creation of cluster "${name}" was cancelled.`)
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(window.locator('.creation-progress')).toHaveCount(0);
+    await expect(
+      window.getByRole('button', { name: 'Create Cluster' })
+    ).toBeEnabled();
+  });
+}
+
+test('cancel a kind cluster halfway @create-progress', () =>
+  cancelHalfway('kind'));
+
+test('cancel a k3d cluster halfway @create-progress', async () => {
+  test.skip(k3dMissing(), NO_K3D);
+  await cancelHalfway('k3d');
+});
+
+test('close Shoal while a cluster is created @create-progress', () =>
+  stopHalfway('kind', 'e2e-close', (app) => app.close()));
 
 /**
  * The tool starts, and the image it needs does not exist: the message has to be
@@ -186,13 +312,7 @@ async function failHalfway(
       window.getByRole('button', { name: 'Create Cluster' })
     ).toBeEnabled();
     expect(fs.readFileSync(kubeconfig.file, 'utf-8')).not.toContain(name);
-    const containers = spawnSync(
-      'docker',
-      ['ps', '--all', '--quiet', '--filter', `name=${name}`],
-      { encoding: 'utf-8' }
-    );
-    expect(containers.status).toBe(0);
-    expect(containers.stdout).toBe('');
+    expect(containersOf(name)).toBe('');
   } finally {
     await app?.close();
     removeCluster(provider, name, kubeconfig.file);
@@ -217,19 +337,11 @@ test('say why k3d failed halfway @k3d-cluster', () =>
  * away. Once Docker is back, the same dialog deletes it.
  */
 test('say why k3d could not delete a cluster @k3d-cluster', async () => {
-  test.skip(
-    !requiredVersion('k3d') && !toolInstalled('k3d', ['version']),
-    'k3d is not installed on this machine'
-  );
+  test.skip(k3dMissing(), NO_K3D);
   test.setTimeout(240_000);
   const name = 'e2e-no-docker';
   const context = `k3d-${name}`;
-  const containers = () =>
-    spawnSync(
-      'docker',
-      ['ps', '--all', '--quiet', '--filter', `name=${context}`],
-      { encoding: 'utf-8' }
-    ).stdout.trim();
+  const containers = () => containersOf(context);
   const kubeconfig = writeKubeconfig('no-docker', EMPTY_KUBECONFIG);
   let app: ElectronApplication | undefined;
   try {

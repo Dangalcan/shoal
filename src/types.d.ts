@@ -25,6 +25,10 @@ import type {
 } from '../electron/types/migration-types';
 import type { ToolStatus } from '../electron/types/tool-types';
 import type {
+  ClusterCreateOutcome,
+  ClusterCreation,
+} from '../electron/types/cluster-types';
+import type {
   ManifestApplyOptions,
   ManifestApplyOutcome,
   ManifestFolderApplyResult,
@@ -47,6 +51,8 @@ export type {
   PluginExtensionsChange,
 };
 export type {
+  ClusterCreateOutcome,
+  ClusterCreation,
   ToolStatus,
   ManifestApplyOptions,
   ManifestApplyOutcome,
@@ -153,7 +159,15 @@ export interface FeatureFlags {
 export interface ElectronAPI {
   getToolStatus: (tool: string) => Promise<Result<ToolStatus>>;
   openExternal: (url: string) => Promise<Result<boolean>>;
-  createCluster: (name: string, provider: string) => Promise<Result<void>>;
+  createCluster: (
+    name: string,
+    provider: string
+  ) => Promise<Result<ClusterCreateOutcome>>;
+  getClusterCreation: () => Promise<Result<ClusterCreation | null>>;
+  cancelClusterCreation: () => Promise<Result<boolean>>;
+  onClusterCreationChanged: (
+    callback: (creation: ClusterCreation | null) => void
+  ) => () => void;
   getClusters: () => Promise<Result<string[]>>;
   deleteCluster: (name: string) => Promise<Result<void>>;
   getCurrentContext: () => Promise<Result<string>>;

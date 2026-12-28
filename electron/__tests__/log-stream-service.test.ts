@@ -3,10 +3,8 @@ import { EventEmitter } from 'events';
 import { spawn } from 'child_process';
 import {
   FLUSH_INTERVAL_MS,
-  LineSplitter,
   LogStreamService,
   MAX_ACTIVE_STREAMS,
-  MAX_LINE_LENGTH,
   MAX_PENDING_LINES,
 } from '../services/logs/log-stream-service';
 import type { LogStreamArgs } from '../services/logs/log-stream-service';
@@ -313,24 +311,5 @@ describe('LogStreamService', () => {
       service.start(validArgs, { onLines: vi.fn(), onEnded: vi.fn() })
     ).toThrow(/Too many log streams/);
     expect(spawn).toHaveBeenCalledTimes(MAX_ACTIVE_STREAMS);
-  });
-});
-
-describe('LineSplitter', () => {
-  it('cuts a line longer than MAX_LINE_LENGTH without a newline', () => {
-    const splitter = new LineSplitter();
-    const long = 'x'.repeat(MAX_LINE_LENGTH + 5);
-
-    expect(splitter.push(Buffer.from(long))).toEqual([
-      'x'.repeat(MAX_LINE_LENGTH),
-    ]);
-    expect(splitter.end()).toEqual(['xxxxx']);
-  });
-
-  it('returns nothing at the end when the output ended with a newline', () => {
-    const splitter = new LineSplitter();
-
-    expect(splitter.push(Buffer.from('a\r\n'))).toEqual(['a']);
-    expect(splitter.end()).toEqual([]);
   });
 });

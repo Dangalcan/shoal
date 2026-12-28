@@ -9,7 +9,9 @@
  * (sh, bash, cmd, powershell) to this list.
  */
 
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
+import { LineSplitter } from './line-splitter';
+import { killProcessTree } from './process-tree';
 import { OutputTooLargeError, readableLines } from './tool-output';
 
 /** External tools the app is allowed to invoke. */
@@ -56,6 +58,20 @@ export function stderrOf(error: unknown): string {
 
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
 
+function assertAllowed(tool: string, args: string[]): void {
+  if (!ALLOWED_TOOLS.has(tool)) {
+    throw new Error(
+      `Tool not allowed: "${tool}". Permitted tools: ${[...ALLOWED_TOOLS].join(', ')}`
+    );
+  }
+
+  for (const arg of args) {
+    if (typeof arg !== 'string') {
+      throw new Error(`Invalid argument for ${tool}: expected string`);
+    }
+  }
+}
+
 /**
  * Run an allowlisted tool with an argument array. No shell is involved:
  * arguments are handed to the OS verbatim, so injection via metacharacters
@@ -68,17 +84,7 @@ export async function safeExec(
   args: string[],
   options: SafeExecOptions = {}
 ): Promise<{ stdout: string; stderr: string }> {
-  if (!ALLOWED_TOOLS.has(tool)) {
-    throw new Error(
-      `Tool not allowed: "${tool}". Permitted tools: ${[...ALLOWED_TOOLS].join(', ')}`
-    );
-  }
-
-  for (const arg of args) {
-    if (typeof arg !== 'string') {
-      throw new Error(`Invalid argument for ${tool}: expected string`);
-    }
-  }
+  assertAllowed(tool, args);
 
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER;
   return await new Promise((resolve, reject) => {
@@ -116,6 +122,84 @@ export async function safeExec(
       child.stdin?.end(options.input);
     }
   });
+}
+
+export interface ToolOutput {
+  stdout: string;
+  stderr: string;
+}
+
+export interface SafeSpawnOptions {
+  /** Called with each line the tool prints, on stdout or stderr, at once. */
+  onLine?: (line: string) => void;
+  /** The whole environment of the tool, in place of the app's. */
+  env?: NodeJS.ProcessEnv;
+}
+
+/** A tool that is still running. */
+export interface RunningTool {
+  /** What safeExec gives: all the output, or the same errors. */
+  done: Promise<ToolOutput>;
+  /** Stops the tool and everything it started. `done` fails then. */
+  stop: () => void;
+}
+
+/**
+ * safeExec for a tool that takes minutes: its output can be followed, and it
+ * can be stopped halfway. The rules for the tool and its arguments are the
+ * same.
+ *
+ * @throws if the tool is not allowlisted.
+ */
+export function safeSpawn(
+  tool: string,
+  args: string[],
+  options: SafeSpawnOptions = {}
+): RunningTool {
+  assertAllowed(tool, args);
+  const child = spawn(tool, args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: options.env,
+    windowsHide: true,
+    shell: false,
+    // A process group of its own, for stop() to reach what the tool starts.
+    // On Windows it would only open a console window.
+    detached: process.platform !== 'win32',
+  });
+
+  const output = { stdout: '', stderr: '' };
+  const splitters = { stdout: new LineSplitter(), stderr: new LineSplitter() };
+  const take = (stream: keyof ToolOutput, lines: string[]) => {
+    for (const line of lines) {
+      output[stream] += `${line}\n`;
+      options.onLine?.(line);
+    }
+  };
+  for (const stream of ['stdout', 'stderr'] as const) {
+    child[stream].on('data', (chunk: Buffer) =>
+      take(stream, splitters[stream].push(chunk))
+    );
+  }
+
+  const done = new Promise<ToolOutput>((resolve, reject) => {
+    // 'close' and not 'exit': by then all the output has arrived.
+    child.on('close', (code, signal) => {
+      take('stdout', splitters.stdout.end());
+      take('stderr', splitters.stderr.end());
+      if (code === 0) {
+        resolve(output);
+        return;
+      }
+      const { stderr } = output;
+      const ending = signal
+        ? `${tool} was stopped (${signal})`
+        : `${tool} exited with code ${code}`;
+      const error = Object.assign(new Error(ending), { stderr });
+      reject(Object.assign(describeExecError(tool, error), { stderr }));
+    });
+    child.on('error', (error) => reject(describeExecError(tool, error)));
+  });
+  return { done, stop: () => killProcessTree(child) };
 }
 
 /**

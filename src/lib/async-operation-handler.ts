@@ -4,13 +4,19 @@ import { handleError } from './error-handler';
 /**
  * Options for handling async operations.
  */
-export interface AsyncOperationOptions {
+export interface AsyncOperationOptions<T = unknown> {
   /** Message to show in loading toast */
   loadingMessage: string;
   /** Message to show in success toast */
   successMessage: string;
   /** Title for error toast */
   errorTitle: string;
+  /**
+   * For an operation that can end without doing what was asked and without
+   * failing, because the user cancelled it: what to say then, or null when it
+   * did. The toast is neutral and `onSuccess` does not run.
+   */
+  cancelledMessage?: (data: T) => string | null;
   /** Optional callback to run on success */
   onSuccess?: () => void | Promise<void>;
 }
@@ -47,7 +53,7 @@ import { Result } from '../types/result';
  */
 export async function handleAsyncOperation<T = void>(
   operation: () => Promise<Result<T>>,
-  options: AsyncOperationOptions
+  options: AsyncOperationOptions<T>
 ): Promise<Result<T>> {
   const toastId = toast.loading(options.loadingMessage);
 
@@ -55,6 +61,11 @@ export async function handleAsyncOperation<T = void>(
     const result = await operation();
 
     if (result.success) {
+      const cancelled = options.cancelledMessage?.(result.data);
+      if (cancelled) {
+        toast.info(cancelled, { id: toastId });
+        return result;
+      }
       toast.success(options.successMessage, { id: toastId });
 
       // Run success callback if provided

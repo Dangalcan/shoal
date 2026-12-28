@@ -339,16 +339,21 @@ again, so the kubeconfig of the machine running the spec (its contexts
 and its current context) is never touched. A `finally` block deletes
 the cluster when a failure left it behind.
 
-| Step | Action                                                                                    |
-| ---- | ----------------------------------------------------------------------------------------- |
-| 1    | In **Clusters → Create Cluster**, fill the name, select the provider and submit           |
-| 2    | The window says that it is creating the cluster and, within 3 minutes, that it is created |
-| 3    | Verify the cluster card appears and its context is in the file                            |
-| 4    | Ask for the same name again: the window says why the tool refuses                         |
-| 5    | Open the first cluster, still there, and find its DNS pods                                |
-| 6    | Click the trash icon                                                                      |
-| 7    | Confirm the deletion modal                                                                |
-| 8    | The window says it is deleted, the card is gone and its context left the file             |
+| Step | Action                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------ |
+| 1    | In **Clusters → Create Cluster**, fill the name, select the provider and submit            |
+| 2    | The page gets to the step that starts the node and, within 3 minutes, the cluster is there |
+| 3    | Verify the cluster card, its context in the file, and that every port is on `127.0.0.1`    |
+| 4    | Ask for the same name again: the tool refuses, and once more cancelled: nothing changes    |
+| 5    | Open the first cluster, still there, and find its DNS pods                                 |
+| 6    | Click the trash icon                                                                       |
+| 7    | Confirm the deletion modal                                                                 |
+| 8    | The window says it is deleted, the card is gone and its context left the file              |
+
+Two tests cancel a creation while the first node starts, with kind and with k3d,
+after leaving the page and coming back to it. No container, network or volume is
+left, the kubeconfig stays as it was and the form is ready again. A third one
+closes Shoal at that point, with the same result.
 
 Two more tests give kind and k3d an image that does not exist, so that they
 fail after they have started: the window shows the reason and not the progress

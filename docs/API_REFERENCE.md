@@ -34,13 +34,41 @@ Returns a list of all detected Kubernetes clusters (kubeconfig contexts).
 
 ### `createCluster(name, provider)`
 
-Creates a new Kubernetes cluster using the specified provider.
+Creates a new Kubernetes cluster using the specified provider. The promise ends with the creation, minutes later; [`onClusterCreationChanged`](#onclustercreationchangedcallback) follows it until then. Shoal creates one cluster at a time and refuses a second one.
+
+k3d gets `--api-port 127.0.0.1:random`, so that only this computer reaches the Kubernetes API (kind does that by itself). Not with a `DOCKER_HOST` on another computer, where nothing could reach it.
 
 - **Parameters**:
   - `name`: `string`
   - `provider`: `string` ('kind', 'k3d')
-- **Returns**: `Promise<Result<void>>`
+- **Returns**: `Promise<Result<'created' | 'cancelled'>>`. A creation that was cancelled is not a failure.
 - **Errors**: `error` is the reason kind or k3d gave, without its progress and without the `docker` command that failed: `kind: failed to create cluster: failed to pull image "kindest/node:v9.9.9": manifest for kindest/node:v9.9.9 not found: manifest unknown: manifest unknown`. The same goes for `deleteCluster`.
+
+### `getClusterCreation()`
+
+The cluster that is being created, or `null`. The creation belongs to the main process: it goes on when the user leaves the page or the window reloads, and this finds it again.
+
+- **Returns**: `Promise<Result<ClusterCreation | null>>`
+
+```typescript
+interface ClusterCreation {
+  name: string;
+  provider: 'kind' | 'k3d';
+  step: string; // in the tool's words ("Starting control-plane"); empty before the first
+  downloading: boolean; // the step may be downloading an image
+  cancelling: boolean; // it was cancelled, and what it made is being deleted
+}
+```
+
+### `cancelClusterCreation()`
+
+Stops the tool, with every process it started, and deletes what it had made: the containers and, with k3d, the image volume and the network if k3d created it. It answers at once; `createCluster` ends with `'cancelled'` when everything is deleted. A cancel that comes while the tool may be writing the kubeconfig waits for that to end, and a cluster that was finished by then is deleted and the previous current context restored.
+
+Only what this creation made is deleted: the name must be missing from the tool's list before the tool starts, and the tool must have written that it went past its own check of the name. When Shoal cannot tell, it deletes nothing and `createCluster` fails with `It was cancelled, but nothing was deleted: there may have been a cluster called "demo" before`.
+
+- **Returns**: `Promise<Result<boolean>>`, `false` when nothing was being created
+
+Closing Shoal and `installUpdate()` cancel the creation in the same way first, and wait 20 seconds for it at most.
 
 ### `deleteCluster(name)`
 
@@ -928,6 +956,12 @@ Fires when an established port-forward dies on its own (pod deleted,
 connection lost). Not fired for user-requested stops.
 
 - **Callback**: `(info: PortForwardInfo, error?: string) => void`
+
+### `onClusterCreationChanged(callback)`
+
+Fires each time the cluster that is being created gets to another step or is cancelled, and with `null` when the creation ends, well or not. Only the window that last called `createCluster` or `getClusterCreation` gets it.
+
+- **Callback**: `(creation: ClusterCreation | null) => void` (see `getClusterCreation`)
 
 ### `onUpdateStatus(callback)`
 

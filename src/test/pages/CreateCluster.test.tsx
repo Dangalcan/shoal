@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { act } from '@testing-library/react';
 import {
   render,
   screen,
@@ -9,6 +10,8 @@ import {
 } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { CreateCluster } from '../../pages/CreateCluster';
+import type { ClusterCreation } from '../../types.d';
+import { mockToast } from '../mocks/toast-mock';
 
 let mockApi: ReturnType<typeof createMockElectronAPI>;
 
@@ -61,7 +64,9 @@ describe('CreateCluster Page', () => {
 
   it('should handle form submission', async () => {
     const user = userEvent.setup();
-    mockApi.createCluster = vi.fn().mockResolvedValue({ success: true });
+    mockApi.createCluster = vi
+      .fn()
+      .mockResolvedValue({ success: true, data: 'created' });
 
     render(<CreateCluster />, { api: mockApi });
 
@@ -148,11 +153,11 @@ describe('CreateCluster Page', () => {
     // raced the assertions under load.
     let finishCreate: (value: {
       success: true;
-      data: undefined;
+      data: 'created';
     }) => void = () => {};
     mockApi.createCluster = vi.fn().mockImplementation(
       () =>
-        new Promise<{ success: true; data: undefined }>((resolve) => {
+        new Promise<{ success: true; data: 'created' }>((resolve) => {
           finishCreate = resolve;
         })
     );
@@ -173,7 +178,7 @@ describe('CreateCluster Page', () => {
     ).toBeInTheDocument();
 
     // After resolution, it should navigate (which removes the form)
-    finishCreate({ success: true, data: undefined });
+    finishCreate({ success: true, data: 'created' });
     await waitFor(() => {
       expect(
         screen.queryByRole('button', { name: /creating.../i })
@@ -351,5 +356,171 @@ describe('CreateCluster Page', () => {
     expect(mockApi.openExternal).toHaveBeenCalledWith(
       'https://docs.docker.com/get-started/get-docker/'
     );
+  });
+
+  describe('while a cluster is being created', () => {
+    const creation: ClusterCreation = {
+      name: 'demo',
+      provider: 'kind',
+      step: 'Starting control-plane',
+      downloading: false,
+      cancelling: false,
+    };
+    let change: (creation: ClusterCreation | null) => void;
+
+    beforeEach(() => {
+      vi.mocked(mockApi.onClusterCreationChanged).mockImplementation(
+        (listener) => {
+          change = (to) => act(() => listener(to));
+          return () => {};
+        }
+      );
+    });
+
+    const cancelButton = () => screen.getByRole('button', { name: /^cancel/i });
+
+    /** Asks for the cluster "demo". Gives back how to end it. */
+    async function submit() {
+      let end: (outcome: 'created' | 'cancelled') => void = () => {};
+      vi.mocked(mockApi.createCluster).mockReturnValue(
+        new Promise((resolve) => {
+          end = (data) => resolve({ success: true, data });
+        })
+      );
+      render(<CreateCluster />, { api: mockApi });
+      fireEvent.change(screen.getByPlaceholderText('my-cluster'), {
+        target: { value: 'demo' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Create Cluster' }));
+      await screen.findByRole('button', { name: 'Creating...' });
+      return end;
+    }
+
+    it('shows the step it is at', async () => {
+      await submit();
+      change({ ...creation, step: '' });
+      const panel = await screen.findByRole('status');
+      expect(panel).toHaveTextContent('Creating the kind cluster "demo"');
+      expect(panel).toHaveTextContent('Starting kind...');
+
+      change(creation);
+      expect(panel).toHaveTextContent('Starting control-plane');
+      expect(panel).not.toHaveTextContent('can take several minutes');
+      expect(panel).not.toHaveTextContent('%');
+    });
+
+    it('says that a download takes a while', async () => {
+      await submit();
+      change({
+        ...creation,
+        step: 'Ensuring node image (kindest/node:v1.35.0)',
+        downloading: true,
+      });
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /Ensuring node image.*can take several minutes/
+      );
+    });
+
+    it('cancels it, says so, and gives the form back', async () => {
+      const end = await submit();
+      change(creation);
+      fireEvent.click(cancelButton());
+      expect(mockApi.cancelClusterCreation).toHaveBeenCalledTimes(1);
+
+      change({ ...creation, downloading: true, cancelling: true });
+      const panel = screen.getByRole('status');
+      expect(panel).toHaveTextContent('Cancelling the creation of "demo"');
+      expect(panel).not.toHaveTextContent('can take several minutes');
+      expect(cancelButton()).toBeDisabled();
+      expect(cancelButton()).toHaveTextContent('Cancelling...');
+
+      vi.mocked(mockApi.getClusters).mockClear();
+      change(null);
+      await act(async () => end('cancelled'));
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'The creation of cluster "demo" was cancelled.',
+        expect.anything()
+      );
+      expect(mockToast.success).not.toHaveBeenCalled();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByPlaceholderText('my-cluster')).toHaveValue('demo');
+      expect(
+        screen.getByRole('button', { name: 'Create Cluster' })
+      ).toBeEnabled();
+      // Nothing was made, so the list is the same.
+      expect(mockApi.getClusters).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['is refused', () => Promise.resolve({ success: false, error: 'boom' })],
+      ['fails', () => Promise.reject(new Error('boom'))],
+    ])('says when the cancel %s', async (_how, answer) => {
+      vi.mocked(mockApi.cancelClusterCreation).mockImplementation(
+        answer as typeof mockApi.cancelClusterCreation
+      );
+      await submit();
+      change(creation);
+      fireEvent.click(cancelButton());
+      await waitFor(() =>
+        expect(mockToast.error).toHaveBeenCalledWith(
+          'Failed to cancel the creation',
+          expect.objectContaining({ description: 'boom' })
+        )
+      );
+    });
+
+    it('locks the form, as only one is created at a time', async () => {
+      await submit();
+      expect(screen.getByPlaceholderText('my-cluster')).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'kind' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'k3d' })).toBeDisabled();
+    });
+
+    it('finds it again on the way back to the page', async () => {
+      vi.mocked(mockApi.getClusterCreation).mockResolvedValue({
+        success: true,
+        data: { ...creation, provider: 'k3d', step: 'Starting servers...' },
+      });
+      render(<CreateCluster />, { api: mockApi });
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Creating the k3d cluster "demo"Starting servers...'
+      );
+      expect(
+        screen.getByRole('button', { name: 'Creating...' })
+      ).toBeDisabled();
+      fireEvent.click(cancelButton());
+      expect(mockApi.cancelClusterCreation).toHaveBeenCalled();
+    });
+
+    it('believes an event more than an older answer', async () => {
+      let answer: (result: {
+        success: true;
+        data: ClusterCreation;
+      }) => void = () => {};
+      vi.mocked(mockApi.getClusterCreation).mockReturnValue(
+        new Promise((resolve) => (answer = resolve))
+      );
+      render(<CreateCluster />, { api: mockApi });
+      change(null);
+      await act(async () => answer({ success: true, data: creation }));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('works on when nobody can say what is being created', async () => {
+      vi.mocked(mockApi.getClusterCreation).mockRejectedValue(
+        new Error('no answer')
+      );
+      render(<CreateCluster />, { api: mockApi });
+      await waitFor(() =>
+        expect(mockToast.error).toHaveBeenCalledWith(
+          'Failed to read the cluster being created',
+          expect.objectContaining({ description: 'no answer' })
+        )
+      );
+      expect(
+        screen.getByRole('button', { name: 'Create Cluster' })
+      ).toBeEnabled();
+    });
   });
 });

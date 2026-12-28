@@ -9,8 +9,7 @@
 import { getErrorMessage } from '../../utils/error-utils';
 import { stderrOf } from '../../utils/safe-exec';
 import { readableLines } from '../../utils/tool-output';
-
-export type ClusterTool = 'kind' | 'k3d';
+import type { ClusterProvider } from '../../types/cluster-types';
 
 /** kind's steps (`• Preparing nodes ...`) and what it says around them. */
 const KIND_PROGRESS =
@@ -158,7 +157,7 @@ export function k3dDeleteFailure(output: {
  * something this module does not know.
  */
 export function clusterToolReason(
-  tool: ClusterTool,
+  tool: ClusterProvider,
   error: unknown
 ): string | null {
   const lines = readableLines(stderrOf(error));

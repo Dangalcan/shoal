@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import type { ChildProcess } from 'child_process';
 import { StringDecoder } from 'string_decoder';
 import log from '../../logger';
+import { taskkillTree } from '../../utils/process-tree';
 import type {
   TerminalSession,
   TerminalSessionEvents,
@@ -111,10 +112,7 @@ const KILL_GRACE_MS = 2_000;
 function killShell(child: ChildProcess, hasEnded: () => boolean): void {
   child.stdin?.end();
   if (process.platform === 'win32' && child.pid) {
-    spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-      windowsHide: true,
-      stdio: 'ignore',
-    }).on('error', () => child.kill());
+    taskkillTree(child);
     return;
   }
   child.kill();
