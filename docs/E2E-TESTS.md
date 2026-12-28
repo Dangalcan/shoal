@@ -350,11 +350,11 @@ the cluster when a failure left it behind.
 | 7    | Confirm the deletion modal                                                                |
 | 8    | The window says it is deleted, the card is gone and its context left the file             |
 
-Another test gives k3d an image that does not exist, so that it fails after it
-has started: the window shows the reason and not what k3d writes about undoing
-the work, the form is ready to try again, and no context or container is left.
-It runs only with `e2e/fixtures/node-image` first on the PATH, as in
-`compatibility.yml`.
+Two more tests give kind and k3d an image that does not exist, so that they
+fail after they have started: the window shows the reason and not the progress
+or what k3d writes about undoing the work, the form is ready to try again, and
+no context or container is left. They run only with `e2e/fixtures/node-image`
+first on the PATH, as in `compatibility.yml`.
 
 ### `cluster-details.spec.ts`
 

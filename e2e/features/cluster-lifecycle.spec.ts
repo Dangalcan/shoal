@@ -154,23 +154,27 @@ test('create and delete a k3d cluster @k3d-cluster', async () => {
 });
 
 /**
- * k3d starts, and the image it needs does not exist: the message has to be the
- * reason, and not what k3d writes about undoing the work. Only where k3d takes
- * its image from the environment (e2e/fixtures/node-image).
+ * The tool starts, and the image it needs does not exist: the message has to be
+ * the reason, and not the progress before it or what k3d writes about undoing
+ * the work. Only where the tools take their image from the environment
+ * (e2e/fixtures/node-image).
  */
-test('say why k3d failed halfway @k3d-cluster', async () => {
-  test.skip(!requiredVersion('k3d'), 'needs e2e/fixtures/node-image');
+async function failHalfway(
+  provider: Provider,
+  variable: string,
+  image: string
+): Promise<void> {
+  test.skip(!requiredVersion(provider), 'needs e2e/fixtures/node-image');
   test.setTimeout(180_000);
   const name = 'e2e-no-image';
-  const image = 'rancher/k3s:v9.9.9-k3s1';
-  const kubeconfig = writeKubeconfig('no-image', EMPTY_KUBECONFIG);
+  const kubeconfig = writeKubeconfig(`no-image-${provider}`, EMPTY_KUBECONFIG);
   let app: ElectronApplication | undefined;
   try {
     app = await launchApp({
-      env: { KUBECONFIG: kubeconfig.file, SHOAL_E2E_K3S_IMAGE: image },
+      env: { KUBECONFIG: kubeconfig.file, [variable]: image },
     });
     const window = await mainWindow(app);
-    await submitCluster(window, 'k3d', name);
+    await submitCluster(window, provider, name);
 
     const error = toast(window, 'error', 'Cluster creation failed');
     await expect(error).toContainText(`manifest for ${image} not found`, {
@@ -191,10 +195,18 @@ test('say why k3d failed halfway @k3d-cluster', async () => {
     expect(containers.stdout).toBe('');
   } finally {
     await app?.close();
-    removeCluster('k3d', name, kubeconfig.file);
-    // k3d says itself that it could not undo everything.
-    spawnSync('docker', ['network', 'rm', `k3d-${name}`]);
-    spawnSync('docker', ['volume', 'rm', `k3d-${name}-images`]);
+    removeCluster(provider, name, kubeconfig.file);
+    if (provider === 'k3d') {
+      // k3d says itself that it could not undo everything.
+      spawnSync('docker', ['network', 'rm', `k3d-${name}`]);
+      spawnSync('docker', ['volume', 'rm', `k3d-${name}-images`]);
+    }
     fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
   }
-});
+}
+
+test('say why kind failed halfway @create-cluster', () =>
+  failHalfway('kind', 'SHOAL_E2E_NODE_IMAGE', 'kindest/node:v9.9.9'));
+
+test('say why k3d failed halfway @k3d-cluster', () =>
+  failHalfway('k3d', 'SHOAL_E2E_K3S_IMAGE', 'rancher/k3s:v9.9.9-k3s1'));
