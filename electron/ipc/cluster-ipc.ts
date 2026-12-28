@@ -10,6 +10,8 @@
  * the app and not to the page: it goes on when the user looks at another one
  * or the window reloads, and `cluster-creation:get` finds it again.
  *
+ * `cluster-states:get` never fails: what Docker cannot tell is left out.
+ *
  * The former generic `run-command` handler was removed on purpose: a
  * marketplace app must not expose arbitrary command execution to the
  * renderer. Add a dedicated, validated handler instead if a new tool
@@ -25,6 +27,8 @@ import {
 } from '../services/settings/app-settings';
 import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
+import { clustersBusy } from '../services/cluster/cluster-operations';
+import { clusterPowerService } from '../services/cluster/cluster-power-service';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { wrapIpcHandler, assertContext, sendToMainFrame } from './ipc-utils';
 import { isMarketplaceEnabled } from '../utils/env-utils';
@@ -39,13 +43,14 @@ const NO_CURRENT_CONTEXT = 'kubectl: error: current-context is not set';
 /**
  * Closing Shoal cancels the cluster that is being created. The tool would not
  * outlive the app, and half a cluster would stay in Docker, out of sight:
- * nothing puts it in the kubeconfig.
+ * nothing puts it in the kubeconfig. A cluster that is being stopped, started
+ * or deleted is let end, or it could stay halfway.
  */
-function cancelCreationOnQuit(): void {
-  let cancelled = false;
+function settleClustersOnQuit(): void {
+  let settled = false;
   app.on('will-quit', (event: ElectronEvent) => {
-    if (cancelled || !clusterCreationService.current()) return;
-    cancelled = true;
+    if (settled || !clustersBusy()) return;
+    settled = true;
     event.preventDefault();
     void clusterCreationService.cancelAndWait().then(() => app.quit());
   });
@@ -80,12 +85,35 @@ function registerClusterCreationHandlers(): void {
       clusterCreationService.cancel()
     )
   );
+}
 
-  cancelCreationOnQuit();
+function registerClusterPowerHandlers(): void {
+  ipcMain.handle(
+    'cluster-states:get',
+    wrapIpcHandler('cluster-states:get', async () =>
+      clusterPowerService.states()
+    )
+  );
+
+  ipcMain.handle(
+    'cluster:stop',
+    wrapIpcHandler('cluster:stop', async (_event, contextName) =>
+      clusterPowerService.stop(contextName)
+    )
+  );
+
+  ipcMain.handle(
+    'cluster:start',
+    wrapIpcHandler('cluster:start', async (_event, contextName) =>
+      clusterPowerService.start(contextName)
+    )
+  );
 }
 
 export function registerClusterIpcHandlers(): void {
   registerClusterCreationHandlers();
+  registerClusterPowerHandlers();
+  settleClustersOnQuit();
 
   ipcMain.handle(
     'open-external',

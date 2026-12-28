@@ -16,6 +16,7 @@ import type {
 // Stateful mock for browser testing
 let mockClusters = ['minikube', 'kind-cluster-1', 'docker-desktop'];
 let mockCurrentContext = 'minikube';
+const mockStopped = new Set<string>();
 
 export const mockApi: ElectronAPI = {
   getToolStatus: async (tool: string) => ({
@@ -46,6 +47,30 @@ export const mockApi: ElectronAPI = {
     if (mockCurrentContext === name) {
       mockCurrentContext = mockClusters[0] || '';
     }
+    return { success: true, data: undefined };
+  },
+  getClusterStates: async () => ({
+    success: true,
+    data: Object.fromEntries(
+      mockClusters
+        .filter((name) => name.startsWith('kind-'))
+        .map((name) => [
+          name,
+          {
+            state: mockStopped.has(name) ? 'stopped' : 'running',
+            canStopAndStart: true,
+          },
+        ])
+    ),
+  }),
+  stopCluster: async (contextName: string) => {
+    console.log('[MockAPI] stopCluster:', contextName);
+    mockStopped.add(contextName);
+    return { success: true, data: undefined };
+  },
+  startCluster: async (contextName: string) => {
+    console.log('[MockAPI] startCluster:', contextName);
+    mockStopped.delete(contextName);
     return { success: true, data: undefined };
   },
   getCurrentContext: async () => {

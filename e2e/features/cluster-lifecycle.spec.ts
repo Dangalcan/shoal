@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
+import net from 'net';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import { requiredVersion, serverVersion } from '../fixtures/kubernetes-version';
@@ -275,6 +276,150 @@ test('cancel a k3d cluster halfway @create-progress', async () => {
 
 test('close Shoal while a cluster is created @create-progress', () =>
   stopHalfway('kind', 'e2e-close', (app) => app.close()));
+
+/** Creates a cluster outside the app, with the kubeconfig of the test. */
+function createWithTool(provider: Provider, name: string, kubeconfig: string) {
+  const args =
+    provider === 'kind'
+      ? ['create', 'cluster', '--name', name]
+      : ['cluster', 'create', name, '--api-port', '127.0.0.1:random'];
+  const created = spawnSync(provider, args, {
+    env: { ...process.env, KUBECONFIG: kubeconfig },
+    encoding: 'utf-8',
+  });
+  expect(created.status, created.stderr).toBe(0);
+}
+
+/** Runs kubectl on the cluster of the test, and gives what it says. */
+function kubectl(kubeconfig: string, ...args: string[]): string {
+  const { stdout } = spawnSync('kubectl', args, {
+    env: { ...process.env, KUBECONFIG: kubeconfig },
+    encoding: 'utf-8',
+  });
+  return stdout.trim();
+}
+
+const runningOf = (name: string) =>
+  docker('ps', '--quiet', '--filter', `name=${name}`);
+
+/** Takes a port of this computer while `work` runs. */
+async function whileTaken(port: number, work: () => Promise<void>) {
+  // The app keeps asking the cluster. An open connection would keep the server
+  // from closing, and one closed without a reset would hold the port a while.
+  const server = net.createServer((socket) => socket.resetAndDestroy());
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', resolve);
+  });
+  try {
+    await work();
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+/**
+ * Stops a cluster and starts it again from its card. What was in it stays, a
+ * start that fails says why, and Shoal does not close halfway through a stop.
+ */
+async function stopAndStart(provider: Provider): Promise<void> {
+  test.setTimeout(420_000);
+  const name = `e2e-stop-${provider}`;
+  const context = `${provider}-${name}`;
+  const kubeconfig = writeKubeconfig(name, EMPTY_KUBECONFIG);
+  let app: ElectronApplication | undefined;
+  try {
+    createWithTool(provider, name, kubeconfig.file);
+    kubectl(
+      kubeconfig.file,
+      'create',
+      'configmap',
+      'kept',
+      '--from-literal=a=b'
+    );
+    const containers = containersOf(name);
+    const [, port] = /server: https:\/\/127\.0\.0\.1:(\d+)/.exec(
+      fs.readFileSync(kubeconfig.file, 'utf-8')
+    )!;
+
+    app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
+    const window = await mainWindow(app);
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    const card = window.locator('.cluster-card', { hasText: name });
+    const start = card.locator('.start-cluster-button');
+    const stop = card.locator('.stop-cluster-button');
+    const badge = card.getByText(/^(Stopped|Partly running)$/);
+    const confirmStop = async () => {
+      await stop.click();
+      await expect(window.locator('.confirm-modal-message')).toContainText(
+        'you can start it again'
+      );
+      await window.getByRole('button', { name: 'Stop Cluster' }).click();
+    };
+
+    // ── 1. Stop it ────────────────────────────────────────────────────────
+    await expect(stop).toBeVisible({ timeout: 30_000 });
+    await expect(badge).toHaveCount(0);
+    await expect(start).toHaveCount(0);
+    await confirmStop();
+    await expect(
+      toast(window, 'success', `Cluster "${context}" stopped.`)
+    ).toBeVisible({ timeout: 120_000 });
+    await expect(badge).toHaveText('Stopped');
+    await expect(stop).toHaveCount(0);
+    expect(runningOf(name)).toBe('');
+    expect(containersOf(name)).toBe(containers);
+
+    // ── 2. Its port is taken: the reason, and another try ────────────────
+    await whileTaken(Number(port), async () => {
+      await start.click();
+      await expect(
+        toast(window, 'error', 'Failed to start cluster')
+      ).toContainText(`127.0.0.1:${port}`, { timeout: 240_000 });
+      await expect(badge).toBeVisible();
+      await expect(start).toBeEnabled();
+    });
+
+    // ── 3. Start it: the same cluster, with what was in it ───────────────
+    await start.click();
+    await expect(
+      toast(window, 'success', `Cluster "${context}" started.`)
+    ).toBeVisible({ timeout: 240_000 });
+    await expect(badge).toHaveCount(0);
+    await expect
+      .poll(
+        () =>
+          kubectl(kubeconfig.file, 'get', 'configmap', 'kept', '-o', 'name'),
+        { timeout: 120_000 }
+      )
+      .toBe('configmap/kept');
+    await card.locator('.cluster-card-info').click();
+    await expect(
+      window.locator('.table-row', { hasText: 'coredns' }).first()
+    ).toBeVisible({ timeout: 120_000 });
+
+    // ── 4. Close Shoal while it stops: it ends first ─────────────────────
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    await confirmStop();
+    await expect(stop).toBeDisabled();
+    await app.close();
+    expect(runningOf(name)).toBe('');
+    expect(containersOf(name)).toBe(containers);
+  } finally {
+    // It may be closed already.
+    await app?.close().catch(() => undefined);
+    removeCluster(provider, name, kubeconfig.file);
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
+}
+
+test('stop a kind cluster and start it again @stop-start-cluster', () =>
+  stopAndStart('kind'));
+
+test('stop a k3d cluster and start it again @stop-start-cluster', async () => {
+  test.skip(k3dMissing(), NO_K3D);
+  await stopAndStart('k3d');
+});
 
 /**
  * The tool starts, and the image it needs does not exist: the message has to be

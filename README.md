@@ -88,6 +88,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 ### Cluster Management
 
 - 🚀 Create local clusters with kind or k3d, see each step, and cancel with nothing left behind
+- ⏯️ Stop kind and k3d clusters to get their memory back, and start them again with everything in them
 - 📋 List every kubeconfig context, with the provider shown for kind and k3d clusters
 - 🔄 Switch between kubeconfig contexts from the sidebar
 - 🗑️ Delete kind and k3d clusters, or remove any other context from the kubeconfig

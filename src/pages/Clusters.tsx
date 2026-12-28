@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -13,11 +13,16 @@ import { PodViewerModal } from '../components/modals/PodViewerModal';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { useClusterContext } from '../features/clusters/ClusterContext';
 import { Button, Badge, Spinner, Animate } from '../components/ui';
+import {
+  ClusterPowerButtons,
+  ClusterStateBadge,
+} from '../features/clusters/ClusterPowerControls';
 import { KubectlMissingNotice } from '../features/clusters/KubectlMissingNotice';
 import { activateOnKey } from '../lib/a11y';
 import {
   providerFromContext,
   deleteClusterDialogText,
+  stopClusterDialogText,
 } from '../features/clusters/provider';
 
 export function Clusters() {
@@ -36,13 +41,21 @@ export function Clusters() {
     fetchClusters,
     deleteCluster,
     switchContext,
+    changing,
+    stopCluster,
+    refreshClusterStates,
   } = useClusterContext();
 
-  // useAsyncData handles initial fetch on mount
+  // The list is read when the app starts. A cluster can be stopped outside
+  // Shoal at any time, so its state is read again when the page opens.
+  useEffect(() => {
+    void refreshClusterStates();
+  }, [refreshClusterStates]);
 
   const [selectedCluster, setSelectedCluster] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [clusterToDelete, setClusterToDelete] = useState<string | null>(null);
+  const [clusterToStop, setClusterToStop] = useState<string | null>(null);
 
   const handleDelete = async () => {
     if (!clusterToDelete) return;
@@ -50,6 +63,13 @@ export function Clusters() {
     if (success) {
       setClusterToDelete(null);
     }
+  };
+
+  // The card shows that it is being stopped, so the dialog does not wait.
+  const handleStop = () => {
+    if (!clusterToStop) return;
+    setClusterToStop(null);
+    void stopCluster(clusterToStop);
   };
 
   return (
@@ -66,7 +86,9 @@ export function Clusters() {
             <Button
               variant="secondary"
               size="icon"
-              onClick={fetchClusters}
+              onClick={() =>
+                Promise.all([fetchClusters(), refreshClusterStates()])
+              }
               loading={loading}
               title="Refresh List"
             >
@@ -126,6 +148,7 @@ export function Clusters() {
                           Active
                         </Badge>
                       )}
+                      <ClusterStateBadge context={cluster} />
                     </div>
                     <div className="cluster-card-meta">
                       <span className="cluster-provider">
@@ -160,11 +183,16 @@ export function Clusters() {
                   >
                     <Eye size={20} />
                   </Button>
+                  <ClusterPowerButtons
+                    context={cluster}
+                    onStop={() => setClusterToStop(cluster)}
+                  />
                   <Button
                     variant="ghost"
                     size="icon"
                     className="delete-cluster-button"
                     onClick={() => setClusterToDelete(cluster)}
+                    disabled={cluster in changing}
                     loading={deleting === cluster}
                     title={`Delete ${cluster}`}
                   >
@@ -224,6 +252,14 @@ export function Clusters() {
         {...deleteClusterDialogText(clusterToDelete ?? '')}
         variant="danger"
         loading={!!deleting}
+      />
+
+      <ConfirmModal
+        isOpen={!!clusterToStop}
+        onClose={() => setClusterToStop(null)}
+        onConfirm={handleStop}
+        {...stopClusterDialogText(clusterToStop ?? '')}
+        variant="warning"
       />
     </div>
   );

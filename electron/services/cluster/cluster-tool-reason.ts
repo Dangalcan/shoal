@@ -1,15 +1,16 @@
 /**
  * Cluster Tool Reason
  *
- * Why kind or k3d could not create or delete a cluster. Both write what they
+ * Why kind or k3d could not do something with a cluster. Both write what they
  * are doing to stderr first and the reason near the end, so the first line,
- * which safeExec shows for every tool, says nothing about the failure.
+ * which safeExec shows for every tool, says nothing about the failure. Docker,
+ * which stops and starts the kind clusters, says it at once, with some noise.
  */
 
 import { getErrorMessage } from '../../utils/error-utils';
 import { stderrOf } from '../../utils/safe-exec';
 import { readableLines } from '../../utils/tool-output';
-import type { ClusterProvider } from '../../types/cluster-types';
+import type { ClusterTool } from './cluster-tool';
 
 /** kind's steps (`• Preparing nodes ...`) and what it says around them. */
 const KIND_PROGRESS =
@@ -157,11 +158,12 @@ export function k3dDeleteFailure(output: {
  * something this module does not know.
  */
 export function clusterToolReason(
-  tool: ClusterProvider,
+  tool: ClusterTool,
   error: unknown
 ): string | null {
   const lines = readableLines(stderrOf(error));
   // Only the first line of stderr is replaced, never safeExec's own words.
   if (getErrorMessage(error) !== `${tool}: ${lines[0]}`) return null;
+  if (tool === 'docker') return withoutDockerNoise(lines[0]);
   return tool === 'kind' ? kindReason(lines) : k3dReason(lines);
 }

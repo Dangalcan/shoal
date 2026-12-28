@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   ClusterCreationService,
-  QUIT_WAIT_MS,
   SECOND_DELETE_DELAY_MS,
 } from '../services/cluster/cluster-creation-service';
+import {
+  QUIT_WAIT_MS,
+  clustersBusy,
+  operate,
+} from '../services/cluster/cluster-operations';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { safeExec, safeSpawn } from '../utils/safe-exec';
@@ -525,7 +529,49 @@ describe('ClusterCreationService', () => {
     });
   });
 
+  it('refuses a cluster that is being deleted, and leaves nothing behind', async () => {
+    let end = () => {};
+    const deletion = operate(
+      { provider: 'kind', name: 'demo' },
+      'deleted',
+      () => new Promise<void>((resolve) => (end = resolve))
+    );
+    await expect(service.create('demo', 'kind')).resolves.toEqual({
+      success: false,
+      error: 'The cluster "demo" is still being deleted',
+    });
+    expect(service.current()).toBeNull();
+    expect(changes).toEqual([]);
+
+    end();
+    await deletion;
+    const { result, tool } = await start();
+    expect(clustersBusy()).toBe(true);
+    tool.succeed();
+    await expect(result).resolves.toMatchObject({ data: 'created' });
+    expect(clustersBusy()).toBe(false);
+  });
+
   describe('cancelAndWait', () => {
+    it('lets what is being done to another cluster end', async () => {
+      let end = () => {};
+      const stop = operate(
+        { provider: 'kind', name: 'other' },
+        'stopped',
+        () => new Promise<void>((resolve) => (end = resolve))
+      );
+      vi.setTimerTickMode('manual');
+      const waited = vi.fn();
+      const waiting = service.cancelAndWait().then(waited);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(waited).not.toHaveBeenCalled();
+
+      end();
+      await stop;
+      await waiting;
+      expect(waited).toHaveBeenCalled();
+    });
+
     it('waits until everything is deleted', async () => {
       const { result, tool } = await start();
       tool.write(KIND_NODES);
@@ -545,7 +591,7 @@ describe('ClusterCreationService', () => {
     });
 
     it('gives up after a while', async () => {
-      const { tool } = await start();
+      const { result, tool } = await start();
       vi.setTimerTickMode('manual');
       tool.stop.mockImplementation(() => undefined);
       tool.write(KIND_NODES);
@@ -556,6 +602,11 @@ describe('ClusterCreationService', () => {
       expect(waited).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       expect(waited).toHaveBeenCalled();
+
+      // The next test finds nothing going on.
+      vi.setTimerTickMode('nextTimerAsync');
+      tool.fail('was stopped');
+      await result;
     });
   });
 });

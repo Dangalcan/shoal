@@ -41,6 +41,9 @@ export function createMockElectronAPI(
     deleteCluster: vi
       .fn()
       .mockResolvedValue({ success: true, data: undefined }),
+    getClusterStates: vi.fn().mockResolvedValue({ success: true, data: {} }),
+    stopCluster: vi.fn().mockResolvedValue({ success: true, data: undefined }),
+    startCluster: vi.fn().mockResolvedValue({ success: true, data: undefined }),
     getCurrentContext: vi
       .fn()
       .mockResolvedValue({ success: true, data: 'None' }),

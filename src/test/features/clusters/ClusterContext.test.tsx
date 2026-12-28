@@ -87,16 +87,14 @@ describe('ClusterContext', () => {
     getCurrentContext: vi.fn(),
     switchContext: vi.fn(),
     deleteCluster: vi.fn(),
+    getClusterStates: vi.fn(),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useApi).mockReturnValue(mockApi as any);
 
-    mockApi.getClusters.mockResolvedValue([
-      { name: 'cluster-a' },
-      { name: 'cluster-b' },
-    ]);
+    mockApi.getClusters.mockResolvedValue(['cluster-a', 'cluster-b']);
     mockApi.getCurrentContext.mockResolvedValue({
       success: true,
       data: 'cluster-a',

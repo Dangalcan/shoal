@@ -14,6 +14,19 @@ export function providerFromContext(
   return null;
 }
 
+/** Wording for the confirmation before a cluster is stopped. */
+export function stopClusterDialogText(context: string): {
+  title: string;
+  message: string;
+  confirmLabel: string;
+} {
+  return {
+    title: 'Stop Cluster',
+    message: `Stop "${context}"? Its pods stop, and the logs, terminals and port forwards you have open on it are cut. Its data, the images loaded into it and its entry in your kubeconfig stay, and you can start it again.`,
+    confirmLabel: 'Stop Cluster',
+  };
+}
+
 /**
  * Wording for the delete confirmation. Only kind and k3d clusters are
  * actually destroyed; for any other context the app removes the kubeconfig
