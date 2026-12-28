@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ClusterManagementService } from '../services/cluster/cluster-management-service';
 import { safeExec } from '../utils/safe-exec';
 
-vi.mock('../utils/safe-exec', () => ({
+vi.mock('../utils/safe-exec', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/safe-exec')>()),
   safeExec: vi.fn(),
-  ALLOWED_TOOLS: new Set(['kubectl', 'kind', 'k3d']),
 }));
 
 vi.mock('../services/plugins/plugin-events', () => ({
