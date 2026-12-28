@@ -339,15 +339,22 @@ again, so the kubeconfig of the machine running the spec (its contexts
 and its current context) is never touched. A `finally` block deletes
 the cluster when a failure left it behind.
 
-| Step | Action                                                         |
-| ---- | -------------------------------------------------------------- |
-| 1    | Navigate to `/clusters` via the sidebar                        |
-| 2    | Click **Create Cluster**, fill the name, select the provider   |
-| 3    | Submit and wait up to 3 minutes for the cluster                |
-| 4    | Verify the cluster card appears and its context is in the file |
-| 5    | Open the cluster and find its DNS pods                         |
-| 6    | Click the trash icon, confirm the deletion modal               |
-| 7    | Verify the cluster card is gone and its context left the file  |
+| Step | Action                                                                                    |
+| ---- | ----------------------------------------------------------------------------------------- |
+| 1    | In **Clusters → Create Cluster**, fill the name, select the provider and submit           |
+| 2    | The window says that it is creating the cluster and, within 3 minutes, that it is created |
+| 3    | Verify the cluster card appears and its context is in the file                            |
+| 4    | Ask for the same name again: the window says why the tool refuses                         |
+| 5    | Open the first cluster, still there, and find its DNS pods                                |
+| 6    | Click the trash icon                                                                      |
+| 7    | Confirm the deletion modal                                                                |
+| 8    | The window says it is deleted, the card is gone and its context left the file             |
+
+Another test gives k3d an image that does not exist, so that it fails after it
+has started: the window shows the reason and not what k3d writes about undoing
+the work, the form is ready to try again, and no context or container is left.
+It runs only with `e2e/fixtures/node-image` first on the PATH, as in
+`compatibility.yml`.
 
 ### `cluster-details.spec.ts`
 

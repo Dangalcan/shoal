@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { ElectronApplication } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import { launchApp, mainWindow } from '../fixtures/launch';
@@ -9,6 +9,51 @@ import type { Provider } from '../fixtures/kubernetes-version';
 import { toolInstalled } from '../fixtures/tool-stubs';
 
 const CLUSTER_NAME = 'e2e-test-cluster';
+
+/** What each tool says about a name that is taken. */
+const ALREADY_EXISTS = {
+  kind: `node(s) already exist for a cluster with the name "${CLUSTER_NAME}"`,
+  k3d: `Failed to create cluster '${CLUSTER_NAME}' because a cluster with that name already exists`,
+};
+
+function toast(
+  window: Page,
+  type: 'loading' | 'success' | 'error',
+  text: string
+) {
+  return window.locator(`[data-sonner-toast][data-type="${type}"]`, {
+    hasText: text,
+  });
+}
+
+/** Clusters → Create Cluster, with the form filled in and sent. */
+async function submitCluster(
+  window: Page,
+  provider: Provider,
+  name: string
+): Promise<void> {
+  await window.getByRole('link', { name: 'Clusters' }).click();
+  await expect(window.locator('.clusters-title')).toBeVisible();
+  await window.getByRole('button', { name: 'Create Cluster' }).click();
+  await expect(window.locator('.create-cluster-form')).toBeVisible();
+  await window.locator('input.form-input[placeholder="my-cluster"]').fill(name);
+  await window.locator('.provider-button', { hasText: provider }).click();
+  await expect(
+    window.locator('.provider-button-selected', { hasText: provider })
+  ).toBeVisible();
+  await window.getByRole('button', { name: 'Create Cluster' }).click();
+}
+
+function removeCluster(provider: Provider, name: string, kubeconfig: string) {
+  const remove =
+    provider === 'kind'
+      ? ['delete', 'cluster', '--name', name]
+      : ['cluster', 'delete', name];
+  spawnSync(provider, remove, {
+    env: { ...process.env, KUBECONFIG: kubeconfig },
+    stdio: 'ignore',
+  });
+}
 
 /**
  * Full lifecycle test: create a cluster, look inside, then delete it.
@@ -31,33 +76,19 @@ async function createAndDelete(provider: Provider): Promise<void> {
     app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
     const window = await mainWindow(app);
 
-    // ── 1. Navigate to Clusters page ──────────────────────────────────────
-    await window.getByRole('link', { name: 'Clusters' }).click();
-    await expect(window.locator('.clusters-title')).toBeVisible();
-
-    // ── 2. Open Create Cluster form ───────────────────────────────────────
-    await window.getByRole('button', { name: 'Create Cluster' }).click();
-    await expect(window.locator('.create-cluster-form')).toBeVisible();
-
-    // ── 3. Fill in cluster name ───────────────────────────────────────────
-    const nameInput = window.locator(
-      'input.form-input[placeholder="my-cluster"]'
-    );
-    await nameInput.fill(CLUSTER_NAME);
-
-    // ── 4. Select the provider ────────────────────────────────────────────
-    await window.locator('.provider-button', { hasText: provider }).click();
+    // ── 1. Ask for the cluster ────────────────────────────────────────────
+    await submitCluster(window, provider, CLUSTER_NAME);
     await expect(
-      window.locator('.provider-button-selected', { hasText: provider })
+      toast(window, 'loading', `Creating cluster "${CLUSTER_NAME}"...`)
     ).toBeVisible();
 
-    // ── 5. Submit — cluster creation can take 1-3 minutes ────────────────
-    await window.getByRole('button', { name: 'Create Cluster' }).click();
-    await expect(window.locator('.clusters-title')).toBeVisible({
-      timeout: 180_000,
-    });
+    // ── 2. Creation can take 1-3 minutes ─────────────────────────────────
+    await expect(
+      toast(window, 'success', `Cluster "${CLUSTER_NAME}" created.`)
+    ).toBeVisible({ timeout: 180_000 });
+    await expect(window.locator('.clusters-title')).toBeVisible();
 
-    // ── 6. Verify the cluster card appeared ──────────────────────────────
+    // ── 3. Verify the cluster card appeared ──────────────────────────────
     const clusterCard = window.locator('.cluster-card', {
       hasText: CLUSTER_NAME,
     });
@@ -69,25 +100,36 @@ async function createAndDelete(provider: Provider): Promise<void> {
     // On the Kubernetes version the run asked for, when it asked for one.
     serverVersion(kubeconfig.file, provider);
 
-    // ── 7. Look inside: the DNS pods every cluster has ───────────────────
+    // ── 4. The same name again: the tool refuses, and says why ───────────
+    await submitCluster(window, provider, CLUSTER_NAME);
+    await expect(
+      toast(window, 'error', 'Cluster creation failed')
+    ).toContainText(ALREADY_EXISTS[provider], { timeout: 60_000 });
+    await expect(window.locator('.create-cluster-form')).toBeVisible();
+    await window.getByRole('link', { name: 'Clusters' }).click();
+
+    // ── 5. The first one is still there, with the DNS pods inside ────────
     await clusterCard.locator('.cluster-card-info').click();
     await expect(
       window.locator('.table-row', { hasText: 'coredns' }).first()
     ).toBeVisible({ timeout: 120_000 });
     await window.getByRole('link', { name: 'Clusters' }).click();
 
-    // ── 8. Click the Delete button (trash icon) on the card ──────────────
+    // ── 6. Click the Delete button (trash icon) on the card ──────────────
     await clusterCard.locator('.delete-cluster-button').click();
 
-    // ── 9. Confirm deletion in the modal ─────────────────────────────────
+    // ── 7. Confirm deletion in the modal ─────────────────────────────────
     await expect(window.locator('.confirm-modal-body')).toBeVisible();
     await expect(window.locator('.confirm-modal-title')).toHaveText(
       'Delete Cluster'
     );
     await window.getByRole('button', { name: 'Delete Cluster' }).last().click();
 
-    // ── 10. Verify the cluster is gone ────────────────────────────────────
-    await expect(clusterCard).not.toBeVisible({ timeout: 60_000 });
+    // ── 8. Verify the cluster is gone ─────────────────────────────────────
+    await expect(
+      toast(window, 'success', `Cluster "${provider}-${CLUSTER_NAME}" deleted.`)
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(clusterCard).not.toBeVisible();
     expect(fs.readFileSync(kubeconfig.file, 'utf-8')).not.toContain(
       `${provider}-${CLUSTER_NAME}`
     );
@@ -95,14 +137,7 @@ async function createAndDelete(provider: Provider): Promise<void> {
     await app?.close();
     // A run that failed before the UI could delete it must not leave the
     // cluster's containers behind (a no-op when it is already gone).
-    const remove =
-      provider === 'kind'
-        ? ['delete', 'cluster', '--name', CLUSTER_NAME]
-        : ['cluster', 'delete', CLUSTER_NAME];
-    spawnSync(provider, remove, {
-      env: { ...process.env, KUBECONFIG: kubeconfig.file },
-      stdio: 'ignore',
-    });
+    removeCluster(provider, CLUSTER_NAME, kubeconfig.file);
     fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
   }
 }
@@ -116,4 +151,50 @@ test('create and delete a k3d cluster @k3d-cluster', async () => {
     'k3d is not installed on this machine'
   );
   await createAndDelete('k3d');
+});
+
+/**
+ * k3d starts, and the image it needs does not exist: the message has to be the
+ * reason, and not what k3d writes about undoing the work. Only where k3d takes
+ * its image from the environment (e2e/fixtures/node-image).
+ */
+test('say why k3d failed halfway @k3d-cluster', async () => {
+  test.skip(!requiredVersion('k3d'), 'needs e2e/fixtures/node-image');
+  test.setTimeout(180_000);
+  const name = 'e2e-no-image';
+  const image = 'rancher/k3s:v9.9.9-k3s1';
+  const kubeconfig = writeKubeconfig('no-image', EMPTY_KUBECONFIG);
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launchApp({
+      env: { KUBECONFIG: kubeconfig.file, SHOAL_E2E_K3S_IMAGE: image },
+    });
+    const window = await mainWindow(app);
+    await submitCluster(window, 'k3d', name);
+
+    const error = toast(window, 'error', 'Cluster creation failed');
+    await expect(error).toContainText(`manifest for ${image} not found`, {
+      timeout: 120_000,
+    });
+
+    // Ready to try again, with no context and no container of the failed one.
+    await expect(
+      window.getByRole('button', { name: 'Create Cluster' })
+    ).toBeEnabled();
+    expect(fs.readFileSync(kubeconfig.file, 'utf-8')).not.toContain(name);
+    const containers = spawnSync(
+      'docker',
+      ['ps', '--all', '--quiet', '--filter', `name=${name}`],
+      { encoding: 'utf-8' }
+    );
+    expect(containers.status).toBe(0);
+    expect(containers.stdout).toBe('');
+  } finally {
+    await app?.close();
+    removeCluster('k3d', name, kubeconfig.file);
+    // k3d says itself that it could not undo everything.
+    spawnSync('docker', ['network', 'rm', `k3d-${name}`]);
+    spawnSync('docker', ['volume', 'rm', `k3d-${name}-images`]);
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
 });
