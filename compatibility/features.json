@@ -73,6 +73,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "search-by-name",
+      "area": "Resources",
+      "name": "Search a table by name",
+      "since": "0.11.0"
+    },
+    {
       "id": "sort-resources",
       "area": "Resources",
       "name": "Sort a table by its columns",

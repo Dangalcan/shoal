@@ -527,6 +527,89 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
     });
   });
 
+  describe('Search by name', () => {
+    const pod = (name: string) => ({
+      ...mockPods[0],
+      metadata: { ...mockPods[0].metadata, name, uid: name },
+    });
+    const searchBox = () =>
+      screen.getByRole('searchbox', { name: 'Search by name' });
+
+    it('shows the rows that match and how many of them there are', async () => {
+      mockApi.getResources = vi.fn().mockResolvedValue({
+        success: true,
+        data: [pod('web-2'), pod('db-0'), pod('web-1')],
+      });
+      renderPage();
+      await screen.findByText('db-0');
+      const reads = mockApi.getResources.mock.calls.length;
+
+      fireEvent.change(searchBox(), { target: { value: 'WEB' } });
+      await screen.findByText('2 of 3');
+      expect(screen.queryByText('db-0')).not.toBeInTheDocument();
+
+      // What is left still sorts, and nothing more was asked to the cluster.
+      fireEvent.click(screen.getByRole('columnheader', { name: 'Name' }));
+      expect(
+        screen.getAllByText(/^web-\d$/).map((cell) => cell.textContent)
+      ).toEqual(['web-1', 'web-2']);
+      expect(mockApi.getResources).toHaveBeenCalledTimes(reads);
+
+      fireEvent.keyDown(searchBox(), { key: 'a' });
+      expect(searchBox()).toHaveValue('WEB');
+      fireEvent.keyDown(searchBox(), { key: 'Escape' });
+      expect(searchBox()).toHaveValue('');
+      expect(await screen.findByText('db-0')).toBeInTheDocument();
+      expect(screen.queryByText('2 of 3')).not.toBeInTheDocument();
+    });
+
+    it('says that nothing matches, and shows every row again', async () => {
+      renderPage();
+      await screen.findByText('pod-1');
+      fireEvent.change(searchBox(), { target: { value: 'nope' } });
+
+      expect(
+        await screen.findByText('No pods match “nope”')
+      ).toBeInTheDocument();
+      expect(screen.queryByText('No pods found')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+      expect(await screen.findByText('pod-1')).toBeInTheDocument();
+      expect(searchBox()).toHaveValue('');
+    });
+
+    it('keeps the stale notice over a search without matches', async () => {
+      renderPage();
+      await screen.findByText('pod-1');
+      fireEvent.change(searchBox(), { target: { value: 'nope' } });
+      mockApi.getResources = vi
+        .fn()
+        .mockResolvedValue({ success: false, error: 'connection refused' });
+      fireEvent.click(screen.getByTitle('Refresh'));
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Could not refresh pods'
+      );
+      expect(screen.getByText('No pods match “nope”')).toBeInTheDocument();
+    });
+
+    it('keeps the text on another tab, and gives no count without rows', async () => {
+      renderPage();
+      await screen.findByText('pod-1');
+      fireEvent.change(searchBox(), { target: { value: 'pod' } });
+      await screen.findByText(`${mockPods.length} of ${mockPods.length}`);
+
+      mockApi.getResources = vi
+        .fn()
+        .mockResolvedValue({ success: true, data: [] });
+      fireEvent.click(screen.getByRole('button', { name: 'Services' }));
+      expect(await screen.findByText('No services found')).toBeInTheDocument();
+      expect(searchBox()).toHaveValue('pod');
+      expect(screen.queryByText(/^\d+ of \d+$/)).not.toBeInTheDocument();
+    });
+  });
+
   describe('Exhaustive Sorting & Table States', () => {
     it('should handle empty states', async () => {
       mockApi.getResources = vi

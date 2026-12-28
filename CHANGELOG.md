@@ -16,6 +16,10 @@ All notable changes to Shoal are documented here. The format follows
   0.10.0 on, every version is also tried with the tests and the plugins of the
   one before, and with an update from it. What plugins may use is written down
   in `compatibility/plugin-api.txt` and stays.
+- The tables of a cluster have a search box that leaves only the rows whose name
+  contains what you type, and says how many they are (`3 of 40`). The text stays
+  when you change the tab or the namespace. Events are searched by the object
+  they are about.
 
 ### Changed
 

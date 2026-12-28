@@ -1,0 +1,21 @@
+/* NameSearch.scss */
+
+.name-search {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  min-width: 0;
+  margin-left: auto;
+
+  &__count {
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__field {
+    flex: 0 1 16rem;
+    width: 16rem;
+  }
+}
