@@ -356,6 +356,11 @@ or what k3d writes about undoing the work, the form is ready to try again, and
 no context or container is left. They run only with `e2e/fixtures/node-image`
 first on the PATH, as in `compatibility.yml`.
 
+The last one deletes a k3d cluster with Docker out of reach (`DOCKER_HOST` points
+nowhere). k3d deletes nothing and still exits with code 0, so the window has to
+give its error and keep the card and the context. Then Docker comes back and the
+same dialog deletes the cluster, containers included.
+
 ### `cluster-details.spec.ts`
 
 Creates a cluster once (`beforeAll`), runs 16 UI tests against its details
