@@ -25,6 +25,7 @@
 @use 'components/common/ErrorBoundary';
 @use 'components/common/ToolMissingPanel';
 @use 'components/cluster/DetailsHeader';
+@use 'components/cluster/NameSearch';
 @use 'components/cluster/NamespaceSelector';
 @use 'components/cluster/ResourceTabs';
 @use 'components/cluster/SettingsDropdown';

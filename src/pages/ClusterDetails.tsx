@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { DetailsHeader } from '../components/cluster/DetailsHeader';
+import { NameSearch } from '../components/cluster/NameSearch';
 import { ResourceTabs } from '../components/cluster/ResourceTabs';
 import { NamespaceSelector } from '../components/cluster/NamespaceSelector';
 import { SettingsDropdown } from '../components/cluster/SettingsDropdown';
@@ -20,7 +21,9 @@ export function ClusterDetails() {
         className={`cluster-details-container ${table.resizingId ? 'cluster-details-container-no-select' : ''}`}
       >
         <header className="cluster-details-header">
-          <DetailsHeader name={name || ''} />
+          <DetailsHeader name={name || ''}>
+            <NameSearch search={view.nameSearch} total={view.items.length} />
+          </DetailsHeader>
 
           <div className="header-controls">
             <ResourceTabs
@@ -68,6 +71,7 @@ export function ClusterDetails() {
             updatedAt={view.updatedAt}
             items={view.items}
             sortedItems={view.sortedItems}
+            nameSearch={view.nameSearch}
             activeTab={view.activeTab}
             visibleColumns={table.visibleColumns}
             sortConfig={table.sortConfig}

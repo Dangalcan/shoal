@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 
 interface DetailsHeaderProps {
   name: string;
+  /** What goes at the end of the row, across from the name. */
+  children?: React.ReactNode;
 }
 
-export function DetailsHeader({ name }: DetailsHeaderProps) {
+export function DetailsHeader({ name, children }: DetailsHeaderProps) {
   const navigate = useNavigate();
 
   return (
@@ -21,6 +23,7 @@ export function DetailsHeader({ name }: DetailsHeaderProps) {
         <h2>{name}</h2>
         <p>Cluster Detailed View</p>
       </div>
+      {children}
     </div>
   );
 }

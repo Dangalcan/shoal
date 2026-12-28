@@ -10,13 +10,14 @@ import {
 } from '../../hooks';
 import { useClusterTabs } from './useClusterTabs';
 import { useClusterDeletion } from './useClusterDeletion';
+import { useNameSearch } from './useNameSearch';
 import type { DisplaySettingsContextType } from './DisplaySettingsContext';
 import type { K8sResource } from '../../types/k8s-types';
 
 /**
  * Everything the cluster details page shows and does for one context: the
- * active tab and namespace, the resource rows (sorted), the table state, the
- * row modals and actions, the display settings and the cluster deletion.
+ * active tab and namespace, the resource rows (searched and sorted), the table
+ * state, the row modals and actions, the display settings and the cluster deletion.
  */
 export function useClusterDetails(name: string | undefined) {
   const { activeTab, setActiveTab, tabs, visibleResources, toggleResource } =
@@ -30,6 +31,8 @@ export function useClusterDetails(name: string | undefined) {
     activeTab,
     selectedNamespace
   );
+  const nameSearch = useNameSearch(name, activeTab, items);
+  const { matches } = nameSearch;
   const { handleRestart, handleDelete, handleScale } = useResourceActions(
     name,
     fetchData
@@ -66,14 +69,14 @@ export function useClusterDetails(name: string | undefined) {
   );
 
   const sortedItems = useMemo(() => {
-    if (!table.sortConfig) return items;
+    if (!table.sortConfig) return matches;
     const sorter = getSorterForColumn(
       table.sortConfig.key,
       activeTab,
       table.sortConfig.direction
     );
-    return [...items].sort(sorter);
-  }, [items, table.sortConfig, activeTab]);
+    return [...matches].sort(sorter);
+  }, [matches, table.sortConfig, activeTab]);
 
   // Row actions take the row; the resource kind is the active tab's.
   const restartItem = (item: K8sResource) =>
@@ -99,6 +102,7 @@ export function useClusterDetails(name: string | undefined) {
     setSelectedNamespace,
     items,
     sortedItems,
+    nameSearch,
     loading,
     error,
     updatedAt,

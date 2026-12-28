@@ -192,6 +192,50 @@ test('namespace selector switches to kube-system and back @filter-namespace', as
   await expect(selector).toHaveValue('all');
 });
 
+test('the search box narrows the tables by name @search-by-name', async () => {
+  const rows = window.locator('.table-row');
+  const search = window.getByRole('searchbox', { name: 'Search by name' });
+  const count = window.locator('.name-search__count');
+  await tab('Pods').click();
+  // Every kind cluster has pods of CoreDNS among others. A new one gets them a
+  // moment after etcd, and the table shows them on its next refresh.
+  await expect(rows.filter({ hasText: 'etcd' }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(rows.filter({ hasText: 'coredns' }).first()).toBeVisible({
+    timeout: 60_000,
+  });
+
+  await search.fill('CoreDNS');
+  await expect(rows.filter({ hasNotText: 'coredns' })).toHaveCount(0);
+  await expect(rows.first()).toBeVisible();
+  await expect(count).toHaveText(/^\d+ of \d+$/);
+
+  // The text goes along to another tab.
+  await tab('Deployments').click();
+  await expect(rows.filter({ hasText: 'coredns' })).toHaveCount(1, {
+    timeout: 15_000,
+  });
+  await expect(rows).toHaveCount(1);
+  await expect(search).toHaveValue('CoreDNS');
+
+  await tab('Pods').click();
+  await search.fill('no-pod-has-this-name');
+  await expect(
+    window.getByText('No pods match “no-pod-has-this-name”')
+  ).toBeVisible({ timeout: 15_000 });
+  await window.getByRole('button', { name: 'Show all' }).click();
+  await expect(rows.filter({ hasText: 'etcd' }).first()).toBeVisible();
+  await expect(search).toHaveValue('');
+  await expect(count).toHaveText('');
+
+  await search.fill('etcd');
+  await expect(rows.filter({ hasNotText: 'etcd' })).toHaveCount(0);
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(rows.filter({ hasText: 'coredns' }).first()).toBeVisible();
+});
+
 test('table sorts ascending and descending by Name column @sort-resources', async () => {
   await tab('Pods').click();
   await expect(window.locator('.table-row').first()).toBeVisible({
