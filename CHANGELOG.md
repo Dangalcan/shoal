@@ -9,6 +9,15 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- Create Cluster shows the step kind or k3d is at while it creates a cluster,
+  and says when it is downloading an image, which can take several minutes. You
+  can leave the page: the creation goes on, and the page shows it again when you
+  come back.
+- **Cancel** in Create Cluster stops the creation and deletes what it had made:
+  the containers and, with k3d, the network and the volume. A cluster that
+  already had that name is not touched. Closing Shoal, or installing an update,
+  while a cluster is being created does the same. Before, the tool stopped
+  halfway and its containers kept running.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and
@@ -23,6 +32,10 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Changed
 
+- The Kubernetes API of a new k3d cluster listens on `127.0.0.1` only, as that
+  of a kind cluster does. k3d opens it to every network the computer is on. The
+  clusters you already have stay as they are.
+- Shoal creates one cluster at a time.
 - The Restarts column of the Pods table shows how long ago the last restart
   was (`4 (50s ago)`), as `kubectl get pods` does. The full date is in the
   tooltip.

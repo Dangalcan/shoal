@@ -37,6 +37,21 @@ export function onRendererUnload(
   sender.once('destroyed', () => stop('Window closed'));
 }
 
+/** Sends to the main frame only. False when the window is gone. */
+export function sendToMainFrame(
+  sender: WebContents,
+  channel: string,
+  payload: unknown
+): boolean {
+  if (sender.isDestroyed()) return false;
+  try {
+    sender.mainFrame.send(channel, payload);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const wrapIpcHandler = <T>(
   name: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

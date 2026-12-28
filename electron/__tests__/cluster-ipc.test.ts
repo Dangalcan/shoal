@@ -1,18 +1,32 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain, shell } from 'electron';
+import { app, ipcMain, shell } from 'electron';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock('electron', () => ({
-  app: { getVersion: vi.fn(() => '0.9.0'), isPackaged: false },
+  app: {
+    getVersion: vi.fn(() => '0.9.0'),
+    isPackaged: false,
+    on: vi.fn(),
+    quit: vi.fn(),
+  },
   ipcMain: { handle: vi.fn() },
   shell: { openExternal: vi.fn() },
 }));
 vi.mock('../utils/safe-exec', () => ({ safeExec: vi.fn() }));
 vi.mock('../services/cluster/cluster-management-service', () => ({
-  clusterManagementService: { createCluster: vi.fn(), deleteCluster: vi.fn() },
+  clusterManagementService: { deleteCluster: vi.fn() },
+}));
+vi.mock('../services/cluster/cluster-creation-service', () => ({
+  clusterCreationService: {
+    onChange: vi.fn(),
+    current: vi.fn(() => null),
+    create: vi.fn(),
+    cancel: vi.fn(),
+    cancelAndWait: vi.fn(),
+  },
 }));
 vi.mock('../services/settings/app-settings', () => ({
   appSettings: { update: vi.fn() },
@@ -26,7 +40,9 @@ import {
 } from '../services/settings/app-settings';
 import { safeExec } from '../utils/safe-exec';
 import log from '../logger';
+import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
+import type { ClusterCreation } from '../types/cluster-types';
 
 type IpcHandler = (
   event: IpcMainInvokeEvent,
@@ -161,29 +177,123 @@ describe('cluster IPC handlers', () => {
     });
   });
 
-  describe('clusters and contexts', () => {
-    it('creates and deletes clusters through the cluster service', async () => {
-      vi.mocked(clusterManagementService.createCluster).mockResolvedValue(
-        'created' as never
+  describe('the cluster that is being created', () => {
+    const creation: ClusterCreation = {
+      name: 'dev',
+      provider: 'kind',
+      step: 'Preparing nodes',
+      downloading: false,
+      cancelling: false,
+    };
+    /** A window, and the events its main frame got. */
+    const fakeWindow = () => {
+      const mainFrame = { isDestroyed: () => false, send: vi.fn() };
+      const sender = { isDestroyed: () => false, mainFrame };
+      return {
+        event: { sender } as unknown as IpcMainInvokeEvent,
+        send: mainFrame.send,
+      };
+    };
+    const change = (to: ClusterCreation | null) =>
+      vi.mocked(clusterCreationService.onChange).mock.calls[0][0](to);
+
+    it('is created with what the page asks, and its outcome comes back', async () => {
+      vi.mocked(clusterCreationService.create).mockResolvedValue({
+        success: true,
+        data: 'cancelled',
+      });
+      const result = await getHandler('create-cluster')(fakeWindow().event, {
+        name: 'dev',
+        provider: 'kind',
+      });
+
+      expect(clusterCreationService.create).toHaveBeenCalledWith('dev', 'kind');
+      expect(result).toEqual({ success: true, data: 'cancelled' });
+    });
+
+    it('sends each step to the last window that asked', async () => {
+      // Nobody is looking yet.
+      change(creation);
+
+      const first = fakeWindow();
+      await getHandler('create-cluster')(first.event, {
+        name: 'dev',
+        provider: 'kind',
+      });
+      change(creation);
+      expect(first.send).toHaveBeenCalledExactlyOnceWith(
+        'cluster-creation:changed',
+        creation
       );
+
+      const second = fakeWindow();
+      vi.mocked(clusterCreationService.current).mockReturnValueOnce(creation);
+      await expect(
+        getHandler('cluster-creation:get')(second.event)
+      ).resolves.toEqual({ success: true, data: creation });
+      change(null);
+      expect(second.send).toHaveBeenCalledExactlyOnceWith(
+        'cluster-creation:changed',
+        null
+      );
+      expect(first.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('is cancelled', async () => {
+      vi.mocked(clusterCreationService.cancel).mockReturnValue(true);
+      await expect(
+        getHandler('cluster-creation:cancel')(mockEvent)
+      ).resolves.toEqual({ success: true, data: true });
+    });
+
+    describe('when Shoal closes', () => {
+      const quit = () => {
+        const [name, onQuit] = vi.mocked(app.on).mock.calls[0] as unknown as [
+          string,
+          (event: Electron.Event) => void,
+        ];
+        expect(name).toBe('will-quit');
+        const event = { preventDefault: vi.fn() };
+        onQuit(event as unknown as Electron.Event);
+        return event;
+      };
+
+      it('is cancelled first, and Shoal closes after that', async () => {
+        vi.mocked(clusterCreationService.current).mockReturnValue(creation);
+        let finish = () => {};
+        vi.mocked(clusterCreationService.cancelAndWait).mockReturnValue(
+          new Promise((resolve) => (finish = resolve))
+        );
+
+        expect(quit().preventDefault).toHaveBeenCalled();
+        expect(clusterCreationService.cancelAndWait).toHaveBeenCalledTimes(1);
+        expect(app.quit).not.toHaveBeenCalled();
+
+        finish();
+        await vi.waitFor(() => expect(app.quit).toHaveBeenCalledTimes(1));
+        // It gave up waiting: the second time it closes all the same.
+        expect(quit().preventDefault).not.toHaveBeenCalled();
+        vi.mocked(clusterCreationService.current).mockReturnValue(null);
+      });
+
+      it('does not hold it when nothing is being created', () => {
+        expect(quit().preventDefault).not.toHaveBeenCalled();
+        expect(clusterCreationService.cancelAndWait).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('clusters and contexts', () => {
+    it('deletes clusters through the cluster service', async () => {
       vi.mocked(clusterManagementService.deleteCluster).mockResolvedValue(
         'deleted' as never
       );
 
-      const created = await getHandler('create-cluster')(mockEvent, {
-        name: 'dev',
-        provider: 'kind',
-      });
       const deleted = await getHandler('delete-cluster')(mockEvent, 'dev');
 
-      expect(clusterManagementService.createCluster).toHaveBeenCalledWith(
-        'dev',
-        'kind'
-      );
       expect(clusterManagementService.deleteCluster).toHaveBeenCalledWith(
         'dev'
       );
-      expect(created).toEqual({ success: true, data: 'created' });
       expect(deleted).toEqual({ success: true, data: 'deleted' });
     });
 

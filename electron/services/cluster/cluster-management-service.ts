@@ -4,19 +4,7 @@ import { getErrorMessage } from '../../utils/error-utils';
 import type { Result } from '../../types/plugin-types';
 import { pluginEventBus } from '../plugins/plugin-events';
 import log from '../../logger';
-import { clusterToolReason, k3dDeleteFailure } from './cluster-tool-reason';
-import type { ClusterTool } from './cluster-tool-reason';
-
-/** Runs kind or k3d. When it fails, the error says why. */
-async function runClusterTool(tool: ClusterTool, args: string[]) {
-  try {
-    return await safeExec(tool, args);
-  } catch (error: unknown) {
-    const reason = clusterToolReason(tool, error);
-    if (reason === null) throw error;
-    throw new Error(`${tool}: ${reason}`, { cause: error });
-  }
-}
+import { deleteWithTool } from './cluster-tool';
 
 export class ClusterManagementService {
   async deleteCluster(contextName: string): Promise<Result<void>> {
@@ -45,12 +33,7 @@ export class ClusterManagementService {
         log.info(
           `[ClusterManager] Executing: kind delete cluster --name ${clusterName}`
         );
-        await runClusterTool('kind', [
-          'delete',
-          'cluster',
-          '--name',
-          clusterName,
-        ]);
+        await deleteWithTool('kind', clusterName);
         log.info(
           `[ClusterManager] Kind deletion command completed for ${clusterName}`
         );
@@ -59,15 +42,7 @@ export class ClusterManagementService {
         log.info(
           `[ClusterManager] Executing: k3d cluster delete ${clusterName}`
         );
-        const output = await runClusterTool('k3d', [
-          'cluster',
-          'delete',
-          clusterName,
-        ]);
-        // There are containers left: without the context, nothing in the app
-        // would show them once Docker is back.
-        const reason = k3dDeleteFailure(output);
-        if (reason !== null) throw new Error(`k3d: ${reason}`);
+        await deleteWithTool('k3d', clusterName);
         log.info(
           `[ClusterManager] K3d deletion command completed for ${clusterName}`
         );
@@ -142,41 +117,6 @@ export class ClusterManagementService {
     } catch (error: unknown) {
       log.error(
         `[ClusterManager] Unexpected error during cluster deletion: ${getErrorMessage(error)}`
-      );
-      return {
-        success: false,
-        error: getErrorMessage(error),
-      };
-    }
-  }
-
-  async createCluster(
-    name: string,
-    provider: 'kind' | 'k3d'
-  ): Promise<Result<void>> {
-    log.info(
-      `[ClusterManager] Creating cluster ${name} with provider ${provider}`
-    );
-    try {
-      assertClusterName(name);
-      if (provider !== 'kind' && provider !== 'k3d') {
-        throw new Error(`Invalid provider: "${provider}"`);
-      }
-
-      if (provider === 'k3d') {
-        await runClusterTool('k3d', ['cluster', 'create', name]);
-      } else {
-        await runClusterTool('kind', ['create', 'cluster', '--name', name]);
-      }
-      log.info(`[ClusterManager] Successfully created cluster ${name}`);
-
-      // Emit event
-      pluginEventBus.emitClusterConnected({ name, provider });
-
-      return { success: true };
-    } catch (error: unknown) {
-      log.error(
-        `[ClusterManager] Failed to create cluster ${name}: ${getErrorMessage(error)}`
       );
       return {
         success: false,

@@ -42,7 +42,9 @@ interface CompatibilityScript {
     api: string[];
     changes: Changes;
     base?: { features: Feature[]; api: string[] } | null;
+    texts?: { readme: string; document: string };
   }) => string[];
+  readmeTables: (results: string) => string;
   skipPattern: (changes: Changes, tests: Result[]) => string;
   table: (
     features: Feature[],
@@ -343,6 +345,52 @@ describe('table', () => {
   });
 });
 
+describe('the tables of the README', () => {
+  const RESULTS = [
+    '| Area | Feature | Since | Kubernetes 1.35 | Kubernetes 1.37 |',
+    '| --- | --- | --- | --- | --- |',
+    '| Pods | Read logs | 0.10.0 | works | works |',
+    '| Pods | Open a shell | 0.10.0 | works | **fails** |',
+    '| App | Update itself | 0.10.0 | no test | not run |',
+  ].join('\n');
+  const inside = (content: string) =>
+    script.between('<!-- results:start --><!-- results:end -->', content);
+
+  it('count what works in each area and fold the whole table', () => {
+    expect(script.readmeTables(RESULTS)).toBe(
+      [
+        [
+          '| Area | Kubernetes 1.35 | Kubernetes 1.37 |',
+          '| --- | --- | --- |',
+          '| Pods | 2 of 2 | 1 of 2 |',
+          '| App | 0 of 1 | 0 of 1 |',
+          '| **All** | **2 of 3** | **1 of 3** |',
+        ].join('\n'),
+        '<details>',
+        '<summary>Every feature, one by one</summary>',
+        RESULTS,
+        '</details>',
+      ].join('\n\n')
+    );
+  });
+
+  it('have to be the ones of the document, however they are aligned', () => {
+    const document = inside(RESULTS);
+    const readme = inside(script.readmeTables(RESULTS));
+    const aligned = readme
+      .replace('| Pods | 2 of 2 |', '| Pods      | 2 of 2          |')
+      .replace('| --- | --- | --- |', '| ------- | ----- | ----- |');
+    expect(aligned).not.toBe(readme);
+    expect(check({ texts: { document, readme } })).toEqual([]);
+    expect(check({ texts: { document, readme: aligned } })).toEqual([]);
+
+    const old = readme.replace('**fails**', 'works');
+    expect(check({ texts: { document, readme: old } })).toEqual([
+      expect.stringContaining('npm run compat:readme'),
+    ]);
+  });
+});
+
 describe('this repository', () => {
   const dirs: string[] = [];
   afterEach(() => {
@@ -400,6 +448,22 @@ describe('this repository', () => {
     expect(fs.readFileSync(file, 'utf8')).toContain(
       '| App | Update the app by itself | 0.10.0 | not run |'
     );
+  });
+
+  it('copies the results into the README', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-compat-'));
+    dirs.push(dir);
+    const readme = path.join(dir, 'README.md');
+    fs.writeFileSync(
+      readme,
+      'before\n<!-- results:start -->\nLAST TIME\n<!-- results:end -->\nafter\n'
+    );
+    script.main(['readme', 'docs/COMPATIBILITY.md', readme]);
+    const written = fs.readFileSync(readme, 'utf8');
+    expect(written).toMatch(/^before\n<!-- results:start -->\n\n\| Area \|/);
+    expect(written).toMatch(/<\/details>\n\n<!-- results:end -->\nafter\n$/);
+    expect(written).not.toContain('LAST TIME');
+    expect(written).toContain('| Terminal | Run a local shell |');
   });
 
   it('refuses other commands', () => {

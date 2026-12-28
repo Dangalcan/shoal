@@ -36,7 +36,8 @@ newest **non** pre-release.
    update the compare links at the bottom of the file
    (`[0.9.2]: .../compare/v0.9.1...v0.9.2`). In the same PR, replace
    `docs/COMPATIBILITY.md` with the one in the `compatibility` artifact of the
-   run of step 1, so its table is the one of this version.
+   run of step 1, so its table is the one of this version, and run
+   `npm run compat:readme` to copy it into the README.
 3. Tag the merge commit and push the tag:
 
    ```bash

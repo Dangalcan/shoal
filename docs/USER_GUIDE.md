@@ -75,7 +75,13 @@ Shoal makes it easy to spin up local development clusters.
 1. Open **"Clusters"** in the left sidebar and click **"Create Cluster"**.
 2. Select your preferred provider (**kind** or **k3d**). If its CLI is missing, or Docker is not running, a notice explains what to install or start.
 3. Give your cluster a name.
-4. Click **"Create Cluster"**. The application will handle the setup in the background. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
+4. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
+
+Shoal creates one cluster at a time. The Kubernetes API of the new cluster listens on `127.0.0.1`, so other computers on your network cannot reach it.
+
+**Cancelling**: **Cancel** stops the creation and deletes what it had made so far, which takes a few seconds. The images that were downloaded stay, for the next time. If there was already a cluster with that name, it is not touched. Closing Shoal while a cluster is being created cancels it too, and Shoal takes up to 20 seconds to close.
+
+If Shoal could not finish (the computer lost power, or the process was killed), some containers of the half-made cluster may stay in Docker, and the cluster is not in the list. Delete them with `kind delete cluster --name <name>` or `k3d cluster delete <name>`.
 
 ### Switching Contexts
 

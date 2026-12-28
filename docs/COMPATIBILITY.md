@@ -92,6 +92,8 @@ The table is the one of the version of Shoal this document comes with. "Since" i
 
 `npm run compat` checks the list and the tags against each other; `npm test` does it too.
 
+The README has a copy of the table, with a summary by area. Nobody writes it by hand: when the table of this document changes, `npm run compat:readme` copies it, and both checks fail until then.
+
 ### Something that goes away or changes
 
 CI compares every pull request with `master` and fails when a feature or a line of `plugin-api.txt` or [`plugin-utilities.txt`](plugin-utilities.txt) is gone or different, or when plugins must pass something new. When that is what you want, say so:
