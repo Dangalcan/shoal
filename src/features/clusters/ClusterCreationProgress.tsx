@@ -24,8 +24,9 @@ export function ClusterCreationProgress({
         </p>
         {downloading && !cancelling && (
           <p className="creation-progress__hint">
-            An image that is not on this computer yet is downloaded now. It can
-            take several minutes, and {provider} does not say how much is left.
+            If the image is not on this computer yet, it is being downloaded.
+            That can take several minutes, and {provider} does not say how much
+            is left.
           </p>
         )}
       </div>
