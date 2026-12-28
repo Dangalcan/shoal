@@ -235,8 +235,10 @@ SHOAL_PREVIOUS_VERSION=0.10.0 npx playwright test upgrade
 ```
 
 When the range moves (a Kubernetes version reaches its end of life, or kind
-publishes an image of a new one), change the matrix of the workflow and
-"Kubernetes versions" in the [User Guide](USER_GUIDE.md#kubernetes-versions).
+publishes an image of a new one), change the matrix of the workflow,
+"Kubernetes versions" in the [User Guide](USER_GUIDE.md#kubernetes-versions) and
+the installation section of the README. The badge of the README reads the
+matrix.
 
 ### Screenshots
 

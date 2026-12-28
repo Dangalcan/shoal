@@ -202,11 +202,11 @@ that drops below any of them fails:
 - **Functions**: 97%
 - **Branches**: 95%
 
-They sit a few points under what the suite reaches (in December 2026,
-with the bundled plugins and the scripts counted: 99.7% statements, 99.1%
-branches, 100% functions and lines), so they
-catch a change that arrives without tests rather than demand every last
-arm. The arms still uncovered are defensive checks no input can reach (a
+They sit a few points under what the suite reaches, which the badges of the
+[README](../README.md#-testing) show: every push to `master` writes it to
+`coverage.json` on the `badges` branch (`ci.yml`), which nobody edits by hand.
+The gap is there to catch a change that arrives without tests rather than to
+demand every last arm. The arms still uncovered are defensive checks no input can reach (a
 `?? ''` after `split()`, a guard on a button that is disabled under the
 same condition, a type-narrowing `if` on a value that is always set);
 cover a new one when a test can reach it, and do not bend a test to reach

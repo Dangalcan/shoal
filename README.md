@@ -7,6 +7,12 @@
 [![Electron](https://img.shields.io/badge/electron-44-blue.svg)](https://electronjs.org)
 [![React](https://img.shields.io/badge/react-19-blue.svg)](https://react.dev)
 
+[![CI](https://github.com/Dangalcan/shoal/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Dangalcan/shoal/actions/workflows/ci.yml)
+[![Line coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.lines&suffix=%25&label=line%20coverage&color=brightgreen)](#-testing)
+[![Branch coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.branches&suffix=%25&label=branch%20coverage&color=brightgreen)](#-testing)
+[![Compatibility](https://github.com/Dangalcan/shoal/actions/workflows/compatibility.yml/badge.svg?branch=master)](docs/COMPATIBILITY.md)
+[![Tested on Kubernetes](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fmaster%2F.github%2Fworkflows%2Fcompatibility.yml&query=%24.jobs.kubernetes.strategy.matrix.include%5B%2A%5D.kubernetes&label=tested%20on%20Kubernetes&color=326ce5)](docs/COMPATIBILITY.md#features)
+
 An open-source desktop workbench for local Kubernetes. Create kind or k3d clusters, move a Docker Compose project or Nomad jobs to Kubernetes, browse resources, follow logs, port-forward and run kubectl or k9s in the built-in terminal, all in one window. It is a free alternative to Lens and the retired Kubernetes Dashboard for day-to-day local work. Built with Electron, React, TypeScript and Vite.
 
 Website and downloads: [shoal.dangalcan.com](https://shoal.dangalcan.com).
@@ -56,7 +62,7 @@ scoop bucket add shoal https://github.com/Dangalcan/scoop-shoal
 scoop install shoal
 ```
 
-Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. It is tested on Kubernetes 1.35 and 1.37, the oldest and newest [versions it supports](docs/USER_GUIDE.md#kubernetes-versions), [feature by feature](docs/COMPATIBILITY.md). The [User Guide](docs/USER_GUIDE.md) covers the rest.
+Shoal drives your clusters through tools you install separately: **kubectl** (required for anything cluster-related; Shoal tells you when it is missing), **kind** or **k3d** plus **Docker** running to create local clusters, **kompose** (optional) for the Docker Compose migration and **nomad** (optional) to read Nomad job files. It is tested on Kubernetes 1.35 and 1.37, the oldest and newest [versions it supports](docs/USER_GUIDE.md#kubernetes-versions): the [compatibility table](docs/COMPATIBILITY.md#features) says which features work on each. The [User Guide](docs/USER_GUIDE.md) covers the rest.
 
 ## Table of Contents
 
@@ -134,6 +140,11 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 ### App Updates
 
 - ⬆️ In-app auto-update via `electron-updater` and GitHub Releases (Windows installer and AppImage; not the macOS build until it is signed)
+
+### Compatibility
+
+- 🧭 Every feature is tried on the oldest and the newest Kubernetes that Shoal supports, and the [compatibility table](docs/COMPATIBILITY.md#features) has the results
+- 🤝 A new version has to pass the tests of the one before, run the plugins that came with it and open what it saved ([what is promised](docs/COMPATIBILITY.md#what-is-promised))
 
 ### Application Logs
 
@@ -334,14 +345,16 @@ For the architecture (sandbox, isolation, signing), see [Plugin Architecture](do
 
 ## 🧪 Testing
 
-Shoal maintains high test coverage standards:
+The unit and integration tests run nearly all of the code. CI measures it on every change and fails below the minimum:
 
-| Metric     | Minimum Threshold |
-| ---------- | ----------------- |
-| Lines      | 97%               |
-| Statements | 97%               |
-| Functions  | 97%               |
-| Branches   | 95%               |
+| Metric     | On `master`                                                                                                                                                                                                                  | Minimum |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Lines      | ![Line coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.lines&suffix=%25&label=lines&color=brightgreen)                | 97%     |
+| Statements | ![Statement coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.statements&suffix=%25&label=statements&color=brightgreen) | 97%     |
+| Functions  | ![Function coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.functions&suffix=%25&label=functions&color=brightgreen)    | 97%     |
+| Branches   | ![Branch coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDangalcan%2Fshoal%2Fbadges%2Fcoverage.json&query=%24.branches&suffix=%25&label=branches&color=brightgreen)        | 95%     |
+
+The end-to-end tests drive the built app, on real clusters where a feature needs one. Each says which feature it proves, and the [compatibility table](docs/COMPATIBILITY.md#features) shows what worked on each Kubernetes version.
 
 ### Running Tests
 
@@ -362,7 +375,7 @@ npm run typecheck:test
 npm run test:ui
 ```
 
-For more information, see the [Testing Guide](docs/CONTRIBUTING_TESTS.md).
+For more information, see the [Testing Guide](docs/CONTRIBUTING_TESTS.md) and [E2E Tests](docs/E2E-TESTS.md).
 
 ## 📦 Deployment
 

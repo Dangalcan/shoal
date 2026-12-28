@@ -9,7 +9,7 @@ on:
       - master
   workflow_dispatch:
 
-# Nothing here writes to the repository.
+# Only the badges job writes to the repository.
 permissions:
   contents: read
 
@@ -22,6 +22,8 @@ jobs:
   app:
     name: App (typecheck + tests)
     runs-on: ubuntu-24.04
+    outputs:
+      coverage: ${{ steps.coverage.outputs.totals }}
     steps:
       - name: Check out git repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,3 +69,35 @@ jobs:
         # With coverage: the job fails if a threshold in vitest.config.mts
         # (97 lines/statements/functions, 95 branches) drops.
         run: npm run test:coverage
+
+      - name: Read the coverage
+        id: coverage
+        run: |
+          totals=$(jq -c '.total | {lines, statements, functions, branches}
+            | map_values(.pct)' coverage/coverage-summary.json)
+          echo "totals=$totals" | tee -a "$GITHUB_OUTPUT"
+
+  badges:
+    # The coverage badges of the README read coverage.json from the `badges`
+    # branch. It holds that file and one commit, replaced on every push to
+    # master. No code of the repository runs with this write token.
+    name: Coverage badges
+    needs: app
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the coverage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COVERAGE: ${{ needs.app.outputs.coverage }}
+        run: |
+          git init -q -b badges
+          echo "$COVERAGE" > coverage.json
+          git add coverage.json
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "chore: coverage of $GITHUB_SHA"
+          git push -q --force \
+            "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" badges
