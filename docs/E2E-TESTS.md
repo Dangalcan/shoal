@@ -460,7 +460,7 @@ because switching only runs `kubectl config use-context`, which rewrites the
 file. The sidebar shows the current context; its switcher lists both
 contexts, switches to the other one (toast, label, closed dropdown) and
 leaves that choice in the file; picking the current context again does
-nothing. On the cluster list the active card carries the **Active** badge and
+nothing. On the cluster list the active card carries the **Active context** badge and
 no **Set as active context** button, and the other card's button switches
 back, which the sidebar and the file follow. The dashboard lists both contexts
 and marks the active one, and removing the other one leaves the active one

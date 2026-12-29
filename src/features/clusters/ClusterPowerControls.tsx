@@ -1,16 +1,7 @@
 import { CirclePlay, CircleStop } from 'lucide-react';
-import { Badge, Button } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { useImageLoad } from '../images/ImageLoadContext';
 import { useClusterContext } from './ClusterContext';
-
-/** Says that a cluster is stopped. Nothing when it runs or nobody knows. */
-export function ClusterStateBadge({ context }: { context: string }) {
-  const state = useClusterContext().clusterStates[context]?.state;
-  if (state === 'stopped') return <Badge variant="neutral">Stopped</Badge>;
-  return state === 'partial' ? (
-    <Badge variant="warning">Partly running</Badge>
-  ) : null;
-}
 
 /**
  * The buttons that start and stop a cluster, for the ones that can be. One

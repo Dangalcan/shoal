@@ -12,6 +12,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { PodViewerModal } from '../components/modals/PodViewerModal';
+import { ClusterBadges } from '../features/clusters/ClusterBadges';
 import { useClusterContext } from '../features/clusters/ClusterContext';
 import { Button, Badge, Card, Animate } from '../components/ui';
 import { useApi } from '../services/api-context';
@@ -303,11 +304,7 @@ export function Dashboard() {
                       >
                         <Eye size={14} />
                       </Button>
-                      {cluster === currentContext ? (
-                        <Badge className="badge-active">Active</Badge>
-                      ) : (
-                        <Badge className="badge-available">Available</Badge>
-                      )}
+                      <ClusterBadges context={cluster} />
                     </div>
                   </li>
                 ))}

@@ -88,7 +88,7 @@ describe('Dashboard Page', () => {
 
   // ... (create cluster test)
 
-  it('should render cluster list with active/available badges', async () => {
+  it('should mark the active context in the cluster list', async () => {
     mockClusterState(
       ['active-cluster', 'other-cluster'],
       'active-cluster',
@@ -105,10 +105,30 @@ describe('Dashboard Page', () => {
       li.textContent?.includes('active-cluster')
     );
     expect(activeRow).toBeDefined();
-    expect(activeRow).toHaveTextContent(/Active/i);
+    expect(activeRow).toHaveTextContent(/Active context$/);
+    expect(screen.getAllByText('Active context')).toHaveLength(1);
+  });
 
-    await findByTextWithTimeout('Active');
-    await findByTextWithTimeout('Available');
+  it('should say which clusters are stopped, the active context included', async () => {
+    mockClusterState(['kind-a', 'kind-b', 'kind-c'], 'kind-a', mockApi);
+    mockApi.getClusterStates.mockResolvedValue({
+      success: true,
+      data: {
+        'kind-a': { state: 'stopped', canStopAndStart: true },
+        'kind-b': { state: 'partial', canStopAndStart: true },
+        'kind-c': { state: 'running', canStopAndStart: true },
+      },
+    });
+    render(<Dashboard />, { api: mockApi });
+    await screen.findByText('Partly running');
+    const badges = [...document.querySelectorAll('.cluster-item')].map((row) =>
+      [...row.querySelectorAll('.ui-badge')].map((badge) => badge.textContent)
+    );
+    expect(badges).toEqual([
+      ['Active context', 'Stopped'],
+      ['Partly running'],
+      [],
+    ]);
   });
 
   it('should navigate to cluster details', async () => {

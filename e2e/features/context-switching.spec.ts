@@ -97,7 +97,7 @@ test('the cluster list marks the active context and sets another one @switch-con
   const active = card(SECOND);
   const other = card(FIRST);
   await expect(active.locator('.cluster-card-name-row')).toContainText(
-    'Active'
+    'Active context'
   );
   await expect(other.locator('.cluster-card-name-row')).not.toContainText(
     'Active'
@@ -110,7 +110,9 @@ test('the cluster list marks the active context and sets another one @switch-con
   await expect(toast(`Switched to context "${FIRST}".`)).toBeVisible({
     timeout: 15_000,
   });
-  await expect(other.locator('.cluster-card-name-row')).toContainText('Active');
+  await expect(other.locator('.cluster-card-name-row')).toContainText(
+    'Active context'
+  );
   await expect(other.locator(setActive)).toHaveCount(0);
   await expect(active.locator(setActive)).toHaveCount(1);
   await expect(window.locator('.context-switcher__current')).toHaveText(FIRST);
@@ -121,8 +123,10 @@ test('the dashboard lists the contexts and marks the active one @dashboard', asy
   await window.getByRole('link', { name: 'Dashboard' }).click();
   const items = window.locator('.cluster-item');
   await expect(items.locator('.cluster-item-name')).toHaveText([FIRST, SECOND]);
-  await expect(items.filter({ hasText: FIRST })).toContainText('Active');
-  await expect(items.filter({ hasText: SECOND })).toContainText('Available');
+  await expect(items.filter({ hasText: FIRST })).toContainText(
+    'Active context'
+  );
+  await expect(items.filter({ hasText: SECOND })).not.toContainText('Active');
 });
 
 test('removing a context leaves the others in the kubeconfig @remove-context', async () => {

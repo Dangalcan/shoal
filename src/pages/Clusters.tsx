@@ -11,12 +11,10 @@ import {
 } from 'lucide-react';
 import { PodViewerModal } from '../components/modals/PodViewerModal';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { ClusterBadges } from '../features/clusters/ClusterBadges';
 import { useClusterContext } from '../features/clusters/ClusterContext';
-import { Button, Badge, Spinner, Animate } from '../components/ui';
-import {
-  ClusterPowerButtons,
-  ClusterStateBadge,
-} from '../features/clusters/ClusterPowerControls';
+import { Button, Spinner, Animate } from '../components/ui';
+import { ClusterPowerButtons } from '../features/clusters/ClusterPowerControls';
 import { useImageLoad } from '../features/images/ImageLoadContext';
 import { LoadImageButton } from '../features/images/LoadImageButton';
 import { KubectlMissingNotice } from '../features/clusters/KubectlMissingNotice';
@@ -146,12 +144,7 @@ export function Clusters() {
                   >
                     <div className="cluster-card-name-row">
                       <h3 className="cluster-card-name">{cluster}</h3>
-                      {isActive && (
-                        <Badge variant="success" dot>
-                          Active
-                        </Badge>
-                      )}
-                      <ClusterStateBadge context={cluster} />
+                      <ClusterBadges context={cluster} />
                     </div>
                     <div className="cluster-card-meta">
                       <span className="cluster-provider">
