@@ -17,6 +17,7 @@ import {
   assertNamespace,
   assertResourceName,
 } from '../../utils/k8s-validate';
+import { startFromPath } from '../../utils/start-from-path';
 import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
 
@@ -102,18 +103,20 @@ export class PortForwardService {
       startedAt: new Date().toISOString(),
     };
 
-    const child = spawn(
-      'kubectl',
-      [
-        'port-forward',
-        `${resourceType}/${resourceName}`,
-        `${localPort}:${remotePort}`,
-        '-n',
-        namespace,
-        '--context',
-        contextName,
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+    const child = startFromPath(() =>
+      spawn(
+        'kubectl',
+        [
+          'port-forward',
+          `${resourceType}/${resourceName}`,
+          `${localPort}:${remotePort}`,
+          '-n',
+          namespace,
+          '--context',
+          contextName,
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+      )
     );
 
     return new Promise<PortForwardInfo>((resolve, reject) => {

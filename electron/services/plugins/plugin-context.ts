@@ -27,6 +27,7 @@ import { getErrorMessage } from '../../utils/error-utils';
 import { kubernetesService } from '../kubernetes/kubernetes-service';
 import { pluginLog } from './plugin-log';
 import { withoutSecretData } from '../../shared/secret-redaction';
+import { startFromPath } from '../../utils/start-from-path';
 import {
   KUBERNETES_METHOD_PERMISSION,
   assertPluginPermission,
@@ -204,13 +205,9 @@ export function createPluginContext(
 
       log.info(`[PluginContext] ${pluginId} started watching ${type}`);
 
-      const watchProcess = spawn('kubectl', [
-        'get',
-        type,
-        '--watch',
-        '-o',
-        'json',
-      ]);
+      const watchProcess = startFromPath(() =>
+        spawn('kubectl', ['get', type, '--watch', '-o', 'json'])
+      );
       watchProcess.on('error', (error: Error) =>
         log.error(
           `[PluginContext] ${pluginId} watch of ${type} failed to start:`,

@@ -7,13 +7,16 @@
 
 import { spawn } from 'child_process';
 import type { ChildProcess } from 'child_process';
+import { startFromPath } from './start-from-path';
 
 /** Windows: ends `child` and everything below it. */
 export function taskkillTree(child: ChildProcess): void {
-  spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-    windowsHide: true,
-    stdio: 'ignore',
-  }).on('error', () => child.kill());
+  startFromPath(() =>
+    spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      windowsHide: true,
+      stdio: 'ignore',
+    })
+  ).on('error', () => child.kill());
 }
 
 /**
