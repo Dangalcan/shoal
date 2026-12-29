@@ -378,7 +378,8 @@ Docker already has, under a name that only the test gives it, so nothing is
 downloaded and the nodes show that it was the one used. While the test holds the
 port, Shoal names it and creates nothing. Once it is free, the cluster has two
 nodes, and a pod with an image that Shoal loads answers at that port, on
-`127.0.0.1` only, also after the cluster is stopped and started. In a run that
+`127.0.0.1` only, also after the cluster is stopped and started. The Deployment
+is there before its image, so Shoal always offers to restart it. In a run that
 asks for no version they need a node image on the computer, which the tests before
 them leave there.
 

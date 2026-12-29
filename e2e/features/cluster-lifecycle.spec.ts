@@ -749,10 +749,8 @@ async function createWithOptions(provider: Provider): Promise<void> {
     expect(containers).not.toMatch(/0\.0\.0\.0:|\[?::\]?:/);
 
     // ── 3. An image that is loaded runs on it, and answers at the port ───
-    await loadIntoCluster(window, context, image);
-    await expect(
-      toast(window, 'success', `Image "${image}" loaded into "${context}".`)
-    ).toBeVisible({ timeout: 120_000 });
+    // The Deployment is there before, waiting for its image: made after it, it
+    // may or may not be in time for Shoal to ask about it.
     kubectl(
       kubeconfig.file,
       ...['create', 'deployment', 'web', `--image=${image}`, '--'],
@@ -764,6 +762,15 @@ async function createWithOptions(provider: Provider): Promise<void> {
       ...['create', 'service', 'nodeport', 'web'],
       ...['--tcp=80:80', '--node-port=30080']
     );
+    await loadIntoCluster(window, context, image);
+    await expect(
+      toast(window, 'success', `Image "${image}" loaded into "${context}".`)
+    ).toBeVisible({ timeout: 120_000 });
+    const restart = window.getByRole('dialog', { name: 'Restart Workloads?' });
+    await expect(restart.getByRole('listitem')).toHaveText([
+      'Deployment default/web',
+    ]);
+    await restart.getByRole('button', { name: 'Restart 1' }).click();
     const answers = () =>
       expect.poll(() => answerAt(port), { timeout: 180_000 }).toBe('works\n');
     await answers();
