@@ -1,0 +1,102 @@
+/* LoadImageModal.scss: the dialogs that load an image into a cluster */
+@use '../../mixins' as *;
+
+.load-image {
+  .base-modal-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+    font-family: var(--font-sans);
+  }
+
+  code {
+    font-family: var(--font-mono);
+  }
+
+  /* A field fills its row. Here it is in a column. */
+  .ui-field {
+    flex: none;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    min-height: 9rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+  }
+
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) 0.75rem;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border-color);
+    @include smooth-transition(background-color, 150ms);
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    &:hover,
+    &:has(input:checked) {
+      background-color: var(--bg-secondary);
+    }
+
+    input {
+      flex-shrink: 0;
+      accent-color: var(--color-primary);
+    }
+  }
+
+  &__name {
+    flex: 1;
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  &__detail,
+  &__hint {
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+  }
+
+  &__detail {
+    flex-shrink: 0;
+  }
+
+  &__empty {
+    padding: var(--spacing-md);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  &__notice {
+    display: flex;
+    gap: var(--spacing-sm);
+    padding: 0.75rem;
+    border: 1px solid var(--color-warning);
+    border-radius: 0.75rem;
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 0.125rem;
+      color: var(--color-warning);
+    }
+  }
+
+  &__users {
+    max-height: 14rem;
+    overflow-y: auto;
+    padding-left: 1.25rem;
+    font-family: var(--font-mono);
+    list-style: disc;
+
+    li {
+      overflow-wrap: anywhere;
+    }
+  }
+}

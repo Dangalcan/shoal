@@ -31,8 +31,10 @@ vi.mock('../services/cluster/cluster-creation-service', () => ({
     current: vi.fn(() => null),
     create: vi.fn(),
     cancel: vi.fn(),
-    cancelAndWait: vi.fn(),
   },
+}));
+vi.mock('../services/cluster/cluster-shutdown', () => ({
+  settleClusters: vi.fn(),
 }));
 vi.mock('../services/settings/app-settings', () => ({
   appSettings: { update: vi.fn() },
@@ -50,6 +52,7 @@ import { clusterCreationService } from '../services/cluster/cluster-creation-ser
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
 import { clustersBusy } from '../services/cluster/cluster-operations';
 import { clusterPowerService } from '../services/cluster/cluster-power-service';
+import { settleClusters } from '../services/cluster/cluster-shutdown';
 import type { ClusterCreation } from '../types/cluster-types';
 
 type IpcHandler = (
@@ -269,12 +272,12 @@ describe('cluster IPC handlers', () => {
       it('is cancelled first, and Shoal closes after that', async () => {
         vi.mocked(clustersBusy).mockReturnValue(true);
         let finish = () => {};
-        vi.mocked(clusterCreationService.cancelAndWait).mockReturnValue(
+        vi.mocked(settleClusters).mockReturnValue(
           new Promise((resolve) => (finish = resolve))
         );
 
         expect(quit().preventDefault).toHaveBeenCalled();
-        expect(clusterCreationService.cancelAndWait).toHaveBeenCalledTimes(1);
+        expect(settleClusters).toHaveBeenCalledTimes(1);
         expect(app.quit).not.toHaveBeenCalled();
 
         finish();
@@ -286,7 +289,7 @@ describe('cluster IPC handlers', () => {
 
       it('does not hold it when nothing is being done to a cluster', () => {
         expect(quit().preventDefault).not.toHaveBeenCalled();
-        expect(clusterCreationService.cancelAndWait).not.toHaveBeenCalled();
+        expect(settleClusters).not.toHaveBeenCalled();
       });
     });
   });

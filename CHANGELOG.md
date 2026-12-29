@@ -25,6 +25,20 @@ All notable changes to Shoal are documented here. The format follows
   not start, the message says why (its port is taken, for instance). It is not
   offered for clusters with several control planes, nor with Podman, because they
   may not start again.
+- The card of a kind or k3d cluster has a button to **load an image** that Docker
+  has on this computer, so that its pods can use it without a registry. It works
+  with images you built and with images you pulled, also where
+  `kind load docker-image` and `k3d image import` fail with
+  `content digest ... not found`. Shoal asks the nodes whether they have the
+  image, because k3d can say that it was imported when it was not. You can
+  cancel it, and closing Shoal cancels it too: the temporary copy of the image is
+  deleted. When it ends, Shoal lists the Deployments, StatefulSets and DaemonSets
+  that use the image and offers to restart them, because their pods keep the old
+  one until then. It is not offered on a stopped cluster nor with Podman.
+- **Migrate** has a **Load** button beside each locally built image that is ready
+  to load, when the current cluster is a kind or k3d cluster that runs. Before, it
+  only gave the commands. The one for k3d has `--mode direct` now: without it, k3d
+  can say that it imported the image when it did not.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and
@@ -87,6 +101,9 @@ All notable changes to Shoal are documented here. The format follows
   cluster was deleted and to remove its context, and the containers were still
   there when Docker came back. The same goes for a container that Docker does
   not remove: the error names it.
+- Escape closes only the dialog on top when there are several, such as the
+  question about restarting that comes when an image is loaded. It closed all of
+  them, and what was typed in the ones below was lost.
 
 ## [0.10.0] - 2026-12-24
 

@@ -17,6 +17,8 @@ import {
   ClusterPowerButtons,
   ClusterStateBadge,
 } from '../features/clusters/ClusterPowerControls';
+import { useImageLoad } from '../features/images/ImageLoadContext';
+import { LoadImageButton } from '../features/images/LoadImageButton';
 import { KubectlMissingNotice } from '../features/clusters/KubectlMissingNotice';
 import { activateOnKey } from '../lib/a11y';
 import {
@@ -45,6 +47,7 @@ export function Clusters() {
     stopCluster,
     refreshClusterStates,
   } = useClusterContext();
+  const { load } = useImageLoad();
 
   // The list is read when the app starts. A cluster can be stopped outside
   // Shoal at any time, so its state is read again when the page opens.
@@ -183,6 +186,7 @@ export function Clusters() {
                   >
                     <Eye size={20} />
                   </Button>
+                  <LoadImageButton context={cluster} />
                   <ClusterPowerButtons
                     context={cluster}
                     onStop={() => setClusterToStop(cluster)}
@@ -192,7 +196,9 @@ export function Clusters() {
                     size="icon"
                     className="delete-cluster-button"
                     onClick={() => setClusterToDelete(cluster)}
-                    disabled={cluster in changing}
+                    disabled={
+                      cluster in changing || load?.contextName === cluster
+                    }
                     loading={deleting === cluster}
                     title={`Delete ${cluster}`}
                   >

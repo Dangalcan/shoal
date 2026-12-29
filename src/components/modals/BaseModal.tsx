@@ -1,5 +1,6 @@
 import React, { useEffect, useId } from 'react';
 import { X } from 'lucide-react';
+import { useCloseOnEscape } from '../../hooks/useCloseOnEscape';
 
 /**
  * Props for the BaseModal component.
@@ -62,22 +63,14 @@ export function BaseModal({
   // when two modals are mounted.
   const titleId = useId();
 
-  // Close on escape key
+  useCloseOnEscape(isOpen, onClose);
+
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-
-    if (isOpen) {
-      window.addEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'hidden'; // Prevent background scrolling
-    }
-
+    if (isOpen) document.body.style.overflow = 'hidden'; // Prevent background scrolling
     return () => {
-      window.removeEventListener('keydown', handleEscape);
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   // Handle click outside
   const handleBackdropClick = (e: React.MouseEvent) => {

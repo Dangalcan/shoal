@@ -66,6 +66,7 @@ export interface ContainerState {
 export interface Container {
   name: string;
   image: string;
+  imagePullPolicy?: string;
   restartPolicy?: string;
   ports?: ContainerPort[];
   env?: EnvVar[];

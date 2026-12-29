@@ -9,8 +9,7 @@
  *
  * - with several control planes it may not come back: they can get other IP
  *   addresses (kubernetes-sigs/kind#1689, k3d-io/k3d#1452);
- * - nor with Podman (kubernetes-sigs/kind#2272), whose clusters are left out,
- *   also when it answers in the place of Docker.
+ * - nor with Podman, whose clusters are left out (cluster-nodes.ts).
  */
 
 import type { LocalClusterStatus } from '../../types/cluster-types';
@@ -21,14 +20,12 @@ import {
   assertContext,
   assertResourceName,
 } from '../../utils/k8s-validate';
-import { safeExec } from '../../utils/safe-exec';
+import { readNodes } from './cluster-nodes';
+import type { ClusterNode } from './cluster-nodes';
 import { operate } from './cluster-operations';
 import type { ClusterOperation } from './cluster-operations';
 import { localClusterOf, runClusterTool } from './cluster-tool';
 import type { ClusterTool, LocalCluster } from './cluster-tool';
-
-/** For Docker to say which containers there are. It can be starting. */
-const STATE_TIMEOUT_MS = 10_000;
 
 /**
  * k3d waits for the nodes to be ready, for ever unless told otherwise. It has
@@ -37,44 +34,10 @@ const STATE_TIMEOUT_MS = 10_000;
 const K3D_START_TIMEOUT = '3m';
 const COMMAND_TIMEOUT_MS = 4 * 60_000;
 
-const label = (name: string) => `{{.Label "${name}"}}`;
-
-/** A line for each container, with its fields between tabs. */
-const NODE_FORMAT = [
-  '{{.State}}',
-  label('io.x-k8s.kind.cluster'),
-  label('io.x-k8s.kind.role'),
-  label('k3d.cluster'),
-  label('k3d.role'),
-].join('\t');
-
-/** Who answers: "Engine containerd runc", or "Podman Engine". */
-const ENGINE_FORMAT = '{{range .Server.Components}}{{.Name}} {{end}}';
-
-/** k3d puts its label on registries too, and on a container it soon removes. */
-const K3D_NODES = new Set(['server', 'agent', 'loadbalancer']);
-
 const CONTROL_PLANES = new Set(['control-plane', 'server']);
 
 /** The states of a container that is there and does nothing. */
 const STOPPED = new Set(['exited', 'created', 'dead']);
-
-interface ClusterNode {
-  /** The context of its cluster in the kubeconfig. */
-  context: string;
-  role: string;
-  state: string;
-}
-
-function parseNode(line: string): ClusterNode[] {
-  const [state, kindCluster, kindRole, k3dCluster, k3dRole] = line.split('\t');
-  if (kindCluster) {
-    return [{ context: `kind-${kindCluster}`, role: kindRole, state }];
-  }
-  return k3dCluster && K3D_NODES.has(k3dRole)
-    ? [{ context: `k3d-${k3dCluster}`, role: k3dRole, state }]
-    : [];
-}
 
 function statusOf(nodes: ClusterNode[]): LocalClusterStatus {
   let state: LocalClusterStatus['state'] = 'partial';
@@ -86,15 +49,7 @@ function statusOf(nodes: ClusterNode[]): LocalClusterStatus {
 
 /** @throws when Docker does not answer. */
 async function readStates(): Promise<Record<string, LocalClusterStatus>> {
-  const ask = (...args: string[]) =>
-    safeExec('docker', args, { timeout: STATE_TIMEOUT_MS });
-  const [engine, containers] = await Promise.all([
-    ask('version', '--format', ENGINE_FORMAT),
-    ask('ps', '--all', '--no-trunc', '--format', NODE_FORMAT),
-  ]);
-  if (/podman/i.test(engine.stdout)) return {};
-
-  const nodes = containers.stdout.split(/\r?\n/).flatMap(parseNode);
+  const nodes = await readNodes();
   const contexts = new Set(nodes.map(({ context }) => context));
   return Object.fromEntries(
     [...contexts].map((context) => [

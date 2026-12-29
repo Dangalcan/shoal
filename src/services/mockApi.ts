@@ -73,6 +73,20 @@ export const mockApi: ElectronAPI = {
     mockStopped.delete(contextName);
     return { success: true, data: undefined };
   },
+  getLocalImages: async () => ({
+    success: true,
+    data: [
+      { name: 'shop-api:dev', size: '84.2MB', created: '5 minutes ago' },
+      { name: 'shop-web:latest', size: '52.1MB', created: '2 hours ago' },
+    ],
+  }),
+  loadImage: async (contextName: string, image: string) => {
+    console.log('[MockAPI] loadImage:', contextName, image);
+    return { success: true, data: 'loaded' };
+  },
+  getImageLoad: async () => ({ success: true, data: null }),
+  cancelImageLoad: async () => ({ success: true, data: false }),
+  onImageLoadChanged: () => () => {},
   getCurrentContext: async () => {
     console.log('[MockAPI] getCurrentContext');
     return { success: true, data: mockCurrentContext };

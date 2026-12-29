@@ -29,6 +29,7 @@ import { clusterCreationService } from '../services/cluster/cluster-creation-ser
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
 import { clustersBusy } from '../services/cluster/cluster-operations';
 import { clusterPowerService } from '../services/cluster/cluster-power-service';
+import { settleClusters } from '../services/cluster/cluster-shutdown';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { wrapIpcHandler, assertContext, sendToMainFrame } from './ipc-utils';
 import { isMarketplaceEnabled } from '../utils/env-utils';
@@ -43,8 +44,9 @@ const NO_CURRENT_CONTEXT = 'kubectl: error: current-context is not set';
 /**
  * Closing Shoal cancels the cluster that is being created. The tool would not
  * outlive the app, and half a cluster would stay in Docker, out of sight:
- * nothing puts it in the kubeconfig. A cluster that is being stopped, started
- * or deleted is let end, or it could stay halfway.
+ * nothing puts it in the kubeconfig. The image that is being loaded is
+ * cancelled too, or its temporary file would stay. A cluster that is being
+ * stopped, started or deleted is let end, or it could stay halfway.
  */
 function settleClustersOnQuit(): void {
   let settled = false;
@@ -52,7 +54,7 @@ function settleClustersOnQuit(): void {
     if (settled || !clustersBusy()) return;
     settled = true;
     event.preventDefault();
-    void clusterCreationService.cancelAndWait().then(() => app.quit());
+    void settleClusters().then(() => app.quit());
   });
 }
 

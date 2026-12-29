@@ -4,7 +4,8 @@ import { ManifestEditor } from './ManifestEditor';
 import { VariableValuesBox } from './VariableValuesBox';
 import type { VariableValuesControl } from './VariableValuesBox';
 import { WarningsPanel } from './WarningsPanel';
-import { isReadyToLoad } from '../localImages';
+import { Button } from '../../../components/ui';
+import { isReadyToLoad } from '../../images/imageNames';
 import type { MigrationConversion, NomadConversion } from '../../../types';
 
 export interface MigrationReviewProps {
@@ -25,6 +26,8 @@ export interface MigrationReviewProps {
   onOpenWarningDocs: () => void;
   /** The values typed for the variables that files left out lack. */
   variableValues: VariableValuesControl;
+  /** Loads an image into the current cluster. Null when it cannot take one. */
+  onLoadImage: ((image: string) => void) | null;
 }
 
 function WarningsBox({ warnings }: { warnings: string[] }) {
@@ -56,8 +59,55 @@ function ImageList({ images }: { images: string[] }) {
   );
 }
 
+/** The images that can be loaded, with the button that does it. */
+function ReadyImages({
+  images,
+  currentContext,
+  onLoadImage,
+}: { images: string[] } & Pick<
+  MigrationReviewProps,
+  'currentContext' | 'onLoadImage'
+>) {
+  if (!onLoadImage) {
+    return (
+      <>
+        <p className="migration-page__warnings-text">Ready to load:</p>
+        <ImageList images={images} />
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="migration-page__warnings-text">
+        Ready to load into <code>{currentContext}</code>, once they are built:
+      </p>
+      <ul className="migration-page__loadable-images">
+        {images.map((image) => (
+          <li key={image}>
+            <code>{image}</code>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onLoadImage(image)}
+              aria-label={`Load ${image}`}
+            >
+              Load
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** The images a cluster cannot pull, and what each of them still needs. */
-function LocalImagesBox({ images }: { images: string[] }) {
+function LocalImagesBox({
+  images,
+  ...target
+}: { images: string[] } & Pick<
+  MigrationReviewProps,
+  'currentContext' | 'onLoadImage'
+>) {
   if (images.length === 0) return null;
   const ready = images.filter(isReadyToLoad);
   const notReady = images.filter((image) => !isReadyToLoad(image));
@@ -71,16 +121,14 @@ function LocalImagesBox({ images }: { images: string[] }) {
         These images come from <code>build:</code> sections, so your cluster
         cannot pull them. Build them, then load them (
         <code>kind load docker-image &lt;image&gt; --name &lt;cluster&gt;</code>
-        , <code>k3d image import &lt;image&gt; -c &lt;cluster&gt;</code> or{' '}
-        <code>minikube image load &lt;image&gt;</code>) or push them to a
+        ,{' '}
+        <code>
+          k3d image import &lt;image&gt; -c &lt;cluster&gt; --mode direct
+        </code>{' '}
+        or <code>minikube image load &lt;image&gt;</code>) or push them to a
         registry.
       </p>
-      {ready.length > 0 && (
-        <>
-          <p className="migration-page__warnings-text">Ready to load:</p>
-          <ImageList images={ready} />
-        </>
-      )}
+      {ready.length > 0 && <ReadyImages images={ready} {...target} />}
       {notReady.length > 0 && (
         <>
           <p className="migration-page__warnings-text">
@@ -278,6 +326,7 @@ export function MigrationReview({
   onReset,
   onOpenWarningDocs,
   variableValues,
+  onLoadImage,
 }: MigrationReviewProps) {
   const warningCounts =
     conversion.source === 'nomad' ? countByManifest(conversion) : undefined;
@@ -291,7 +340,11 @@ export function MigrationReview({
       {conversion.source === 'compose' ? (
         <>
           <WarningsBox warnings={conversion.warnings} />
-          <LocalImagesBox images={conversion.locallyBuiltImages} />
+          <LocalImagesBox
+            images={conversion.locallyBuiltImages}
+            currentContext={currentContext}
+            onLoadImage={onLoadImage}
+          />
         </>
       ) : (
         <>

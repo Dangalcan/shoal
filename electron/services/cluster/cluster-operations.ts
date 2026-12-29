@@ -13,7 +13,9 @@ import type { LocalCluster } from './cluster-tool';
 /** How long Shoal takes to close, at most, for what is still being done. */
 export const QUIT_WAIT_MS = 20_000;
 
-export type ClusterOperation = 'created' | 'deleted' | 'stopped' | 'started';
+/** As in "The cluster is still being stopped". */
+export type ClusterOperation =
+  'created' | 'deleted' | 'stopped' | 'started' | 'loaded with an image';
 
 interface Running {
   operation: ClusterOperation;

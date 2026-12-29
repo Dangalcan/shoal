@@ -1,8 +1,11 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { spawnSync } from 'child_process';
+import { randomBytes } from 'crypto';
 import fs from 'fs';
 import net from 'net';
+import os from 'os';
+import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import { requiredVersion, serverVersion } from '../fixtures/kubernetes-version';
@@ -425,6 +428,209 @@ test('stop a kind cluster and start it again @stop-start-cluster', () =>
 test('stop a k3d cluster and start it again @stop-start-cluster', async () => {
   test.skip(k3dMissing(), NO_K3D);
   await stopAndStart('k3d');
+});
+
+/** The one cluster-workloads.spec.ts uses. It has a shell, and it is small. */
+const BASE_IMAGE = 'registry.k8s.io/e2e-test-images/busybox:1.36.1-1';
+
+/** Builds an image that only this computer has, with `megabytes` of noise. */
+function buildImage(image: string, version: string, megabytes = 0) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-build-'));
+  try {
+    fs.writeFileSync(
+      path.join(folder, 'Dockerfile'),
+      [
+        `FROM ${BASE_IMAGE}`,
+        'COPY noise /noise',
+        `ENV VERSION=${version}`,
+        'CMD ["sleep", "3600"]',
+      ].join('\n')
+    );
+    const noise = path.join(folder, 'noise');
+    fs.writeFileSync(noise, '');
+    for (let written = 0; written < megabytes; written += 50) {
+      fs.appendFileSync(noise, randomBytes(50 * 1024 * 1024));
+    }
+    docker('build', '--quiet', '--tag', image, folder);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** What `kubectl create` cannot make. */
+const statefulSet = (name: string, image: string) =>
+  JSON.stringify({
+    apiVersion: 'apps/v1',
+    kind: 'StatefulSet',
+    metadata: { name },
+    spec: {
+      serviceName: name,
+      selector: { matchLabels: { app: name } },
+      template: {
+        metadata: { labels: { app: name } },
+        spec: {
+          terminationGracePeriodSeconds: 1,
+          containers: [{ name, image }],
+        },
+      },
+    },
+  });
+
+/** The temporary copies of the images that Shoal loads. */
+const copiesOfImages = () =>
+  fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('shoal-image-'));
+
+/** Runs `work` with Clusters open, on a cluster made for it. */
+async function withCluster(
+  provider: Provider,
+  name: string,
+  image: string,
+  work: (parts: {
+    app: ElectronApplication;
+    window: Page;
+    kubeconfig: string;
+    /** Chooses the image in the dialog of the card, and starts to load it. */
+    load: () => Promise<void>;
+  }) => Promise<void>
+): Promise<void> {
+  const kubeconfig = writeKubeconfig(name, EMPTY_KUBECONFIG);
+  let app: ElectronApplication | undefined;
+  try {
+    createWithTool(provider, name, kubeconfig.file);
+    app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
+    const window = await mainWindow(app);
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    const load = async () => {
+      await window.getByTitle(`Load image into ${provider}-${name}`).click();
+      const dialog = window.getByRole('dialog', { name: 'Load Image' });
+      await dialog.getByPlaceholder('Search images').fill(image);
+      await dialog.getByRole('radio', { name: image }).check();
+      await dialog.getByRole('button', { name: 'Load Image' }).click();
+    };
+    await work({ app, window, kubeconfig: kubeconfig.file, load });
+    expect(copiesOfImages()).toEqual([]);
+  } finally {
+    // It may be closed already.
+    await app?.close().catch(() => undefined);
+    removeCluster(provider, name, kubeconfig.file);
+    spawnSync('docker', ['image', 'rm', '--force', image]);
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * An image that no registry has runs in a pod once it is loaded. Built and
+ * loaded again with the same name, its workloads get the new one when Shoal
+ * restarts them.
+ */
+async function loadImage(provider: Provider): Promise<void> {
+  test.setTimeout(420_000);
+  const name = `e2e-load-${provider}`;
+  const image = `shoal-e2e-load:${provider}`;
+  buildImage(image, 'one');
+  await withCluster(
+    provider,
+    name,
+    image,
+    async ({ window, kubeconfig, load }) => {
+      const isLoaded = () =>
+        expect(
+          toast(
+            window,
+            'success',
+            `Image "${image}" loaded into "${provider}-${name}".`
+          )
+        ).toBeVisible({ timeout: 120_000 });
+      /** What the pod of each workload says. */
+      const versions = () =>
+        ['deployment/web', 'statefulset/db'].map((workload) =>
+          kubectl(kubeconfig, 'exec', workload, '--', 'printenv', 'VERSION')
+        );
+
+      // ── 1. Load it, and run a pod that has nowhere else to get it from ──
+      await load();
+      await isLoaded();
+      await expect(window.getByRole('dialog')).toHaveCount(0);
+      kubectl(kubeconfig, 'create', 'deployment', 'web', `--image=${image}`);
+      const manifest = path.join(path.dirname(kubeconfig), 'db.json');
+      fs.writeFileSync(manifest, statefulSet('db', image));
+      kubectl(kubeconfig, 'apply', '--filename', manifest);
+      await expect.poll(versions, { timeout: 120_000 }).toEqual(['one', 'one']);
+
+      // ── 2. Another build with the same name: the pods keep the old one ─
+      buildImage(image, 'two');
+      await expect(window.locator('[data-sonner-toast]')).toHaveCount(0, {
+        timeout: 20_000,
+      });
+      await load();
+      await isLoaded();
+      const restart = window.getByRole('dialog', {
+        name: 'Restart Workloads?',
+      });
+      await expect(restart.getByRole('listitem')).toHaveText([
+        'Deployment default/web',
+        'StatefulSet default/db',
+      ]);
+      expect(versions()).toEqual(['one', 'one']);
+
+      // ── 3. Until they are restarted ─────────────────────────────────────
+      await restart.getByRole('button', { name: 'Restart 2' }).click();
+      await expect(
+        toast(window, 'success', 'Restarted 2 workloads.')
+      ).toBeVisible({ timeout: 30_000 });
+      await expect.poll(versions, { timeout: 120_000 }).toEqual(['two', 'two']);
+    }
+  );
+}
+
+test('load an image into a kind cluster and run it @load-image', () =>
+  loadImage('kind'));
+
+test('load an image into a k3d cluster and run it @load-image', async () => {
+  test.skip(k3dMissing(), NO_K3D);
+  await loadImage('k3d');
+});
+
+/**
+ * Cancelled while it is copied, and closed while it is saved: neither leaves
+ * the image in the cluster nor its copy on the disk.
+ */
+test('cancel an image halfway, and close Shoal halfway @load-image', async () => {
+  test.setTimeout(300_000);
+  const name = 'e2e-load-stop';
+  const image = 'shoal-e2e-load:stop';
+  buildImage(image, 'large', 300);
+  await withCluster('kind', name, image, async ({ app, window, load }) => {
+    const inNode = () =>
+      docker('exec', `${name}-control-plane`, 'crictl', 'images', image);
+    const step = window.locator('.creation-progress__step');
+
+    await load();
+    await expect(step).toHaveText(
+      'Copying it into the nodes of the cluster...',
+      {
+        timeout: 60_000,
+      }
+    );
+    expect(copiesOfImages()).toHaveLength(1);
+    await window.getByRole('button', { name: 'Cancel Load' }).click();
+    await expect(
+      toast(window, 'info', `The load of "${image}" was cancelled.`)
+    ).toBeVisible({ timeout: 30_000 });
+    expect(copiesOfImages()).toEqual([]);
+    expect(inNode()).not.toContain('shoal-e2e-load');
+
+    // The dialog is still open, with the same image chosen.
+    await window
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Load Image' })
+      .click();
+    await expect(step).toHaveText('Saving a temporary copy of the image...');
+    await expect.poll(copiesOfImages).toHaveLength(1);
+    await app.close();
+    expect(copiesOfImages()).toEqual([]);
+    expect(inNode()).not.toContain('shoal-e2e-load');
+  });
 });
 
 /**

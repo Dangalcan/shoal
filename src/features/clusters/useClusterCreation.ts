@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useMainState } from '../../hooks/useMainState';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
 import { handleError } from '../../lib/error-handler';
 import { useApi } from '../../services/api-context';
@@ -23,29 +24,12 @@ export interface UseClusterCreationResult {
 export function useClusterCreation(): UseClusterCreationResult {
   const api = useApi();
   const { fetchClusters } = useClusterContext();
-  const [creation, setCreation] = useState<ClusterCreation | null>(null);
+  const creation = useMainState(
+    api.getClusterCreation,
+    api.onClusterCreationChanged,
+    'Failed to read the cluster being created'
+  );
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    // An event is always newer than the answer to the question below.
-    let answered = false;
-    const unsubscribe = api.onClusterCreationChanged((changed) => {
-      answered = true;
-      setCreation(changed);
-    });
-    api
-      .getClusterCreation()
-      .then((result) => {
-        if (!answered && result.success) setCreation(result.data);
-      })
-      .catch((error: unknown) =>
-        handleError(error, 'Failed to read the cluster being created')
-      );
-    return () => {
-      answered = true;
-      unsubscribe();
-    };
-  }, [api]);
 
   const create = async (name: string, provider: string) => {
     setSubmitting(true);

@@ -32,3 +32,31 @@ export interface LocalClusterStatus {
 
 /** How a creation that did not fail ended. */
 export type ClusterCreateOutcome = 'created' | 'cancelled';
+
+/** An image that Docker has, with a name to load it by. */
+export interface LocalImage {
+  /** Repository and tag, as Docker writes them. */
+  name: string;
+  /** As Docker says it, such as `637MB`. */
+  size: string;
+  /** As Docker says it, such as `2 days ago`. */
+  created: string;
+}
+
+/** The image that is being loaded into a cluster. */
+export interface ImageLoad {
+  /** The context of the cluster. */
+  contextName: string;
+  image: string;
+  /**
+   * `saving`: Docker writes the image to a temporary file. `copying`: the
+   * nodes of the cluster take it from there. Neither says how much is left.
+   */
+  step: 'saving' | 'copying';
+  /** When it started, in epoch milliseconds. */
+  startedAt: number;
+  cancelling: boolean;
+}
+
+/** How a load that did not fail ended. */
+export type ImageLoadOutcome = 'loaded' | 'cancelled';
