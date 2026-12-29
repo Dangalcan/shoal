@@ -35,6 +35,16 @@ interface ImageLoadContextValue {
 
 const ImageLoadContext = createContext<ImageLoadContextValue | null>(null);
 
+/** What the dialog was opened for. */
+interface Target {
+  context: string;
+  image?: string;
+}
+
+const isFor = (target: Target, context: string, image: string) =>
+  target.context === context &&
+  (target.image === undefined || isSameImage(target.image, image));
+
 /** Holds the dialogs too, so that they do not depend on the page. */
 export function ImageLoadProvider({ children }: { children: ReactNode }) {
   const api = useApi();
@@ -44,10 +54,7 @@ export function ImageLoadProvider({ children }: { children: ReactNode }) {
     api.onImageLoadChanged,
     'Failed to read the image being loaded'
   );
-  const [target, setTarget] = useState<{
-    context: string;
-    image?: string;
-  } | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   /**
    * The load this window asked for, until its answer comes. The main process
    * says that it has begun a moment later, and that it has ended a moment
@@ -89,12 +96,7 @@ export function ImageLoadProvider({ children }: { children: ReactNode }) {
     setAsked(null);
     if (!result.success || result.data === 'cancelled') return;
     // Unless the dialog was opened again meanwhile, for something else.
-    setTarget((now) => {
-      const isThis =
-        now?.context === context &&
-        (now.image === undefined || isSameImage(now.image, image));
-      return isThis ? null : now;
-    });
+    setTarget((now) => (now && isFor(now, context, image) ? null : now));
     await findUsers(context, image);
   };
 
