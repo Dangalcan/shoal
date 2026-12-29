@@ -184,7 +184,7 @@ export interface ElectronAPI {
   startCluster: (contextName: string) => Promise<Result<void>>;
   /** The images of the local Docker that have a name. */
   getLocalImages: () => Promise<Result<LocalImage[]>>;
-  /** Loads one of them into a kind cluster. Ends when it is there. */
+  /** Loads one into a kind or k3d cluster. Ends when it is there. */
   loadImage: (
     contextName: string,
     image: string

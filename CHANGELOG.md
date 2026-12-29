@@ -25,17 +25,19 @@ All notable changes to Shoal are documented here. The format follows
   not start, the message says why (its port is taken, for instance). It is not
   offered for clusters with several control planes, nor with Podman, because they
   may not start again.
-- The card of a kind cluster has a button to **load an image** that Docker has on
-  this computer, so that its pods can use it without a registry. It works with
-  images you built and with images you pulled, also where
-  `kind load docker-image` fails with `content digest ... not found`. You can
+- The card of a kind or k3d cluster has a button to **load an image** that Docker
+  has on this computer, so that its pods can use it without a registry. It works
+  with images you built and with images you pulled, also where
+  `kind load docker-image` and `k3d image import` fail with
+  `content digest ... not found`. Shoal asks the nodes whether they have the
+  image, because k3d can say that it was imported when it was not. You can
   cancel it, and closing Shoal cancels it too: the temporary copy of the image is
   deleted. When it ends, Shoal lists the Deployments that use the image and
   offers to restart them, because their pods keep the old one until then. It is
   not offered on a stopped cluster nor with Podman.
 - **Migrate** has a **Load** button beside each locally built image that is ready
-  to load, when the current cluster is a kind cluster that runs. Before, it only
-  gave the commands.
+  to load, when the current cluster is a kind or k3d cluster that runs. Before, it
+  only gave the commands.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and

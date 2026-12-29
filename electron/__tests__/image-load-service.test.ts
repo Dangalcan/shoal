@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clustersBusy, operate } from '../services/cluster/cluster-operations';
 import { ImageLoadService } from '../services/cluster/image-load-service';
 import { describeExecError, safeExec, safeSpawn } from '../utils/safe-exec';
-import type { ToolOutput } from '../utils/safe-exec';
+import type { SafeSpawnOptions, ToolOutput } from '../utils/safe-exec';
 import type { ImageLoad } from '../types/cluster-types';
 
 vi.mock('../logger', () => ({
@@ -26,11 +26,18 @@ class FakeTool {
   private resolve!: (output: ToolOutput) => void;
   private reject!: (error: Error) => void;
 
-  constructor(readonly command: string[]) {
+  constructor(
+    readonly command: string[],
+    private readonly options: SafeSpawnOptions = {}
+  ) {
     this.done = new Promise((resolve, reject) => {
       this.resolve = resolve;
       this.reject = reject;
     });
+  }
+
+  write(line: string) {
+    this.options.onLine?.(line);
   }
 
   succeed() {
@@ -126,8 +133,8 @@ describe('ImageLoadService', () => {
       };
       return { stdout: answer(), stderr: '' };
     });
-    vi.mocked(safeSpawn).mockImplementation((tool, args) => {
-      const fake = new FakeTool([tool, ...args]);
+    vi.mocked(safeSpawn).mockImplementation((tool, args, options) => {
+      const fake = new FakeTool([tool, ...args], options);
       tools.push(fake);
       return fake;
     });
@@ -276,15 +283,91 @@ describe('ImageLoadService', () => {
     });
   });
 
+  describe('with k3d', () => {
+    beforeEach(() => {
+      containers = ['server', 'agent', 'loadbalancer', 'registry'].map((role) =>
+        ['running', '', '', 'dev', role, `k3d-dev-${role}`].join('\t')
+      );
+      nodeAnswers = { 'k3d-dev-server': inNode(), 'k3d-dev-agent': inNode() };
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const startCopy = async () => {
+      const loading = service.load('k3d-dev', 'api:dev');
+      loading.catch(() => {});
+      const save = await nextTool(1);
+      save.succeed();
+      return { loading, copy: await nextTool(2), file: save.command[5] };
+    };
+
+    it('gives it the file, in the mode that says when it fails', async () => {
+      const { loading, copy, file } = await startCopy();
+      expect(copy.command).toEqual([
+        'k3d',
+        'image',
+        'import',
+        file,
+        '--cluster',
+        'dev',
+        '--mode',
+        'direct',
+      ]);
+      copy.succeed();
+      await expect(loading).resolves.toBe('loaded');
+    });
+
+    it('asks the nodes, because k3d can end well without the image', async () => {
+      delete nodeAnswers['k3d-dev-agent'];
+      const { loading, copy } = await startCopy();
+      copy.succeed();
+      await expect(loading).rejects.toThrow(
+        'k3d did not fail, but the node "k3d-dev-agent" does not have the image. Try again'
+      );
+    });
+
+    const BROKEN =
+      'ERRO[0001] Failed to copy read stream. write unix @->/var/run/docker.sock: use of closed network connection';
+
+    it('stops it when it waits for a node that stopped reading', async () => {
+      delete nodeAnswers['k3d-dev-agent'];
+      const { loading, copy } = await startCopy();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      copy.stop.mockImplementation(() => copy.fail('was stopped', BROKEN));
+      copy.write('INFO[0000] Importing images from 1 tarball(s)...');
+      vi.advanceTimersByTime(60 * 60_000);
+      expect(copy.stop).not.toHaveBeenCalled();
+
+      copy.write(BROKEN);
+      copy.write(BROKEN);
+      // It may end by itself, and say more.
+      expect(copy.stop).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5_000);
+      expect(copy.stop).toHaveBeenCalledTimes(1);
+      await expect(loading).rejects.toThrow(
+        'k3d: a node stopped reading the image. It may have no room for it'
+      );
+    });
+
+    it('does not stop it when it ends by itself', async () => {
+      const { loading, copy } = await startCopy();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      copy.write(BROKEN);
+      copy.succeed();
+      await expect(loading).resolves.toBe('loaded');
+      vi.advanceTimersByTime(5_000);
+      expect(copy.stop).not.toHaveBeenCalled();
+    });
+  });
+
   describe('refuses', () => {
     const refuses = async (context: string, image: string, why: string) => {
       await expect(service.load(context, image)).rejects.toThrow(why);
       expect(safeSpawn).not.toHaveBeenCalled();
     };
 
-    it.each(['prod-eks', 'k3d-dev', 'minikube'])(
-      'a cluster that is not of kind: %s',
-      (context) => refuses(context, 'api:dev', 'is not a kind cluster')
+    it.each(['prod-eks', 'minikube'])(
+      'a cluster that is not of kind or k3d: %s',
+      (context) => refuses(context, 'api:dev', 'is not a kind or k3d cluster')
     );
 
     it.each(['--help', 'kind---help'])('an option as a cluster: %s', (option) =>

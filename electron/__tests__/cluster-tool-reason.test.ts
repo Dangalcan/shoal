@@ -311,6 +311,13 @@ Command Output: error during connect: Get "http://127.0.0.1:1/v1.57/containers/j
   );
 });
 
+/** The error of a load that fails after kind or k3d wrote `stderr`. */
+const loadError = (tool: 'kind' | 'k3d', stderr: string) =>
+  clusterToolError(
+    tool,
+    toolError(tool, Object.assign(new Error('failed'), { stderr }))
+  );
+
 // What kind 0.23 and 0.33 wrote with Docker 29, collected on 2026-12-29.
 describe('why kind could not load an image', () => {
   const DIGEST = `sha256:${'654ad504'.repeat(8)}`;
@@ -320,12 +327,6 @@ describe('why kind could not load an image', () => {
 
 Command Output: ${output}
 `;
-  const loadError = (stderr: string) =>
-    clusterToolError(
-      'kind',
-      toolError('kind', Object.assign(new Error('failed'), { stderr }))
-    );
-
   it.each([
     [
       'the file is cut',
@@ -348,7 +349,7 @@ unpacking import-2026-12-29@${DIGEST} (${DIGEST})...ctr: mismatched image rootfs
       'kind: no nodes found for cluster "nope"',
     ],
   ])('says so when %s', (_what, stderr, reason) => {
-    expect(loadError(stderr)).toMatchObject({ message: reason });
+    expect(loadError('kind', stderr)).toMatchObject({ message: reason });
   });
 });
 
@@ -398,5 +399,57 @@ describe('why k3d could not create or delete a cluster', () => {
     expect(
       await createError('k3d', 'Error: unknown flag: --nope\nUsage:\n')
     ).toBe('k3d: Error: unknown flag: --nope');
+  });
+});
+
+// What k3d 5.9.0 wrote with Docker 29, collected on 2026-12-29.
+describe('why k3d could not load an image', () => {
+  const erro = (text: string) => `\x1b[31mERRO\x1b[0m[0001] ${text}`;
+  const WARNING =
+    '\x1b[33mWARN\x1b[0m[0001] At least one error occured while trying to import the image(s) into the selected cluster(s) \n';
+  const importFails = (why: string) =>
+    erro(
+      `Failed to import image(s) into cluster 'demo': could not load image to cluster from stream /tmp/image.tar: error loading image to cluster, first error: ${why}`
+    );
+  const COPY_BROKEN = erro(
+    'Failed to copy read stream. write unix @->/var/run/docker.sock: use of closed network connection \n'
+  );
+
+  it.each([
+    [
+      'in the output of a node',
+      COPY_BROKEN +
+        importFails(
+          "failed to import images in node 'k3d-demo-server-0': Exec process in node 'k3d-demo-server-0' failed with exit code '1': Logs from failed access process:\n\x02\0\0\0\0\0\0gctr: content digest sha256:9ee23d71: not found \n"
+        ) +
+        WARNING,
+      'k3d: ctr: content digest sha256:9ee23d71: not found',
+    ],
+    [
+      'only in that it could not write, when it ends too soon',
+      importFails(
+        'failed to copy read stream. io: read/write on closed pipe \n'
+      ) + WARNING,
+      'k3d: a node stopped reading the image. It may have no room for it',
+    ],
+    [
+      'only in that it could not write, when it had to be stopped',
+      COPY_BROKEN,
+      'k3d: a node stopped reading the image. It may have no room for it',
+    ],
+    [
+      'in a node that said nothing',
+      importFails(
+        "in node 'k3d-demo-server-0': Logs from failed access process:"
+      ),
+      "k3d: Failed to import image(s) into cluster 'demo': could not load image to cluster from stream /tmp/image.tar: error loading image to cluster, first error: in node 'k3d-demo-server-0': Logs from failed access process:",
+    ],
+    [
+      'in a cluster that is gone',
+      '\x1b[31mFATA\x1b[0m[0000] failed to get cluster nope: No nodes found for given cluster \n',
+      'k3d: failed to get cluster nope: No nodes found for given cluster',
+    ],
+  ])('finds it %s', (_where, stderr, reason) => {
+    expect(loadError('k3d', stderr)).toMatchObject({ message: reason });
   });
 });

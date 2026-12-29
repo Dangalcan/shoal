@@ -102,10 +102,12 @@ describe('loading an image into a cluster', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it('is offered on the kind clusters that run', async () => {
+  it('is offered on the kind and k3d clusters that run', async () => {
     render(<Clusters />, { api });
     await screen.findByTitle('Load image into kind-dev');
-    expect(screen.getAllByTitle(/^Load image into/)).toHaveLength(1);
+    expect(
+      screen.getAllByTitle(/^Load image into/).map((button) => button.title)
+    ).toEqual(['Load image into kind-dev', 'Load image into k3d-dev']);
   });
 
   it('loads one of the images of Docker', async () => {

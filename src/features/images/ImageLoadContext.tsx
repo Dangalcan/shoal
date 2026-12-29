@@ -12,7 +12,6 @@ import { handleError } from '../../lib/error-handler';
 import { useApi } from '../../services/api-context';
 import type { ImageLoad } from '../../types.d';
 import { useClusterContext } from '../clusters/ClusterContext';
-import { providerFromContext } from '../clusters/provider';
 import { LoadImageModal } from './LoadImageModal';
 import { RestartUsersModal } from './RestartUsersModal';
 import { useImageUsers } from './useImageUsers';
@@ -23,7 +22,7 @@ interface ImageLoadContextValue {
    * time, and it goes on when its dialog closes.
    */
   load: ImageLoad | null;
-  /** The cluster runs, and Shoal knows how to load images into it. */
+  /** It is a kind or k3d cluster in Docker, and it runs. */
   canLoadInto: (context: string) => boolean;
   /**
    * Opens the dialog to load an image into a cluster. With the name of an
@@ -57,9 +56,7 @@ export function ImageLoadProvider({ children }: { children: ReactNode }) {
   const { loaded, findUsers, restart, dismiss } = useImageUsers();
 
   const canLoadInto = useCallback(
-    (context: string) =>
-      providerFromContext(context) === 'kind' &&
-      clusterStates[context]?.state === 'running',
+    (context: string) => clusterStates[context]?.state === 'running',
     [clusterStates]
   );
 

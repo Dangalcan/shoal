@@ -1,18 +1,19 @@
 /**
  * Image Load Service
  *
- * Loads an image that Docker has into a kind cluster, whose nodes keep their
- * own images. One at a time, and it can be cancelled.
+ * Loads an image that Docker has into a kind or k3d cluster, whose nodes keep
+ * their own images. One at a time, and it can be cancelled.
  *
  * It does not use `kind load docker-image`. That one fails with every image
  * that was pulled when Docker keeps its images in containerd, as new installs
  * do (kubernetes-sigs/kind#3795): the file lists all the platforms of the
- * image and has the contents of one. Shoal has Docker save that one platform,
- * and gives kind the file.
+ * image and has the contents of one. `k3d image import` fails too. Shoal has
+ * Docker save that one platform, and gives the tool the file.
  *
  * Whether it worked is asked to the nodes, not read from how the tool ended.
  * With an old containerd (the nodes up to Kubernetes 1.32) kind fails because
- * of the attestation that comes with a pulled image, once the image is in.
+ * of the attestation that comes with a pulled image, once the image is in. And
+ * k3d can end well without the image (k3d-io/k3d#1756).
  */
 
 import fs from 'fs/promises';
@@ -20,6 +21,7 @@ import path from 'path';
 import { isDeepStrictEqual } from 'util';
 import { app } from 'electron';
 import type {
+  ClusterProvider,
   ImageLoad,
   ImageLoadOutcome,
   LocalImage,
@@ -37,6 +39,7 @@ import {
   runClusterTool,
 } from './cluster-tool';
 import type { ClusterTool, LocalCluster } from './cluster-tool';
+import { K3D_COPY_BROKEN } from './cluster-tool-reason';
 
 const FOLDER_PREFIX = 'shoal-image-';
 
@@ -49,7 +52,30 @@ const IMAGE_FORMAT = '{{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.CreatedSince}}';
 const UNNAMED = '<none>';
 
 /** The nodes that run pods. The load balancer of a cluster has no images. */
-const POD_ROLES = new Set(['control-plane', 'worker']);
+const POD_ROLES = new Set(['control-plane', 'worker', 'server', 'agent']);
+
+/** How each tool copies a file with an image into the nodes. */
+const COPY: Record<ClusterProvider, (file: string, name: string) => string[]> =
+  {
+    kind: (file, name) => ['load', 'image-archive', file, '--name', name],
+    // In its other modes k3d ends well when it has loaded nothing
+    // (k3d-io/k3d#1538).
+    k3d: (file, name) => [
+      'image',
+      'import',
+      file,
+      '--cluster',
+      name,
+      '--mode',
+      'direct',
+    ],
+  };
+
+/**
+ * For k3d to end by itself, with the reason, once a node has stopped reading
+ * the image. With several nodes it can wait for ever.
+ */
+const K3D_GRACE_MS = 5_000;
 
 /** What tells an image from another one that had the same name before. */
 interface ImageContents {
@@ -245,8 +271,8 @@ export class ImageLoadService {
   async load(contextName: string, image: string): Promise<ImageLoadOutcome> {
     assertContext(contextName);
     const cluster = localClusterOf(contextName);
-    if (cluster?.provider !== 'kind') {
-      throw new Error(`"${contextName}" is not a kind cluster`);
+    if (!cluster) {
+      throw new Error(`"${contextName}" is not a kind or k3d cluster`);
     }
     assertClusterName(cluster.name);
     if (this.running) {
@@ -328,12 +354,21 @@ export class ImageLoadService {
     args: string[]
   ): Promise<void> {
     if (running.load.cancelling) throw new Error('It was cancelled');
-    running.tool = safeSpawn(tool, args);
+    let grace: NodeJS.Timeout | undefined;
+    const started = safeSpawn(tool, args, {
+      onLine: (line) => {
+        if (K3D_COPY_BROKEN.test(line)) {
+          grace ??= setTimeout(started.stop, K3D_GRACE_MS);
+        }
+      },
+    });
+    running.tool = started;
     try {
-      await running.tool.done;
+      await started.done;
     } catch (error: unknown) {
       throw clusterToolError(tool, error);
     } finally {
+      clearTimeout(grace);
       running.tool = null;
     }
   }
@@ -376,13 +411,7 @@ export class ImageLoadService {
   ): Promise<void> {
     let failure: unknown = null;
     try {
-      await this.runTool(running, provider, [
-        'load',
-        'image-archive',
-        file,
-        '--name',
-        name,
-      ]);
+      await this.runTool(running, provider, COPY[provider](file, name));
     } catch (error: unknown) {
       if (running.load.cancelling) throw error;
       failure = error;

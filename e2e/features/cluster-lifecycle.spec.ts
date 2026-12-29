@@ -559,6 +559,11 @@ async function loadImage(provider: Provider): Promise<void> {
 test('load an image into a kind cluster and run it @load-image', () =>
   loadImage('kind'));
 
+test('load an image into a k3d cluster and run it @load-image', async () => {
+  test.skip(k3dMissing(), NO_K3D);
+  await loadImage('k3d');
+});
+
 /**
  * Cancelled while it is copied, and closed while it is saved: neither leaves
  * the image in the cluster nor its copy on the disk.

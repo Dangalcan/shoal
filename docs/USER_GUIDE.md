@@ -105,7 +105,7 @@ Shoal does one thing at a time to each cluster: while one is being stopped, it c
 
 The nodes of a local cluster keep their own images, apart from the ones Docker has. An image that you built, and that no registry has, must be loaded into the cluster before a pod can use it.
 
-1. Click the box with a plus on the card of a kind cluster that is running.
+1. Click the box with a plus on the card of a kind or k3d cluster that is running.
 2. Choose the image. The list has what Docker has on this computer; type to search it.
 3. Click **Load Image**. Shoal saves a temporary copy of the image and copies it into every node. The dialog shows the step and the time it has taken: there is no way to know how much is left. A large image can take minutes. You can close the dialog and go on; the button on the card turns, and opens it again.
 4. If the cluster has Deployments that use the image, Shoal lists them and asks whether to restart them. Until then their pods keep the image they started with, also when the new one has the same name. Deployments with `imagePullPolicy: Always` are listed apart: they ask a registry each time, so they never use the one you loaded.
@@ -113,7 +113,7 @@ The nodes of a local cluster keep their own images, apart from the ones Docker h
 - **Tags**: give the image a tag other than `latest`, such as `dev`. With `latest`, or no tag, Kubernetes asks a registry each time unless the pod sets `imagePullPolicy: IfNotPresent`. Shoal warns you.
 - **Cancelling**: **Cancel Load** stops it and deletes the temporary copy. So does closing Shoal.
 - **Disk space**: the temporary copy can be as large as the image, and the cluster keeps another one. When there is no room, the message says how much was needed and how much is free. If Shoal is killed halfway, the copy stays, and a load after a day or more deletes it.
-- **Another platform**: an image built only for ARM does not load into a cluster that runs on x86, nor the other way round. The message says so.
+- **Another platform**: an image built only for ARM may not load into a cluster that runs on x86, nor the other way round. The message says so when that is the reason.
 
 Shoal loads one image at a time, and meanwhile that cluster cannot be stopped or deleted. The button is missing when the cluster is stopped or runs in Podman, or when Docker does not answer.
 
@@ -239,7 +239,7 @@ services:
     image: shop-api:dev
 ```
 
-Build it, load it, and only then apply the manifests. When the current cluster is a kind cluster that runs, the review has a **Load** button beside each image that is ready ([Loading an Image into a Cluster](#loading-an-image-into-a-cluster)). For any other, there are the commands:
+Build it, load it, and only then apply the manifests. When the current cluster is a kind or k3d cluster that runs, the review has a **Load** button beside each image that is ready ([Loading an Image into a Cluster](#loading-an-image-into-a-cluster)). For any other, there are the commands:
 
 ```bash
 docker compose build

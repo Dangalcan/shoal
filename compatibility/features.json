@@ -39,7 +39,7 @@
     {
       "id": "load-image",
       "area": "Clusters",
-      "name": "Load an image of Docker into a kind cluster",
+      "name": "Load an image of Docker into a kind or k3d cluster",
       "since": "0.11.0"
     },
     {
