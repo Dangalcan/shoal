@@ -381,6 +381,12 @@ async function stopAndStart(provider: Provider): Promise<void> {
     });
 
     // ── 3. Start it: the same cluster, with what was in it ───────────────
+    // The reason of k3d is long, and its notification covers the button. It
+    // does not go while the pointer is over it, where the last click left it.
+    await window.mouse.move(0, 0);
+    await expect(window.locator('[data-sonner-toast]')).toHaveCount(0, {
+      timeout: 20_000,
+    });
     await start.click();
     await expect(
       toast(window, 'success', `Cluster "${context}" started.`)
