@@ -10,6 +10,7 @@ import log from '../../logger';
 import { getErrorMessage } from '../../utils/error-utils';
 import { safeExec } from '../../utils/safe-exec';
 import { DOCKER_TIMEOUT_MS } from './cluster-nodes';
+import { assertProvider } from './cluster-tool';
 
 /** The images of each tool, also when they come from a mirror. */
 const REPOSITORY: Record<ClusterProvider, RegExp> = {
@@ -36,9 +37,7 @@ const newestFirst = (a: NodeImage, b: NodeImage) =>
 export async function nodeImages(
   provider: ClusterProvider
 ): Promise<NodeImage[]> {
-  if (!Object.hasOwn(REPOSITORY, provider)) {
-    throw new Error(`Invalid provider: "${String(provider)}"`);
-  }
+  assertProvider(provider);
   try {
     const stdout = await askDocker('image', 'ls', '--format', IMAGE_FORMAT);
     return stdout

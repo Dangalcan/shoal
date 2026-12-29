@@ -19,6 +19,15 @@ export interface LocalCluster {
   name: string;
 }
 
+/** The window can send anything. */
+export function assertProvider(
+  value: unknown
+): asserts value is ClusterProvider {
+  if (value !== 'kind' && value !== 'k3d') {
+    throw new Error(`Invalid provider: "${String(value)}"`);
+  }
+}
+
 /**
  * The kind or k3d cluster of a context, which both call `<tool>-<name>`. Null
  * for any other context.

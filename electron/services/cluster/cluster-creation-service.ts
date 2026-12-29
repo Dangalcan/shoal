@@ -46,6 +46,7 @@ import { assertIdle, clustersSettled, operate } from './cluster-operations';
 import { clusterToolError, deleteWithTool } from './cluster-tool';
 import { assertPortsFree } from './free-ports';
 import { cgroupProblem } from './node-images';
+import { chosenConfigFile } from './chosen-config-file';
 
 /**
  * Docker can still be making a container that was asked for just before the
@@ -120,12 +121,28 @@ async function defaultOfK3d(): Promise<string> {
 
 /** Finds out now what the tool would find out with the nodes half made. */
 async function assertCanStart(cluster: NewCluster): Promise<void> {
+  const { provider, image, ports, address, configFile } = cluster;
   // The ports of a Docker on another computer are the ones over there.
-  if (!dockerIsRemote()) await assertPortsFree(cluster);
-  const image =
-    cluster.image ?? (cluster.provider === 'k3d' ? await defaultOfK3d() : '');
-  const problem = await cgroupProblem(image);
-  if (problem) throw new Error(problem);
+  if (!dockerIsRemote()) {
+    await assertPortsFree(
+      configFile?.ports ?? ports.map(({ hostPort }) => ({ hostPort, address }))
+    );
+  }
+  let images = configFile?.images ?? (image === null ? [] : [image]);
+  if (images.length === 0 && provider === 'k3d') {
+    images = [await defaultOfK3d()];
+  }
+  for (const nodeImage of images) {
+    const problem = await cgroupProblem(nodeImage);
+    if (problem) throw new Error(problem);
+  }
+}
+
+/** For the log. The file can have passwords, and its folder says who uses it. */
+function described({ configFile, ...cluster }: NewCluster): string {
+  return configFile
+    ? `${cluster.name} (${cluster.provider}) with a configuration file`
+    : JSON.stringify(cluster);
 }
 
 /**
@@ -206,14 +223,22 @@ export class ClusterCreationService {
     options: ClusterOptions = {}
   ): Promise<Result<ClusterCreateOutcome>> {
     try {
-      const cluster = newCluster(name, provider, options);
+      const { configFile } = options;
+      const cluster = newCluster(
+        name,
+        provider,
+        options,
+        configFile === undefined
+          ? null
+          : await chosenConfigFile(provider, configFile)
+      );
       if (this.creation) {
         throw new Error(
           `The cluster "${this.creation.cluster.name}" is still being created`
         );
       }
       assertIdle(cluster);
-      log.info(`[ClusterManager] Creating cluster ${JSON.stringify(cluster)}`);
+      log.info(`[ClusterManager] Creating cluster ${described(cluster)}`);
       const creation: Creation = {
         cluster,
         progress: NO_PROGRESS,
@@ -277,10 +302,10 @@ export class ClusterCreationService {
     ]);
     if (creation.cancelled) return 'cancelled';
 
-    const { args, input } = createCommand(cluster);
+    const { args, ...options } = createCommand(cluster);
     creation.tool = safeSpawn(provider, args, {
+      ...options,
       env: toolEnv(provider),
-      input,
       onLine: (line) => this.follow(creation, line),
     });
     let failure: unknown = null;

@@ -2,7 +2,8 @@
  * Cluster Create Command
  *
  * What kind and k3d are given to create a cluster. Without options it is the
- * bare command, so the cluster is the one the tool makes by itself.
+ * bare command, so the cluster is the one the tool makes by itself. With a
+ * configuration file of the user, the file says everything but the name.
  */
 
 import {
@@ -18,6 +19,8 @@ import type {
   ClusterPort,
   ClusterProvider,
 } from '../../types/cluster-types';
+import type { ConfigFile } from './cluster-config-file';
+import { assertProvider } from './cluster-tool';
 
 /** The options of a new cluster, checked. */
 export interface NewCluster {
@@ -29,17 +32,18 @@ export interface NewCluster {
   ports: ClusterPort[];
   /** The address of this computer where the ports listen. */
   address: '127.0.0.1' | '0.0.0.0';
+  /** Null without one. With it, the fields from the image on are not used. */
+  configFile: ConfigFile | null;
 }
 
 /** Checks the values that reach the tools. The window can send anything. */
 export function newCluster(
   name: string,
   provider: ClusterProvider,
-  { version, workers = 0, ports = [], openToNetwork }: ClusterOptions
+  { version, workers = 0, ports = [], openToNetwork }: ClusterOptions,
+  configFile: ConfigFile | null = null
 ): NewCluster {
-  if (provider !== 'kind' && provider !== 'k3d') {
-    throw new Error(`Invalid provider: "${String(provider)}"`);
-  }
+  assertProvider(provider);
   if (typeof name !== 'string' || !isNewClusterName(provider, name)) {
     throw new Error(
       `Invalid cluster name for ${provider}: "${name}". ${newClusterNameRule(provider)}`
@@ -61,7 +65,7 @@ export function newCluster(
     throw new Error(`The port ${repeated} is there twice`);
   }
   const address = openToNetwork === true ? '0.0.0.0' : '127.0.0.1';
-  return { name, provider, image, workers, ports, address };
+  return { name, provider, image, workers, ports, address, configFile };
 }
 
 /** Docker runs on another computer, which DOCKER_HOST names. */
@@ -102,11 +106,17 @@ function kindConfig({ workers, ports, address }: NewCluster): string {
 export interface CreateCommand {
   args: string[];
   input?: string;
+  /** The folder it starts in. Without one, the one of Shoal. */
+  cwd?: string;
 }
 
 function kindCommand(cluster: NewCluster): CreateCommand {
-  const { name, image, workers, ports } = cluster;
+  const { name, image, workers, ports, configFile } = cluster;
   const args = ['create', 'cluster', '--name', name];
+  if (configFile) {
+    const { text, folder } = configFile;
+    return { args: [...args, '--config', '-'], input: text, cwd: folder };
+  }
   if (image) args.push('--image', image);
   if (workers === 0 && ports.length === 0) return { args };
   return { args: [...args, '--config', '-'], input: kindConfig(cluster) };

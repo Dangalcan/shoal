@@ -14,6 +14,12 @@ describe('mockApi', () => {
     expect(dataOf(await mockApi.getNodeImages('k3d'))).toEqual([]);
   });
 
+  it('has a configuration file', async () => {
+    expect(dataOf(await mockApi.chooseClusterConfigFile('kind'))).toMatchObject(
+      { name: 'kind.yaml' }
+    );
+  });
+
   it('should manage clusters', async () => {
     // Initial state
     let result = await mockApi.getClusters();

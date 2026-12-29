@@ -42,6 +42,7 @@ const NAME_CHANNELS = new Set([
   'migration:select-files',
   'delete-cluster',
   'cluster-creation:node-images',
+  'cluster-creation:choose-config',
   'cluster:stop',
   'cluster:start',
   'switch-context',

@@ -141,6 +141,54 @@
   margin-top: 0.75rem;
 }
 
+// What the configuration file makes, with what the user should know
+.create-cluster-file {
+  margin-top: 0.75rem;
+  padding: var(--spacing-md);
+  border: 1px solid var(--border-color);
+  border-radius: 0.625rem;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+
+  ul {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  li {
+    display: flex;
+    gap: 0.5rem;
+    color: var(--color-warning);
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 0.125rem;
+    }
+
+    // A path has no spaces to break at
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.create-cluster-file-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--text-primary);
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 .create-cluster-check {
   margin-top: var(--spacing-md);
   display: flex;

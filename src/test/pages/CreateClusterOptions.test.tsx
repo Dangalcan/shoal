@@ -275,3 +275,131 @@ describe('the options of a new cluster', () => {
     expect(button('Add Port')).toBeDisabled();
   });
 });
+
+describe('a configuration file for a new cluster', () => {
+  const FILE = {
+    token: 'token-of-the-file',
+    name: 'shop.yaml',
+    controlPlanes: 1,
+    workers: 2,
+    warnings: ['Other computers of your network can open port 80.'],
+  };
+  const section = () =>
+    within(screen.getByRole('group', { name: 'Configuration File' }));
+
+  const choose = (name = 'Choose File') => fireEvent.click(button(name));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockApi = createMockElectronAPI();
+    vi.mocked(mockApi.getNodeImages).mockImplementation(async (provider) => ({
+      success: true,
+      data: provider === 'kind' ? [V1_31] : [K3S],
+    }));
+    vi.mocked(mockApi.chooseClusterConfigFile).mockResolvedValue({
+      success: true,
+      data: FILE,
+    });
+  });
+
+  it('takes the place of the other fields, and only it is sent', async () => {
+    await open();
+    type('Workers', '3');
+    fireEvent.click(button('Add Port'));
+    choose();
+    expect(await screen.findByText('shop.yaml')).toBeInTheDocument();
+    expect(mockApi.chooseClusterConfigFile).toHaveBeenCalledWith('kind');
+    expect(section().getByText('1 control plane, 2 workers')).toBeVisible();
+    expect(section().getByRole('listitem')).toHaveTextContent(FILE.warnings[0]);
+    for (const label of ['Kubernetes Version', 'Workers', 'Ports']) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    await expect(optionsSent()).resolves.toEqual({ configFile: FILE.token });
+    expect(mockApi.createCluster).toHaveBeenCalledWith(
+      'demo',
+      'kind',
+      expect.anything()
+    );
+  });
+
+  it('does not mind what was wrong in the fields it hides', async () => {
+    await open();
+    type('Kubernetes Version', 'other');
+    type('Version or image', 'new');
+    for (const _ of [1, 2]) {
+      fireEvent.click(button('Add Port'));
+      typePorts('8080', '30080');
+    }
+    expect(button('Create Cluster')).toBeDisabled();
+    choose();
+    await screen.findByText('shop.yaml');
+    expect(button('Create Cluster')).toBeEnabled();
+  });
+
+  it('leaves the fields as they were when it is removed', async () => {
+    await open();
+    type('Workers', '3');
+    choose();
+    await screen.findByText('shop.yaml');
+    fireEvent.click(button('Remove file'));
+    expect(screen.queryByText('shop.yaml')).not.toBeInTheDocument();
+    await expect(optionsSent()).resolves.toEqual({ workers: 3 });
+  });
+
+  it('stays when the user looks for another one and cancels', async () => {
+    await open();
+    choose();
+    await screen.findByText('shop.yaml');
+    vi.mocked(mockApi.chooseClusterConfigFile).mockResolvedValue({
+      success: true,
+      data: null,
+    });
+    choose('Choose Another File');
+    await waitFor(() =>
+      expect(mockApi.chooseClusterConfigFile).toHaveBeenCalledTimes(2)
+    );
+    expect(screen.getByText('shop.yaml')).toBeInTheDocument();
+  });
+
+  it('has nothing to say of a file that is only ours', async () => {
+    vi.mocked(mockApi.chooseClusterConfigFile).mockResolvedValue({
+      success: true,
+      data: { ...FILE, controlPlanes: 3, workers: 1, warnings: [] },
+    });
+    await open();
+    choose();
+    expect(
+      await screen.findByText('3 control planes, 1 worker')
+    ).toBeInTheDocument();
+    expect(section().queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('says why one cannot be used', async () => {
+    vi.mocked(mockApi.chooseClusterConfigFile).mockResolvedValue({
+      success: false,
+      error: 'It is a configuration file of k3d, and kind is chosen',
+    });
+    await open();
+    choose();
+    await waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledWith(
+        'This file cannot be used',
+        expect.objectContaining({
+          description: expect.stringContaining('file of k3d'),
+        })
+      )
+    );
+    expect(field('Workers')).toBeInTheDocument();
+  });
+
+  it('is only for kind', async () => {
+    await open();
+    choose();
+    await screen.findByText('shop.yaml');
+    fireEvent.click(button('k3d'));
+    expect(
+      screen.queryByRole('group', { name: 'Configuration File' })
+    ).not.toBeInTheDocument();
+    await expect(optionsSent()).resolves.toEqual({});
+  });
+});

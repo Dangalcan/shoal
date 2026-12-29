@@ -44,6 +44,8 @@ const electronApi = {
     ipcRenderer.invoke('create-cluster', { ...options, name, provider }),
   getNodeImages: (provider: string) =>
     ipcRenderer.invoke('cluster-creation:node-images', provider),
+  chooseClusterConfigFile: (provider: string) =>
+    ipcRenderer.invoke('cluster-creation:choose-config', provider),
   getClusterCreation: () => ipcRenderer.invoke('cluster-creation:get'),
   cancelClusterCreation: () => ipcRenderer.invoke('cluster-creation:cancel'),
   onClusterCreationChanged: (

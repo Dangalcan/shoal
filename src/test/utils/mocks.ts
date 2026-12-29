@@ -31,6 +31,9 @@ export function createMockElectronAPI(
       .fn()
       .mockResolvedValue({ success: true, data: 'created' }),
     getNodeImages: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    chooseClusterConfigFile: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: null }),
     getClusterCreation: vi
       .fn()
       .mockResolvedValue({ success: true, data: null }),

@@ -27,6 +27,7 @@ import type { ToolStatus } from '../electron/types/tool-types';
 import type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ClusterConfigFile,
   ClusterOptions,
   ClusterPort,
   ClusterProvider,
@@ -61,6 +62,7 @@ export type {
 export type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ClusterConfigFile,
   ClusterOptions,
   ClusterPort,
   ClusterProvider,
@@ -182,6 +184,10 @@ export interface ElectronAPI {
   ) => Promise<Result<ClusterCreateOutcome>>;
   /** The node images of the local Docker, the newest first. */
   getNodeImages: (provider: ClusterProvider) => Promise<Result<NodeImage[]>>;
+  /** Asks for a configuration file. Null when the user cancels. */
+  chooseClusterConfigFile: (
+    provider: ClusterProvider
+  ) => Promise<Result<ClusterConfigFile | null>>;
   getClusterCreation: () => Promise<Result<ClusterCreation | null>>;
   cancelClusterCreation: () => Promise<Result<boolean>>;
   onClusterCreationChanged: (

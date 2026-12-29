@@ -1,3 +1,5 @@
+import { realpathSync } from 'fs';
+import { tmpdir } from 'os';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { ALLOWED_TOOLS, safeSpawn } from '../utils/safe-exec';
 
@@ -67,6 +69,12 @@ describe('safeSpawn', () => {
       env: { ...process.env, LOG_LEVEL: 'info' },
     });
     expect((await tool.done).stdout).toBe('info\n');
+  });
+
+  it('starts the tool in the folder it is told', async () => {
+    const folder = realpathSync(tmpdir());
+    const tool = run('console.log(process.cwd())', { cwd: folder });
+    expect((await tool.done).stdout.trim()).toBe(folder);
   });
 
   it('gives the tool its input, or none', async () => {

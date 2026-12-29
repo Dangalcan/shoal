@@ -12,6 +12,7 @@ import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { safeExec, safeSpawn } from '../utils/safe-exec';
 import type { SafeSpawnOptions, ToolOutput } from '../utils/safe-exec';
+import { chosenConfigFile } from '../services/cluster/chosen-config-file';
 import { assertPortsFree } from '../services/cluster/free-ports';
 import type {
   ClusterCreation,
@@ -35,6 +36,9 @@ vi.mock('../utils/safe-exec', async (importOriginal) => ({
   safeSpawn: vi.fn(),
 }));
 vi.mock('../services/cluster/free-ports', () => ({ assertPortsFree: vi.fn() }));
+vi.mock('../services/cluster/chosen-config-file', () => ({
+  chosenConfigFile: vi.fn(),
+}));
 vi.mock('../services/kubernetes/kubernetes-service', () => ({
   kubernetesService: { getCurrentContext: vi.fn() },
 }));
@@ -240,9 +244,9 @@ describe('ClusterCreationService', () => {
         success: false,
         error: 'The port 8080 is already in use',
       });
-      expect(assertPortsFree).toHaveBeenCalledWith(
-        expect.objectContaining({ ports, address: '127.0.0.1' })
-      );
+      expect(assertPortsFree).toHaveBeenCalledWith([
+        { hostPort: 8080, address: '127.0.0.1' },
+      ]);
       expect(safeSpawn).not.toHaveBeenCalled();
       expect(service.current()).toBeNull();
       expect(clustersBusy()).toBe(false);
@@ -256,6 +260,61 @@ describe('ClusterCreationService', () => {
       expect(assertPortsFree).not.toHaveBeenCalled();
       tool.succeed();
       await result;
+    });
+
+    describe('with a configuration file', () => {
+      const FILE = {
+        text: 'password: secret',
+        folder: '/home/ana/shop',
+        controlPlanes: 1,
+        workers: 0,
+        images: ['kindest/node:v1.31.0', 'kindest/node:v1.35.0'],
+        ports: [{ hostPort: 80, address: '0.0.0.0' }],
+        warnings: [],
+      };
+
+      beforeEach(() => {
+        vi.mocked(chosenConfigFile).mockResolvedValue(FILE);
+      });
+
+      it('gives it to the tool, and the log has nothing of it', async () => {
+        const { result, tool } = await start('kind', { configFile: 'token' });
+        expect(chosenConfigFile).toHaveBeenCalledWith('kind', 'token');
+        expect(assertPortsFree).toHaveBeenCalledWith(FILE.ports);
+        expect(safeSpawn).toHaveBeenCalledWith(
+          'kind',
+          ['create', 'cluster', '--name', 'demo', '--config', '-'],
+          expect.objectContaining({ input: FILE.text, cwd: FILE.folder })
+        );
+        tool.succeed();
+        await expect(result).resolves.toMatchObject({ data: 'created' });
+        const logged = JSON.stringify(vi.mocked(log.info).mock.calls);
+        expect(logged).toContain('demo (kind) with a configuration file');
+        expect(logged).not.toMatch(/secret|home/);
+      });
+
+      it('looks at the version of every node', async () => {
+        answers['docker info --format {{.CgroupVersion}}'] = '1\n';
+        await expect(
+          service.create('demo', 'kind', { configFile: 'token' })
+        ).resolves.toMatchObject({
+          error: expect.stringContaining('Kubernetes 1.35 needs cgroup v2'),
+        });
+        expect(safeSpawn).not.toHaveBeenCalled();
+      });
+
+      it('makes nothing when the file is not the one that was chosen', async () => {
+        vi.mocked(chosenConfigFile).mockRejectedValue(
+          new Error('shop.yaml has changed since you chose it')
+        );
+        await expect(
+          service.create('demo', 'kind', { configFile: 'token' })
+        ).resolves.toEqual({
+          success: false,
+          error: 'shop.yaml has changed since you chose it',
+        });
+        expect(safeSpawn).not.toHaveBeenCalled();
+      });
     });
 
     describe('where Docker has cgroup v1', () => {

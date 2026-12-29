@@ -13,6 +13,16 @@ const PORTS = [
   { hostPort: 8443, nodePort: 30443 },
 ];
 
+const CONFIG_FILE = {
+  text: 'the file',
+  folder: '/work/shop',
+  controlPlanes: 1,
+  workers: 0,
+  images: [],
+  ports: [],
+  warnings: [],
+};
+
 describe('newCluster', () => {
   it.each([
     ['a name kind refuses', { name: 'My_demo' }, 'Invalid cluster name'],
@@ -129,6 +139,15 @@ describe('createCommand', () => {
         ...['--port', '127.0.0.1:8080:30080@server:0'],
         ...['--port', '127.0.0.1:8443:30443@server:0'],
       ],
+    });
+  });
+
+  it('gives kind a file of the user as it is, in its folder', () => {
+    const { text, folder } = CONFIG_FILE;
+    expect(createCommand(newCluster('demo', 'kind', {}, CONFIG_FILE))).toEqual({
+      args: ['create', 'cluster', '--name', 'demo', '--config', '-'],
+      input: text,
+      cwd: folder,
     });
   });
 

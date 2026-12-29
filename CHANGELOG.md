@@ -27,6 +27,12 @@ All notable changes to Shoal are documented here. The format follows
     you can open what runs in it without a port forward. Only your computer can
     open them unless you say otherwise. If a port is taken, Shoal names it and
     creates nothing.
+- Create Cluster can create a kind cluster from a **configuration file** of yours,
+  for what the form does not have: several control planes, folders of your
+  computer in the nodes, another network. The file says everything but the name.
+  Shoal says what it makes and what it opens: ports that other computers can
+  reach, folders that the cluster can change, the Docker of your computer. If the
+  file changes after you choose it, Shoal asks you to choose it again.
 - Kubernetes 1.35 and later do not start where Docker uses cgroup v1, as on many
   Windows computers, and Create Cluster gives that reason. It says so before it
   creates anything, except with the default version of kind, which is not known

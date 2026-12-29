@@ -11,16 +11,10 @@ import type {
   MigrationConversion,
   MigrationVariableValue,
 } from '../../types/migration-types';
+import type { FilePicker } from '../../types/file-picker';
 
 /** The native file dialog of a source. */
-export interface MigrationFilePicker {
-  title: string;
-  buttonLabel: string;
-  /** File types offered first; "All Files" is always added after them. */
-  filters: { name: string; extensions: string[] }[];
-  /** Whether several files can be converted in one go. */
-  multiple: boolean;
-}
+export type MigrationFilePicker = FilePicker;
 
 /** What a converter is handed besides the files to convert. */
 export interface MigrationSourceInput {

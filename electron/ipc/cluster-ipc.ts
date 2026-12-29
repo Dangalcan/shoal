@@ -25,14 +25,17 @@ import {
   appSettings,
   assertKubeconfigPath,
 } from '../services/settings/app-settings';
+import { chooseConfigFile } from '../services/cluster/chosen-config-file';
 import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
 import { clustersBusy } from '../services/cluster/cluster-operations';
 import { clusterPowerService } from '../services/cluster/cluster-power-service';
 import { settleClusters } from '../services/cluster/cluster-shutdown';
+import { assertProvider } from '../services/cluster/cluster-tool';
 import { nodeImages } from '../services/cluster/node-images';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { wrapIpcHandler, assertContext, sendToMainFrame } from './ipc-utils';
+import { pickFiles } from './pick-files';
 import { isMarketplaceEnabled } from '../utils/env-utils';
 import { openExternalSafe } from '../utils/url-utils';
 
@@ -81,6 +84,23 @@ function registerClusterCreationHandlers(): void {
     'cluster-creation:node-images',
     wrapIpcHandler('cluster-creation:node-images', async (_event, provider) =>
       nodeImages(provider)
+    )
+  );
+
+  ipcMain.handle(
+    'cluster-creation:choose-config',
+    wrapIpcHandler(
+      'cluster-creation:choose-config',
+      async (_event, provider) => {
+        assertProvider(provider);
+        const picked = await pickFiles({
+          title: `Choose a configuration file of ${provider}`,
+          buttonLabel: 'Choose',
+          filters: [{ name: 'YAML', extensions: ['yaml', 'yml'] }],
+          multiple: false,
+        });
+        return picked && (await chooseConfigFile(provider, picked[0]));
+      }
     )
   );
 

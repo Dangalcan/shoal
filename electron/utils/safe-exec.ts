@@ -160,6 +160,8 @@ export interface SafeSpawnOptions {
   env?: NodeJS.ProcessEnv;
   /** Text written to the tool's standard input, which is then closed. */
   input?: string;
+  /** Working directory of the tool. Defaults to the app's. */
+  cwd?: string;
 }
 
 /** A tool that is still running. */
@@ -186,6 +188,7 @@ export function safeSpawn(
   const child = startFromPath(() =>
     spawn(tool, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: options.cwd,
       env: options.env,
       windowsHide: true,
       shell: false,
