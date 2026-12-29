@@ -36,6 +36,7 @@ vi.mock('../services/cluster/cluster-creation-service', () => ({
 vi.mock('../services/cluster/cluster-shutdown', () => ({
   settleClusters: vi.fn(),
 }));
+vi.mock('../services/cluster/node-images', () => ({ nodeImages: vi.fn() }));
 vi.mock('../services/settings/app-settings', () => ({
   appSettings: { update: vi.fn() },
   assertKubeconfigPath: vi.fn(),
@@ -53,6 +54,7 @@ import { clusterManagementService } from '../services/cluster/cluster-management
 import { clustersBusy } from '../services/cluster/cluster-operations';
 import { clusterPowerService } from '../services/cluster/cluster-power-service';
 import { settleClusters } from '../services/cluster/cluster-shutdown';
+import { nodeImages } from '../services/cluster/node-images';
 import type { ClusterCreation } from '../types/cluster-types';
 
 type IpcHandler = (
@@ -216,10 +218,27 @@ describe('cluster IPC handlers', () => {
       const result = await getHandler('create-cluster')(fakeWindow().event, {
         name: 'dev',
         provider: 'kind',
+        version: '1.33.4',
+        workers: 1,
       });
 
-      expect(clusterCreationService.create).toHaveBeenCalledWith('dev', 'kind');
+      expect(clusterCreationService.create).toHaveBeenCalledWith(
+        'dev',
+        'kind',
+        { version: '1.33.4', workers: 1 }
+      );
       expect(result).toEqual({ success: true, data: 'cancelled' });
+    });
+
+    it('can have a node image that Docker has', async () => {
+      const images = [
+        { image: 'kindest/node:v1.31.0', version: 'v1.31.0', size: '1GB' },
+      ];
+      vi.mocked(nodeImages).mockResolvedValue(images);
+      await expect(
+        getHandler('cluster-creation:node-images')(mockEvent, 'kind')
+      ).resolves.toEqual({ success: true, data: images });
+      expect(nodeImages).toHaveBeenCalledWith('kind');
     });
 
     it('sends each step to the last window that asked', async () => {

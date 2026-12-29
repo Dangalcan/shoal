@@ -18,6 +18,24 @@ All notable changes to Shoal are documented here. The format follows
   already had that name is not touched. Closing Shoal, or installing an update,
   while a cluster is being created does the same. Before, the tool stopped
   halfway and its containers kept running.
+- Create Cluster lets you choose three things, for kind. Left as they are, the
+  cluster is the same as before:
+  - The **Kubernetes version**: the default of the tool, one whose image is
+    already on your computer, or another one that you type.
+  - The number of **workers**, up to 5.
+  - The **ports** of your computer that lead to a NodePort of the cluster, so that
+    you can open what runs in it without a port forward. Only your computer can
+    open them unless you say otherwise. If a port is taken, Shoal names it and
+    creates nothing.
+- Kubernetes 1.35 and later do not start where Docker uses cgroup v1, as on many
+  Windows computers, and Create Cluster gives that reason. It says so before it
+  creates anything, except with the default version of kind, which is not known
+  until kind runs: there it comes with the error. Before, kind only said, after
+  minutes, that the kubelet was not healthy.
+- Create Cluster says which names kind or k3d takes while you type one. Before,
+  kind refused capitals and long names after you had sent the form. When a
+  cluster is created it also says that its nodes may need some seconds more to be
+  ready.
 - The card of a kind or k3d cluster has buttons to **stop** it, which gives back
   the memory it uses, and to **start** it again. Its data, the images loaded into
   it and its entry in the kubeconfig stay. A stopped cluster has a **Stopped**

@@ -1,24 +1,38 @@
-import { useId, useState, FormEvent } from 'react';
+import { useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Server, ArrowLeft } from 'lucide-react';
+import { isNewClusterName } from '../../electron/shared/new-cluster';
 import { ClusterCreationProgress } from '../features/clusters/ClusterCreationProgress';
 import { MissingClusterTools } from '../features/clusters/MissingClusterTools';
+import {
+  ClusterNameField,
+  NewClusterOptionsFields,
+} from '../features/clusters/NewClusterFields';
 import { useClusterCreation } from '../features/clusters/useClusterCreation';
+import { useNewClusterOptions } from '../features/clusters/useNewClusterOptions';
 import { useToolStatus } from '../hooks/useToolStatus';
+import type { ClusterProvider } from '../types.d';
+
+const PROVIDERS: ClusterProvider[] = ['kind', 'k3d'];
 
 export function CreateCluster() {
   const navigate = useNavigate();
   const { creation, busy, create, cancel } = useClusterCreation();
   const [name, setName] = useState('');
-  const [provider, setProvider] = useState('kind');
+  const [provider, setProvider] = useState<ClusterProvider>('kind');
+  const form = useNewClusterOptions(provider);
   const providerTool = useToolStatus(provider);
-  const nameInputId = useId();
+  const nameIsWrong = name !== '' && !isNewClusterName(provider, name);
+  const hasOptions = provider === 'kind';
+  const isWrong =
+    nameIsWrong ||
+    (hasOptions && (form.versionIsWrong || form.repeated !== undefined));
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name) return;
+    if (!name || isWrong) return;
 
-    if (await create(name, provider)) {
+    if (await create(name, provider, hasOptions ? form.options : {})) {
       setName('');
       await navigate('/clusters');
     }
@@ -42,26 +56,18 @@ export function CreateCluster() {
       </header>
 
       <form onSubmit={handleCreate} className="create-cluster-form">
-        <div>
-          <label className="form-group-label" htmlFor={nameInputId}>
-            Cluster Name
-          </label>
-          <input
-            id={nameInputId}
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="form-input"
-            placeholder="my-cluster"
-            required
-            disabled={busy}
-          />
-        </div>
+        <ClusterNameField
+          provider={provider}
+          name={name}
+          wrong={nameIsWrong}
+          disabled={busy}
+          onChange={setName}
+        />
 
         <div>
           <label className="form-group-label">Provider</label>
           <div className="provider-grid">
-            {['kind', 'k3d'].map((p) => (
+            {PROVIDERS.map((p) => (
               <button
                 key={p}
                 type="button"
@@ -78,6 +84,14 @@ export function CreateCluster() {
 
         <MissingClusterTools provider={provider} providerTool={providerTool} />
 
+        {hasOptions && (
+          <NewClusterOptionsFields
+            provider={provider}
+            form={form}
+            disabled={busy}
+          />
+        )}
+
         {creation && <ClusterCreationProgress creation={creation} />}
 
         <div className="form-actions">
@@ -93,7 +107,7 @@ export function CreateCluster() {
           <button
             type="submit"
             className="submit-button"
-            disabled={busy || providerTool.missing}
+            disabled={busy || providerTool.missing || isWrong}
             title={
               providerTool.missing ? `Install ${provider} first` : undefined
             }

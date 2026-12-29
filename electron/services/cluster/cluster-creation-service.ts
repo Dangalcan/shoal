@@ -15,6 +15,9 @@
  *
  * The second one alone is not enough: a k3d that cannot ask Docker for the
  * containers takes the name for free.
+ *
+ * What would make the tool fail minutes later is looked at before it starts: a
+ * port that is taken, and a Kubernetes that this computer cannot run.
  */
 
 import { setTimeout as delay } from 'timers/promises';
@@ -22,19 +25,27 @@ import type { Result } from '../../types/plugin-types';
 import type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ClusterOptions,
   ClusterProvider,
 } from '../../types/cluster-types';
 import log from '../../logger';
 import { getErrorMessage } from '../../utils/error-utils';
-import { assertClusterName } from '../../utils/k8s-validate';
 import { safeExec, safeSpawn, stderrOf } from '../../utils/safe-exec';
 import type { RunningTool } from '../../utils/safe-exec';
 import { kubernetesService } from '../kubernetes/kubernetes-service';
 import { pluginEventBus } from '../plugins/plugin-events';
+import {
+  createCommand,
+  dockerIsRemote,
+  newCluster,
+} from './cluster-create-command';
+import type { NewCluster } from './cluster-create-command';
 import { NO_PROGRESS, nextProgress } from './cluster-create-progress';
 import type { CreateProgress } from './cluster-create-progress';
 import { assertIdle, clustersSettled, operate } from './cluster-operations';
 import { clusterToolError, deleteWithTool } from './cluster-tool';
+import { assertPortsFree } from './free-ports';
+import { cgroupProblem } from './node-images';
 
 /**
  * Docker can still be making a container that was asked for just before the
@@ -52,8 +63,7 @@ const LIST_ARGS: Record<ClusterProvider, string[]> = {
 const NOT_THERE = /no such|not found/i;
 
 interface Creation {
-  name: string;
-  provider: ClusterProvider;
+  cluster: NewCluster;
   progress: CreateProgress;
   cancelled: boolean;
   /** Null until the tool has started. */
@@ -65,25 +75,6 @@ interface Before {
   /** There was no cluster with that name. False when nobody could say. */
   nameWasFree: boolean;
   currentContext: string | null;
-}
-
-/** Docker runs on another computer, which DOCKER_HOST names. */
-function dockerIsRemote(): boolean {
-  try {
-    const { hostname } = new URL(process.env.DOCKER_HOST ?? '');
-    return !['', 'localhost', '127.0.0.1', '[::1]'].includes(hostname);
-  } catch {
-    return false;
-  }
-}
-
-function createArgs(provider: ClusterProvider, name: string): string[] {
-  if (provider === 'kind') return ['create', 'cluster', '--name', name];
-  const args = ['cluster', 'create', name];
-  // k3d opens the Kubernetes API to the whole network unless told otherwise.
-  // With Docker on another computer that is the only way to reach it.
-  if (!dockerIsRemote()) args.push('--api-port', '127.0.0.1:random');
-  return args;
 }
 
 /** k3d writes its steps at the level `info`, and LOG_LEVEL could hide them. */
@@ -117,8 +108,34 @@ async function removeFromDocker(what: 'network' | 'volume', name: string) {
   }
 }
 
+/** Finds out now what the tool would find out with the nodes half made. */
+async function assertCanStart(cluster: NewCluster): Promise<void> {
+  // The ports of a Docker on another computer are the ones over there.
+  if (!dockerIsRemote()) await assertPortsFree(cluster);
+  const problem = cluster.image && (await cgroupProblem(cluster.image));
+  if (problem) throw new Error(problem);
+}
+
+/**
+ * The reason of a tool that failed. kind names its own image only once it runs,
+ * so when no version was chosen this is the moment to say that it cannot start
+ * here.
+ */
+async function whyItFailed(
+  creation: Creation,
+  failure: unknown
+): Promise<unknown> {
+  const { cluster, progress } = creation;
+  const error = clusterToolError(cluster.provider, failure);
+  const problem = progress.started && (await cgroupProblem(progress.image));
+  return !problem
+    ? error
+    : new Error(`${getErrorMessage(error)}. ${problem}`, { cause: error });
+}
+
 /** Deletes what the tool made of a cluster that was cancelled. */
-async function deleteWhatWasMade({ name, provider, progress }: Creation) {
+async function deleteWhatWasMade({ cluster, progress }: Creation) {
+  const { name, provider } = cluster;
   try {
     await deleteWithTool(provider, name);
   } catch (error: unknown) {
@@ -161,10 +178,10 @@ export class ClusterCreationService {
   /** The cluster that is being created, or null. */
   current(): ClusterCreation | null {
     if (!this.creation) return null;
-    const { name, provider, progress, cancelled } = this.creation;
+    const { cluster, progress, cancelled } = this.creation;
     return {
-      name,
-      provider,
+      name: cluster.name,
+      provider: cluster.provider,
       step: progress.step,
       downloading: progress.downloading,
       cancelling: cancelled,
@@ -173,30 +190,27 @@ export class ClusterCreationService {
 
   async create(
     name: string,
-    provider: ClusterProvider
+    provider: ClusterProvider,
+    options: ClusterOptions = {}
   ): Promise<Result<ClusterCreateOutcome>> {
     try {
-      assertClusterName(name);
-      if (provider !== 'kind' && provider !== 'k3d') {
-        throw new Error(`Invalid provider: "${String(provider)}"`);
-      }
+      const cluster = newCluster(name, provider, options);
       if (this.creation) {
         throw new Error(
-          `The cluster "${this.creation.name}" is still being created`
+          `The cluster "${this.creation.cluster.name}" is still being created`
         );
       }
-      assertIdle({ provider, name });
-      log.info(`[ClusterManager] Creating cluster ${name} with ${provider}`);
+      assertIdle(cluster);
+      log.info(`[ClusterManager] Creating cluster ${JSON.stringify(cluster)}`);
       const creation: Creation = {
-        name,
-        provider,
+        cluster,
         progress: NO_PROGRESS,
         cancelled: false,
         tool: null,
       };
       this.creation = creation;
       this.listener(this.current());
-      const outcome = await operate({ provider, name }, 'created', () =>
+      const outcome = await operate(cluster, 'created', () =>
         this.run(creation).finally(() => {
           this.creation = null;
           this.listener(null);
@@ -219,7 +233,9 @@ export class ClusterCreationService {
     const { creation } = this;
     if (!creation) return false;
     if (!creation.cancelled) {
-      log.info(`[ClusterManager] Cancelling the creation of ${creation.name}`);
+      log.info(
+        `[ClusterManager] Cancelling the creation of ${creation.cluster.name}`
+      );
       creation.cancelled = true;
       this.listener(this.current());
       this.stopTool(creation);
@@ -238,15 +254,21 @@ export class ClusterCreationService {
   }
 
   private async run(creation: Creation): Promise<ClusterCreateOutcome> {
-    const { name, provider } = creation;
+    const { cluster } = creation;
+    const { name, provider } = cluster;
     const [nameWasFree, currentContext] = await Promise.all([
       nameIsFree(provider, name),
       kubernetesService.getCurrentContext().catch(() => null),
+      assertCanStart(cluster).catch((error: unknown) => {
+        if (!creation.cancelled) throw error;
+      }),
     ]);
     if (creation.cancelled) return 'cancelled';
 
-    creation.tool = safeSpawn(provider, createArgs(provider, name), {
+    const { args, input } = createCommand(cluster);
+    creation.tool = safeSpawn(provider, args, {
       env: toolEnv(provider),
+      input,
       onLine: (line) => this.follow(creation, line),
     });
     let failure: unknown = null;
@@ -263,17 +285,17 @@ export class ClusterCreationService {
       });
       return 'cancelled';
     }
-    if (failure !== null) throw clusterToolError(provider, failure);
+    if (failure !== null) throw await whyItFailed(creation, failure);
     pluginEventBus.emitClusterConnected({ name, provider });
     return 'created';
   }
 
   private follow(creation: Creation, line: string): void {
     const before = creation.progress;
-    creation.progress = nextProgress(creation.provider, before, line);
+    creation.progress = nextProgress(creation.cluster.provider, before, line);
     const { step, downloading } = creation.progress;
     if (step !== before.step || downloading !== before.downloading) {
-      log.debug(`[ClusterManager] ${creation.name}: ${step}`);
+      log.debug(`[ClusterManager] ${creation.cluster.name}: ${step}`);
       this.listener(this.current());
     }
     this.stopTool(creation);
@@ -289,7 +311,8 @@ export class ClusterCreationService {
     toolFinished: boolean,
     { nameWasFree, currentContext }: Before
   ): Promise<void> {
-    const { name, provider, progress } = creation;
+    const { cluster, progress } = creation;
+    const { name, provider } = cluster;
     if (!toolFinished && !progress.started) return;
     // A tool that ended well made the cluster: it refuses a name in use.
     if (!toolFinished && !nameWasFree) {
