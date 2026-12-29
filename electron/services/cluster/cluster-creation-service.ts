@@ -176,7 +176,7 @@ async function deleteWhatWasMade({ cluster, progress }: Creation) {
   if (provider === 'k3d') {
     // k3d finds them through the containers, and there may have been none yet.
     await removeFromDocker('volume', `k3d-${name}-images`);
-    if (progress.network) await removeFromDocker('network', `k3d-${name}`);
+    if (progress.network) await removeFromDocker('network', progress.network);
   }
 }
 

@@ -379,9 +379,7 @@ export function NewClusterOptionsFields({
           <PortsField provider={provider} form={form} />
         </>
       )}
-      {provider === 'kind' && (
-        <ConfigFileField provider={provider} form={form} />
-      )}
+      <ConfigFileField provider={provider} form={form} />
     </fieldset>
   );
 }

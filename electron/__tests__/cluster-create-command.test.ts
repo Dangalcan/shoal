@@ -19,6 +19,7 @@ const CONFIG_FILE = {
   controlPlanes: 1,
   workers: 0,
   images: [],
+  choosesApi: false,
   ports: [],
   warnings: [],
 };
@@ -148,6 +149,23 @@ describe('createCommand', () => {
       args: ['create', 'cluster', '--name', 'demo', '--config', '-'],
       input: text,
       cwd: folder,
+    });
+  });
+
+  it.each([
+    ['closes the API when the file says nothing of it', false],
+    ['leaves the API to a file that says it', true],
+  ])('gives k3d a file of the user, and %s', (_what, choosesApi) => {
+    vi.stubEnv('DOCKER_HOST', undefined);
+    const file = { ...CONFIG_FILE, choosesApi };
+    expect(createCommand(newCluster('demo', 'k3d', {}, file))).toEqual({
+      args: [
+        ...['cluster', 'create', 'demo'],
+        ...(choosesApi ? [] : ['--api-port', '127.0.0.1:random']),
+        ...['--kubeconfig-update-default', '--config', '-'],
+      ],
+      input: file.text,
+      cwd: file.folder,
     });
   });
 

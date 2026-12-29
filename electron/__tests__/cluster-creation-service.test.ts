@@ -269,6 +269,7 @@ describe('ClusterCreationService', () => {
         controlPlanes: 1,
         workers: 0,
         images: ['kindest/node:v1.31.0', 'kindest/node:v1.35.0'],
+        choosesApi: true,
         ports: [{ hostPort: 80, address: '0.0.0.0' }],
         warnings: [],
       };
@@ -291,6 +292,15 @@ describe('ClusterCreationService', () => {
         const logged = JSON.stringify(vi.mocked(log.info).mock.calls);
         expect(logged).toContain('demo (kind) with a configuration file');
         expect(logged).not.toMatch(/secret|home/);
+      });
+
+      it('deletes the network of the file that k3d made', async () => {
+        const { result, tool } = await start('k3d', { configFile: 'token' });
+        tool.write(K3D_PREP, "INFO[0000] Created network 'shop'");
+        service.cancel();
+        await expect(result).resolves.toMatchObject({ data: 'cancelled' });
+        expect(actions()).toContain('docker network rm shop');
+        expect(actions()).not.toContain(REMOVE_NETWORK);
       });
 
       it('looks at the version of every node', async () => {

@@ -123,11 +123,18 @@ function kindCommand(cluster: NewCluster): CreateCommand {
 }
 
 function k3dCommand(cluster: NewCluster): CreateCommand {
-  const { name, image, workers, ports, address } = cluster;
+  const { name, image, workers, ports, address, configFile } = cluster;
   const args = ['cluster', 'create', name];
   // k3d opens the Kubernetes API to the whole network unless told otherwise.
   // With Docker on another computer that is the only way to reach it.
-  if (!dockerIsRemote()) args.push('--api-port', '127.0.0.1:random');
+  if (!dockerIsRemote() && !configFile?.choosesApi) {
+    args.push('--api-port', '127.0.0.1:random');
+  }
+  if (configFile) {
+    // Without its context, no page of Shoal would show the cluster.
+    args.push('--kubeconfig-update-default', '--config', '-');
+    return { args, input: configFile.text, cwd: configFile.folder };
+  }
   if (image) args.push('--image', image);
   if (workers > 0) args.push('--agents', String(workers));
   for (const { hostPort, nodePort } of ports) {

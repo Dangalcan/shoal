@@ -392,14 +392,19 @@ describe('a configuration file for a new cluster', () => {
     expect(field('Workers')).toBeInTheDocument();
   });
 
-  it('is only for kind', async () => {
+  it('is only for its tool, and each one has its own dialog', async () => {
     await open();
     choose();
     await screen.findByText('shop.yaml');
     fireEvent.click(button('k3d'));
-    expect(
-      screen.queryByRole('group', { name: 'Configuration File' })
-    ).not.toBeInTheDocument();
-    await expect(optionsSent()).resolves.toEqual({});
+    expect(screen.queryByText('shop.yaml')).not.toBeInTheDocument();
+    expect(field('Workers')).toBeInTheDocument();
+    fireEvent.click(button('kind'));
+    expect(screen.getByText('shop.yaml')).toBeInTheDocument();
+    fireEvent.click(button('k3d'));
+    choose();
+    await waitFor(() =>
+      expect(mockApi.chooseClusterConfigFile).toHaveBeenLastCalledWith('k3d')
+    );
   });
 });

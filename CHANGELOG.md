@@ -27,8 +27,8 @@ All notable changes to Shoal are documented here. The format follows
     you can open what runs in it without a port forward. Only your computer can
     open them unless you say otherwise. If a port is taken, Shoal names it and
     creates nothing.
-- Create Cluster can create a kind cluster from a **configuration file** of yours,
-  for what the form does not have: several control planes, folders of your
+- Create Cluster can create a cluster from a **configuration file** of yours, of
+  kind or of k3d, for what the form does not have: several control planes, folders of your
   computer in the nodes, another network. The file says everything but the name.
   Shoal says what it makes and what it opens: ports that other computers can
   reach, folders that the cluster can change, the Docker of your computer. If the

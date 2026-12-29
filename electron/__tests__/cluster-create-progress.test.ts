@@ -142,7 +142,7 @@ describe('nextProgress with k3d', () => {
     expect(follow('k3d', K3D)[0]).toMatchObject({
       started: true,
       settling: false,
-      network: false,
+      network: '',
     });
     // A configuration file, or the warnings that come before the name check.
     expect(
@@ -154,14 +154,14 @@ describe('nextProgress with k3d', () => {
   });
 
   it('knows whether the network is its own', () => {
-    expect(last('k3d', K3D)?.network).toBe(true);
+    expect(last('k3d', K3D)?.network).toBe('k3d-demo');
     expect(
       last('k3d', [
         K3D[0],
         "INFO[0000] Re-using existing network 'k3d-demo' (0123abc)",
         ...K3D.slice(2),
       ])?.network
-    ).toBe(false);
+    ).toBe('');
   });
 
   it('may be downloading from the first image until the cluster starts', () => {

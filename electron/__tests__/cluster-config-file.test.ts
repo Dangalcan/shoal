@@ -1,5 +1,5 @@
 import path from 'path';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readConfigFile } from '../services/cluster/cluster-config-file';
 
 /** Where the file is. */
@@ -24,6 +24,11 @@ describe('a configuration file', () => {
       'apiVersion: k3d.io/v1alpha5\nkind: Simple',
       /^It is a configuration file of k3d, and kind is chosen$/,
     ],
+    [
+      'k3d',
+      'apiVersion: kind.x-k8s.io/v1alpha4\nkind: Cluster',
+      /^It is a configuration file of kind, and k3d is chosen$/,
+    ],
   ] as const)('of %s is not %j', (provider, text, message) => {
     expect(() => readConfigFile(provider, text, FOLDER)).toThrow(message);
   });
@@ -42,6 +47,7 @@ describe('a file of kind', () => {
       controlPlanes: 1,
       workers: 0,
       images: [],
+      choosesApi: true,
       ports: [],
       warnings: [],
     });
@@ -144,5 +150,130 @@ nodes:
   extraPortMappings: [null, 80, { hostPort: eighty, listenAddress: 127.0.0.1 }]
 `);
     expect(file).toMatchObject({ controlPlanes: 2, images: [], ports: [] });
+  });
+});
+
+describe('a file of k3d', () => {
+  const k3d = (rest = '') =>
+    readConfigFile(
+      'k3d',
+      `kind: Simple\napiVersion: k3d.io/v1alpha5\n${rest}`,
+      FOLDER
+    );
+  const openWarning = (what: string) => [
+    `Other computers of your network can open ${what}.`,
+  ];
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('that says nothing makes one node, and there is nothing to know', () => {
+    expect(k3d()).toMatchObject({
+      controlPlanes: 1,
+      workers: 0,
+      images: [],
+      choosesApi: false,
+      ports: [],
+      warnings: [],
+    });
+  });
+
+  it('can have several nodes, all with the same image', () => {
+    const file = k3d(
+      'servers: 3\nagents: 2\nimage: rancher/k3s:v1.33.4-k3s1\n'
+    );
+    expect(file).toMatchObject({
+      controlPlanes: 3,
+      workers: 2,
+      images: ['rancher/k3s:v1.33.4-k3s1'],
+    });
+    expect(file.warnings).toHaveLength(1);
+  });
+
+  it.each([
+    ['8080:80', [{ hostPort: 8080, address: '0.0.0.0' }], 'port 8080'],
+    ['0.0.0.0:53:53/udp', [], 'port 53'],
+    [
+      '192.168.1.5:80:80',
+      [{ hostPort: 80, address: '192.168.1.5' }],
+      'port 80',
+    ],
+    ['8000-8010:8000-8010', [], 'port 8000-8010'],
+    ['80', [], 'a port that Docker chooses'],
+    ['0.0.0.0::80', [], 'a port that Docker chooses'],
+    ['127.0.0.1:8080:80/TCP', [{ hostPort: 8080, address: '127.0.0.1' }], ''],
+    ['"[::1]:8080:80"', [{ hostPort: 8080, address: '::1' }], ''],
+    ['127.0.0.1::80', [], ''],
+    ['eighty', [], ''],
+  ])('can open the port %s', (port, ports, open) => {
+    const file = k3d(`ports: [{ port: ${port} }]`);
+    expect(file.ports).toEqual(ports);
+    expect(file.warnings).toEqual(open ? openWarning(open) : []);
+  });
+
+  it.each([
+    ['kubeAPI: { hostPort: "6445" }', 'the Kubernetes API'],
+    ['kubeAPI: { hostIP: 127.0.0.1, hostPort: "6445" }', ''],
+    ['registries: { create: { name: shop } }', 'the image registry'],
+    ['registries: { create: { host: localhost, hostPort: "5000" } }', ''],
+    ['registries: { create: {}, use: [shop:5000] }', ''],
+    ['network: host', 'all its ports'],
+    ['network: shop', ''],
+  ])('can open more: %s', (rest, open) => {
+    expect(k3d(rest).warnings).toEqual(open ? openWarning(open) : []);
+  });
+
+  it('can say where the Kubernetes API listens', () => {
+    expect(k3d('kubeAPI: { hostPort: "6445" }')).toMatchObject({
+      choosesApi: true,
+      ports: [{ hostPort: 6445, address: '0.0.0.0' }],
+    });
+  });
+
+  it('can give the nodes folders, and volumes that are none', () => {
+    const { warnings } = k3d(String.raw`
+volumes:
+- volume: /srv/data:/data
+- volume: C:\Users\ana\shop:/shop:z,ro
+- volume: D:/site:/site:ro
+- volume: cache:/var/cache
+- volume: k3d-shop
+`);
+    expect(warnings).toEqual([
+      'What runs in the cluster can read, change and delete what is in /srv/data.',
+      String.raw`What runs in the cluster can read what is in C:\Users\ana\shop, D:/site.`,
+    ]);
+  });
+
+  it('gets no folder from where the file is', () => {
+    const volumes =
+      'volumes: [{ volume: ./site:/a }, { volume: ../b/c:/b:ro }]';
+    expect(k3d(volumes).warnings).toEqual([
+      'The nodes will not have what is in ./site, ../b/c: k3d needs the whole path of a folder.',
+    ]);
+  });
+
+  it('has the variables that k3d puts in it, and is sent without them', () => {
+    vi.stubEnv('SHOP_PORT', '8080');
+    vi.stubEnv('SHOP_NOBODY', undefined);
+    const file = k3d(`
+agents: $SHOP_NOBODY
+ports: [{ port: "\${SHOP_PORT}:80\${SHOP_NOBODY}" }, { port: "$1$SHOP_PORT:81" }]
+`);
+    expect(file.ports).toEqual([
+      { hostPort: 8080, address: '0.0.0.0' },
+      { hostPort: 8080, address: '0.0.0.0' },
+    ]);
+    expect(file.text).toContain('${SHOP_PORT}:80');
+  });
+
+  it('that is wrong is for k3d to refuse', () => {
+    const file = k3d(`
+servers: many
+kubeAPI: open
+volumes: [null, { volume: 3 }]
+ports: 8080:80
+registries: none
+`);
+    expect(file).toMatchObject({ controlPlanes: 0, ports: [], warnings: [] });
   });
 });
