@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ClusterManagementService } from '../services/cluster/cluster-management-service';
+import { operate } from '../services/cluster/cluster-operations';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { safeExec } from '../utils/safe-exec';
 
@@ -224,6 +225,23 @@ describe('ClusterManagementService', () => {
         expect(result.success).toBe(true);
       }
     );
+
+    it('should refuse a cluster that is being stopped, and keep its context', async () => {
+      let end = () => {};
+      const stop = operate(
+        { provider: 'kind', name: 'demo' },
+        'stopped',
+        () => new Promise<void>((resolve) => (end = resolve))
+      );
+
+      await expect(service.deleteCluster('kind-demo')).resolves.toEqual({
+        success: false,
+        error: 'The cluster "demo" is still being stopped',
+      });
+      expect(mockSafeExec).not.toHaveBeenCalled();
+      end();
+      await stop;
+    });
 
     it('should handle non-kind/k3d contexts', async () => {
       const result = await service.deleteCluster('some-other-context');

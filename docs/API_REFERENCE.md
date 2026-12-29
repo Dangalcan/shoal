@@ -68,7 +68,38 @@ Only what this creation made is deleted: the name must be missing from the tool'
 
 - **Returns**: `Promise<Result<boolean>>`, `false` when nothing was being created
 
-Closing Shoal and `installUpdate()` cancel the creation in the same way first, and wait 20 seconds for it at most.
+Closing Shoal and `installUpdate()` cancel the creation in the same way first, and wait 20 seconds for it at most. A cluster that is being stopped, started or deleted gets the same time to end, and is not cancelled.
+
+### `getClusterStates()`
+
+Says which kind and k3d clusters are stopped, from the containers of Docker (`docker ps --all`), running or not. It never fails because of Docker: a cluster whose state is not known is left out, and all of them are when Docker does not answer in 10 seconds or when it is Podman that answers. The reason goes to the log.
+
+- **Returns**: `Promise<Result<Record<string, LocalClusterStatus>>>`, by the name of the context (`kind-demo`, `k3d-demo`), with clusters that may not be in the kubeconfig
+
+```typescript
+interface LocalClusterStatus {
+  state: 'running' | 'stopped' | 'partial'; // partial: only some of its nodes run
+  canStopAndStart: boolean; // false with several control planes
+}
+```
+
+### `stopCluster(contextName)`
+
+Stops the containers of a kind or k3d cluster, with `docker stop` on the nodes that `kind get nodes` lists, or with `k3d cluster stop`. The containers, their volumes and the context stay. Not available to plugins.
+
+- **Parameters**: `contextName`: `string`, the name of the context (`kind-demo`, `k3d-demo`)
+- **Returns**: `Promise<Result<void>>`
+- **Errors**: the ones of `startCluster`
+
+### `startCluster(contextName)`
+
+Starts them again, with `docker start` or with `k3d cluster start --timeout 3m` (k3d waits for its nodes, with no limit unless it is given one). It ends when the containers run, before the cluster is ready: with kind the API takes some seconds more to answer. Not available to plugins.
+
+- **Parameters**: `contextName`: `string`
+- **Returns**: `Promise<Result<void>>`
+- **Errors**: `error` is the reason Docker or k3d gave, without the noise around it: `docker: ... Bind for 127.0.0.1:4670 failed: port is already allocated`. The nodes that did start keep running, and the state is `partial` then. It also fails, with nothing changed, for a cluster with several control planes, for a context that is not of kind or k3d, and when Docker has no such cluster.
+
+One thing at a time is done to each kind or k3d cluster: while it is being created, stopped, started or deleted, `createCluster`, `stopCluster`, `startCluster` and `deleteCluster` refuse it with `The cluster "demo" is still being stopped`. Different clusters do not wait for each other.
 
 ### `deleteCluster(name)`
 

@@ -76,6 +76,21 @@ describe('mockApi', () => {
     mockApi.onClusterCreationChanged(() => undefined)();
   });
 
+  it('stops and starts the kind clusters', async () => {
+    const state = async () => {
+      const result = await mockApi.getClusterStates();
+      return result.success ? result.data['kind-demo']?.state : undefined;
+    };
+    await mockApi.createCluster('kind-demo', 'kind');
+    expect(await state()).toBe('running');
+    await mockApi.stopCluster('kind-demo');
+    expect(await state()).toBe('stopped');
+    await mockApi.startCluster('kind-demo');
+    expect(await state()).toBe('running');
+    await mockApi.deleteCluster('kind-demo');
+    expect(await state()).toBeUndefined();
+  });
+
   it('should manage contexts', async () => {
     const clusters = await mockApi.getClusters();
     if (!clusters.success) throw new Error('Failed to get clusters');

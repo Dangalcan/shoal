@@ -33,6 +33,7 @@ import { kubernetesService } from '../kubernetes/kubernetes-service';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { NO_PROGRESS, nextProgress } from './cluster-create-progress';
 import type { CreateProgress } from './cluster-create-progress';
+import { assertIdle, clustersSettled, operate } from './cluster-operations';
 import { clusterToolError, deleteWithTool } from './cluster-tool';
 
 /**
@@ -40,9 +41,6 @@ import { clusterToolError, deleteWithTool } from './cluster-tool';
  * tool was stopped. What it made is deleted twice, this long apart.
  */
 export const SECOND_DELETE_DELAY_MS = 1_000;
-
-/** How long Shoal takes to close, at most, for a creation it cancels. */
-export const QUIT_WAIT_MS = 20_000;
 
 /** One cluster per line, its name first. */
 const LIST_ARGS: Record<ClusterProvider, string[]> = {
@@ -60,8 +58,6 @@ interface Creation {
   cancelled: boolean;
   /** Null until the tool has started. */
   tool: RunningTool | null;
-  /** Ends with the creation, once what a cancelled one made is deleted. */
-  finished: Promise<unknown>;
 }
 
 /** Where things stood before the tool ran. */
@@ -189,6 +185,7 @@ export class ClusterCreationService {
           `The cluster "${this.creation.name}" is still being created`
         );
       }
+      assertIdle({ provider, name });
       log.info(`[ClusterManager] Creating cluster ${name} with ${provider}`);
       const creation: Creation = {
         name,
@@ -196,16 +193,15 @@ export class ClusterCreationService {
         progress: NO_PROGRESS,
         cancelled: false,
         tool: null,
-        finished: Promise.resolve(),
       };
       this.creation = creation;
       this.listener(this.current());
-      const running = this.run(creation).finally(() => {
-        this.creation = null;
-        this.listener(null);
-      });
-      creation.finished = running.catch(() => undefined);
-      const outcome = await running;
+      const outcome = await operate({ provider, name }, 'created', () =>
+        this.run(creation).finally(() => {
+          this.creation = null;
+          this.listener(null);
+        })
+      );
       log.info(`[ClusterManager] Cluster ${name}: ${outcome}`);
       return { success: true, data: outcome };
     } catch (error: unknown) {
@@ -233,13 +229,12 @@ export class ClusterCreationService {
 
   /**
    * For Shoal to close: cancels the creation and waits until everything is
-   * deleted, or until it takes too long.
+   * deleted. What is being done to other clusters (stopped, started, deleted)
+   * is not cancelled, and gets the same time to end.
    */
   async cancelAndWait(): Promise<void> {
-    if (!this.creation) return;
-    const { finished } = this.creation;
     this.cancel();
-    await Promise.race([finished, delay(QUIT_WAIT_MS, null, { ref: false })]);
+    await clustersSettled();
   }
 
   private async run(creation: Creation): Promise<ClusterCreateOutcome> {

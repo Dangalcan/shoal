@@ -4,48 +4,26 @@ import { getErrorMessage } from '../../utils/error-utils';
 import type { Result } from '../../types/plugin-types';
 import { pluginEventBus } from '../plugins/plugin-events';
 import log from '../../logger';
-import { deleteWithTool } from './cluster-tool';
+import { operate } from './cluster-operations';
+import { deleteWithTool, localClusterOf } from './cluster-tool';
 
 export class ClusterManagementService {
   async deleteCluster(contextName: string): Promise<Result<void>> {
     try {
       contextName = contextName.trim();
       assertContext(contextName);
-      let clusterName = contextName;
-      let tool: 'kind' | 'k3d' | 'other' = 'other';
-
-      if (contextName.startsWith('kind-') || contextName === 'kind') {
-        clusterName =
-          contextName === 'kind' ? 'kind' : contextName.replace('kind-', '');
-        tool = 'kind';
-      } else if (contextName.startsWith('k3d-') || contextName === 'k3d') {
-        clusterName =
-          contextName === 'k3d' ? 'k3d' : contextName.replace('k3d-', '');
-        tool = 'k3d';
-      }
+      const cluster = localClusterOf(contextName);
 
       log.info(
-        `[ClusterManager] Detected tool: ${tool}, Cluster Name: ${clusterName}, Context: ${contextName}`
+        `[ClusterManager] Detected tool: ${cluster?.provider ?? 'other'}, Cluster Name: ${cluster?.name ?? contextName}, Context: ${contextName}`
       );
 
-      if (tool === 'kind') {
-        assertClusterName(clusterName);
-        log.info(
-          `[ClusterManager] Executing: kind delete cluster --name ${clusterName}`
-        );
-        await deleteWithTool('kind', clusterName);
-        log.info(
-          `[ClusterManager] Kind deletion command completed for ${clusterName}`
-        );
-      } else if (tool === 'k3d') {
-        assertClusterName(clusterName);
-        log.info(
-          `[ClusterManager] Executing: k3d cluster delete ${clusterName}`
-        );
-        await deleteWithTool('k3d', clusterName);
-        log.info(
-          `[ClusterManager] K3d deletion command completed for ${clusterName}`
-        );
+      if (cluster) {
+        const { provider, name } = cluster;
+        assertClusterName(name);
+        log.info(`[ClusterManager] Deleting ${name} with ${provider}`);
+        await operate(cluster, 'deleted', () => deleteWithTool(provider, name));
+        log.info(`[ClusterManager] ${provider} finished deleting ${name}`);
       }
 
       // Always check if the context still exists and remove it if it does

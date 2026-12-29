@@ -31,6 +31,12 @@
       "since": "0.11.0"
     },
     {
+      "id": "stop-start-cluster",
+      "area": "Clusters",
+      "name": "Stop a kind or k3d cluster and start it again",
+      "since": "0.11.0"
+    },
+    {
       "id": "dashboard",
       "area": "Clusters",
       "name": "Dashboard with the contexts and the active one",

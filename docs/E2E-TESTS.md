@@ -43,7 +43,7 @@ e2e/
 │   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
 │   ├── context-switching.spec.ts # Context switcher, "Set as active context", the dashboard and removing a context, no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
-│   ├── cluster-lifecycle.spec.ts # Create and delete a cluster end-to-end, with kind and with k3d
+│   ├── cluster-lifecycle.spec.ts # Create, stop, start and delete a cluster end-to-end, with kind and with k3d
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
@@ -354,6 +354,13 @@ Two tests cancel a creation while the first node starts, with kind and with k3d,
 after leaving the page and coming back to it. No container, network or volume is
 left, the kubeconfig stays as it was and the form is ready again. A third one
 closes Shoal at that point, with the same result.
+
+Two tests stop a cluster from its card and start it again, one with kind and one
+with k3d (skipped where k3d is not installed). The window says **Stopped**, no
+container runs and all of them are still there. With the port of the cluster
+taken by the test, the start fails with the reason; once it is free, the cluster
+comes back with the ConfigMap that was in it. At the end Shoal is closed while it
+stops the cluster, and closes when no container runs.
 
 Two more tests give kind and k3d an image that does not exist, so that they
 fail after they have started: the window shows the reason and not the progress

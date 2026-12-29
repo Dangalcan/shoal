@@ -43,12 +43,11 @@ describe('ClusterManagementService Tests', () => {
       const result = await service.deleteCluster(contextName);
 
       expect(result.success).toBe(true);
-      expect(mockSafeExec).toHaveBeenCalledWith('kind', [
-        'delete',
-        'cluster',
-        '--name',
-        'test-cluster',
-      ]);
+      expect(mockSafeExec).toHaveBeenCalledWith(
+        'kind',
+        ['delete', 'cluster', '--name', 'test-cluster'],
+        undefined
+      );
     });
 
     it('should return failure if context still exists after all attempts', async () => {

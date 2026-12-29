@@ -52,6 +52,11 @@ const electronApi = {
   },
   getClusters: () => ipcRenderer.invoke('get-clusters'),
   deleteCluster: (name: string) => ipcRenderer.invoke('delete-cluster', name),
+  getClusterStates: () => ipcRenderer.invoke('cluster-states:get'),
+  stopCluster: (contextName: string) =>
+    ipcRenderer.invoke('cluster:stop', contextName),
+  startCluster: (contextName: string) =>
+    ipcRenderer.invoke('cluster:start', contextName),
   getCurrentContext: () => ipcRenderer.invoke('get-current-context'),
   switchContext: (contextName: string) =>
     ipcRenderer.invoke('switch-context', contextName),

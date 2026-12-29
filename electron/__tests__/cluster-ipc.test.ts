@@ -19,6 +19,12 @@ vi.mock('../utils/safe-exec', () => ({ safeExec: vi.fn() }));
 vi.mock('../services/cluster/cluster-management-service', () => ({
   clusterManagementService: { deleteCluster: vi.fn() },
 }));
+vi.mock('../services/cluster/cluster-power-service', () => ({
+  clusterPowerService: { states: vi.fn(), stop: vi.fn(), start: vi.fn() },
+}));
+vi.mock('../services/cluster/cluster-operations', () => ({
+  clustersBusy: vi.fn(() => false),
+}));
 vi.mock('../services/cluster/cluster-creation-service', () => ({
   clusterCreationService: {
     onChange: vi.fn(),
@@ -42,6 +48,8 @@ import { safeExec } from '../utils/safe-exec';
 import log from '../logger';
 import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
+import { clustersBusy } from '../services/cluster/cluster-operations';
+import { clusterPowerService } from '../services/cluster/cluster-power-service';
 import type { ClusterCreation } from '../types/cluster-types';
 
 type IpcHandler = (
@@ -259,7 +267,7 @@ describe('cluster IPC handlers', () => {
       };
 
       it('is cancelled first, and Shoal closes after that', async () => {
-        vi.mocked(clusterCreationService.current).mockReturnValue(creation);
+        vi.mocked(clustersBusy).mockReturnValue(true);
         let finish = () => {};
         vi.mocked(clusterCreationService.cancelAndWait).mockReturnValue(
           new Promise((resolve) => (finish = resolve))
@@ -273,14 +281,45 @@ describe('cluster IPC handlers', () => {
         await vi.waitFor(() => expect(app.quit).toHaveBeenCalledTimes(1));
         // It gave up waiting: the second time it closes all the same.
         expect(quit().preventDefault).not.toHaveBeenCalled();
-        vi.mocked(clusterCreationService.current).mockReturnValue(null);
+        vi.mocked(clustersBusy).mockReturnValue(false);
       });
 
-      it('does not hold it when nothing is being created', () => {
+      it('does not hold it when nothing is being done to a cluster', () => {
         expect(quit().preventDefault).not.toHaveBeenCalled();
         expect(clusterCreationService.cancelAndWait).not.toHaveBeenCalled();
       });
     });
+  });
+
+  describe('stopping and starting clusters', () => {
+    it('gives the state of the clusters', async () => {
+      const states = {
+        'kind-dev': { state: 'stopped' as const, canStopAndStart: true },
+      };
+      vi.mocked(clusterPowerService.states).mockResolvedValue(states);
+      await expect(
+        getHandler('cluster-states:get')(mockEvent)
+      ).resolves.toEqual({ success: true, data: states });
+    });
+
+    it.each(['stop', 'start'] as const)(
+      'leaves %s to the service, and gives its error',
+      async (action) => {
+        const handler = getHandler(`cluster:${action}`);
+        await expect(handler(mockEvent, 'kind-dev')).resolves.toMatchObject({
+          success: true,
+        });
+        expect(clusterPowerService[action]).toHaveBeenCalledWith('kind-dev');
+
+        vi.mocked(clusterPowerService[action]).mockRejectedValueOnce(
+          new Error('docker: port is already allocated')
+        );
+        await expect(handler(mockEvent, 'kind-dev')).resolves.toEqual({
+          success: false,
+          error: 'docker: port is already allocated',
+        });
+      }
+    );
   });
 
   describe('clusters and contexts', () => {

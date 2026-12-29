@@ -1,4 +1,5 @@
 import { Result } from '../../types/result';
+import type { ClusterPower } from './useClusterPower';
 
 export interface ClusterState {
   clusters: string[];
@@ -10,7 +11,7 @@ export interface ClusterState {
   deleting: string | null;
 }
 
-export interface ClusterContextValue extends ClusterState {
+export interface ClusterContextValue extends ClusterState, ClusterPower {
   fetchClusters: () => Promise<void>;
   switchContext: (contextName: string) => Promise<Result<void>>;
   deleteCluster: (name: string) => Promise<Result>;

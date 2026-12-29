@@ -18,6 +18,13 @@ All notable changes to Shoal are documented here. The format follows
   already had that name is not touched. Closing Shoal, or installing an update,
   while a cluster is being created does the same. Before, the tool stopped
   halfway and its containers kept running.
+- The card of a kind or k3d cluster has buttons to **stop** it, which gives back
+  the memory it uses, and to **start** it again. Its data, the images loaded into
+  it and its entry in the kubeconfig stay. A stopped cluster has a **Stopped**
+  badge; before, it only gave the connection error of kubectl. If a cluster does
+  not start, the message says why (its port is taken, for instance). It is not
+  offered for clusters with several control planes, nor with Podman, because they
+  may not start again.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and
@@ -35,7 +42,10 @@ All notable changes to Shoal are documented here. The format follows
 - The Kubernetes API of a new k3d cluster listens on `127.0.0.1` only, as that
   of a kind cluster does. k3d opens it to every network the computer is on. The
   clusters you already have stay as they are.
-- Shoal creates one cluster at a time.
+- Shoal creates one cluster at a time, and does one thing at a time to each kind
+  or k3d cluster: one that is being created, stopped, started or deleted refuses
+  anything else until that ends. Closing Shoal, or installing an update, lets a
+  stop, a start or a deletion end first, for 20 seconds at most.
 - The Restarts column of the Pods table shows how long ago the last restart
   was (`4 (50s ago)`), as `kubectl get pods` does. The full date is in the
   tooltip.

@@ -40,6 +40,8 @@ const NAME_CHANNELS = new Set([
   'get-tool-status',
   'migration:select-files',
   'delete-cluster',
+  'cluster:stop',
+  'cluster:start',
   'switch-context',
   'get-pods',
   'get-namespaces',

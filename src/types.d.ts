@@ -27,6 +27,7 @@ import type { ToolStatus } from '../electron/types/tool-types';
 import type {
   ClusterCreateOutcome,
   ClusterCreation,
+  LocalClusterStatus,
 } from '../electron/types/cluster-types';
 import type {
   ManifestApplyOptions,
@@ -53,6 +54,7 @@ export type {
 export type {
   ClusterCreateOutcome,
   ClusterCreation,
+  LocalClusterStatus,
   ToolStatus,
   ManifestApplyOptions,
   ManifestApplyOutcome,
@@ -170,6 +172,10 @@ export interface ElectronAPI {
   ) => () => void;
   getClusters: () => Promise<Result<string[]>>;
   deleteCluster: (name: string) => Promise<Result<void>>;
+  /** By context. The kind and k3d clusters whose state is known. */
+  getClusterStates: () => Promise<Result<Record<string, LocalClusterStatus>>>;
+  stopCluster: (contextName: string) => Promise<Result<void>>;
+  startCluster: (contextName: string) => Promise<Result<void>>;
   getCurrentContext: () => Promise<Result<string>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
   getPods: (contextName: string) => Promise<Result<K8sResource[]>>;
