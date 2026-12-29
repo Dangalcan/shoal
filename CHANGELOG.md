@@ -123,6 +123,12 @@ All notable changes to Shoal are documented here. The format follows
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
 
+### Security
+
+- On Windows, Shoal runs its command-line tools, and the shells of its terminal,
+  only from the PATH. The folder a program starts in no longer has a say in which
+  one runs. The other systems were not affected.
+
 ## [0.10.0] - 2026-12-24
 
 The Migrate page converts Nomad jobs to Kubernetes manifests (beta), a

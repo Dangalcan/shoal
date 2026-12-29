@@ -72,6 +72,28 @@ function assertAllowed(tool: string, args: string[]): void {
   }
 }
 
+/** Windows reads it when it looks for a program, and the other systems do not. */
+const PATH_ONLY = 'NoDefaultCurrentDirectoryInExePath';
+
+/**
+ * Starts a tool that Windows finds on the PATH, and nowhere else. The
+ * folder the tool starts in has no say in which program runs.
+ *
+ * The variable has to be in the environment of Shoal, and only while the
+ * process starts: a terminal of Shoal inherits it, and there the user expects
+ * what Windows does.
+ */
+function startFromPath<Child>(start: () => Child): Child {
+  const before = process.env[PATH_ONLY];
+  process.env[PATH_ONLY] = '1';
+  try {
+    return start();
+  } finally {
+    if (before === undefined) delete process.env[PATH_ONLY];
+    else process.env[PATH_ONLY] = before;
+  }
+}
+
 /**
  * Run an allowlisted tool with an argument array. No shell is involved:
  * arguments are handed to the OS verbatim, so injection via metacharacters
@@ -88,32 +110,34 @@ export async function safeExec(
 
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER;
   return await new Promise((resolve, reject) => {
-    const child = execFile(
-      tool,
-      args,
-      {
-        maxBuffer,
-        timeout: options.timeout,
-        cwd: options.cwd,
-        env: options.env,
-        windowsHide: true,
-        // On Windows, kubectl/kind/etc. resolve via PATH; execFile handles
-        // .exe directly. shell stays OFF — that is the whole point.
-        shell: false,
-      },
-      (error, stdout, stderr) => {
-        if (!error) {
-          resolve({ stdout, stderr });
-          return;
+    const child = startFromPath(() =>
+      execFile(
+        tool,
+        args,
+        {
+          maxBuffer,
+          timeout: options.timeout,
+          cwd: options.cwd,
+          env: options.env,
+          windowsHide: true,
+          // On Windows, kubectl/kind/etc. resolve via PATH; execFile handles
+          // .exe directly. shell stays OFF — that is the whole point.
+          shell: false,
+        },
+        (error, stdout, stderr) => {
+          if (!error) {
+            resolve({ stdout, stderr });
+            return;
+          }
+          // The callback hands stderr over apart from the error.
+          const described = describeExecError(
+            tool,
+            Object.assign(error, { stderr }),
+            maxBuffer
+          );
+          reject(Object.assign(described, { stderr }));
         }
-        // The callback hands stderr over apart from the error.
-        const described = describeExecError(
-          tool,
-          Object.assign(error, { stderr }),
-          maxBuffer
-        );
-        reject(Object.assign(described, { stderr }));
-      }
+      )
     );
     if (options.input !== undefined) {
       // A tool that is missing or that exits early closes its input; the
@@ -159,15 +183,17 @@ export function safeSpawn(
   options: SafeSpawnOptions = {}
 ): RunningTool {
   assertAllowed(tool, args);
-  const child = spawn(tool, args, {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: options.env,
-    windowsHide: true,
-    shell: false,
-    // A process group of its own, for stop() to reach what the tool starts.
-    // On Windows it would only open a console window.
-    detached: process.platform !== 'win32',
-  });
+  const child = startFromPath(() =>
+    spawn(tool, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: options.env,
+      windowsHide: true,
+      shell: false,
+      // A process group of its own, for stop() to reach what the tool starts.
+      // On Windows it would only open a console window.
+      detached: process.platform !== 'win32',
+    })
+  );
 
   // A tool that is missing or that exits early closes its input; `done` reports
   // that failure, not the broken pipe.
