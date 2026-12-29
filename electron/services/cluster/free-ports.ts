@@ -7,6 +7,7 @@
  */
 
 import net from 'net';
+import os from 'os';
 import log from '../../logger';
 
 /** A port of this computer, and the address where it listens. */
@@ -25,6 +26,13 @@ const ANSWER_TIMEOUT_MS = 1000;
 
 /** The addresses that take the port in all the others too. */
 const EVERY_ADDRESS = new Set(['0.0.0.0', '::']);
+
+/** A file can have the address of another one, where it was written. */
+const isOfThisComputer = (address: string): boolean =>
+  address.startsWith('127.') ||
+  Object.values(os.networkInterfaces())
+    .flat()
+    .some((own) => own?.address === address);
 
 /** Whether a program answers at the port already. */
 function answers(port: number, host: string): Promise<boolean> {
@@ -62,6 +70,7 @@ async function whyNotFree(
   address: string
 ): Promise<string | undefined> {
   const isUsual = address === LOOPBACK || EVERY_ADDRESS.has(address);
+  if (!isUsual && !isOfThisComputer(address)) return undefined;
   for (const host of isUsual ? [LOOPBACK, LOOPBACK_V6] : [address]) {
     if (await answers(port, host)) return 'EADDRINUSE';
   }

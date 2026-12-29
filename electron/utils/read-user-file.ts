@@ -19,5 +19,12 @@ export async function readUserFile(filePath: string): Promise<string> {
   if (stats.size > MAX_FILE_SIZE) {
     throw new Error('The file is too large (max 1 MiB)');
   }
-  return await fs.readFile(filePath, 'utf-8');
+  try {
+    return await fs.readFile(filePath, 'utf-8');
+  } catch {
+    // The reason of the system has the whole path, and this goes to the log.
+    throw new Error(
+      'The file cannot be read. Another program may be using it, or you may not have permission'
+    );
+  }
 }

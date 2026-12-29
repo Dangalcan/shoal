@@ -46,6 +46,8 @@ export interface CreateProgress {
    * which it says in other words.
    */
   network: string;
+  /** The volumes of the user's file that k3d made, before anything else. */
+  volumes: string[];
   /** The node image, which kind names first. Empty until then, and with k3d. */
   image: string;
 }
@@ -56,6 +58,7 @@ export const NO_PROGRESS: CreateProgress = {
   started: false,
   settling: false,
   network: '',
+  volumes: [],
   image: '',
 };
 
@@ -67,6 +70,7 @@ const KIND_IMAGE_STEP = /^Ensuring node image(?: \((.+)\))?/;
 
 const K3D_INFO = /^INFO\[[^\]]*\]\s+(.+)$/;
 const K3D_NETWORK = /^Created network '(.+)'/;
+const K3D_VOLUME = /^Created named volume '(.+)'/;
 /** The first line after the check of the name. */
 const K3D_STARTED = 'Prep: Network';
 
@@ -90,6 +94,7 @@ function kindProgress(before: CreateProgress, line: string): CreateProgress {
 function k3dProgress(before: CreateProgress, line: string): CreateProgress {
   const step = K3D_INFO.exec(line)?.[1];
   if (!step) return before;
+  const volume = K3D_VOLUME.exec(step)?.[1];
   return {
     ...before,
     step,
@@ -101,6 +106,7 @@ function k3dProgress(before: CreateProgress, line: string): CreateProgress {
     started: before.started || step === K3D_STARTED,
     settling: before.settling || step.endsWith(' created successfully!'),
     network: K3D_NETWORK.exec(step)?.[1] ?? before.network,
+    volumes: volume ? [...before.volumes, volume] : before.volumes,
   };
 }
 

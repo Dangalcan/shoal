@@ -74,7 +74,9 @@ With `configFile` the tool gets the file by stdin (`--config -`, which k3d has s
 - `--api-port 127.0.0.1:random` is there only when the file has no `kubeAPI`.
 - `--kubeconfig-update-default` is always there. Without a context in the kubeconfig, Shoal would not show the cluster.
 
-The ports of the file and the versions of its node images are looked at too, except a range of ports, one that is not TCP and the port of a registry.
+The ports of the file and the versions of its node images are looked at too, except a range of ports, one that is not TCP, one on an address of another computer and the port of a registry.
+
+With a file, the log does not have the steps of the tool nor its reason when it fails, because they can have what is in the file. `error` has the reason.
 
 ### `chooseClusterConfigFile(provider)`
 
@@ -95,7 +97,7 @@ interface ClusterConfigFile {
 }
 ```
 
-The warnings are about what listens on an address that is not of this computer alone (ports, the Kubernetes API, the registry of k3d), which is what both tools do when the file has no address; the folders of this computer that the nodes get, and whether they can change them; the socket of Docker; the folders of k3d without their whole path, which the nodes do not get; and several control planes. They come from `electron/services/cluster/cluster-config-file.ts`. For k3d the file is read with the variables of the environment in their place, as k3d does.
+The warnings are about what listens on an address that is not of this computer alone (ports, the Kubernetes API, the registry of k3d). Without an address in the file that is every one, except for the Kubernetes API of kind. The others are about the folders of this computer that the nodes or the registry get, and whether they can change them; the files that k3d copies to the nodes; the socket of Docker, or a folder that has it; `hostPidMode` of k3d; the variables of the environment that a file of k3d takes; the folders of k3d without their whole path, which the nodes do not get; and several control planes. They come from `electron/services/cluster/cluster-config-file.ts`. For k3d the file is read with the variables of the environment in their place, as k3d does.
 
 ### `getNodeImages(provider)`
 

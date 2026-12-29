@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   chooseConfigFile,
   chosenConfigFile,
@@ -69,6 +69,15 @@ describe('the configuration file the user chose', () => {
     fs.writeFileSync(file, `#${'x'.repeat(1024 * 1024)}`);
     await expect(chooseConfigFile('kind', file)).rejects.toThrow(
       'The file is too large (max 1 MiB)'
+    );
+  });
+
+  it('says that it cannot be read, and not where it is', async () => {
+    vi.spyOn(fs.promises, 'readFile').mockRejectedValueOnce(
+      new Error(`EBUSY: resource busy or locked, open '${file}'`)
+    );
+    await expect(chooseConfigFile('kind', file)).rejects.toThrow(
+      /^The file cannot be read\. [^/\\]+$/
     );
   });
 

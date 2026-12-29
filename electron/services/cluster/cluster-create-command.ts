@@ -36,6 +36,19 @@ export interface NewCluster {
   configFile: ConfigFile | null;
 }
 
+/** Null for the image of the tool, when no version was chosen. */
+function checkedImage(
+  provider: ClusterProvider,
+  version: string | undefined
+): string | null {
+  if (version === undefined) return null;
+  const image = nodeImageOf(provider, String(version));
+  if (image === null) {
+    throw new Error(`Invalid Kubernetes version for ${provider}: "${version}"`);
+  }
+  return image;
+}
+
 /** Checks the values that reach the tools. The window can send anything. */
 export function newCluster(
   name: string,
@@ -49,11 +62,7 @@ export function newCluster(
       `Invalid cluster name for ${provider}: "${name}". ${newClusterNameRule(provider)}`
     );
   }
-  const image =
-    version === undefined ? null : nodeImageOf(provider, String(version));
-  if (version !== undefined && image === null) {
-    throw new Error(`Invalid Kubernetes version for ${provider}: "${version}"`);
-  }
+  const image = checkedImage(provider, version);
   if (!Number.isInteger(workers) || workers < 0 || workers > MAX_WORKERS) {
     throw new Error(`Invalid number of workers: "${workers}"`);
   }

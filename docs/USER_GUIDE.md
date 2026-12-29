@@ -121,13 +121,17 @@ kind and k3d can do much more than the form has: several control planes, folders
 - **The file says everything but the name.** The version, the workers and the ports of the form are hidden, and come back if you remove the file. The name of the cluster is the one you type, whatever the file says.
 - **Read what is under the name of the file.** Shoal says how many nodes it makes and what it gives away. This matters above all with a file that you did not write:
   - _Other computers of your network can open..._ Both tools open a port to the whole network when the file has no address. To keep it to your computer, write `listenAddress: 127.0.0.1` in a file of kind, or `127.0.0.1:8080:30080` in one of k3d.
-  - _What runs in the cluster can read, change and delete what is in..._ The nodes get that folder of your computer. With `readOnly: true` in kind, or `:ro` at the end in k3d, they can only read it.
-  - _What runs in the cluster can use Docker..._ The nodes get the socket of Docker. Whoever controls Docker can do anything on your computer.
+  - _What runs in the cluster can read, change and delete what is in..._ The nodes get that folder of your computer. With `readOnly: true` in kind, or `:ro` at the end in k3d, they can only read it. The files that k3d copies to the nodes (`files`) are there too.
+  - _What runs in the cluster can use Docker..._ The nodes get the socket of Docker, or a folder that has it. Whoever controls Docker can do anything on your computer, and `readOnly` does not prevent it.
+  - _What runs in the cluster can see and stop the programs..._ The file of k3d has `hostPidMode: true`.
+  - _The file takes the value of these variables..._ A file of k3d can have variables of the environment (`${PORT}`), and what runs in the cluster may see their values. Be careful with the ones that are passwords or tokens.
 - **Relative paths** start in the folder of the file: the folders of kind, and the registry file of k3d. The folders of k3d need their whole path. With `./site` the nodes get an empty volume, and Shoal warns you.
 - **If you change the file**, choose it again. Shoal does not use one that is not the same as when it told you what it does.
-- **If something is wrong in it**, kind or k3d say what when you click **Create Cluster**, and nothing is made. If a port of the file is taken, or a version does not start on your computer, Shoal says it before.
+- **If something is wrong in it**, kind or k3d say what when you click **Create Cluster**. They delete what they had made, unless the file of k3d has `disableRollback: true`. If a port of the file is taken, or a version does not start on your computer, Shoal says it before.
 
-A file of k3d can have variables of the environment (`${PORT}`). They are the ones that Shoal has, which on macOS and Linux may not be the ones of your terminal. k3d must be 5.5 or newer. Shoal always adds the cluster to your kubeconfig, and keeps its Kubernetes API on `127.0.0.1` unless the file has a `kubeAPI`.
+If `DOCKER_HOST` names a Docker on another computer, the ports and the folders are the ones of that computer.
+
+k3d must be 5.5 or newer. The variables in its file are the ones that Shoal has, which on macOS and Linux may not be the ones of your terminal. Shoal always adds the cluster to your kubeconfig, and keeps its Kubernetes API on `127.0.0.1` unless the file has a `kubeAPI`.
 
 You can cancel the creation and load images as with any other cluster. Shoal does not [stop and start](#stopping-and-starting-a-cluster) clusters with several control planes.
 

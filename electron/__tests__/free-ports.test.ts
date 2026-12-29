@@ -1,4 +1,5 @@
 import net from 'net';
+import os from 'os';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { assertPortsFree } from '../services/cluster/free-ports';
 import log from '../logger';
@@ -113,6 +114,27 @@ describe('assertPortsFree', () => {
     );
     // On Windows and macOS the firewall would ask.
     expect(listen).not.toHaveBeenCalled();
+  });
+
+  it('looks at no address of another computer', async () => {
+    const connect = vi.spyOn(net, 'connect');
+    const listen = vi.spyOn(net.Server.prototype, 'listen');
+    // One of the addresses for examples: no computer has it.
+    const there = [{ hostPort: 80, address: '192.0.2.1' }];
+    await expect(assertPortsFree(there)).resolves.toBeUndefined();
+    expect(connect).not.toHaveBeenCalled();
+    expect(listen).not.toHaveBeenCalled();
+  });
+
+  it('looks at the address that this computer has in a network', async () => {
+    const own = Object.values(os.networkInterfaces())
+      .flat()
+      .find((one) => one?.family === 'IPv4' && !one.internal);
+    if (!own) return;
+    const port = await take(own.address);
+    await expect(
+      assertPortsFree([{ hostPort: port, address: own.address }])
+    ).rejects.toThrow(`port ${port} `);
   });
 
   it('does not wait for a port that says nothing', async () => {

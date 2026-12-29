@@ -8,7 +8,7 @@
  */
 
 import path from 'path';
-import { loadAll, YAML11_SCHEMA } from 'js-yaml';
+import { boolYaml11Tag, CORE_SCHEMA, loadAll, mergeTag } from 'js-yaml';
 import { isPort } from '../../shared/new-cluster';
 import type { ClusterProvider } from '../../types/cluster-types';
 import { getErrorMessage } from '../../utils/error-utils';
@@ -27,6 +27,10 @@ interface Contents {
   notFound: string[];
   /** It says where the Kubernetes API listens. */
   choosesApi: boolean;
+  /** The nodes see the programs of the computer, and can stop them. */
+  sharesProcesses: boolean;
+  /** What it takes from the environment of Shoal, by name. */
+  variables: string[];
 }
 
 interface Listener {
@@ -44,9 +48,9 @@ interface Folder {
   readOnly: boolean;
 }
 
-export interface ConfigFile extends Omit<
+export interface ConfigFile extends Pick<
   Contents,
-  'listeners' | 'folders' | 'notFound'
+  'controlPlanes' | 'workers' | 'images' | 'choosesApi'
 > {
   text: string;
   /** Where the relative paths in the file start. */
@@ -72,11 +76,17 @@ const API_GROUPS: Record<ClusterProvider, string> = {
   k3d: 'k3d.io/',
 };
 
+/**
+ * As the YAML of Go reads it: `yes` is true and `<<` merges, but `2222:22` is a
+ * text and not a number in base 60.
+ */
+const GO_SCHEMA = CORE_SCHEMA.withTags([mergeTag, boolYaml11Tag]);
+
 /** The first document, which is the one both tools read. */
 function parse(provider: ClusterProvider, text: string): Fields {
   let document: Fields;
   try {
-    document = fieldsOf(loadAll(text, { schema: YAML11_SCHEMA })[0]);
+    document = fieldsOf(loadAll(text, { schema: GO_SCHEMA })[0]);
   } catch (error: unknown) {
     const [reason] = getErrorMessage(error).split('\n');
     throw new Error(`It is not a YAML file: ${reason}`, { cause: error });
@@ -115,6 +125,8 @@ function kindContents(document: Fields, folder: string): Contents {
   return {
     choosesApi: true,
     notFound: [],
+    sharesProcesses: false,
+    variables: [],
     controlPlanes: nodes.length - workers,
     workers,
     images: nodes.map(({ image }) => textOf(image)).filter(Boolean),
@@ -146,11 +158,22 @@ function kindContents(document: Fields, folder: string): Contents {
 /** k3d puts the variables in the file before it reads it, as Go does. */
 const VARIABLE = /\$(?:\{([^}]*)\}|([*#$@!?\d-]|[a-z_]\w*))/gi;
 
-const withVariables = (text: string): string =>
-  text.replace(
-    VARIABLE,
-    (_match, inBraces?: string, name?: string) =>
-      process.env[inBraces ?? name!] ?? ''
+/** The names of the ones that have a value go to `used`. */
+const withVariables = (text: string, used: Set<string>): string =>
+  text.replace(VARIABLE, (_match, inBraces?: string, plain?: string) => {
+    const name = inBraces ?? plain!;
+    const value = process.env[name] ?? '';
+    if (value) used.add(name);
+    return value;
+  });
+
+/** k3d does not mind how the names of the fields are written. */
+const k3dFields = (value: unknown): Fields =>
+  Object.fromEntries(
+    Object.entries(fieldsOf(value)).map(([name, field]) => [
+      name.toLowerCase(),
+      field,
+    ])
   );
 
 /** `[[address:]port of this computer:]port of the node[/protocol]` */
@@ -170,105 +193,175 @@ function k3dListener(text: string): Listener[] {
   ];
 }
 
-/** What is mounted, before the folder of the node. On Windows it has a colon. */
-const K3D_SOURCE = /^(?:[a-z]:(?=[\\/]))?[^:]*/i;
+/**
+ * What is mounted, before the folder of the node. On Windows it has a colon.
+ * Without a folder of the node, Docker makes an empty volume there.
+ */
+const K3D_SOURCE = /^((?:[a-z]:(?=[\\/]))?[^:]*):/i;
 const K3D_READ_ONLY = /:(?:\w+,)*ro(?:,\w+)*$/i;
 
 const WHOLE_PATH = /^(?:[a-z]:)?[\\/]/i;
 
-function k3dContents(document: Fields): Contents {
-  const { servers, agents, image, network } = document;
-  const api = fieldsOf(document.kubeAPI);
-  const choosesApi = Object.keys(api).length > 0;
-  const registry = fieldsOf(fieldsOf(document.registries).create);
+/** What has no slash is a volume of Docker, and no folder of this computer. */
+function k3dFolder(volume: string): Folder[] {
+  const source = K3D_SOURCE.exec(volume)?.[1] ?? '';
+  return /[\\/]/.test(source)
+    ? [{ path: source, readOnly: K3D_READ_ONLY.test(volume) }]
+    : [];
+}
+
+/**
+ * A file that k3d copies to the nodes. It is a path from the folder of the
+ * configuration file, whatever it starts with, or the text itself when that has
+ * several lines.
+ */
+function k3dCopiedFile(source: string, folder: string): Folder[] {
+  return source && !source.includes('\n')
+    ? [{ path: path.join(folder, source), readOnly: true }]
+    : [];
+}
+
+/** Where a file of k3d listens. Without an address, it is every one. */
+function k3dListeners(document: Fields): Listener[] {
   const listeners = listOf(document.ports).flatMap((entry) =>
-    k3dListener(textOf(fieldsOf(entry).port))
+    k3dListener(textOf(k3dFields(entry).port))
   );
-  const folders = listOf(document.volumes)
-    .map((entry) => textOf(fieldsOf(entry).volume))
-    .map((volume) => ({
-      path: K3D_SOURCE.exec(volume)![0],
-      readOnly: K3D_READ_ONLY.test(volume),
-    }))
-    // What has no slash is a volume of Docker.
-    .filter((folder) => /[\\/]/.test(folder.path));
-  if (choosesApi) {
+  const api = k3dFields(document.kubeapi);
+  if (Object.keys(api).length > 0) {
     listeners.unshift({
       what: 'the Kubernetes API',
-      address: textOf(api.hostIP),
-      port: portOf(api.hostPort),
+      address: textOf(api.hostip),
+      port: portOf(api.hostport),
     });
   }
-  if (Object.keys(registry).length > 0) {
+  const { create } = k3dFields(document.registries);
+  // Files of the first versions of k3d have `create: true`.
+  if (create === true || Object.keys(fieldsOf(create)).length > 0) {
     // k3d can have made it before, and then its port is no problem.
-    const address = textOf(registry.host);
+    const address = textOf(k3dFields(create).host);
     listeners.push({ what: 'the image registry', address, port: null });
   }
-  if (network === 'host') {
+  if (document.network === 'host') {
     listeners.push({ what: 'all its ports', address: '', port: null });
   }
+  return listeners;
+}
+
+function k3dContents(
+  document: Fields,
+  folder: string,
+  variables: string[]
+): Contents {
+  const { servers, agents, image, files } = document;
+  const registry = k3dFields(k3dFields(document.registries).create);
+  const { runtime } = k3dFields(document.options);
+  const folders = [
+    ...listOf(document.volumes).map((entry) => k3dFields(entry).volume),
+    ...listOf(registry.volumes),
+  ].flatMap((volume) => k3dFolder(textOf(volume)));
   return {
-    choosesApi,
+    choosesApi: Object.keys(fieldsOf(document.kubeapi)).length > 0,
     controlPlanes: Number(servers ?? 1) || 0,
     workers: Number(agents ?? 0) || 0,
     images: [textOf(image)].filter(Boolean),
-    listeners,
-    folders: folders.filter((folder) => WHOLE_PATH.test(folder.path)),
+    listeners: k3dListeners(document),
+    folders: [
+      ...folders.filter(({ path: source }) => WHOLE_PATH.test(source)),
+      ...listOf(files).flatMap((entry) =>
+        k3dCopiedFile(textOf(k3dFields(entry).source), folder)
+      ),
+    ],
     // k3d gives them to Docker as they are. Docker refuses `../site`, and makes
     // an empty volume called `site` for `./site`.
     notFound: folders
-      .filter((folder) => !WHOLE_PATH.test(folder.path))
-      .map((folder) => folder.path),
+      .map(({ path: source }) => source)
+      .filter((source) => !WHOLE_PATH.test(source)),
+    sharesProcesses: k3dFields(runtime).hostpidmode === true,
+    variables,
   };
 }
 
 const LOOPBACK = /^(127\.|::1$|localhost$)/;
 
-/** The socket of Docker, or its pipe on Windows. */
-const DOCKER_SOCKET = /docker(_engine|\.sock)$/;
+/** The socket of Docker, or its pipe on Windows. Reading it is using it. */
+const DOCKER_SOCKET = /docker(_engine|\.sock|DesktopLinuxEngine)$/i;
+/** The folders that have the socket in them. */
+const DOCKER_FOLDER = /^\/(run|var|var\/run)?$/;
 
-const unique = (items: string[]) => [...new Set(items)].join(', ');
+const isSocket = ({ path: source }: Folder) => DOCKER_SOCKET.test(source);
+const hasSocket = ({ path: source }: Folder) =>
+  DOCKER_FOLDER.test(path.posix.normalize(source).replace(/(.)\/$/, '$1'));
 
-/** What the user should know before a cluster is made with the file. */
+const listed = (items: string[]) => [...new Set(items)].join(', ');
+
+/**
+ * What the user should know before a cluster is made with the file. Each one
+ * has the things it is about: without any, there is nothing to say.
+ */
 function warningsOf(contents: Contents): string[] {
-  const { controlPlanes, listeners, folders, notFound } = contents;
-  const pathsWith = (readOnly: boolean) =>
-    folders.filter((folder) => folder.readOnly === readOnly).map((f) => f.path);
+  const { controlPlanes, listeners, folders, notFound, variables } = contents;
   const open = listeners.filter(({ address }) => !LOOPBACK.test(address));
-  const changed = pathsWith(false);
-  const read = pathsWith(true);
+  const pathsWith = (readOnly: boolean) =>
+    folders
+      .filter((folder) => folder.readOnly === readOnly && !isSocket(folder))
+      .map((folder) => folder.path);
 
-  const warnings: string[] = [];
-  if (open.length > 0) {
-    const what = unique(open.map((listener) => listener.what));
-    warnings.push(`Other computers of your network can open ${what}.`);
-  }
-  if (folders.some((folder) => DOCKER_SOCKET.test(folder.path))) {
-    warnings.push(
-      'What runs in the cluster can use Docker, and with it take control of this computer.'
-    );
-  }
-  if (changed.length > 0) {
-    warnings.push(
-      `What runs in the cluster can read, change and delete what is in ${unique(changed)}.`
-    );
-  }
-  if (read.length > 0) {
-    warnings.push(
-      `What runs in the cluster can read what is in ${unique(read)}.`
-    );
-  }
-  if (notFound.length > 0) {
-    warnings.push(
-      `The nodes will not have what is in ${unique(notFound)}: k3d needs the whole path of a folder.`
-    );
-  }
-  if (controlPlanes > 1) {
-    warnings.push(
-      'Shoal does not stop or start clusters with several control planes: they may not start again.'
-    );
-  }
-  return warnings;
+  const all: [string[], (things: string) => string][] = [
+    [
+      open.map(({ what }) => what),
+      (what) => `Other computers of your network can open ${what}.`,
+    ],
+    [
+      folders
+        .filter((folder) => isSocket(folder) || hasSocket(folder))
+        .map((folder) => folder.path),
+      () =>
+        'What runs in the cluster can use Docker, and with it take control of this computer.',
+    ],
+    [
+      contents.sharesProcesses ? ['processes'] : [],
+      () =>
+        'What runs in the cluster can see and stop the programs of the computer that runs Docker, and take control of it.',
+    ],
+    [
+      pathsWith(false),
+      (paths) =>
+        `What runs in the cluster can read, change and delete what is in ${paths}.`,
+    ],
+    [
+      pathsWith(true),
+      (paths) => `What runs in the cluster can read what is in ${paths}.`,
+    ],
+    [
+      variables,
+      (names) =>
+        `The file takes the value of these variables of your computer: ${names}.`,
+    ],
+    [
+      notFound,
+      (paths) =>
+        `The nodes will not have what is in ${paths}: k3d needs the whole path of a folder.`,
+    ],
+    [
+      controlPlanes > 1 ? ['control planes'] : [],
+      () =>
+        'Shoal does not stop or start clusters with several control planes: they may not start again.',
+    ],
+  ];
+  return all
+    .filter(([things]) => things.length > 0)
+    .map(([things, say]) => say(listed(things)));
+}
+
+function contentsOf(
+  provider: ClusterProvider,
+  text: string,
+  folder: string
+): Contents {
+  if (provider === 'kind') return kindContents(parse(provider, text), folder);
+  const variables = new Set<string>();
+  const document = parse(provider, withVariables(text, variables));
+  return k3dContents(k3dFields(document), folder, [...variables]);
 }
 
 /**
@@ -281,10 +374,7 @@ export function readConfigFile(
   text: string,
   folder: string
 ): ConfigFile {
-  const contents =
-    provider === 'kind'
-      ? kindContents(parse(provider, text), folder)
-      : k3dContents(parse(provider, withVariables(text)));
+  const contents = contentsOf(provider, text, folder);
   const { controlPlanes, workers, images, listeners, choosesApi } = contents;
   return {
     text,

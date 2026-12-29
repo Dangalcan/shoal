@@ -1,3 +1,4 @@
+import path from 'path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   ClusterCreationService,
@@ -106,6 +107,13 @@ describe('ClusterCreationService', () => {
   const actions = () =>
     commands().filter(
       (command) => ![...Object.values(LIST), 'k3d version'].includes(command)
+    );
+  /** All that went to the log, at any level. */
+  const logged = () =>
+    JSON.stringify(
+      [log.error, log.warn, log.info, log.debug].map(
+        (level) => vi.mocked(level).mock.calls
+      )
     );
   const failure = (message: string, stderr = '') =>
     Object.assign(new Error(message), { stderr });
@@ -289,9 +297,47 @@ describe('ClusterCreationService', () => {
         );
         tool.succeed();
         await expect(result).resolves.toMatchObject({ data: 'created' });
-        const logged = JSON.stringify(vi.mocked(log.info).mock.calls);
-        expect(logged).toContain('demo (kind) with a configuration file');
-        expect(logged).not.toMatch(/secret|home/);
+        expect(logged()).toContain('demo (kind) with a configuration file');
+        expect(logged()).not.toMatch(/secret|home/);
+      });
+
+      it('tells the reason of a failure to the window, and not to the log', async () => {
+        const { result, tool } = await start('k3d', { configFile: 'token' });
+        tool.write(K3D_PREP, 'INFO[0000] portmapping of /home/secret');
+        const reason = 'failed to open registry config file at /home/secret';
+        tool.fail(`k3d: FATA[0000] ${reason}`, `FATA[0000] ${reason}`);
+        await expect(result).resolves.toMatchObject({
+          success: false,
+          error: expect.stringContaining(reason),
+        });
+        expect(logged()).toContain('Failed to create demo');
+        expect(logged()).not.toMatch(/secret|home/);
+      });
+
+      it.each([
+        ['before the rest', []],
+        ['with the rest', [K3D_PREP]],
+      ])('deletes the volumes that k3d made %s', async (_when, more) => {
+        const { result, tool } = await start('k3d', { configFile: 'token' });
+        tool.write("INFO[0000] Created named volume 'k3d-cache'", ...more);
+        service.cancel();
+        await expect(result).resolves.toMatchObject({ data: 'cancelled' });
+        expect(actions()).toContain('docker volume rm k3d-cache');
+        expect(actions().includes(DELETE.k3d)).toBe(more.length > 0);
+      });
+
+      it('writes the context where Shoal reads it', async () => {
+        const files = ['kube.yaml', path.resolve('other.yaml'), ''];
+        vi.stubEnv('KUBECONFIG', files.join(path.delimiter));
+        const { result, tool } = await start('kind', { configFile: 'token' });
+        tool.succeed();
+        await result;
+        const { env } = vi.mocked(safeSpawn).mock.lastCall![2]!;
+        expect(env!.KUBECONFIG!.split(path.delimiter)).toEqual([
+          path.resolve('kube.yaml'),
+          path.resolve('other.yaml'),
+          '',
+        ]);
       });
 
       it('deletes the network of the file that k3d made', async () => {

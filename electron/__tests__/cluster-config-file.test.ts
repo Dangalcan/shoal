@@ -128,14 +128,51 @@ nodes:
     ]);
   });
 
-  it.each(['/var/run/docker.sock', '//./pipe/docker_engine'])(
-    'can give them Docker: %s',
+  it('is read as the YAML of Go does', () => {
+    const { workers, warnings } = kind(`
+nodes:
+- &worker
+  role: worker
+  extraMounts: [{ hostPath: /srv/site, containerPath: /site, readOnly: yes }]
+- { <<: *worker }
+`);
+    expect(workers).toBe(2);
+    expect(warnings).toEqual([
+      'What runs in the cluster can read what is in /srv/site.',
+    ]);
+  });
+
+  const DOCKER_WARNING =
+    'What runs in the cluster can use Docker, and with it take control of this computer.';
+  const mountWarnings = (hostPath: string) =>
+    kind(`
+nodes: [{ extraMounts: [{ hostPath: ${hostPath}, containerPath: /docker, readOnly: true }] }]`)
+      .warnings;
+
+  it.each([
+    '/var/run/docker.sock',
+    '//./pipe/docker_engine',
+    '//./pipe/dockerDesktopLinuxEngine',
+  ])('can give them Docker: %s', (hostPath) => {
+    // Nobody reads or changes a socket.
+    expect(mountWarnings(hostPath)).toEqual([DOCKER_WARNING]);
+  });
+
+  it.each(['/', '/run', '/var/', '/var/run', '/var//run/'])(
+    'can give them Docker in a folder: %s',
     (hostPath) => {
-      const { warnings } = kind(`
-nodes: [{ extraMounts: [{ hostPath: ${hostPath}, containerPath: /docker }] }]`);
-      expect(warnings[0]).toBe(
-        'What runs in the cluster can use Docker, and with it take control of this computer.'
-      );
+      expect(mountWarnings(hostPath)).toEqual([
+        DOCKER_WARNING,
+        `What runs in the cluster can read what is in ${hostPath}.`,
+      ]);
+    }
+  );
+
+  it.each(['/var/lib', '/srv/run', '/run/shop'])(
+    'can give them a folder without Docker: %s',
+    (hostPath) => {
+      expect(mountWarnings(hostPath)).toHaveLength(1);
+      expect(mountWarnings(hostPath)).not.toContain(DOCKER_WARNING);
     }
   );
 
@@ -191,6 +228,8 @@ describe('a file of k3d', () => {
 
   it.each([
     ['8080:80', [{ hostPort: 8080, address: '0.0.0.0' }], 'port 8080'],
+    // YAML 1.1 has numbers in base 60, and the one of Go does not.
+    ['2222:22', [{ hostPort: 2222, address: '0.0.0.0' }], 'port 2222'],
     ['0.0.0.0:53:53/udp', [], 'port 53'],
     [
       '192.168.1.5:80:80',
@@ -216,6 +255,8 @@ describe('a file of k3d', () => {
     ['registries: { create: { name: shop } }', 'the image registry'],
     ['registries: { create: { host: localhost, hostPort: "5000" } }', ''],
     ['registries: { create: {}, use: [shop:5000] }', ''],
+    ['registries: { create: true }', 'the image registry'],
+    ['Registries: { Create: { Name: shop } }', 'the image registry'],
     ['network: host', 'all its ports'],
     ['network: shop', ''],
   ])('can open more: %s', (rest, open) => {
@@ -237,6 +278,7 @@ volumes:
 - volume: D:/site:/site:ro
 - volume: cache:/var/cache
 - volume: k3d-shop
+- volume: /var/lib/empty
 `);
     expect(warnings).toEqual([
       'What runs in the cluster can read, change and delete what is in /srv/data.',
@@ -252,6 +294,37 @@ volumes:
     ]);
   });
 
+  it('can give folders to its registry too', () => {
+    const create = 'create: { host: 127.0.0.1, volumes: ["/srv/images:/a"] }';
+    expect(k3d(`registries: { ${create} }`).warnings).toEqual([
+      'What runs in the cluster can read, change and delete what is in /srv/images.',
+    ]);
+  });
+
+  it('can copy files to the nodes, and have the text of others', () => {
+    const { warnings } = k3d(`
+files:
+- { source: ../key, destination: /key }
+- source: |
+    apiVersion: v1
+    kind: Namespace
+  destination: k3s-manifests/shop.yaml
+- { destination: /nothing }
+`);
+    expect(warnings).toEqual([
+      `What runs in the cluster can read what is in ${path.join(FOLDER, '../key')}.`,
+    ]);
+  });
+
+  it('can share the processes of the computer', () => {
+    const options = (value: string) =>
+      k3d(`options: { runtime: { hostPidMode: ${value} } }`).warnings;
+    expect(options('true')).toEqual([
+      expect.stringContaining('can see and stop the programs of the computer'),
+    ]);
+    expect(options('false')).toEqual([]);
+  });
+
   it('has the variables that k3d puts in it, and is sent without them', () => {
     vi.stubEnv('SHOP_PORT', '8080');
     vi.stubEnv('SHOP_NOBODY', undefined);
@@ -264,6 +337,10 @@ ports: [{ port: "\${SHOP_PORT}:80\${SHOP_NOBODY}" }, { port: "$1$SHOP_PORT:81" }
       { hostPort: 8080, address: '0.0.0.0' },
     ]);
     expect(file.text).toContain('${SHOP_PORT}:80');
+    // The other ones have nothing to give away.
+    expect(file.warnings).toContain(
+      'The file takes the value of these variables of your computer: SHOP_PORT.'
+    );
   });
 
   it('that is wrong is for k3d to refuse', () => {

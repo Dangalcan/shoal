@@ -164,6 +164,18 @@ describe('nextProgress with k3d', () => {
     ).toBe('');
   });
 
+  it('knows the volumes it made, which come before the rest', () => {
+    const states = follow('k3d', [
+      "INFO[0000] No named volume 'cache' found. The runtime will create it automatically.",
+      "INFO[0000] Created named volume 'k3d-a'",
+      "INFO[0000] Created named volume 'k3d-b'",
+      ...K3D,
+    ]);
+    expect(states[0].volumes).toEqual([]);
+    expect(states[2]).toMatchObject({ started: false, network: '' });
+    expect(states.at(-1)?.volumes).toEqual(['k3d-a', 'k3d-b']);
+  });
+
   it('may be downloading from the first image until the cluster starts', () => {
     const states = follow('k3d', K3D);
     expect(states.map(({ downloading }) => downloading)).toEqual(
