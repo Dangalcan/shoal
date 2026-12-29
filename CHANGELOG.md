@@ -105,6 +105,10 @@ All notable changes to Shoal are documented here. The format follows
   cluster was deleted and to remove its context, and the containers were still
   there when Docker came back. The same goes for a container that Docker does
   not remove: the error names it.
+- The dialogs use the font of the app. Those that ask or tell something, such as
+  **Stop Cluster**, had the monospace font of the logs and the YAML, which keep
+  it. In narrow dialogs, such as the one of a port forward, a long subtitle no
+  longer pushes the close button out of sight.
 - The text of the Migrate page has enough contrast to read, in light and in
   dark. The grey text, some titles and some links had between 2.3 and 3.8, and
   the accessibility guidelines (WCAG AA) ask for 4.5.
