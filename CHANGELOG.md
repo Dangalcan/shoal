@@ -105,6 +105,9 @@ All notable changes to Shoal are documented here. The format follows
   cluster was deleted and to remove its context, and the containers were still
   there when Docker came back. The same goes for a container that Docker does
   not remove: the error names it.
+- The text of the Migrate page has enough contrast to read, in light and in
+  dark. The grey text, some titles and some links had between 2.3 and 3.8, and
+  the accessibility guidelines (WCAG AA) ask for 4.5.
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
