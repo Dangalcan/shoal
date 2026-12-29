@@ -7,8 +7,9 @@ import { useImageLoad } from './ImageLoadContext';
 export function LoadImageButton({ context }: { context: string }) {
   const { changing, deleting } = useClusterContext();
   const { load, canLoadInto, openImageLoader } = useImageLoad();
-  if (!canLoadInto(context)) return null;
   const loading = load?.contextName === context;
+  // While it loads this is the way to cancel it, also if Docker stops answering.
+  if (!loading && !canLoadInto(context)) return null;
   return (
     <Button
       variant="ghost"

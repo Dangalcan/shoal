@@ -33,7 +33,7 @@ let emit: (load: ImageLoad | null) => void;
 /** Ends the load that the page asked for. */
 let answer: (result: Result<ImageLoadOutcome>) => Promise<void>;
 
-function deployment(name: string, image: string, imagePullPolicy?: string) {
+function workload(name: string, image: string, imagePullPolicy?: string) {
   return {
     metadata: {
       name,
@@ -46,8 +46,14 @@ function deployment(name: string, image: string, imagePullPolicy?: string) {
   };
 }
 
-const deploymentsAre = (...data: ReturnType<typeof deployment>[]) =>
-  vi.mocked(api.getResources).mockResolvedValue({ success: true, data });
+/** What the cluster has, by type. */
+const clusterHas = (
+  workloads: Partial<Record<string, ReturnType<typeof workload>[]>>
+) =>
+  vi.mocked(api.getResources).mockImplementation(async ({ resourceType }) => ({
+    success: true,
+    data: workloads[resourceType] ?? [],
+  }));
 
 const dialog = () => within(screen.getByRole('dialog'));
 const button = (name: string) => dialog().getByRole('button', { name });
@@ -97,7 +103,7 @@ describe('loading an image into a cluster', () => {
         return () => {};
       }),
     });
-    deploymentsAre();
+    clusterHas({});
   });
 
   afterEach(() => vi.useRealTimers());
@@ -133,11 +139,11 @@ describe('loading an image into a cluster', () => {
       'Image "api:dev" loaded into "kind-dev".',
       expect.anything()
     );
-    expect(api.getResources).toHaveBeenCalledWith({
-      contextName: 'kind-dev',
-      resourceType: 'deployments',
-      namespace: 'all',
-    });
+    expect(vi.mocked(api.getResources).mock.calls).toEqual(
+      ['deployments', 'statefulsets', 'daemonsets'].map((resourceType) => [
+        { contextName: 'kind-dev', resourceType, namespace: 'all' },
+      ])
+    );
   });
 
   it('finds an image by a part of its name', async () => {
@@ -152,6 +158,25 @@ describe('loading an image into a cluster', () => {
     ).toBeInTheDocument();
     fireEvent.click(dialog().getByRole('button', { name: /clear/i }));
     expect(dialog().getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('keeps the chosen image in sight, and the focus in the search', async () => {
+    await openDialog();
+    fireEvent.click(await screen.findByRole('radio', { name: /api:dev/ }));
+    const search = dialog().getByPlaceholderText('Search images');
+    search.focus();
+    const chosenAnd = (text: string) => {
+      fireEvent.change(search, { target: { value: text } });
+      expect(dialog().getByRole('radio', { name: /api:dev/ })).toBeChecked();
+      expect(search).toHaveFocus();
+      return dialog().getAllByRole('radio').length;
+    };
+    expect(chosenAnd('web')).toBe(2);
+    expect(chosenAnd('nope')).toBe(1);
+    expect(
+      dialog().getByText('No image matches the search.')
+    ).toBeInTheDocument();
+    expect(chosenAnd('')).toBe(2);
   });
 
   it('warns about latest, and loads it all the same', async () => {
@@ -234,6 +259,38 @@ describe('loading an image into a cluster', () => {
     expect(screen.getByTitle('Delete kind-dev')).toBeEnabled();
   });
 
+  it('can be cancelled when Docker no longer says how the cluster is', async () => {
+    vi.mocked(api.getImageLoad).mockResolvedValue({
+      success: true,
+      data: LOAD,
+    });
+    vi.mocked(api.getClusterStates).mockResolvedValue({
+      success: true,
+      data: {},
+    });
+    render(<Clusters />, { api });
+    fireEvent.click(await screen.findByTitle('Loading api:dev into kind-dev'));
+    fireEvent.click(button('Cancel Load'));
+    expect(api.cancelImageLoad).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTitle(/^Load image into/)).toBeNull();
+  });
+
+  it('leaves the dialog that was opened for another cluster', async () => {
+    await startLoad();
+    emit(LOAD);
+    fireEvent.click(button('Close'));
+    fireEvent.click(screen.getByTitle('Load image into k3d-dev'));
+    expect(
+      dialog().getByText('Loading "api:dev" into "kind-dev"')
+    ).toBeInTheDocument();
+
+    emit(null);
+    await answer({ success: true, data: 'loaded' });
+    expect(dialog().getByText('k3d-dev')).toBeInTheDocument();
+    await screen.findByRole('radio', { name: /api:dev/ });
+    expect(button('Load Image')).toBeDisabled();
+  });
+
   it('is found again when the page opens halfway', async () => {
     vi.mocked(api.getImageLoad).mockResolvedValue({
       success: true,
@@ -311,39 +368,47 @@ describe('loading an image into a cluster', () => {
     expect(button('Load Image')).toBeDisabled();
   });
 
-  describe('when Deployments use the image', () => {
+  describe('when workloads use the image', () => {
     const load = async () => {
       await startLoad();
       await answer({ success: true, data: 'loaded' });
     };
 
     it('asks before it restarts them', async () => {
-      deploymentsAre(
-        deployment('api', 'api:dev'),
-        deployment('jobs', 'docker.io/library/api:dev'),
-        deployment('web', 'web:dev')
-      );
+      clusterHas({
+        deployments: [workload('api', 'api:dev'), workload('web', 'web:dev')],
+        statefulsets: [workload('api', 'docker.io/library/api:dev')],
+        daemonsets: [workload('agent', 'api:dev')],
+      });
       await load();
       expect(
         dialog()
           .getAllByRole('listitem')
           .map((item) => item.textContent)
-      ).toEqual(['shop/api', 'shop/jobs']);
+      ).toEqual([
+        'Deployment shop/api',
+        'StatefulSet shop/api',
+        'DaemonSet shop/agent',
+      ]);
       expect(api.rolloutRestart).not.toHaveBeenCalled();
 
-      fireEvent.click(button('Restart 2'));
+      fireEvent.click(button('Restart 3'));
       expect(screen.queryByRole('dialog')).toBeNull();
       await waitFor(() =>
         expect(mockToast.success).toHaveBeenLastCalledWith(
-          'Restarted 2 Deployments. New pods take the place of the old ones.',
+          'Restarted 3 workloads. New pods take the place of the old ones.',
           expect.anything()
         )
       );
       expect(vi.mocked(api.rolloutRestart).mock.calls).toEqual(
-        ['api', 'jobs'].map((resourceName) => [
+        [
+          ['deployments', 'api'],
+          ['statefulsets', 'api'],
+          ['daemonsets', 'agent'],
+        ].map(([resourceType, resourceName]) => [
           {
             contextName: 'kind-dev',
-            resourceType: 'deployments',
+            resourceType,
             resourceName,
             namespace: 'shop',
           },
@@ -352,7 +417,7 @@ describe('loading an image into a cluster', () => {
     });
 
     it('leaves them alone when the answer is no', async () => {
-      deploymentsAre(deployment('api', 'api:dev'));
+      clusterHas({ deployments: [workload('api', 'api:dev')] });
       await load();
       fireEvent.click(button('Not Now'));
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -360,7 +425,10 @@ describe('loading an image into a cluster', () => {
     });
 
     it('restarts the rest when one fails, and names the one that did', async () => {
-      deploymentsAre(deployment('api', 'api:dev'), deployment('b', 'api:dev'));
+      clusterHas({
+        deployments: [workload('api', 'api:dev')],
+        statefulsets: [workload('b', 'api:dev')],
+      });
       vi.mocked(api.rolloutRestart)
         .mockResolvedValueOnce({ success: false, error: 'not found' })
         .mockResolvedValueOnce({ success: true, data: undefined });
@@ -369,23 +437,48 @@ describe('loading an image into a cluster', () => {
       await waitFor(() =>
         expect(mockToast.error).toHaveBeenCalledWith(
           'Failed to restart',
-          expect.objectContaining({ description: 'api: not found' })
+          expect.objectContaining({ description: 'Deployment api: not found' })
         )
       );
       expect(api.rolloutRestart).toHaveBeenCalledTimes(2);
     });
 
-    it('sets apart the ones that ask a registry each time', async () => {
-      deploymentsAre(
-        deployment('api', 'api:dev'),
-        deployment('always', 'api:dev', 'Always')
-      );
+    it('sets apart the ones that a restart does not change', async () => {
+      const manual = workload('manual', 'api:dev');
+      Object.assign(manual.spec, { updateStrategy: { type: 'OnDelete' } });
+      clusterHas({
+        deployments: [
+          workload('always', 'api:dev', 'Always'),
+          workload('api', 'api:dev'),
+        ],
+        daemonsets: [manual],
+      });
       await load();
-      expect(dialog().getAllByRole('listitem')).toHaveLength(2);
+      expect(
+        dialog()
+          .getAllByRole('list')
+          .map((list) => [
+            list.previousElementSibling?.textContent,
+            list.textContent,
+          ])
+      ).toEqual([
+        [
+          'api:dev is loaded. The pods of these keep the image they started with until they are restarted:',
+          'Deployment shop/api',
+        ],
+        [
+          'A restart does not replace the pods of these (updateStrategy: OnDelete). Delete their pods to use the image that was loaded:',
+          'DaemonSet shop/manual',
+        ],
+        [
+          'These ask a registry for api:dev each time a pod starts (imagePullPolicy: Always), so they do not use the one that was loaded:',
+          'Deployment shop/always',
+        ],
+      ]);
       fireEvent.click(button('Restart 1'));
       await waitFor(() =>
         expect(mockToast.success).toHaveBeenLastCalledWith(
-          'Restarted 1 Deployment. New pods take the place of the old ones.',
+          'Restarted 1 workload. New pods take the place of the old ones.',
           expect.anything()
         )
       );
@@ -395,7 +488,7 @@ describe('loading an image into a cluster', () => {
     });
 
     it('offers no restart when none would use it', async () => {
-      deploymentsAre(deployment('always', 'api:dev', 'Always'));
+      clusterHas({ deployments: [workload('always', 'api:dev', 'Always')] });
       await load();
       expect(dialog().queryByRole('button', { name: /^Restart/ })).toBeNull();
       fireEvent.click(button('Close'));
@@ -409,7 +502,7 @@ describe('loading an image into a cluster', () => {
       });
       await load();
       expect(mockToast.error).toHaveBeenCalledWith(
-        'Failed to look for the Deployments of the image',
+        'Failed to look for what uses the image',
         expect.objectContaining({ description: 'timed out' })
       );
       expect(screen.queryByRole('dialog')).toBeNull();

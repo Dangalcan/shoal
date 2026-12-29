@@ -32,12 +32,13 @@ All notable changes to Shoal are documented here. The format follows
   `content digest ... not found`. Shoal asks the nodes whether they have the
   image, because k3d can say that it was imported when it was not. You can
   cancel it, and closing Shoal cancels it too: the temporary copy of the image is
-  deleted. When it ends, Shoal lists the Deployments that use the image and
-  offers to restart them, because their pods keep the old one until then. It is
-  not offered on a stopped cluster nor with Podman.
+  deleted. When it ends, Shoal lists the Deployments, StatefulSets and DaemonSets
+  that use the image and offers to restart them, because their pods keep the old
+  one until then. It is not offered on a stopped cluster nor with Podman.
 - **Migrate** has a **Load** button beside each locally built image that is ready
   to load, when the current cluster is a kind or k3d cluster that runs. Before, it
-  only gave the commands.
+  only gave the commands. The one for k3d has `--mode direct` now: without it, k3d
+  can say that it imported the image when it did not.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and

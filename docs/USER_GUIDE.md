@@ -108,11 +108,11 @@ The nodes of a local cluster keep their own images, apart from the ones Docker h
 1. Click the box with a plus on the card of a kind or k3d cluster that is running.
 2. Choose the image. The list has what Docker has on this computer; type to search it.
 3. Click **Load Image**. Shoal saves a temporary copy of the image and copies it into every node. The dialog shows the step and the time it has taken: there is no way to know how much is left. A large image can take minutes. You can close the dialog and go on; the button on the card turns, and opens it again.
-4. If the cluster has Deployments that use the image, Shoal lists them and asks whether to restart them. Until then their pods keep the image they started with, also when the new one has the same name. Deployments with `imagePullPolicy: Always` are listed apart: they ask a registry each time, so they never use the one you loaded.
+4. If the cluster has Deployments, StatefulSets or DaemonSets that use the image, Shoal lists them and asks whether to restart them. Until then their pods keep the image they started with, also when the new one has the same name. Two cases are listed apart, because a restart does not help: with `imagePullPolicy: Always` the pods ask a registry each time, so they never use the one you loaded, and with `updateStrategy: OnDelete` they change when you delete them. A pod that you created on its own is not listed: delete it and create it again. A CronJob uses the new image in its next run.
 
 - **Tags**: give the image a tag other than `latest`, such as `dev`. With `latest`, or no tag, Kubernetes asks a registry each time unless the pod sets `imagePullPolicy: IfNotPresent`. Shoal warns you.
 - **Cancelling**: **Cancel Load** stops it and deletes the temporary copy. So does closing Shoal.
-- **Disk space**: the temporary copy can be as large as the image, and the cluster keeps another one. When there is no room, the message says how much was needed and how much is free. If Shoal is killed halfway, the copy stays, and a load after a day or more deletes it.
+- **Disk space**: the temporary copy can be as large as the image, and the cluster keeps another one. When there is no room for the copy, the message says how much it can take and how much is free. When there is none in the cluster, it gives the reason of kind or k3d. If Shoal is killed halfway, the copy stays, and a load after a day or more deletes it. Docker installed with Snap may have no access to the temporary folder ([kind has the same limit](https://kind.sigs.k8s.io/docs/user/known-issues/#docker-installed-with-snap)): start Shoal with `TMPDIR` set to a folder of yours, inside your home folder.
 - **Another platform**: an image built only for ARM may not load into a cluster that runs on x86, nor the other way round. The message says so when that is the reason.
 
 Shoal loads one image at a time, and meanwhile that cluster cannot be stopped or deleted. The button is missing when the cluster is stopped or runs in Podman, or when Docker does not answer.
@@ -243,10 +243,12 @@ Build it, load it, and only then apply the manifests. When the current cluster i
 
 ```bash
 docker compose build
-kind load docker-image shop-api:dev --name <cluster>   # kind
-k3d image import shop-api:dev -c <cluster>             # k3d
-minikube image load shop-api:dev                       # minikube
+kind load docker-image shop-api:dev --name <cluster>       # kind
+k3d image import shop-api:dev -c <cluster> --mode direct   # k3d
+minikube image load shop-api:dev                           # minikube
 ```
+
+Without `--mode direct`, k3d can say that it imported an image when it did not.
 
 The review lists the other images as **not ready to load**. Their pods would end in `ErrImagePull` or `ImagePullBackOff` even with the image loaded, for one of these reasons:
 

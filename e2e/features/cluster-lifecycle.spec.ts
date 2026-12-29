@@ -457,6 +457,25 @@ function buildImage(image: string, version: string, megabytes = 0) {
   }
 }
 
+/** What `kubectl create` cannot make. */
+const statefulSet = (name: string, image: string) =>
+  JSON.stringify({
+    apiVersion: 'apps/v1',
+    kind: 'StatefulSet',
+    metadata: { name },
+    spec: {
+      serviceName: name,
+      selector: { matchLabels: { app: name } },
+      template: {
+        metadata: { labels: { app: name } },
+        spec: {
+          terminationGracePeriodSeconds: 1,
+          containers: [{ name, image }],
+        },
+      },
+    },
+  });
+
 /** The temporary copies of the images that Shoal loads. */
 const copiesOfImages = () =>
   fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('shoal-image-'));
@@ -501,8 +520,8 @@ async function withCluster(
 
 /**
  * An image that no registry has runs in a pod once it is loaded. Built and
- * loaded again with the same name, its Deployment gets the new one when Shoal
- * restarts it.
+ * loaded again with the same name, its workloads get the new one when Shoal
+ * restarts them.
  */
 async function loadImage(provider: Provider): Promise<void> {
   test.setTimeout(420_000);
@@ -522,18 +541,23 @@ async function loadImage(provider: Provider): Promise<void> {
             `Image "${image}" loaded into "${provider}-${name}".`
           )
         ).toBeVisible({ timeout: 120_000 });
-      /** What the application of the only pod that is left says. */
-      const version = () =>
-        kubectl(kubeconfig, 'exec', 'deploy/web', '--', 'printenv', 'VERSION');
+      /** What the pod of each workload says. */
+      const versions = () =>
+        ['deployment/web', 'statefulset/db'].map((workload) =>
+          kubectl(kubeconfig, 'exec', workload, '--', 'printenv', 'VERSION')
+        );
 
       // ── 1. Load it, and run a pod that has nowhere else to get it from ──
       await load();
       await isLoaded();
       await expect(window.getByRole('dialog')).toHaveCount(0);
       kubectl(kubeconfig, 'create', 'deployment', 'web', `--image=${image}`);
-      await expect.poll(version, { timeout: 120_000 }).toBe('one');
+      const manifest = path.join(path.dirname(kubeconfig), 'db.json');
+      fs.writeFileSync(manifest, statefulSet('db', image));
+      kubectl(kubeconfig, 'apply', '--filename', manifest);
+      await expect.poll(versions, { timeout: 120_000 }).toEqual(['one', 'one']);
 
-      // ── 2. Another build with the same name: the pod keeps the old one ──
+      // ── 2. Another build with the same name: the pods keep the old one ─
       buildImage(image, 'two');
       await expect(window.locator('[data-sonner-toast]')).toHaveCount(0, {
         timeout: 20_000,
@@ -541,17 +565,20 @@ async function loadImage(provider: Provider): Promise<void> {
       await load();
       await isLoaded();
       const restart = window.getByRole('dialog', {
-        name: 'Restart Deployments?',
+        name: 'Restart Workloads?',
       });
-      await expect(restart.getByRole('listitem')).toHaveText(['default/web']);
-      expect(version()).toBe('one');
+      await expect(restart.getByRole('listitem')).toHaveText([
+        'Deployment default/web',
+        'StatefulSet default/db',
+      ]);
+      expect(versions()).toEqual(['one', 'one']);
 
-      // ── 3. Until its Deployment is restarted ────────────────────────────
-      await restart.getByRole('button', { name: 'Restart 1' }).click();
+      // ── 3. Until they are restarted ─────────────────────────────────────
+      await restart.getByRole('button', { name: 'Restart 2' }).click();
       await expect(
-        toast(window, 'success', 'Restarted 1 Deployment.')
+        toast(window, 'success', 'Restarted 2 workloads.')
       ).toBeVisible({ timeout: 30_000 });
-      await expect.poll(version, { timeout: 120_000 }).toBe('two');
+      await expect.poll(versions, { timeout: 120_000 }).toEqual(['two', 'two']);
     }
   );
 }

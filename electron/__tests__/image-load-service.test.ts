@@ -85,6 +85,8 @@ describe('ImageLoadService', () => {
   let imageData: string;
   /** The version of the API and what the nodes run. */
   let version: string;
+  /** What kind and k3d say of their version, or why they do not run. */
+  let provider: Error | string;
   /** What each node says of the image. An error when it does not have it. */
   let nodeAnswers: Record<string, string>;
   let changes: (ImageLoad | null)[];
@@ -114,12 +116,18 @@ describe('ImageLoadService', () => {
     ].join('\r\n');
     imageData = inspected();
     version = '1.52 linux/amd64\n';
+    provider = 'v0.33.0';
     nodeAnswers = {
       'dev-control-plane': inNode(),
       'dev-worker': inNode(),
     };
-    vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+    vi.mocked(safeExec).mockImplementation(async (tool, args) => {
       const answer = () => {
+        if (tool !== 'docker') {
+          expect(args).toEqual(['version']);
+          if (provider instanceof Error) throw provider;
+          return provider;
+        }
         if (args[0] === 'ps') return containers.join('\n');
         if (args[0] === 'version') {
           return args[2].includes('Components') ? 'Engine\n' : version;
@@ -380,6 +388,17 @@ describe('ImageLoadService', () => {
         refuses('kind-dev', image, `Docker does not have the image "${image}"`)
     );
 
+    it('to save an image when kind is not there to load it', async () => {
+      provider = describeExecError(
+        'kind',
+        Object.assign(new Error('spawn kind ENOENT'), { code: 'ENOENT' })
+      );
+      await expect(loadApi()).rejects.toThrow(
+        'kind is not installed or not on the PATH'
+      );
+      expect(tools).toEqual([]);
+    });
+
     it('a cluster that is stopped, or gone', async () => {
       await refuses(
         'kind-other',
@@ -440,6 +459,24 @@ describe('ImageLoadService', () => {
         expect.objectContaining({ cancelling: true }),
         null,
       ]);
+    });
+
+    it.each([
+      ['loaded', 'have it'],
+      ['cancelled', 'do not have it'],
+    ])('while the nodes are asked: %s if they %s', async (outcome) => {
+      if (outcome === 'cancelled') delete nodeAnswers['dev-worker'];
+      const loading = loadApi();
+      (await nextTool(1)).succeed();
+      const copy = await nextTool(2);
+      const answers = vi.mocked(safeExec).getMockImplementation()!;
+      vi.mocked(safeExec).mockImplementation(async (...asked) => {
+        service.cancel();
+        return answers(...asked);
+      });
+      copy.succeed();
+      await expect(loading).resolves.toBe(outcome);
+      expect(copy.stop).not.toHaveBeenCalled();
     });
 
     it('before it runs any tool', async () => {

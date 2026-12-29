@@ -147,7 +147,7 @@ interface ImageLoad {
 
 ### `cancelImageLoad()`
 
-Stops the tool, with every process it started, and deletes the temporary copy. It answers at once; `loadImage` ends with `'cancelled'` when that is done.
+Stops the tool, with every process it started, and deletes the temporary copy. It answers at once; `loadImage` ends with `'cancelled'` when that is done, or with `'loaded'` if every node already had the image.
 
 - **Returns**: `Promise<Result<boolean>>`, `false` when nothing was being loaded
 
@@ -955,7 +955,7 @@ refused.
       cluster cannot pull (load into kind or k3d, or push to a registry,
       first), each once and named as the manifests ask for it. Loading is only
       enough for a name with a tag other than `latest`: the page tells them
-      apart with `isReadyToLoad` (`src/features/migration/localImages.ts`)
+      apart with `isReadyToLoad` (`src/features/images/imageNames.ts`)
   - `NomadConversion` (`source: 'nomad'`):
     - `manifests`: `ConvertedManifest[]`, of every job that could be read
     - `warnings`: `MigrationWarning[]`, each with a `code`, a `category`

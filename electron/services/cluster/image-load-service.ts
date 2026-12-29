@@ -333,6 +333,10 @@ export class ImageLoadService {
       const [nodes, image] = await Promise.all([
         podNodes(cluster),
         readSource(running.load.image),
+        // Before the image is saved, which can take minutes: is it there?
+        runClusterTool(cluster.provider, ['version'], {
+          timeout: DOCKER_TIMEOUT_MS,
+        }),
       ]);
       await withFolder(async (folder) => {
         const file = path.join(folder, 'image.tar');

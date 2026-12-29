@@ -12,6 +12,7 @@ import { handleError } from '../../lib/error-handler';
 import { useApi } from '../../services/api-context';
 import type { ImageLoad } from '../../types.d';
 import { useClusterContext } from '../clusters/ClusterContext';
+import { isSameImage } from './imageNames';
 import { LoadImageModal } from './LoadImageModal';
 import { RestartUsersModal } from './RestartUsersModal';
 import { useImageUsers } from './useImageUsers';
@@ -87,7 +88,13 @@ export function ImageLoadProvider({ children }: { children: ReactNode }) {
     );
     setAsked(null);
     if (!result.success || result.data === 'cancelled') return;
-    setTarget(null);
+    // Unless the dialog was opened again meanwhile, for something else.
+    setTarget((now) => {
+      const isThis =
+        now?.context === context &&
+        (now.image === undefined || isSameImage(now.image, image));
+      return isThis ? null : now;
+    });
     await findUsers(context, image);
   };
 

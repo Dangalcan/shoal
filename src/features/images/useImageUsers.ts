@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
 import { handleError } from '../../lib/error-handler';
 import { useApi } from '../../services/api-context';
-import type { Deployment } from '../../types/k8s-types';
 import type { Result } from '../../types/result';
-import { deploymentsUsing } from './deploymentsUsing';
-import type { ImageUser } from './deploymentsUsing';
+import { RESTARTABLE, workloadsUsing } from './workloadsUsing';
+import type { ImageUser, RestartableType, Workload } from './workloadsUsing';
+
+const TYPES = Object.keys(RESTARTABLE) as RestartableType[];
 
 /** An image that was just loaded, and what may need a restart to use it. */
 export interface LoadedImage {
@@ -17,7 +18,7 @@ export interface LoadedImage {
 export interface UseImageUsersResult {
   /** Set while the user is asked about it. */
   loaded: LoadedImage | null;
-  /** Looks for the Deployments of an image, and asks when there are any. */
+  /** Looks for the workloads of an image, and asks when there are any. */
   findUsers: (context: string, image: string) => Promise<void>;
   /** Restarts some of them, and stops asking. */
   restart: (users: ImageUser[]) => Promise<void>;
@@ -25,7 +26,7 @@ export interface UseImageUsersResult {
 }
 
 /**
- * The Deployments that use an image that was just loaded. With the same name as
+ * The workloads that use an image that was just loaded. With the same name as
  * before, their pods go on with the old one until they are restarted.
  */
 export function useImageUsers(): UseImageUsersResult {
@@ -35,16 +36,21 @@ export function useImageUsers(): UseImageUsersResult {
 
   const findUsers = async (context: string, image: string) => {
     try {
-      const result = await api.getResources({
-        contextName: context,
-        resourceType: 'deployments',
-        namespace: 'all',
-      });
-      if (!result.success) throw new Error(result.error);
-      const users = deploymentsUsing(result.data as Deployment[], image);
+      const found = await Promise.all(
+        TYPES.map(async (type) => {
+          const result = await api.getResources({
+            contextName: context,
+            resourceType: type,
+            namespace: 'all',
+          });
+          if (!result.success) throw new Error(result.error);
+          return workloadsUsing(type, result.data as Workload[], image);
+        })
+      );
+      const users = found.flat();
       if (users.length > 0) setLoaded({ context, image, users });
     } catch (error: unknown) {
-      handleError(error, 'Failed to look for the Deployments of the image');
+      handleError(error, 'Failed to look for what uses the image');
     }
   };
 
@@ -54,14 +60,15 @@ export function useImageUsers(): UseImageUsersResult {
     users: ImageUser[]
   ): Promise<Result<void>> => {
     const failures: string[] = [];
-    for (const { namespace, name } of users) {
+    for (const { type, namespace, name } of users) {
       const result = await api.rolloutRestart({
         contextName,
-        resourceType: 'deployments',
+        resourceType: type,
         resourceName: name,
         namespace,
       });
-      if (!result.success) failures.push(`${name}: ${result.error}`);
+      if (!result.success)
+        failures.push(`${RESTARTABLE[type]} ${name}: ${result.error}`);
     }
     return failures.length > 0
       ? { success: false, error: failures.join('\n') }
@@ -71,7 +78,7 @@ export function useImageUsers(): UseImageUsersResult {
   const restart = async (users: ImageUser[]) => {
     if (!loaded) return;
     dismiss();
-    const what = `${users.length} ${users.length === 1 ? 'Deployment' : 'Deployments'}`;
+    const what = `${users.length} ${users.length === 1 ? 'workload' : 'workloads'}`;
     await handleAsyncOperation(() => restartAll(loaded.context, users), {
       loadingMessage: `Restarting ${what}...`,
       successMessage: `Restarted ${what}. New pods take the place of the old ones.`,

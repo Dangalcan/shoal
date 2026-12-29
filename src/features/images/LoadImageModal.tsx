@@ -113,8 +113,11 @@ interface ImagePickerProps {
 /** The images Docker has. None is typed: a name could be an option of a tool. */
 function ImagePicker({ images, wanted, selected, onSelect }: ImagePickerProps) {
   const [query, setQuery] = useState('');
-  const shown = images.filter(({ name }) =>
-    name.toLowerCase().includes(query.trim().toLowerCase())
+  const matches = ({ name }: LocalImage) =>
+    name.toLowerCase().includes(query.trim().toLowerCase());
+  // The chosen one stays in sight, since it is the one that would be loaded.
+  const shown = images.filter(
+    (image) => image.name === selected || matches(image)
   );
   const missing =
     wanted !== undefined &&
@@ -154,7 +157,7 @@ function ImagePicker({ images, wanted, selected, onSelect }: ImagePickerProps) {
                 onSelect={() => onSelect(image.name)}
               />
             ))}
-            {shown.length === 0 && (
+            {!images.some(matches) && (
               <p className="load-image__empty">No image matches the search.</p>
             )}
           </div>

@@ -182,7 +182,7 @@ describe('MigrationReview', () => {
         screen.getByText('kind load docker-image <image> --name <cluster>')
       ).toBeInTheDocument();
       expect(
-        screen.getByText('k3d image import <image> -c <cluster>')
+        screen.getByText('k3d image import <image> -c <cluster> --mode direct')
       ).toBeInTheDocument();
       expect(
         screen.getByText('minikube image load <image>')

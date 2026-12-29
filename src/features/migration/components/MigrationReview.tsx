@@ -121,8 +121,11 @@ function LocalImagesBox({
         These images come from <code>build:</code> sections, so your cluster
         cannot pull them. Build them, then load them (
         <code>kind load docker-image &lt;image&gt; --name &lt;cluster&gt;</code>
-        , <code>k3d image import &lt;image&gt; -c &lt;cluster&gt;</code> or{' '}
-        <code>minikube image load &lt;image&gt;</code>) or push them to a
+        ,{' '}
+        <code>
+          k3d image import &lt;image&gt; -c &lt;cluster&gt; --mode direct
+        </code>{' '}
+        or <code>minikube image load &lt;image&gt;</code>) or push them to a
         registry.
       </p>
       {ready.length > 0 && <ReadyImages images={ready} {...target} />}
