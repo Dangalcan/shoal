@@ -41,7 +41,7 @@ k3d gets `--api-port 127.0.0.1:random`, so that only this computer reaches the K
 - **Parameters**:
   - `name`: `string`
   - `provider`: `'kind' | 'k3d'`
-  - `options`: `ClusterOptions`, optional, and only for kind. Each field left out is what the tool does by itself, and without any the command is the same as without `options`.
+  - `options`: `ClusterOptions`, optional. Each field left out is what the tool does by itself, and without any the command is the same as without `options`.
 - **Returns**: `Promise<Result<'created' | 'cancelled'>>`. A creation that was cancelled is not a failure. `'created'` means that the tool has ended: with workers, the nodes can need some seconds more to be `Ready`.
 - **Errors**: `error` is the reason kind or k3d gave, without its progress and without the `docker` command that failed: `kind: failed to create cluster: failed to pull image "kindest/node:v9.9.9": manifest for kindest/node:v9.9.9 not found: manifest unknown: manifest unknown`. The same goes for `deleteCluster`.
 
@@ -57,16 +57,16 @@ interface ClusterOptions {
 
 The main process checks all of it, so nothing that starts with `-` reaches a tool as an option: `Invalid cluster name for kind: "My_demo"`, `Invalid Kubernetes version for kind: "1.33"`, `Invalid number of workers: "6"`, `Invalid port: "0"`, `The port 8080 is there twice`. The rules are in `electron/shared/new-cluster.ts`, which the form uses too.
 
-| Option            | kind                                                           |
-| ----------------- | -------------------------------------------------------------- |
-| `version: 1.33.4` | `--image kindest/node:v1.33.4`                                 |
-| `workers: 2`      | two `role: worker` nodes in a configuration that goes by stdin |
-| `ports`           | `extraPortMappings` of the control plane                       |
+| Option            | kind                                                           | k3d                                              |
+| ----------------- | -------------------------------------------------------------- | ------------------------------------------------ |
+| `version: 1.33.4` | `--image kindest/node:v1.33.4`                                 | `--image rancher/k3s:v1.33.4-k3s1`               |
+| `workers: 2`      | two `role: worker` nodes in a configuration that goes by stdin | `--agents 2`                                     |
+| `ports`           | `extraPortMappings` of the control plane                       | `--port 127.0.0.1:8080:30080@server:0`, for each |
 
 Two things are looked at before the tool starts, and then nothing is created:
 
 - **The ports.** Each one must be free: `The port 8080 is already in use on this computer. Choose another one`, or `Windows keeps the port 9800 for itself. Choose another one`. Shoal connects to it, on `127.0.0.1` and on `::1`, where `localhost` can lead, and then listens on it for a moment. On Windows and macOS it always listens on `127.0.0.1`, because every address could make the firewall ask the user about Shoal. With a `DOCKER_HOST` on another computer nothing is tried, because the ports are of that computer.
-- **cgroup v2.** The kubelet of Kubernetes 1.35 and later does not start on cgroup v1: `Kubernetes 1.35 needs cgroup v2, and Docker uses cgroup v1 on this computer. Choose version 1.34 or older`. The default version of kind is not known until kind runs: when it fails, the same sentence follows its reason. An image with no version in its tag is not looked at.
+- **cgroup v2.** The kubelet of Kubernetes 1.35 and later does not start on cgroup v1: `Kubernetes 1.35 needs cgroup v2, and Docker uses cgroup v1 on this computer. Choose version 1.34 or older`. The default version of k3d is looked at too (`k3d version`). The one of kind is not known until kind runs: when it fails, the same sentence follows its reason. An image with no version in its tag is not looked at.
 
 ### `getNodeImages(provider)`
 

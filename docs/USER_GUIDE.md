@@ -75,7 +75,7 @@ Shoal makes it easy to spin up local development clusters.
 1. Open **"Clusters"** in the left sidebar and click **"Create Cluster"**.
 2. Select your preferred provider (**kind** or **k3d**). If its CLI is missing, or Docker is not running, a notice explains what to install or start.
 3. Give your cluster a name. Under the field is what the tool takes: kind has no capitals and up to 49 characters, k3d up to 32.
-4. Choose [the version, the workers and the ports](#choosing-the-version-the-workers-and-the-ports), or leave them as they are. They are for kind only.
+4. Choose [the version, the workers and the ports](#choosing-the-version-the-workers-and-the-ports), or leave them as they are.
 5. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
 
 When the cluster is created its nodes may need some seconds more to be ready, above all with workers. What you apply meanwhile waits until they are.
@@ -88,10 +88,10 @@ If Shoal could not finish (the computer lost power, or the process was killed), 
 
 ### Choosing the Version, the Workers and the Ports
 
-All three are optional. They are for kind only. Untouched, you get the cluster that kind creates by itself: its version of Kubernetes, one node and no ports.
+All three are optional. Untouched, you get the cluster that kind or k3d creates by itself: its version of Kubernetes, one node and no ports.
 
-- **Kubernetes Version**: the default of kind, a version whose image is already on your computer, or **Another version...**, where you type a whole version, such as `1.33.4`, or the name of an image with its tag, for instance from a registry of yours. The image that kind downloads for its default version is not in the list, because Docker keeps it without a version. A version that is not on your computer is downloaded, which is about 1 GB. **See the versions there are** opens the list in your browser. A kind much older or newer than the version may not be able to create it; the [releases of kind](https://github.com/kubernetes-sigs/kind/releases) say which images each one was made for.
-- **Workers**: nodes besides the first one, up to 5, to try what depends on several nodes. With workers, the first node runs no pods of yours. Each worker takes about 200 MB of memory before it runs anything.
+- **Kubernetes Version**: the default of the tool, a version whose image is already on your computer, or **Another version...**, where you type a whole version, such as `1.33.4`, or the name of an image with its tag, for instance from a registry of yours. The image that kind downloads for its default version is not in the list, because Docker keeps it without a version. A version that is not on your computer is downloaded, which for kind is about 1 GB. **See the versions there are** opens the list in your browser. A kind much older or newer than the version may not be able to create it; the [releases of kind](https://github.com/kubernetes-sigs/kind/releases) say which images each one was made for.
+- **Workers**: nodes besides the first one, up to 5, to try what depends on several nodes. With workers, the first node of kind runs no pods of yours; the one of k3d does. Each worker takes about 200 MB of memory before it runs anything.
 - **Ports**: each one takes a port of your computer to a port of the cluster, so that you can open what runs in it without a port forward. The port of the cluster is the `nodePort` of a Service of type `NodePort`, which is between 30000 and 32767:
 
   ```yaml

@@ -9,6 +9,12 @@ const V1_31 = {
   version: 'v1.31.0',
   size: '1.04GB',
 };
+const K3S = {
+  image: 'rancher/k3s:v1.33.4-k3s1',
+  version: 'v1.33.4-k3s1',
+  size: '240MB',
+};
+
 let mockApi: ReturnType<typeof createMockElectronAPI>;
 
 const field = (label: string) => screen.getByLabelText(label);
@@ -50,7 +56,7 @@ describe('the options of a new cluster', () => {
     mockApi = createMockElectronAPI();
     vi.mocked(mockApi.getNodeImages).mockImplementation(async (provider) => ({
       success: true,
-      data: provider === 'kind' ? [V1_31] : [],
+      data: provider === 'kind' ? [V1_31] : [K3S],
     }));
   });
 
@@ -135,13 +141,41 @@ describe('the options of a new cluster', () => {
       await expect(optionsSent()).resolves.toEqual({ version: '1.33.4' });
     });
 
-    it('shows where they are', async () => {
+    it.each([
+      ['kind', 'https://hub.docker.com/r/kindest/node/tags'],
+      ['k3d', 'https://hub.docker.com/r/rancher/k3s/tags'],
+    ])('shows where the ones of %s are', async (provider, url) => {
       await open();
+      fireEvent.click(button(provider));
       type('Kubernetes Version', 'other');
       fireEvent.click(button('See the versions there are'));
-      expect(mockApi.openExternal).toHaveBeenCalledWith(
-        'https://hub.docker.com/r/kindest/node/tags'
+      expect(mockApi.openExternal).toHaveBeenCalledWith(url);
+    });
+
+    it('does not take the one of kind to k3d', async () => {
+      await open();
+      type('Kubernetes Version', V1_31.image);
+      fireEvent.click(button('k3d'));
+      await screen.findByRole('option', { name: /v1\.33\.4-k3s1/ });
+      expect(versions()).toEqual([
+        'Default of k3d',
+        'v1.33.4-k3s1 (on this computer, 240MB)',
+        'Another version...',
+      ]);
+      expect(field('Kubernetes Version')).toHaveValue('');
+      await expect(optionsSent()).resolves.toEqual({});
+    });
+
+    it('refuses an image of the other tool that was typed', async () => {
+      await open();
+      type('Kubernetes Version', 'other');
+      type('Version or image', V1_31.image);
+      expect(button('Create Cluster')).toBeEnabled();
+      fireEvent.click(button('k3d'));
+      expect(field('Version or image')).toHaveAccessibleDescription(
+        /node image of k3d with its tag/
       );
+      expect(button('Create Cluster')).toBeDisabled();
     });
 
     it('leaves the default when the images cannot be read', async () => {
@@ -161,6 +195,10 @@ describe('the options of a new cluster', () => {
     expect(within(field('Workers')).getAllByRole('option')).toHaveLength(6);
     expect(field('Workers')).toHaveAccessibleDescription(
       /the first one, which only runs pods when it is alone\. Each worker/
+    );
+    fireEvent.click(button('k3d'));
+    expect(field('Workers')).toHaveAccessibleDescription(
+      /the first one, which runs pods too\. Each worker/
     );
     type('Workers', '2');
     await expect(optionsSent()).resolves.toEqual({ workers: 2 });
@@ -225,14 +263,6 @@ describe('the options of a new cluster', () => {
         openToNetwork: false,
       });
     });
-  });
-
-  it('are only for kind', async () => {
-    await open();
-    type('Workers', '2');
-    fireEvent.click(button('k3d'));
-    expect(screen.queryByLabelText('Workers')).not.toBeInTheDocument();
-    await expect(optionsSent()).resolves.toEqual({});
   });
 
   it('locks them while a cluster is created', async () => {

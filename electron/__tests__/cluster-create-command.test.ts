@@ -118,11 +118,28 @@ describe('createCommand', () => {
     });
   });
 
+  it('gives k3d everything as arguments', () => {
+    vi.stubEnv('DOCKER_HOST', undefined);
+    expect(
+      commandOf('k3d', { version: '1.33.4', workers: 2, ports: PORTS })
+    ).toEqual({
+      args: [
+        ...['cluster', 'create', 'demo', '--api-port', '127.0.0.1:random'],
+        ...['--image', 'rancher/k3s:v1.33.4-k3s1', '--agents', '2'],
+        ...['--port', '127.0.0.1:8080:30080@server:0'],
+        ...['--port', '127.0.0.1:8443:30443@server:0'],
+      ],
+    });
+  });
+
   it('opens the ports to the network only when it is asked to', () => {
     const ports = PORTS.slice(0, 1);
     const open = { ports, openToNetwork: true };
     expect(commandOf('kind', open).input).toContain(
       '"listenAddress":"0.0.0.0"'
+    );
+    expect(commandOf('k3d', open).args).toContain(
+      '0.0.0.0:8080:30080@server:0'
     );
     // Only `true` opens them, and not something that looks like it.
     const almost = { ports, openToNetwork: 'false' as unknown as boolean };

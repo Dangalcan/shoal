@@ -18,8 +18,8 @@ All notable changes to Shoal are documented here. The format follows
   already had that name is not touched. Closing Shoal, or installing an update,
   while a cluster is being created does the same. Before, the tool stopped
   halfway and its containers kept running.
-- Create Cluster lets you choose three things, for kind. Left as they are, the
-  cluster is the same as before:
+- Create Cluster lets you choose three things, for kind and k3d. Left as they are,
+  the cluster is the same as before:
   - The **Kubernetes version**: the default of the tool, one whose image is
     already on your computer, or another one that you type.
   - The number of **workers**, up to 5.

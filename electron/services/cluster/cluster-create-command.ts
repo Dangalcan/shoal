@@ -112,11 +112,20 @@ function kindCommand(cluster: NewCluster): CreateCommand {
   return { args: [...args, '--config', '-'], input: kindConfig(cluster) };
 }
 
-function k3dCommand({ name }: NewCluster): CreateCommand {
+function k3dCommand(cluster: NewCluster): CreateCommand {
+  const { name, image, workers, ports, address } = cluster;
   const args = ['cluster', 'create', name];
   // k3d opens the Kubernetes API to the whole network unless told otherwise.
   // With Docker on another computer that is the only way to reach it.
   if (!dockerIsRemote()) args.push('--api-port', '127.0.0.1:random');
+  if (image) args.push('--image', image);
+  if (workers > 0) args.push('--agents', String(workers));
+  for (const { hostPort, nodePort } of ports) {
+    // The load balancer of k3d publishes it, and takes it to the first node.
+    // With `@loadbalancer` it would lead to every node, and one to the port 6443
+    // would add the workers to those of the Kubernetes API.
+    args.push('--port', `${address}:${hostPort}:${nodePort}@server:0`);
+  }
   return { args };
 }
 

@@ -23,16 +23,14 @@ export function CreateCluster() {
   const form = useNewClusterOptions(provider);
   const providerTool = useToolStatus(provider);
   const nameIsWrong = name !== '' && !isNewClusterName(provider, name);
-  const hasOptions = provider === 'kind';
   const isWrong =
-    nameIsWrong ||
-    (hasOptions && (form.versionIsWrong || form.repeated !== undefined));
+    nameIsWrong || form.versionIsWrong || form.repeated !== undefined;
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     if (!name || isWrong) return;
 
-    if (await create(name, provider, hasOptions ? form.options : {})) {
+    if (await create(name, provider, form.options)) {
       setName('');
       await navigate('/clusters');
     }
@@ -84,13 +82,11 @@ export function CreateCluster() {
 
         <MissingClusterTools provider={provider} providerTool={providerTool} />
 
-        {hasOptions && (
-          <NewClusterOptionsFields
-            provider={provider}
-            form={form}
-            disabled={busy}
-          />
-        )}
+        <NewClusterOptionsFields
+          provider={provider}
+          form={form}
+          disabled={busy}
+        />
 
         {creation && <ClusterCreationProgress creation={creation} />}
 

@@ -98,9 +98,11 @@ describe('ClusterCreationService', () => {
     vi
       .mocked(safeExec)
       .mock.calls.map(([tool, args]) => [tool, ...args].join(' '));
-  /** What ran apart from the list of the clusters. */
+  /** What ran apart from the questions: the clusters there are, a version. */
   const actions = () =>
-    commands().filter((command) => !Object.values(LIST).includes(command));
+    commands().filter(
+      (command) => ![...Object.values(LIST), 'k3d version'].includes(command)
+    );
   const failure = (message: string, stderr = '') =>
     Object.assign(new Error(message), { stderr });
 
@@ -287,6 +289,30 @@ describe('ClusterCreationService', () => {
           success: false,
           error: `kind: failed to create cluster: failed to init node: The kubelet is not healthy. ${NOT_HERE}`,
         });
+      });
+
+      it('refuses the version of k3d, which says it before', async () => {
+        answers['k3d version'] =
+          'k3d version v5.9.0\nk3s version v1.35.12-k3s1 (default)\n';
+        await expect(service.create('demo', 'k3d')).resolves.toEqual({
+          success: false,
+          error: NOT_HERE,
+        });
+        expect(safeSpawn).not.toHaveBeenCalled();
+        // One that was chosen is what counts.
+        const { result, tool } = await start('k3d', { version: '1.33.4' });
+        tool.succeed();
+        await expect(result).resolves.toMatchObject({ data: 'created' });
+      });
+
+      it.each([
+        ['cannot say it', failure('k3d is gone')],
+        ['says something else', 'k3d version v6'],
+      ])('goes on when k3d %s', async (_what, answer) => {
+        answers['k3d version'] = answer;
+        const { result, tool } = await start('k3d');
+        tool.succeed();
+        await expect(result).resolves.toMatchObject({ data: 'created' });
       });
 
       it('has no other reason than the one of the tool', async () => {

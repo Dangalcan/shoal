@@ -108,11 +108,23 @@ async function removeFromDocker(what: 'network' | 'volume', name: string) {
   }
 }
 
+/** The image k3d uses when it is given none. Empty when it does not say. */
+async function defaultOfK3d(): Promise<string> {
+  try {
+    const { stdout } = await safeExec('k3d', ['version']);
+    return `rancher/k3s:${/k3s version (\S+)/.exec(stdout)?.[1]}`;
+  } catch {
+    return '';
+  }
+}
+
 /** Finds out now what the tool would find out with the nodes half made. */
 async function assertCanStart(cluster: NewCluster): Promise<void> {
   // The ports of a Docker on another computer are the ones over there.
   if (!dockerIsRemote()) await assertPortsFree(cluster);
-  const problem = cluster.image && (await cgroupProblem(cluster.image));
+  const image =
+    cluster.image ?? (cluster.provider === 'k3d' ? await defaultOfK3d() : '');
+  const problem = await cgroupProblem(image);
   if (problem) throw new Error(problem);
 }
 
