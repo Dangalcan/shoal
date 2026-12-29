@@ -91,7 +91,7 @@ jobs:
         with:
           kubectl: ${{ matrix.kubectl }}
 
-      # Shoal creates clusters without naming an image: this puts a `kind` and
+      # Shoal names no image unless its form asks for one: this puts a `kind` and
       # a `k3d` that add it first on the PATH (e2e/fixtures/node-image). The
       # specs check the version the cluster ends up with.
       - name: Use the node image of this version

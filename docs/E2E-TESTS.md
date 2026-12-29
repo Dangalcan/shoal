@@ -43,7 +43,7 @@ e2e/
 │   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
 │   ├── context-switching.spec.ts # Context switcher, "Set as active context", the dashboard and removing a context, no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
-│   ├── cluster-lifecycle.spec.ts # Create, stop, start, load an image into and delete a cluster end-to-end, with kind and with k3d
+│   ├── cluster-lifecycle.spec.ts # Create (with options too), stop, start, load an image into and delete a cluster end-to-end, with kind and with k3d
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
@@ -211,9 +211,10 @@ release tag.
   leaves the document with the table filled in as the artifact
   `compatibility`.
 
-Shoal creates clusters without naming an image, so the version comes from
-outside the app: the `kind` and the `k3d` of `e2e/fixtures/node-image`, first on
-the PATH, add `--image` with `SHOAL_E2E_NODE_IMAGE` and `SHOAL_E2E_K3S_IMAGE`.
+Unless its form asks for a version, Shoal creates clusters without naming an
+image, so the version comes from outside the app: the `kind` and the `k3d` of
+`e2e/fixtures/node-image`, first on the PATH, add `--image` with
+`SHOAL_E2E_NODE_IMAGE` and `SHOAL_E2E_K3S_IMAGE` when Shoal has not.
 The specs then ask the API server for its version and fail when it is another
 one, and in such a run `nomad-manifests` fails instead of being skipped when its
 cluster does not start. On Linux or macOS:
@@ -350,10 +351,10 @@ the cluster when a failure left it behind.
 | 7    | Confirm the deletion modal                                                                 |
 | 8    | The window says it is deleted, the card is gone and its context left the file              |
 
-Two tests cancel a creation while the first node starts, with kind and with k3d,
-after leaving the page and coming back to it. No container, network or volume is
-left, the kubeconfig stays as it was and the form is ready again. A third one
-closes Shoal at that point, with the same result.
+Two tests cancel the creation of a cluster of two nodes while the first one
+starts, with kind and with k3d, after leaving the page and coming back to it. No
+container, network or volume is left, the kubeconfig stays as it was and the form
+is ready again. A third one closes Shoal at that point, with the same result.
 
 Two tests stop a cluster from its card and start it again, one with kind and one
 with k3d (skipped where k3d is not installed). The window says **Stopped**, no
@@ -371,11 +372,20 @@ image, cancels it while it is copied into the node of kind and closes Shoal whil
 it is saved. The node does not have the image and the temporary copy is deleted
 both times.
 
-Two more tests give kind and k3d an image that does not exist, so that they
-fail after they have started: the window shows the reason and not the progress
-or what k3d writes about undoing the work, the form is ready to try again, and
-no context or container is left. They run only with `e2e/fixtures/node-image`
-first on the PATH, as in `compatibility.yml`.
+Two tests choose the version, a worker and a port in the form, one with kind and
+one with k3d (skipped where k3d is not installed). The version is a node image that
+Docker already has, under a name that only the test gives it, so nothing is
+downloaded and the nodes show that it was the one used. While the test holds the
+port, Shoal names it and creates nothing. Once it is free, the cluster has two
+nodes, and a pod with an image that Shoal loads answers at that port, on
+`127.0.0.1` only, also after the cluster is stopped and started. In a run that
+asks for no version they need a node image on the computer, which the tests before
+them leave there.
+
+Two more tests type a version that does not exist, so that kind and k3d fail
+after they have started: the window shows the reason and not the progress or what
+k3d writes about undoing the work, the form is ready to try again, and no context
+or container is left.
 
 The last one deletes a k3d cluster with Docker out of reach (`DOCKER_HOST` points
 nowhere). k3d deletes nothing and still exits with code 0, so the window has to

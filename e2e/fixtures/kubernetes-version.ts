@@ -8,6 +8,10 @@ const IMAGES = {
 
 export type Provider = keyof typeof IMAGES;
 
+/** The image a run asks for, if it asks for one. */
+export const requiredImage = (provider: Provider): string | undefined =>
+  process.env[IMAGES[provider]] || undefined;
+
 /**
  * The Kubernetes version a run asks for with an image (see node-image/), or
  * null when any version will do. The version is the tag of the image:
@@ -15,7 +19,7 @@ export type Provider = keyof typeof IMAGES;
  * `rancher/k3s:v1.35.12-k3s1` for what k3s calls v1.35.12+k3s1.
  */
 export function requiredVersion(provider: Provider = 'kind'): string | null {
-  const image = process.env[IMAGES[provider]];
+  const image = requiredImage(provider);
   if (!image) return null;
   const version = /:(v\d+\.\d+\.\d+(?:-k3s\d+)?)(@|$)/.exec(image)?.[1];
   if (!version) {
