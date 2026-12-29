@@ -31,12 +31,16 @@ export function spawnPipeSession(
 ): TerminalSession {
   const { sessionId, file, args, cwd } = options;
 
-  const child = spawn(file, args, {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: process.env,
-    windowsHide: true,
-    cwd,
-  });
+  // Taken before: in the shell, the user expects what Windows does.
+  const env = { ...process.env };
+  const child = startFromPath(() =>
+    spawn(file, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env,
+      windowsHide: true,
+      cwd,
+    })
+  );
 
   // A multibyte character can straddle two chunks; a StringDecoder
   // keeps the partial bytes until the next chunk completes them.

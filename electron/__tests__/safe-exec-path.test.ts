@@ -8,6 +8,7 @@ import {
 import { tmpdir } from 'os';
 import path from 'path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { spawnPipeSession } from '../services/terminal/pipe-session';
 import { ALLOWED_TOOLS, safeExec, safeSpawn } from '../utils/safe-exec';
 import type { ToolOutput } from '../utils/safe-exec';
 
@@ -73,6 +74,35 @@ describe.each<[string, Run]>([
     expect((await withEnv).stdout.trim()).toBe('1');
   });
 });
+
+it.runIf(process.platform === 'win32')(
+  'nor the shell of a terminal without a pseudo-terminal, which does not know',
+  async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'shoal-exec-path-'));
+    const system = path.join(process.env.SystemRoot!, 'System32');
+    copyFileSync(path.join(system, 'whoami.exe'), path.join(folder, 'cmd.exe'));
+    vi.stubEnv(PATH_ONLY, undefined);
+    try {
+      let output = '';
+      await new Promise<void>((resolve) => {
+        const args = ['/d', '/c', `echo real %${PATH_ONLY}%`];
+        spawnPipeSession(
+          { sessionId: 'test', file: 'cmd.exe', args, cwd: folder },
+          {
+            onData: (data) => (output += data),
+            onExit: () => resolve(),
+            onError: () => resolve(),
+          }
+        );
+      });
+      // cmd leaves the name of a variable that is not there.
+      expect(output.trim()).toBe(`real %${PATH_ONLY}%`);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+);
 
 it('no other program is started by its name alone', () => {
   const electron = path.resolve(__dirname, '..');
