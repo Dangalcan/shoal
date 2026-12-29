@@ -3,6 +3,7 @@ import { render as rtlRender, RenderOptions } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiProvider } from '../../services/api-context';
 import { ClusterProvider } from '../../features/clusters/ClusterContext';
+import { ImageLoadProvider } from '../../features/images/ImageLoadContext';
 import { PluginProvider } from '../../features/plugins/PluginProvider';
 
 /**
@@ -30,11 +31,13 @@ const AllTheProviders: React.FC<{
   return (
     <ApiProvider api={api}>
       <ClusterProvider>
-        <PluginProvider>
-          <MemoryRouter initialEntries={initialEntries}>
-            {children}
-          </MemoryRouter>
-        </PluginProvider>
+        <ImageLoadProvider>
+          <PluginProvider>
+            <MemoryRouter initialEntries={initialEntries}>
+              {children}
+            </MemoryRouter>
+          </PluginProvider>
+        </ImageLoadProvider>
       </ClusterProvider>
     </ApiProvider>
   );
@@ -73,13 +76,15 @@ export function render(
     return rtlRender(
       <ApiProvider api={api}>
         <ClusterProvider>
-          <PluginProvider>
-            <MemoryRouter initialEntries={[route]}>
-              <Routes>
-                <Route path={path} element={ui} />
-              </Routes>
-            </MemoryRouter>
-          </PluginProvider>
+          <ImageLoadProvider>
+            <PluginProvider>
+              <MemoryRouter initialEntries={[route]}>
+                <Routes>
+                  <Route path={path} element={ui} />
+                </Routes>
+              </MemoryRouter>
+            </PluginProvider>
+          </ImageLoadProvider>
         </ClusterProvider>
       </ApiProvider>,
       renderOptions

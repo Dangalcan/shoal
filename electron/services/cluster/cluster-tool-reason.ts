@@ -44,11 +44,15 @@ const K3D_DELETED = 'Successfully deleted cluster ';
 /** The error of a container that Docker did not remove. */
 const K3D_CONTAINER_LEFT = 'failed to remove the container ';
 
-/** Drops what Docker adds around its reason: who says it, and long ids. */
-function withoutDockerNoise(text: string): string {
+/**
+ * Drops what is written around a reason: who says it and long ids, for Docker,
+ * and the image it was unpacking, for the `ctr` that loads one into a node.
+ */
+function withoutNoise(text: string): string {
   return text
     .replace(/(?:docker: )?Error response from daemon: /, '')
-    .replace(/ \([0-9a-f]{64}\)/, '');
+    .replace(/ \([0-9a-f]{64}\)/, '')
+    .replace(/^.*(?=\bctr: )/, '');
 }
 
 /**
@@ -92,7 +96,7 @@ function kindReason(lines: string[]): string {
   // With no output, what follows the command says it: it is not installed.
   const reason =
     commandReason(output) ?? message.slice(command.index + command[0].length);
-  return message.slice(0, command.index) + withoutDockerNoise(reason);
+  return message.slice(0, command.index) + withoutNoise(reason);
 }
 
 /** For a kind that ended without an `ERROR:` line, killed for instance. */
@@ -122,7 +126,7 @@ function k3dReason(lines: string[]): string | null {
   const errors = lines.filter((line) => K3D_ERROR.test(line));
   const rollback = errors.findIndex((line) => line.endsWith('Rolling Back'));
   const reason = errors.at(rollback > 0 ? rollback - 1 : -1);
-  return reason ? withoutDockerNoise(reason.replace(K3D_ERROR, '')) : null;
+  return reason ? withoutNoise(reason.replace(K3D_ERROR, '')) : null;
 }
 
 /**
@@ -164,6 +168,6 @@ export function clusterToolReason(
   const lines = readableLines(stderrOf(error));
   // Only the first line of stderr is replaced, never safeExec's own words.
   if (getErrorMessage(error) !== `${tool}: ${lines[0]}`) return null;
-  if (tool === 'docker') return withoutDockerNoise(lines[0]);
+  if (tool === 'docker') return withoutNoise(lines[0]);
   return tool === 'kind' ? kindReason(lines) : k3dReason(lines);
 }

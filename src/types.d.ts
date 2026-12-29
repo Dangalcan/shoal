@@ -27,7 +27,10 @@ import type { ToolStatus } from '../electron/types/tool-types';
 import type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ImageLoad,
+  ImageLoadOutcome,
   LocalClusterStatus,
+  LocalImage,
 } from '../electron/types/cluster-types';
 import type {
   ManifestApplyOptions,
@@ -54,7 +57,10 @@ export type {
 export type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ImageLoad,
+  ImageLoadOutcome,
   LocalClusterStatus,
+  LocalImage,
   ToolStatus,
   ManifestApplyOptions,
   ManifestApplyOutcome,
@@ -176,6 +182,18 @@ export interface ElectronAPI {
   getClusterStates: () => Promise<Result<Record<string, LocalClusterStatus>>>;
   stopCluster: (contextName: string) => Promise<Result<void>>;
   startCluster: (contextName: string) => Promise<Result<void>>;
+  /** The images of the local Docker that have a name. */
+  getLocalImages: () => Promise<Result<LocalImage[]>>;
+  /** Loads one of them into a kind cluster. Ends when it is there. */
+  loadImage: (
+    contextName: string,
+    image: string
+  ) => Promise<Result<ImageLoadOutcome>>;
+  getImageLoad: () => Promise<Result<ImageLoad | null>>;
+  cancelImageLoad: () => Promise<Result<boolean>>;
+  onImageLoadChanged: (
+    callback: (load: ImageLoad | null) => void
+  ) => () => void;
   getCurrentContext: () => Promise<Result<string>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
   getPods: (contextName: string) => Promise<Result<K8sResource[]>>;

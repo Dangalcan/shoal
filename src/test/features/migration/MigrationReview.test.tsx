@@ -50,6 +50,7 @@ function renderReview(
       onConvertAgain: vi.fn(),
       converting: false,
     },
+    onLoadImage: null,
     ...overrides,
   };
   render(<MigrationReview {...props} />);
@@ -147,6 +148,27 @@ describe('MigrationReview', () => {
 
       expect(screen.getByText(/^Ready to load/)).toBeInTheDocument();
       expect(screen.queryByText(/^Not ready to load/)).not.toBeInTheDocument();
+    });
+
+    it('loads each image that is ready, into a cluster that can take it', () => {
+      const onLoadImage = vi.fn();
+      renderReview({
+        onLoadImage,
+        conversion: {
+          ...conversion,
+          locallyBuiltImages: ['shop/web:dev', 'api', 'shop-worker:dev'],
+        },
+      });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Load shop/web:dev' })
+      );
+      expect(onLoadImage).toHaveBeenCalledExactlyOnceWith('shop/web:dev');
+      expect(
+        screen.getByRole('button', { name: 'Load shop-worker:dev' })
+      ).toBeInTheDocument();
+      // It has no tag: its name has to change first.
+      expect(screen.queryByRole('button', { name: 'Load api' })).toBeNull();
     });
 
     it('keeps the load commands when no image is ready', () => {

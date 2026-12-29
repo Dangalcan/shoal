@@ -44,6 +44,11 @@ export function createMockElectronAPI(
     getClusterStates: vi.fn().mockResolvedValue({ success: true, data: {} }),
     stopCluster: vi.fn().mockResolvedValue({ success: true, data: undefined }),
     startCluster: vi.fn().mockResolvedValue({ success: true, data: undefined }),
+    getLocalImages: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    loadImage: vi.fn().mockResolvedValue({ success: true, data: 'loaded' }),
+    getImageLoad: vi.fn().mockResolvedValue({ success: true, data: null }),
+    cancelImageLoad: vi.fn().mockResolvedValue({ success: true, data: true }),
+    onImageLoadChanged: vi.fn(() => () => {}),
     getCurrentContext: vi
       .fn()
       .mockResolvedValue({ success: true, data: 'None' }),

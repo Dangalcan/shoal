@@ -68,7 +68,7 @@ Only what this creation made is deleted: the name must be missing from the tool'
 
 - **Returns**: `Promise<Result<boolean>>`, `false` when nothing was being created
 
-Closing Shoal and `installUpdate()` cancel the creation in the same way first, and wait 20 seconds for it at most. A cluster that is being stopped, started or deleted gets the same time to end, and is not cancelled.
+Closing Shoal and `installUpdate()` cancel the creation in the same way first, and the image that is being loaded, and wait 20 seconds for them at most. A cluster that is being stopped, started or deleted gets the same time to end, and is not cancelled.
 
 ### `getClusterStates()`
 
@@ -99,7 +99,61 @@ Starts them again, with `docker start` or with `k3d cluster start --timeout 3m` 
 - **Returns**: `Promise<Result<void>>`
 - **Errors**: `error` is the reason Docker or k3d gave, without the noise around it: `docker: ... Bind for 127.0.0.1:4670 failed: port is already allocated`. The nodes that did start keep running, and the state is `partial` then. It also fails, with nothing changed, for a cluster with several control planes, for a context that is not of kind or k3d, and when Docker has no such cluster.
 
-One thing at a time is done to each kind or k3d cluster: while it is being created, stopped, started or deleted, `createCluster`, `stopCluster`, `startCluster` and `deleteCluster` refuse it with `The cluster "demo" is still being stopped`. Different clusters do not wait for each other.
+One thing at a time is done to each kind or k3d cluster: while it is being created, stopped, started, deleted or loaded with an image, `createCluster`, `stopCluster`, `startCluster`, `deleteCluster` and `loadImage` refuse it with `The cluster "demo" is still being stopped`. Different clusters do not wait for each other.
+
+### `getLocalImages()`
+
+Lists the images Docker has on this computer (`docker image ls`), without the ones that have no name.
+
+- **Returns**: `Promise<Result<LocalImage[]>>`, in the order Docker gives
+
+```typescript
+interface LocalImage {
+  name: string; // 'shop-api:dev'
+  size: string; // as Docker writes it: '84.2MB'
+  created: string; // as Docker writes it: '5 minutes ago'
+}
+```
+
+### `loadImage(contextName, image)`
+
+Loads an image of Docker into every node of a kind cluster that is running. Not available to plugins.
+
+- **Parameters**:
+  - `contextName`: `string`, the name of the context (`kind-demo`)
+  - `image`: `string`, one of the names `getLocalImages` gives. Docker is asked again, and any other name is refused.
+- **Returns**: `Promise<Result<'loaded' | 'cancelled'>>`, when it ends
+- **Errors**: `error` is the reason Docker or kind gave (`kind: failed to load image: ctr: ...`). When there was less free space than the image can take, it says how much of each. It also fails for an image of another platform (`"api:dev" is for linux/arm64, and the cluster runs linux/amd64`), for a cluster that is stopped, and while another image is being loaded.
+
+It runs `docker save --platform <the image's> --output <file>`, in a folder of its own under the temporary folder, and then `kind load image-archive <file>`. It does not use `kind load docker-image`, which fails with every image that was pulled when Docker keeps its images in containerd ([kind#3795](https://github.com/kubernetes-sigs/kind/issues/3795)). `--platform` is left out with a Docker older than 28, which does not have it.
+
+The nodes have the last word. When kind ends, well or not, each node is asked for the image (`crictl inspecti`), and it is loaded when all of them have the same contents under that name.
+
+### `getImageLoad()`
+
+The image that is being loaded, or `null`. It belongs to the app and not to the page that asked for it, so this finds it again.
+
+- **Returns**: `Promise<Result<ImageLoad | null>>`
+
+```typescript
+interface ImageLoad {
+  contextName: string;
+  image: string;
+  step: 'saving' | 'copying';
+  startedAt: number; // Date.now() when it began
+  cancelling: boolean; // cancelled, and its copy is being deleted
+}
+```
+
+### `cancelImageLoad()`
+
+Stops the tool, with every process it started, and deletes the temporary copy. It answers at once; `loadImage` ends with `'cancelled'` when that is done.
+
+- **Returns**: `Promise<Result<boolean>>`, `false` when nothing was being loaded
+
+### `onImageLoadChanged(callback)`
+
+Calls `callback` with the `ImageLoad` each time it changes, and with `null` when it ends. Returns a function that stops it.
 
 ### `deleteCluster(name)`
 

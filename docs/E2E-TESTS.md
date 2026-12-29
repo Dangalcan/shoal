@@ -43,7 +43,7 @@ e2e/
 │   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
 │   ├── context-switching.spec.ts # Context switcher, "Set as active context", the dashboard and removing a context, no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
-│   ├── cluster-lifecycle.spec.ts # Create, stop, start and delete a cluster end-to-end, with kind and with k3d
+│   ├── cluster-lifecycle.spec.ts # Create, stop, start, load an image into and delete a cluster end-to-end, with kind and with k3d
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
@@ -361,6 +361,13 @@ container runs and all of them are still there. With the port of the cluster
 taken by the test, the start fails with the reason; once it is free, the cluster
 comes back with the ConfigMap that was in it. At the end Shoal is closed while it
 stops the cluster, and closes when no container runs.
+
+One test builds an image, loads it from the card of a kind cluster and runs a pod
+with it, which has nowhere else to get it from. It builds another one with the
+same name and loads it: Shoal lists the Deployment, the pod has the old image
+until **Restart** and the new one after it. Another test loads a 300 MB image,
+cancels it while it is copied into the node and closes Shoal while it is saved.
+The node does not have the image and the temporary copy is deleted both times.
 
 Two more tests give kind and k3d an image that does not exist, so that they
 fail after they have started: the window shows the reason and not the progress

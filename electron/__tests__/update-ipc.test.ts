@@ -13,12 +13,12 @@ vi.mock('../services/update', () => ({
     getStatus: vi.fn(),
   },
 }));
-vi.mock('../services/cluster/cluster-creation-service', () => ({
-  clusterCreationService: { cancelAndWait: vi.fn() },
+vi.mock('../services/cluster/cluster-shutdown', () => ({
+  settleClusters: vi.fn(),
 }));
 
 import { registerUpdateIpcHandlers } from '../ipc/update-ipc';
-import { clusterCreationService } from '../services/cluster/cluster-creation-service';
+import { settleClusters } from '../services/cluster/cluster-shutdown';
 import { updateService } from '../services/update';
 
 type IpcHandler = (
@@ -59,7 +59,7 @@ describe('update IPC handlers', () => {
     expect(updateService.quitAndInstall).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ success: true, data: true });
     // The installer closes Shoal without the time to delete half a cluster.
-    expect(clusterCreationService.cancelAndWait).toHaveBeenCalledBefore(
+    expect(settleClusters).toHaveBeenCalledBefore(
       vi.mocked(updateService.quitAndInstall)
     );
   });

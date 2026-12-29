@@ -21,6 +21,7 @@ const SHOWN_FIELDS = new Set([
   'releaseName',
   'name',
   'provider',
+  'image',
   'kind',
   'pluginId',
   'actionId',

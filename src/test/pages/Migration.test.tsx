@@ -4,7 +4,11 @@ import { render, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { NOMAD_WARNINGS_URL } from '../../features/migration/sources';
-import type { ComposeConversion, NomadConversion } from '../../types.d';
+import type {
+  ComposeConversion,
+  LocalClusterStatus,
+  NomadConversion,
+} from '../../types.d';
 
 let mockApi: ReturnType<typeof createMockElectronAPI>;
 
@@ -450,5 +454,49 @@ describe('Migration Page', () => {
     );
 
     expect(screen.getByTestId('current-path')).toHaveTextContent('/manifests');
+  });
+
+  describe('loading the images it needs', () => {
+    /** Converts a file whose images are ready, with `states` as Docker says. */
+    const convert = async (states: Record<string, LocalClusterStatus>) => {
+      mockApi.getClusters = vi
+        .fn()
+        .mockResolvedValue({ success: true, data: ['kind-test'] });
+      mockApi.getClusterStates = vi
+        .fn()
+        .mockResolvedValue({ success: true, data: states });
+      mockApi.getLocalImages = vi.fn().mockResolvedValue({
+        success: true,
+        data: [{ name: 'api:dev', size: '80MB', created: '1 hour ago' }],
+      });
+      mockApi.migrationConvert = vi.fn().mockResolvedValue({
+        success: true,
+        data: { ...conversion, locallyBuiltImages: ['api:dev'] },
+      });
+      render(<Migration />, { api: mockApi });
+      fireEvent.click(await screen.findByText('Select compose file'));
+      await screen.findByText('Locally built images');
+    };
+
+    it('opens the dialog with the image chosen', async () => {
+      await convert({
+        'kind-test': { state: 'running', canStopAndStart: true },
+      });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Load api:dev' })
+      );
+      expect(screen.getByRole('dialog')).toHaveTextContent('kind-test');
+      expect(
+        await screen.findByRole('radio', { name: /api:dev/ })
+      ).toBeChecked();
+    });
+
+    it('leaves the commands when the cluster cannot take them', async () => {
+      await convert({
+        'kind-test': { state: 'stopped', canStopAndStart: true },
+      });
+      expect(screen.getByText('Ready to load:')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Load / })).toBeNull();
+    });
   });
 });

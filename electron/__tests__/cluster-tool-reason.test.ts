@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ClusterCreationService } from '../services/cluster/cluster-creation-service';
 import { ClusterManagementService } from '../services/cluster/cluster-management-service';
+import { clusterToolError } from '../services/cluster/cluster-tool';
 import { describeExecError, safeExec, safeSpawn } from '../utils/safe-exec';
 
 vi.mock('../logger', () => ({
@@ -20,6 +21,12 @@ vi.mock('../services/plugins/plugin-events', () => ({
   },
 }));
 
+/** The error of safeExec and safeSpawn for a process that ended with one. */
+function toolError(tool: string, failure: Error & { stderr: string }) {
+  const { stderr } = failure;
+  return Object.assign(describeExecError(tool, failure), { stderr });
+}
+
 /** Fails as safeExec and safeSpawn do when the process ends with an error. */
 function toolFails(
   tool: string,
@@ -30,7 +37,7 @@ function toolFails(
     ...how,
     stderr,
   });
-  const error = Object.assign(describeExecError(tool, failure), { stderr });
+  const error = toolError(tool, failure);
   vi.mocked(safeExec).mockRejectedValue(error);
   vi.mocked(safeSpawn).mockImplementation(() => ({
     done: Promise.reject(error),
@@ -302,6 +309,47 @@ Command Output: error during connect: Get "http://127.0.0.1:1/v1.57/containers/j
   ).toBe(
     'kind: failed to delete cluster "demo": error listing nodes: failed to list nodes: error during connect: Get "http://127.0.0.1:1/v1.57/containers/json?all=1": dial tcp 127.0.0.1:1: connectex: connection refused'
   );
+});
+
+// What kind 0.23 and 0.33 wrote with Docker 29, collected on 2026-12-29.
+describe('why kind could not load an image', () => {
+  const DIGEST = `sha256:${'654ad504'.repeat(8)}`;
+  const importFails = (
+    output: string
+  ) => `ERROR: failed to load image: command "docker exec --privileged -i demo-control-plane ctr --namespace=k8s.io images import --all-platforms --digests --snapshotter=overlayfs -" failed with error: exit status 1
+
+Command Output: ${output}
+`;
+  const loadError = (stderr: string) =>
+    clusterToolError(
+      'kind',
+      toolError('kind', Object.assign(new Error('failed'), { stderr }))
+    );
+
+  it.each([
+    [
+      'the file is cut',
+      importFails(
+        `ctr: failed to ingest "blobs/${DIGEST}": failed to read expected number of bytes: unexpected EOF`
+      ),
+      `kind: failed to load image: ctr: failed to ingest "blobs/${DIGEST}": failed to read expected number of bytes: unexpected EOF`,
+    ],
+    [
+      'an old containerd refuses it, after what it was unpacking',
+      importFails(
+        `unpacking docker.io/library/busybox:1.37 (${DIGEST})...done
+unpacking import-2026-12-29@${DIGEST} (${DIGEST})...ctr: mismatched image rootfs and manifest layers`
+      ),
+      'kind: failed to load image: ctr: mismatched image rootfs and manifest layers',
+    ],
+    [
+      'the cluster is gone',
+      'ERROR: no nodes found for cluster "nope"\n',
+      'kind: no nodes found for cluster "nope"',
+    ],
+  ])('says so when %s', (_what, stderr, reason) => {
+    expect(loadError(stderr)).toMatchObject({ message: reason });
+  });
 });
 
 // k3d was not run: these lines are put together from the source of 5.9.0

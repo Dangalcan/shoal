@@ -14,6 +14,7 @@ import { pluginEventBus } from './services/plugins/plugin-events';
 import { manifestDb } from './database';
 import { getErrorMessage } from './utils/error-utils';
 import { registerClusterIpcHandlers } from './ipc/cluster-ipc';
+import { registerImageLoadIpcHandlers } from './ipc/image-load-ipc';
 import { registerToolIpcHandlers } from './ipc/tool-ipc';
 import { registerAppIpcHandlers } from './ipc/app-ipc';
 import { registerResourcesIpcHandlers } from './ipc/resources-ipc';
@@ -175,6 +176,7 @@ protocol.registerSchemesAsPrivileged([
 
 function registerIpcHandlers(): void {
   registerClusterIpcHandlers();
+  registerImageLoadIpcHandlers();
   registerToolIpcHandlers();
   registerAppIpcHandlers();
   registerResourcesIpcHandlers();

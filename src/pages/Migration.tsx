@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, Container, Loader2 } from 'lucide-react';
 import { useApi } from '../services/api-context';
 import { useToolStatus } from '../hooks/useToolStatus';
+import { useClusterContext } from '../features/clusters/ClusterContext';
+import { useImageLoad } from '../features/images/ImageLoadContext';
 import { useMigration } from '../features/migration/useMigration';
 import type { UseMigrationResult } from '../features/migration/useMigration';
 import type { VariableValuesControl } from '../features/migration/components/VariableValuesBox';
@@ -56,6 +58,27 @@ const valuesControlOf = (
   converting: migration.converting,
 });
 
+const filesControlOf = (migration: UseMigrationResult) => ({
+  filePaths: migration.variableFilePaths,
+  onAdd: migration.selectVariableFiles,
+  onClear: migration.clearVariableFiles,
+});
+
+/** Loads an image into the cluster of `context`, or null when it cannot. */
+function useLoadInto(context: string | null) {
+  const { refreshClusterStates } = useClusterContext();
+  const { canLoadInto, openImageLoader } = useImageLoad();
+
+  // The cluster may have been stopped or started since Shoal opened.
+  useEffect(() => {
+    void refreshClusterStates();
+  }, [refreshClusterStates]);
+
+  return context !== null && canLoadInto(context)
+    ? (image: string) => openImageLoader(context, image)
+    : null;
+}
+
 export function Migration() {
   const api = useApi();
   const navigate = useNavigate();
@@ -64,6 +87,7 @@ export function Migration() {
     MIGRATION_SOURCES[source];
   const toolStatus = useToolStatus(tool);
   const migration = useMigration(source);
+  const onLoadImage = useLoadInto(migration.currentContext);
   const [projectName, setProjectName] = useState('');
 
   const { step, conversion } = migration;
@@ -113,13 +137,7 @@ export function Migration() {
                 converting={migration.converting}
                 onSelect={migration.selectAndConvert}
                 variableFiles={
-                  variableFiles
-                    ? {
-                        filePaths: migration.variableFilePaths,
-                        onAdd: migration.selectVariableFiles,
-                        onClear: migration.clearVariableFiles,
-                      }
-                    : undefined
+                  variableFiles ? filesControlOf(migration) : undefined
                 }
               />
             )}
@@ -143,6 +161,7 @@ export function Migration() {
             onReset={migration.reset}
             onOpenWarningDocs={() => api.openExternal(NOMAD_WARNINGS_URL)}
             variableValues={valuesControlOf(migration)}
+            onLoadImage={onLoadImage}
           />
         )}
 
