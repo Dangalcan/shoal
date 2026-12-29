@@ -101,6 +101,9 @@ All notable changes to Shoal are documented here. The format follows
   cluster was deleted and to remove its context, and the containers were still
   there when Docker came back. The same goes for a container that Docker does
   not remove: the error names it.
+- Escape closes only the dialog on top when there are several, such as the
+  question about restarting that comes when an image is loaded. It closed all of
+  them, and what was typed in the ones below was lost.
 
 ## [0.10.0] - 2026-12-24
 
