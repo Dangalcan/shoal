@@ -105,10 +105,10 @@ describe('PluginDetailModal', () => {
         color: 'rgb(217, 119, 6)',
       });
       expect(badge.style.background).toBe(
-        'color-mix(in srgb, #d97706 13%, transparent)'
+        'color-mix(in srgb, rgb(217, 119, 6) 13%, transparent 87%)'
       );
       expect(badge.style.border).toBe(
-        '1px solid color-mix(in srgb, #d97706 27%, transparent)'
+        '1px solid color-mix(in srgb, rgb(217, 119, 6) 27%, transparent 73%)'
       );
       expect(screen.getByLabelText('4.5 out of 5 stars')).toBeInTheDocument();
       expect(screen.getByText('4.5 (12)')).toBeInTheDocument();
@@ -127,6 +127,11 @@ describe('PluginDetailModal', () => {
       expect(badge.style.border).toBe(
         '1px solid color-mix(in srgb, var(--color-primary) 27%, transparent)'
       );
+      const iconBox = document.querySelector<HTMLElement>(
+        '.plugin-detail-modal__icon'
+      );
+      expect(iconBox?.style.background).toBe(badge.style.background);
+      expect(iconBox?.style.border).toBe(badge.style.border);
       expect(screen.queryByLabelText(/out of 5 stars/)).not.toBeInTheDocument();
       expect(screen.getByText('Free')).toBeInTheDocument();
     });
