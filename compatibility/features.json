@@ -37,6 +37,12 @@
       "since": "0.11.0"
     },
     {
+      "id": "cluster-config-file",
+      "area": "Clusters",
+      "name": "Create a cluster from a kind or k3d configuration file",
+      "since": "0.11.0"
+    },
+    {
       "id": "stop-start-cluster",
       "area": "Clusters",
       "name": "Stop a kind or k3d cluster and start it again",

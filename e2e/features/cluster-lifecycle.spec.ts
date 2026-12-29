@@ -805,6 +805,132 @@ test('choose the version, the workers and the ports of a k3d cluster @cluster-op
   await createWithOptions('k3d');
 });
 
+/** A file of each tool, with a path in it from the folder it is in. */
+const CONFIG_FILES = {
+  kind: (port: number, _folder: string) => `
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: e2e-name-in-the-file
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - { hostPort: ${port}, containerPort: 30080, listenAddress: 127.0.0.1 }
+  extraMounts:
+  - { hostPath: ./site, containerPath: /site, readOnly: true }
+`,
+  // A folder of k3d needs its whole path. It has another file for that.
+  k3d: (port: number, folder: string) => `
+kind: Simple
+apiVersion: k3d.io/v1alpha5
+metadata: { name: e2e-name-in-the-file }
+ports:
+- { port: "127.0.0.1:${port}:30080", nodeFilters: ["server:0"] }
+volumes:
+- { volume: '${path.join(folder, 'site')}:/site:ro', nodeFilters: ["server:0"] }
+registries: { config: registries.yaml }
+options: { kubeconfig: { updateDefaultKubeconfig: false } }
+`,
+};
+
+/** The first node of a cluster. */
+const FIRST_NODE = {
+  kind: (name: string) => `${name}-control-plane`,
+  k3d: (name: string) => `k3d-${name}-server-0`,
+};
+
+/**
+ * A cluster with what a file of the user says, and the name of the form. What
+ * changes after the user chose it, or cannot be, makes nothing.
+ */
+async function createWithFile(provider: Provider): Promise<void> {
+  test.setTimeout(420_000);
+  const name = `e2e-file-${provider}`;
+  const port = await freePort();
+  const kubeconfig = writeKubeconfig(name, EMPTY_KUBECONFIG);
+  const folder = path.join(kubeconfig.dir, 'shop');
+  const file = path.join(folder, 'cluster.yaml');
+  fs.mkdirSync(path.join(folder, 'site'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'site', 'index.html'), 'from the file');
+  fs.writeFileSync(
+    path.join(folder, 'registries.yaml'),
+    'mirrors: { shop.example: { endpoint: ["http://127.0.0.1:1"] } }'
+  );
+  const text = CONFIG_FILES[provider](port, folder);
+  // It is not finished yet.
+  fs.writeFileSync(file, `${text}# To do\n`);
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
+    const window = await mainWindow(app);
+    await app.evaluate(({ dialog }, picked) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [picked],
+      });
+    }, file);
+    const create = window.getByRole('button', { name: 'Create Cluster' });
+    const error = toast(window, 'error', 'Cluster creation failed');
+
+    // ── 1. The file says the rest, and Shoal says what it gives away ─────
+    await submitCluster(window, provider, name, async () => {
+      await window.getByRole('button', { name: 'Choose File' }).click();
+      const chosen = window.getByRole('group', { name: 'Configuration File' });
+      await expect(chosen).toContainText('cluster.yaml');
+      await expect(chosen).toContainText('1 control plane, 0 workers');
+      await expect(chosen.getByRole('listitem')).toHaveText([
+        `What runs in the cluster can read what is in ${path.join(folder, 'site')}.`,
+      ]);
+      await expect(window.getByLabel('Workers')).toBeHidden();
+      // ── 2. It changes after that ─────────────────────────────────────
+      fs.writeFileSync(file, text);
+    });
+    await expect(error).toContainText('cluster.yaml has changed since you');
+    await window.getByRole('button', { name: 'Choose Another File' }).click();
+
+    // ── 3. Its port is taken ─────────────────────────────────────────────
+    await whileTaken(port, async () => {
+      await create.click();
+      await expect(
+        error.filter({ hasText: `The port ${port} is already in use` })
+      ).toBeVisible();
+    });
+    expect(containersOf(name)).toBe('');
+
+    // ── 4. It is free ────────────────────────────────────────────────────
+    await create.click();
+    await nodeStarts(window, provider);
+    await expect(
+      toast(window, 'success', `Cluster "${name}" created.`)
+    ).toBeVisible({ timeout: 240_000 });
+    serverVersion(kubeconfig.file, provider);
+    expect(containersOf('e2e-name-in-the-file')).toBe('');
+    const ports = docker(
+      ...['ps', '--filter', `name=${name}`, '--format', '{{.Ports}}']
+    );
+    expect(ports).toContain(`127.0.0.1:${port}->30080/tcp`);
+    const node = FIRST_NODE[provider](name);
+    expect(docker('exec', node, 'cat', '/site/index.html')).toBe(
+      'from the file'
+    );
+    // Its context is there, whatever the file says: without it, no card.
+    await expect(
+      window.locator('.cluster-card', { hasText: `${provider}-${name}` })
+    ).toBeVisible();
+  } finally {
+    await app?.close();
+    removeCluster(provider, name, kubeconfig.file);
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
+}
+
+test('create a kind cluster from a file of the user @cluster-config-file', () =>
+  createWithFile('kind'));
+
+test('create a k3d cluster from a file of the user @cluster-config-file', async () => {
+  test.skip(k3dMissing(), NO_K3D);
+  await createWithFile('k3d');
+});
+
 /**
  * The tool starts, and the version that was typed does not exist: the message
  * has to be the reason, and not the progress before it or what k3d writes about

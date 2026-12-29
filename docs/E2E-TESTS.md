@@ -43,7 +43,7 @@ e2e/
 │   ├── verbose-logging.spec.ts   # Verbose logging: nothing typed or saved reaches the log
 │   ├── context-switching.spec.ts # Context switcher, "Set as active context", the dashboard and removing a context, no cluster
 │   ├── create-cluster-tools.spec.ts # Create Cluster with kind/k3d missing and Docker stopped
-│   ├── cluster-lifecycle.spec.ts # Create (with options too), stop, start, load an image into and delete a cluster end-to-end, with kind and with k3d
+│   ├── cluster-lifecycle.spec.ts # Create (with options or a file too), stop, start, load an image into and delete a cluster end-to-end, with kind and with k3d
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
@@ -382,6 +382,13 @@ nodes, and a pod with an image that Shoal loads answers at that port, on
 is there before its image, so Shoal always offers to restart it. In a run that
 asks for no version they need a node image on the computer, which the tests before
 them leave there.
+
+Two tests create a cluster from a configuration file, one with kind and one with
+k3d (skipped where k3d is not installed). The native dialog is replaced by one
+that answers with a file of the test. The form says what the file gives away. A
+file that changes after that, or whose port is taken, creates nothing. Then the
+cluster has the name of the form and not the one in the file, its port on
+`127.0.0.1`, and in its node the folder that is beside the file.
 
 Two more tests type a version that does not exist, so that kind and k3d fail
 after they have started: the window shows the reason and not the progress or what
