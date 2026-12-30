@@ -14,13 +14,18 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
  * tested here only. No cluster is needed.
  */
 
+const PACKAGED = Boolean(process.env.SHOAL_E2E_EXECUTABLE);
+
 let app: ElectronApplication;
 let kubeconfig: KubeconfigFile;
 let userDataDir: string;
 
 const inUserData = (name: string) => path.join(userDataDir, name);
 
-/** Starts Shoal, and answers its native messages with their first button. */
+/**
+ * Starts Shoal, and answers its native messages with their first button. In a
+ * packaged one, only those that come once the window is there.
+ */
 async function start() {
   app = await launchApp({ userDataDir, env: { KUBECONFIG: kubeconfig.file } });
   await app.evaluate(({ dialog }) => {
@@ -82,29 +87,36 @@ test('a second start ends, and brings the window of the first one back @one-wind
     .toEqual({ seconds: 1, minimized: [false] });
 });
 
-for (const [what, text] of [
-  ['cut short', '{"kubeconfigPath":"/home/ana/prod.yaml","automaticUpd'],
-  ['empty', ''],
-  ['with something else', '[]'],
-]) {
-  test(`settings ${what} are kept aside, and the updates stay off @damaged-files`, async () => {
-    fs.writeFileSync(inUserData('app-settings.json'), text);
-    const window = await start();
+test.describe('settings that cannot be used', () => {
+  // Shoal says it as soon as the window shows. Playwright holds the build of
+  // this repository until `start` can answer, but not a packaged one, where a
+  // native message that nobody answers would stay open.
+  test.skip(PACKAGED, 'the message can come before the test can answer it');
 
-    await expect.poll(messages).toHaveLength(1);
-    const [message] = await messages();
-    expect(message).toContain('Shoal could not read its settings.');
-    const kept = /app-settings\.json\.unreadable-\w+/.exec(message)?.[0];
-    expect(fs.readFileSync(inUserData(kept!), 'utf-8')).toBe(text);
+  for (const [what, text] of [
+    ['cut short', '{"kubeconfigPath":"/home/ana/prod.yaml","automaticUpd'],
+    ['empty', ''],
+    ['with something else', '[]'],
+  ]) {
+    test(`settings ${what} are kept aside, and the updates stay off @damaged-files`, async () => {
+      fs.writeFileSync(inUserData('app-settings.json'), text);
+      const window = await start();
 
-    await window.getByRole('link', { name: 'Settings', exact: true }).click();
-    const automatic = window.getByLabel('Automatic updates');
-    await expect(window.getByLabel('Kubeconfig Path')).toBeVisible();
-    // The .deb and the macOS build never update themselves.
-    if ((await automatic.count()) > 0)
-      await expect(automatic).not.toBeChecked();
-  });
-}
+      await expect.poll(messages).toHaveLength(1);
+      const [message] = await messages();
+      expect(message).toContain('Shoal could not read its settings.');
+      const kept = /app-settings\.json\.unreadable-\w+/.exec(message)?.[0];
+      expect(fs.readFileSync(inUserData(kept!), 'utf-8')).toBe(text);
+
+      await window.getByRole('link', { name: 'Settings', exact: true }).click();
+      const automatic = window.getByLabel('Automatic updates');
+      await expect(window.getByLabel('Kubeconfig Path')).toBeVisible();
+      // The .deb and the macOS build never update themselves.
+      if ((await automatic.count()) > 0)
+        await expect(automatic).not.toBeChecked();
+    });
+  }
+});
 
 test('a library of manifests that cannot be read is said so, and not touched @damaged-files', async () => {
   const text = 'this is not a database, and it is long enough to be one'.repeat(
