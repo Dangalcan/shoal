@@ -252,19 +252,23 @@ function createWindow(): void {
   const showFallback = setTimeout(show, READY_TO_SHOW_FALLBACK_MS);
   mainWindow.once('closed', () => clearTimeout(showFallback));
 
-  trackWindowState(mainWindow, (state) => {
-    appSettings
-      .update({
-        windowBounds: state.bounds,
-        windowMaximized: state.maximized,
-      })
-      .catch((error: unknown) =>
-        log.warn(
-          '[Main] Could not save the window state:',
-          getErrorMessage(error)
-        )
-      );
-  });
+  trackWindowState(
+    mainWindow,
+    (state) => {
+      appSettings
+        .update({
+          windowBounds: state.bounds,
+          windowMaximized: state.maximized,
+        })
+        .catch((error: unknown) =>
+          log.warn(
+            '[Main] Could not save the window state:',
+            getErrorMessage(error)
+          )
+        );
+    },
+    bounds
+  );
 
   offerReloadWhenRendererDies(mainWindow);
 

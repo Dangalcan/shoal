@@ -47,15 +47,30 @@ export function usableBounds(
  * while the user drags or resizes, immediately when the window closes).
  * Bounds are only recorded while the window is in its normal state, so a
  * maximized or full-screen window restores to its last normal size.
+ *
+ * `askedFor` are the bounds the window was opened with. Where the screen is at
+ * 125 %, Windows opens it some pixels larger, and saving that size would make it
+ * grow at every start. Until the user changes it, the size is the one asked for.
  * Returns a function that stops tracking.
  */
 export function trackWindowState(
   win: BrowserWindow,
   save: (state: WindowState) => void,
+  askedFor?: Rectangle,
   debounceMs = 500
 ): () => void {
+  const opened = win.getBounds();
+  const currentBounds = () => {
+    const now = win.getBounds();
+    const untouched =
+      now.x === opened.x &&
+      now.y === opened.y &&
+      now.width === opened.width &&
+      now.height === opened.height;
+    return untouched && askedFor ? askedFor : now;
+  };
   const state: WindowState = {
-    bounds: win.getBounds(),
+    bounds: currentBounds(),
     maximized: win.isMaximized(),
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -71,7 +86,7 @@ export function trackWindowState(
   };
   const onBoundsChange = () => {
     if (win.isMaximized() || win.isMinimized() || win.isFullScreen()) return;
-    state.bounds = win.getBounds();
+    state.bounds = currentBounds();
     schedule();
   };
   const onMaximize = () => {
