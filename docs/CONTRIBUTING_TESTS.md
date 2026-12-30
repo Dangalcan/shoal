@@ -254,6 +254,7 @@ The test config relaxes only `noUncheckedIndexedAccess` (tests index
 - **Use `screen.getByRole`**: It's the most robust way to query elements.
 - **Mock the entire `Result<T>` pattern**: Ensure your mocks return `{ success: true, data: ... }`.
 - **Know what is reset**: `src/test/setup.ts` unmounts everything and runs `vi.clearAllMocks()` after each test. That forgets the calls, not what a mock was told to return: set that again in a `beforeEach`.
+- **See what a passing test writes**: only the output of a failing test is printed, a `console.log` of yours included (`silent` in `vitest.config.mts`). Add `--silent=false` to see it: `npx vitest run <file> --silent=false`.
 
 ### ❌ DON'T
 
