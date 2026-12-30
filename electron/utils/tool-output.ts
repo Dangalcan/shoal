@@ -76,6 +76,29 @@ const INVALID_FIELD = /^\* /;
 /** What a message can hold. */
 const MAX_FAILURES = 3;
 
+/** kubectl asks for these on stdout when the user of a context has none. */
+const CREDENTIALS_PROMPT = /^Please enter (?:Username|Password): /;
+
+/** kubectl asked for a user name, and there is nobody to type it. */
+export const asksForCredentials = (stdout: string): boolean =>
+  CREDENTIALS_PROMPT.test(stdout);
+
+/**
+ * What a tool that was stopped for taking too long had said, for people. It is
+ * often why: a plugin of kubectl that asks to sign in with a browser, and
+ * waits.
+ */
+export function saidBefore(stderr: string): string[] {
+  return stripVTControlCharacters(stderr)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !DEBUG_HEADER.test(line) && !WARNING.test(line))
+    .slice(-MAX_LAST_WORDS);
+}
+
+/** Enough for a sentence, an address and a code, each on its own. */
+const MAX_LAST_WORDS = 6;
+
 /** The first of `failures`, and how many more there are. */
 const summary = (failures: string[]): string[] => {
   const more = failures.length - MAX_FAILURES;

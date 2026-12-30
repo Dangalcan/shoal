@@ -91,7 +91,8 @@ describe('safeExec', () => {
       maxBuffer: 64,
       shell: false,
     });
-    expect(stdin.end).not.toHaveBeenCalled();
+    // Closed with nothing in it: there is nobody to answer a tool that asks.
+    expect(stdin.end.mock.calls).toEqual([[undefined], [undefined]]);
   });
 
   it('writes the input to the tool and closes it', async () => {
