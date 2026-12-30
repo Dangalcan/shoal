@@ -81,6 +81,10 @@ All notable changes to Shoal are documented here. The format follows
 - The Restarts column of the Pods table shows how long ago the last restart
   was (`4 (50s ago)`), as `kubectl get pods` does. The full date is in the
   tooltip.
+- The current context has the badge **Active context**, in blue, in Clusters and in
+  the Dashboard. It was a green **Active**, which looked as if the cluster ran
+  even when it was stopped. The Dashboard also says which clusters are stopped,
+  and no longer calls the other ones **Available**.
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
@@ -119,6 +123,15 @@ All notable changes to Shoal are documented here. The format follows
   cluster was deleted and to remove its context, and the containers were still
   there when Docker came back. The same goes for a container that Docker does
   not remove: the error names it.
+- The dialogs use the font of the app. Those that ask or tell something, such as
+  **Stop Cluster**, had the monospace font of the logs and the YAML, which keep
+  it. In narrow dialogs, such as the one of a port forward, a long subtitle no
+  longer pushes the close button out of sight.
+- When a notification is closed with its button, the others still go away by
+  themselves. They stayed over the page until the pointer passed over them.
+- The text of the Migrate page has enough contrast to read, in light and in
+  dark. The grey text, some titles and some links had between 2.3 and 3.8, and
+  the accessibility guidelines (WCAG AA) ask for 4.5.
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.

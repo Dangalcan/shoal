@@ -1,7 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
-import { Toaster } from 'sonner';
 import { Sidebar } from '../components/Sidebar';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
+import { Notifications } from '../components/common/Notifications';
 import { AppUpdateNotifier } from '../features/updates/AppUpdateNotifier';
 import { useOpenAppLogs } from '../features/app-logs/useOpenAppLogs';
 
@@ -10,7 +10,7 @@ export function Layout() {
   useOpenAppLogs();
   return (
     <div className="layout-container">
-      <Toaster position="top-right" closeButton richColors />
+      <Notifications />
       <AppUpdateNotifier />
       <Sidebar />
       <main className="layout-main">

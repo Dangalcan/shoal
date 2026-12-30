@@ -166,6 +166,7 @@
   }
 
   &__reason {
+    font-family: var(--font-mono);
     color: var(--text-secondary);
     white-space: pre-wrap;
     word-break: break-word;

@@ -116,7 +116,7 @@ Only your computer can open those ports. With **Let other computers use these po
 
 ### Switching Contexts
 
-If you have multiple clusters, you can switch between them with the context switcher at the top of the sidebar, or with the check mark on a cluster card. The active context determines which cluster's resources are displayed. Switching runs `kubectl config use-context`, so your terminal and every other tool that reads the same kubeconfig switch with it.
+If you have multiple clusters, you can switch between them with the context switcher at the top of the sidebar, or with the check mark on a cluster card. The active context determines which cluster's resources are displayed. **Clusters** and the **Dashboard** mark it with **Active context**, whether the cluster runs or not. Switching runs `kubectl config use-context`, so your terminal and every other tool that reads the same kubeconfig switch with it.
 
 ### Stopping and Starting a Cluster
 
@@ -125,7 +125,7 @@ A local cluster uses memory and CPU even when nobody works with it. The stop but
 - **What stays**: everything in the cluster (volumes and the images you loaded included) and its entry in your kubeconfig.
 - **What stops**: the pods, and with them the logs, terminals and port forwards you have open on that cluster. Shoal asks first.
 - **After a start**: Shoal says that the cluster has started, which means that its containers run. The Kubernetes API needs some seconds more to answer, and the pods up to a minute to reach each other, so you may see a connection error meanwhile.
-- **Badges**: **Stopped**, or **Partly running** when only some of the nodes run, for instance because one could not start. A cluster that is partly running has both buttons. Docker is asked when you open the page and when you refresh it.
+- **Badges**, in **Clusters** and in the **Dashboard**: **Stopped**, or **Partly running** when only some of the nodes run, for instance because one could not start. A cluster that is partly running has both buttons. Docker is asked when you open the page and when you refresh it.
 - **If it does not start**, the message gives the reason. When another program has taken the port of the cluster, close that program and start the cluster again. One case gives no error: a cluster made with kind 0.29 and Kubernetes 1.33 [may not answer again](https://github.com/kubernetes-sigs/kind/issues/3941) after it has been stopped, which kind 0.30 fixed for the clusters it creates.
 
 The buttons are missing when Shoal cannot be sure that the cluster will come back or does not know its state: a cluster with several control planes ([kind](https://github.com/kubernetes-sigs/kind/issues/1689), [k3d](https://github.com/k3d-io/k3d/issues/1452)), one that runs in [Podman](https://github.com/kubernetes-sigs/kind/issues/2272), or a Docker that does not answer.

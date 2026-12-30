@@ -48,7 +48,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   text-align: center;
 }
 
@@ -92,7 +92,7 @@
   background: none;
   border: none;
   padding: 0;
-  color: var(--color-primary);
+  color: var(--color-info);
   cursor: pointer;
   text-decoration: underline;
   font-size: inherit;
@@ -137,6 +137,15 @@
   }
 }
 
+/* The notice about kompose or nomad, as easy to read as the rest of the page. */
+.migration-page .tool-missing {
+  color: var(--text-secondary);
+}
+
+.migration-page .tool-missing__link {
+  color: var(--color-info);
+}
+
 /* The values of variables no file sets, typed in the review. */
 .migration-page__values {
   display: flex;
@@ -159,7 +168,7 @@
   gap: 6px;
   margin: 0;
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--color-info);
 }
 
 .migration-page__values-text {
@@ -301,7 +310,7 @@
 
 .migration-page__source-description {
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .migration-page__badge {
@@ -324,7 +333,7 @@
 .migration-page__review-source {
   margin: 0;
   font-size: var(--font-size-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 
   code {
     font-family: var(--font-mono, monospace);
@@ -354,12 +363,12 @@
   gap: 6px;
   margin: 0;
   font-weight: 600;
-  color: var(--color-warning, #d97706);
+  color: var(--badge-warning-text);
 }
 
 .migration-page__warnings-text {
   margin: 8px 0 0;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .migration-page__loadable-images li {
@@ -409,7 +418,7 @@
 .migration-page__warning-origin {
   display: block;
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .migration-page__warnings-docs {
@@ -457,7 +466,7 @@
 
 .migration-page__manifest-kind {
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   background: var(--bg-tertiary);
   padding: 2px 8px;
   border-radius: 4px;
@@ -465,7 +474,7 @@
 
 .migration-page__manifest-warnings {
   font-size: var(--font-size-xs);
-  color: var(--color-warning);
+  color: var(--badge-warning-text);
   border: 1px solid var(--color-warning);
   padding: 1px 8px;
   border-radius: 4px;
@@ -477,7 +486,7 @@
   padding: 6px;
   border: none;
   background: none;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   cursor: pointer;
   border-radius: 4px;
 
@@ -523,7 +532,7 @@
 
 .migration-page__label {
   font-size: var(--font-size-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .migration-page__input {
@@ -534,6 +543,11 @@
   color: var(--text-primary);
   font-size: var(--font-size-sm);
 
+  // The name the folder gets when nobody types one.
+  &::placeholder {
+    color: var(--text-secondary);
+  }
+
   &:focus {
     outline: none;
     border-color: var(--color-primary);
@@ -543,7 +557,7 @@
 .migration-page__hint {
   margin: 0;
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 
   code {
     font-family: var(--font-mono, monospace);

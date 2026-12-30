@@ -57,6 +57,19 @@ describe('stopping and starting clusters', () => {
     mockApi.startCluster.mockResolvedValue({ success: true, data: undefined });
   });
 
+  it('does not say that the active context runs when it is stopped', async () => {
+    dockerSays({ 'kind-down': 'stopped' });
+    renderClustersPage(['kind-down', 'kind-up']);
+    mockApi.getCurrentContext.mockResolvedValue({
+      success: true,
+      data: 'kind-down',
+    });
+    await screen.findByText('Stopped');
+    const active = await card('kind-down').findByText('Active context');
+    expect(active).not.toHaveClass('ui-badge-success');
+    expect(active.querySelector('.ui-badge-dot')).toBeNull();
+  });
+
   it('says which clusters are stopped, and offers what each one can do', async () => {
     dockerSays({
       'kind-up': 'running',

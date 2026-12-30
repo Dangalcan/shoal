@@ -35,6 +35,7 @@
 
 .base-modal-header-content {
   @include flex-center(row, 1rem);
+  min-width: 0;
 }
 
 .base-modal-header-icon {
@@ -43,10 +44,14 @@
   color: var(--text-secondary);
   border-radius: 0.75rem;
   @include flex-center();
+  flex-shrink: 0;
   border: 1px solid var(--border-color);
 }
 
+/* A long title or subtitle is cut, never the buttons beside them. The subtitle
+   gives way first. */
 .base-modal-title-group {
+  min-width: 0;
   display: flex;
   flex-direction: row;
   align-items: baseline;
@@ -54,19 +59,21 @@
 }
 
 .base-modal-title {
+  flex-shrink: 0;
+  max-width: 100%;
   font-size: var(--font-size-base);
   font-weight: 700;
   color: var(--text-primary);
-  @include flex-center(row, 0.5rem);
   margin: 0;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .base-modal-subtitle {
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
-  font-family: ui-monospace, 'Cascadia Code', monospace;
   margin: 0;
   opacity: 0.8;
   white-space: nowrap;
@@ -82,6 +89,7 @@
 
 .base-modal-header-actions {
   @include flex-center(row, 0.75rem);
+  flex-shrink: 0;
 }
 
 .base-modal-close-button {
@@ -100,13 +108,12 @@
   }
 }
 
-/* Content */
+/* Content: the font of the app. What is code says so itself (.code-block). */
 .base-modal-content {
   flex: 1;
   overflow: auto;
   background-color: var(--bg-primary);
   padding: var(--spacing-lg);
-  font-family: ui-monospace, monospace;
   font-size: var(--font-size-sm);
   position: relative;
   color: var(--text-primary);
