@@ -12,7 +12,7 @@ import path from 'path';
 import { app } from 'electron';
 import type { Rectangle } from 'electron';
 import log from '../../logger';
-import { writeFileAtomicSync } from '../../utils/atomic-write';
+import { whenFree, writeFileAtomicSync } from '../../utils/atomic-write';
 import { getErrorMessage } from '../../utils/error-utils';
 import { keepAside } from '../../utils/keep-aside';
 import { rememberSystemKubeconfig } from './system-kubeconfig';
@@ -44,6 +44,8 @@ function parseSettings(text: string): AppSettings {
 export class AppSettingsStore {
   private settings: AppSettings = {};
   private problem: AppSettingsProblem | null = null;
+  /** The file could be neither read nor moved, and it is still in its place. */
+  private unreadInPlace = false;
 
   private get filePath(): string {
     return path.join(app.getPath('userData'), 'app-settings.json');
@@ -56,8 +58,11 @@ export class AppSettingsStore {
    */
   async load(): Promise<AppSettings> {
     this.problem = null;
+    this.unreadInPlace = false;
     try {
-      this.settings = parseSettings(await fs.readFile(this.filePath, 'utf-8'));
+      this.settings = parseSettings(
+        await whenFree(() => fs.readFile(this.filePath, 'utf-8'))
+      );
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         this.settings = {};
@@ -67,15 +72,17 @@ export class AppSettingsStore {
           getErrorMessage(error)
         );
         this.settings = { automaticUpdates: false };
-        this.problem = { keptAs: await this.keepUnreadableFile() };
+        const keptAs = this.keepUnreadableFile();
+        this.problem = { keptAs };
+        this.unreadInPlace = keptAs === null;
       }
     }
     return { ...this.settings };
   }
 
-  private async keepUnreadableFile(): Promise<string | null> {
+  private keepUnreadableFile(): string | null {
     try {
-      return await keepAside(this.filePath);
+      return keepAside(this.filePath);
     } catch (error: unknown) {
       log.error(
         '[AppSettings] The unreadable settings file could not be kept:',
@@ -113,7 +120,22 @@ export class AppSettingsStore {
    * leaves the previous settings in place.
    */
   private write(settings: AppSettings): void {
+    if (this.unreadInPlace) this.keepUnreadFile();
     writeFileAtomicSync(this.filePath, JSON.stringify(settings, null, 2));
+  }
+
+  /**
+   * Another program had the file open when Shoal started, so it may be whole:
+   * it is moved away before the first save, which fails when that does.
+   */
+  private keepUnreadFile(): void {
+    try {
+      const kept = keepAside(this.filePath);
+      log.warn(`[AppSettings] The unread settings file was kept as ${kept}`);
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    this.unreadInPlace = false;
   }
 }
 

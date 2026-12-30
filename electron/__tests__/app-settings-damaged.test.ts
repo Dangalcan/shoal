@@ -31,7 +31,10 @@ describe('a settings file that cannot be read', () => {
     userData = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-settings-'));
   });
 
-  afterEach(() => fs.rmSync(userData, { recursive: true, force: true }));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(userData, { recursive: true, force: true });
+  });
 
   const file = (name = NAME) => path.join(userData, name);
 
@@ -69,12 +72,77 @@ describe('a settings file that cannot be read', () => {
     expect(next.takeProblem()).toBeNull();
   });
 
-  it('says when it could not be kept', async () => {
-    fs.writeFileSync(file(), '{');
-    vi.spyOn(fs.promises, 'rename').mockRejectedValueOnce(new Error('EBUSY'));
+  /** Another program (a backup, an antivirus) has the file open. */
+  const held = () =>
+    Object.assign(new Error('EBUSY: resource busy or locked'), {
+      code: 'EBUSY',
+    });
+
+  /** Starts with a file that can be neither read nor moved. */
+  const startWithHeldFile = async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+    vi.spyOn(fs.promises, 'readFile').mockRejectedValueOnce(held());
+    vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => {
+      throw held();
+    });
     const store = new AppSettingsStore();
-    await store.load();
+    await expect(store.load()).resolves.toEqual({ automaticUpdates: false });
     expect(store.takeProblem()).toEqual({ keptAs: null });
+    return store;
+  };
+  const keptFiles = () =>
+    fs.readdirSync(userData).filter((name) => name.includes('.unreadable-'));
+
+  it('is waited for on Windows while another program holds it', async () => {
+    fs.writeFileSync(file(), SAVED);
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    vi.spyOn(fs.promises, 'readFile')
+      .mockRejectedValueOnce(held())
+      .mockRejectedValueOnce(held());
+    const store = new AppSettingsStore();
+
+    await expect(store.load()).resolves.toEqual(JSON.parse(SAVED));
+    expect(store.takeProblem()).toBeNull();
+    expect(fs.readdirSync(userData)).toEqual([NAME]);
+  });
+
+  // Nothing was wrong with it, and moving the window wrote over it.
+  it('is kept before the first save when it could not be at the start', async () => {
+    fs.writeFileSync(file(), SAVED);
+    const store = await startWithHeldFile();
+
+    await store.update({ windowMaximized: true });
+    await store.update({ windowMaximized: false });
+
+    const [kept, ...others] = keptFiles();
+    expect(others).toEqual([]);
+    expect(fs.readFileSync(file(kept), 'utf-8')).toBe(SAVED);
+    expect(JSON.parse(fs.readFileSync(file(), 'utf-8'))).toEqual({
+      automaticUpdates: false,
+      windowMaximized: false,
+    });
+  });
+
+  it('is not written over while it cannot be moved', async () => {
+    fs.writeFileSync(file(), SAVED);
+    const store = await startWithHeldFile();
+    vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => {
+      throw held();
+    });
+
+    await expect(store.update({ windowMaximized: true })).rejects.toThrow(
+      'EBUSY'
+    );
+    expect(fs.readFileSync(file(), 'utf-8')).toBe(SAVED);
+  });
+
+  it('does not stop the saves when somebody took it away', async () => {
+    fs.writeFileSync(file(), SAVED);
+    const store = await startWithHeldFile();
+    fs.rmSync(file());
+
+    await store.update({ windowMaximized: true });
+    expect(fs.readdirSync(userData)).toEqual([NAME]);
   });
 
   it('is no problem when there is none, or when it is fine', async () => {
