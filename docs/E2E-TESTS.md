@@ -198,7 +198,9 @@ on the dev build: on pull requests that change code, every Monday and on every
 release tag.
 
 - **Kubernetes 1.35 (oldest)** and **1.37 (newest)** run every spec with the
-  kubectl of that version. Every other job uses the version kind brings.
+  kubectl of that version, in two jobs each: `cluster-lifecycle`, which takes
+  as long as all the others, and everything else. A new spec needs no change
+  there. Every other job uses the version kind brings.
   `upgrade.spec.ts` only runs here: the job downloads the last release. So does
   the k3d half of `cluster-lifecycle`, on the k3s of that version.
 - **Update from the last release** packages this version twice, as 1000.0.1 and

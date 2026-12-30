@@ -344,12 +344,13 @@ function main([command, ...args]) {
   if (command === 'skip') return skipPattern(changes, listTests());
   if (command === 'table') {
     const [file, ...reports] = args;
-    const results = new Map(
-      reports.map((report) => {
-        const [name, source] = report.split('=');
-        return [name, testsOf(JSON.parse(fs.readFileSync(source, 'utf8')))];
-      })
-    );
+    // A run may come in several reports: the ones with its name.
+    const results = new Map();
+    for (const report of reports) {
+      const [name, source] = report.split('=');
+      const tests = testsOf(JSON.parse(fs.readFileSync(source, 'utf8')));
+      results.set(name, [...(results.get(name) ?? []), ...tests]);
+    }
     const shared = results.get('all') ?? [];
     results.delete('all');
     const runs = [...results].map(([name, tests]) => ({
