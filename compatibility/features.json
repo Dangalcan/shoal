@@ -175,6 +175,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "force-delete-pod",
+      "area": "Pods",
+      "name": "Force the deletion of a pod that does not stop",
+      "since": "0.11.0"
+    },
+    {
       "id": "pod-logs",
       "area": "Pods",
       "name": "Read, filter and copy the logs of a container",

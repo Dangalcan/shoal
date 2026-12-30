@@ -46,6 +46,8 @@ const PLACED_CONFIG = 'e2e-placed-config';
 const FOLDER = `e2e-folder-${RUN_ID}`;
 const FOLDER_NAMESPACE = 'e2e-folder';
 const FOLDER_CONFIG = 'e2e-folder-config';
+/** A pod that does not stop when it is told to, and has ten minutes to. */
+const STUBBORN = 'e2e-stubborn';
 /** Suspended, so nothing but the test runs it. */
 const CRONJOB = 'e2e-cron';
 /** What the shell container's web server answers on port 8080. */
@@ -936,6 +938,35 @@ test('a suspended CronJob runs when asked and stays suspended @run-cronjob', asy
   // The Job belongs to the CronJob, so it goes with it.
   expect(kubectl('delete', 'cronjob', CRONJOB).status).toBe(0);
   await expect(row(job)).toHaveCount(0, { timeout: 60_000 });
+});
+
+test('a pod that does not stop goes at once when its deletion is forced @force-delete-pod', async () => {
+  test.setTimeout(150_000);
+  // The first process of a container ignores SIGTERM unless it handles it.
+  const created = kubectl(
+    ...['run', STUBBORN, '--restart=Never'],
+    '--image=registry.k8s.io/e2e-test-images/busybox:1.36.1-1',
+    '--overrides={"spec":{"terminationGracePeriodSeconds":600}}',
+    ...['--command', '--', 'sleep', '3600']
+  );
+  expect(created.status, created.stderr).toBe(0);
+
+  await openClusterDetails();
+  await openTab('Pods');
+  const pod = row(STUBBORN);
+  await expect(pod).toContainText('Running', { timeout: 60_000 });
+  await podAction(STUBBORN, 'delete');
+  const dialog = window.locator('.confirm-modal-body');
+  await expect(dialog).toContainText(`pods/${STUBBORN}`);
+  await dialog.getByRole('checkbox').check();
+  await expect(dialog).toContainText('two copies of it at once');
+  await dialog.getByRole('button', { name: 'Delete pods' }).click();
+
+  await expect(toast('Resource deleted successfully')).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(pod).toHaveCount(0, { timeout: 30_000 });
+  expect(kubectl('get', 'pod', STUBBORN).stderr).toContain('NotFound');
 });
 
 test('deleting the Deployment removes it from the cluster @delete-resource', async () => {

@@ -278,6 +278,8 @@ export interface ElectronAPI {
     resourceType: string;
     resourceName: string;
     namespace: string;
+    /** Only for a pod: do not wait for its containers to stop. */
+    force?: boolean;
   }) => Promise<Result<void>>;
   scaleResource: (args: {
     contextName: string;

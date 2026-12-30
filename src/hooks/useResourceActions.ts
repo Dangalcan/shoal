@@ -6,7 +6,12 @@ interface UseResourceActionsResult {
   handleRestart: (resName: string, ns: string, type: string) => Promise<void>;
   /** Runs a CronJob now. */
   handleRun: (resName: string, ns: string) => Promise<void>;
-  handleDelete: (resName: string, ns: string, type: string) => Promise<void>;
+  handleDelete: (
+    resName: string,
+    ns: string,
+    type: string,
+    force?: boolean
+  ) => Promise<void>;
   handleScale: (
     resName: string,
     ns: string,
@@ -68,7 +73,7 @@ export function useResourceActions(
   );
 
   const handleDelete = useCallback(
-    async (resName: string, ns: string, type: string) => {
+    async (resName: string, ns: string, type: string, force = false) => {
       if (!contextName) return;
 
       await handleAsyncOperation(
@@ -78,6 +83,7 @@ export function useResourceActions(
             resourceType: type,
             resourceName: resName,
             namespace: ns,
+            ...(force && { force }),
           }),
         {
           loadingMessage: `Deleting ${type}/${resName}...`,

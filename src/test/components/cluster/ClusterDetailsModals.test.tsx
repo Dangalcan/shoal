@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
+import { cleanup } from '@testing-library/react';
 import { render, screen, fireEvent } from '../../utils';
 import { ClusterDetailsModals } from '../../../components/cluster/ClusterDetailsModals';
 import type { ClusterDeletion } from '../../../features/clusters/useClusterDeletion';
 import type { useModalState } from '../../../hooks';
+import type { ResourceType } from '../../../lib/resources/resource-types';
 import type { K8sResource } from '../../../types/k8s-types';
 
 /**
@@ -19,7 +21,8 @@ const deployment = {
 
 function renderModals(
   activeModal: Modals['activeModal'],
-  selectedItem: K8sResource | null
+  selectedItem: K8sResource | null,
+  activeTab: ResourceType = 'deployments'
 ) {
   const modals: Modals = {
     selectedItem,
@@ -47,7 +50,7 @@ function renderModals(
   render(
     <ClusterDetailsModals
       name="kind-dev"
-      activeTab="deployments"
+      activeTab={activeTab}
       modals={modals}
       onDeleteItem={onDeleteItem}
       onScaleItem={onScaleItem}
@@ -122,16 +125,33 @@ describe('ClusterDetailsModals', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete deployments' }));
 
-    expect(onDeleteItem).toHaveBeenCalledWith(deployment);
+    expect(onDeleteItem).toHaveBeenCalledWith(deployment, false);
     expect(modals.closeAll).toHaveBeenCalled();
   });
 
-  it('only closes the delete dialog when no row is selected', () => {
-    const { modals, onDeleteItem } = renderModals('delete', null);
+  it('offers to force the deletion of a pod only, and warns before it', () => {
+    renderModals('delete', deployment);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    cleanup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete deployments' }));
+    const pod = {
+      metadata: { name: 'web-0', namespace: 'shop' },
+    } as unknown as K8sResource;
+    const { onDeleteItem } = renderModals('delete', pod, 'pods');
+    const force = screen.getByRole('checkbox', { name: /^Force it/ });
+    expect(force).not.toBeChecked();
+    expect(screen.queryByText(/two copies of it at once/)).toBeNull();
 
-    expect(onDeleteItem).not.toHaveBeenCalled();
-    expect(modals.closeAll).toHaveBeenCalled();
+    fireEvent.click(force);
+    expect(screen.getByText(/two copies of it at once/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete pods' }));
+
+    expect(onDeleteItem).toHaveBeenCalledExactlyOnceWith(pod, true);
+  });
+
+  it('has no delete dialog when no row is selected', () => {
+    renderModals('delete', null);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/Are you sure/)).toBeNull();
   });
 });

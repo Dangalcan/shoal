@@ -287,7 +287,7 @@ export function registerResourcesIpcHandlers(): void {
       'delete-resource',
       async (
         _event,
-        { contextName, resourceType, resourceName, namespace }
+        { contextName, resourceType, resourceName, namespace, force }
       ) => {
         assertContext(contextName);
         assertResourceType(resourceType);
@@ -297,7 +297,8 @@ export function registerResourcesIpcHandlers(): void {
           resourceType,
           resourceName,
           namespace,
-          contextName
+          contextName,
+          force === true
         );
       }
     )

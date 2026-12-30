@@ -2,6 +2,7 @@ import { LogViewerModal } from '../modals/LogViewerModal';
 import { DescribeModal } from '../modals/DescribeModal';
 import { YamlModal } from '../modals/YamlModal';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { DeleteResourceModal } from '../modals/DeleteResourceModal';
 import { PodTerminalModal } from '../modals/PodTerminalModal';
 import { PortForwardModal } from '../modals/PortForwardModal';
 import { ScaleResourceModal } from '../modals/ScaleResourceModal';
@@ -18,7 +19,7 @@ interface ClusterDetailsModalsProps {
   name: string;
   activeTab: ResourceType;
   modals: ReturnType<typeof useModalState>;
-  onDeleteItem: (item: K8sResource) => void;
+  onDeleteItem: (item: K8sResource, force: boolean) => void;
   onScaleItem: (item: K8sResource, replicas: number) => void;
   onRunItem: (item: K8sResource) => void;
   clusterDeletion: ClusterDeletion;
@@ -88,18 +89,14 @@ export function ClusterDetailsModals({
         namespace={itemNamespace}
       />
 
-      <ConfirmModal
-        isOpen={modals.activeModal === 'delete'}
-        onClose={modals.closeAll}
-        onConfirm={() => {
-          if (item) onDeleteItem(item);
-          modals.closeAll();
-        }}
-        title={`Delete ${activeTab}`}
-        message={`Are you sure you want to delete ${activeTab}/${item?.metadata.name}? This action cannot be undone.`}
-        confirmLabel={`Delete ${activeTab}`}
-        variant="danger"
-      />
+      {modals.activeModal === 'delete' && item && (
+        <DeleteResourceModal
+          resourceType={activeTab}
+          resourceName={itemName}
+          onClose={modals.closeAll}
+          onDelete={(force) => onDeleteItem(item, force)}
+        />
+      )}
 
       <ConfirmModal
         isOpen={modals.activeModal === 'run'}
