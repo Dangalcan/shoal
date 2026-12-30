@@ -1,8 +1,8 @@
 name: End-to-end setup
 description: >-
   Builds the dev build of the checked-out code and installs what its
-  end-to-end tests use: kind, k3d, kubectl, kompose and nomad. Shared by e2e.yml
-  and compatibility.yml.
+  end-to-end tests use: kind, k3d, kubectl, kompose and nomad. For the jobs of
+  compatibility.yml.
 
 inputs:
   kubectl:

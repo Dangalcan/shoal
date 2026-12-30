@@ -161,18 +161,15 @@ Against a packaged app instead of the dev build (Git Bash; build it first with
 SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 ```
 
-Pull requests run a slice of the suite on the dev build (`e2e.yml`):
-`navigation`, `network`, `cluster-details`, `create-cluster-tools`,
-`plugins`, `marketplace`, `app-logs`, `verbose-logging` and `sandbox-escape`. Three of them do things only a
-development build allows: the hostile-plugin probes of `sandbox-escape` and
-the import, license and uninstall steps of `plugins` need unsigned plugins,
-and `marketplace` needs the local catalogue fallback, so the pull request job
-is the only place CI runs them. It allows Chromium's sandbox through a sysctl
-instead of turning the sandbox off. `repeated-errors` runs there as well, and
-so do `migration` and `nomad-manifests`, with kompose and nomad installed (the
-versions and checksums of the Linux smoke job), so a change to the Migrate
-page converts a real compose file and a real Nomad job file before it is
-merged.
+Pull requests that change code run every spec on the dev build
+(`compatibility.yml`, see [Compatibility](#compatibility)). Some things only a
+development build allows, so no other job checks them: the hostile-plugin
+probes of `sandbox-escape` and the import, license and uninstall steps of
+`plugins` need unsigned plugins, and `marketplace` needs the local catalogue
+fallback. CI allows Chromium's sandbox through a sysctl instead of turning the
+sandbox off. kompose and nomad are installed (the versions and checksums of the
+Linux smoke job), so a change to the Migrate page converts a real compose file
+and a real Nomad job file before it is merged.
 
 On Linux CI the AppImage runs under `xvfb-run -a`, through its own FUSE mount
 as users start it (the runners have no libfuse2, and it must not need it), and
@@ -887,5 +884,5 @@ Other pitfalls the suite ran into:
 2. End the title of each test with the features it proves: `test('a pod opens a shell @pod-shell', …)`. They are in `compatibility/features.json`, and CI fails on a test without one ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 3. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
 4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
-5. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
+5. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run needs no list: pull requests run every spec on that build.
 6. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.
