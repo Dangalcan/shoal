@@ -37,7 +37,7 @@ describe('the active context', () => {
   it('is none with a kubeconfig that has none', async () => {
     const context = await start('prod');
 
-    api.getClusters.mockResolvedValue({ success: true, data: ['other'] });
+    api.getClusters.mockResolvedValue({ success: true, data: ['prod'] });
     api.getCurrentContext.mockResolvedValue({
       success: false,
       error: 'kubectl: error: current-context is not set',
