@@ -185,7 +185,8 @@ converts a real compose file and a real Nomad job file there; the Windows one
 covers the "kompose not found" and "nomad not found" cases, and Nomad jobs
 exported as JSON, which need nothing installed.
 
-The macOS smoke jobs (`macos.yml`, on pull requests too) run the Windows
+The macOS smoke jobs (`macos.yml`, on `master`, on tags, and on the pull
+requests that change what goes into the package) run the Windows
 list against the app copied out of each `.dmg`: Apple silicon on
 `macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
 Docker either, so the kind specs stay out there as well. A new spec that needs

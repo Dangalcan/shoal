@@ -10,12 +10,21 @@ name: macOS
 # macOS runners cannot run Docker, so kind is out, as on Windows.
 
 on:
+  # Only a pull request that can break the package. Its specs run on Linux for
+  # every other one, and here after the merge, as on Windows. GitHub has few
+  # Apple silicon runners, and their jobs can wait for hours. To try a branch
+  # before that, start this workflow by hand.
   pull_request:
     branches:
       - master
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'build/**'
+      - 'vite.config.mts'
+      - 'scripts/check-mac-app.sh'
+      - '.github/workflows/macos.yml'
   push:
     branches:
       - master
