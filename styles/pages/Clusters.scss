@@ -4,6 +4,10 @@
 .clusters-container {
   @include page-column(76rem);
   background-color: var(--bg-primary);
+
+  > .tool-missing {
+    margin-bottom: var(--spacing-lg);
+  }
 }
 
 .clusters-header {
@@ -113,7 +117,7 @@
     letter-spacing: -0.01em;
 
     &:hover {
-      color: var(--color-primary);
+      color: var(--color-info);
     }
   }
 

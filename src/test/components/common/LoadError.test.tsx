@@ -4,7 +4,7 @@ import { LoadError } from '../../../components/common/LoadError';
 
 describe('LoadError', () => {
   it('announces what could not be loaded, and why', () => {
-    render(
+    const { container } = render(
       <LoadError
         className="of-the-page"
         title="The library could not be loaded"
@@ -14,7 +14,7 @@ describe('LoadError', () => {
     );
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveClass('load-error', 'of-the-page');
+    expect(container.firstChild).toHaveClass('load-error', 'of-the-page');
     expect(alert).toHaveTextContent('The library could not be loaded');
     expect(alert).toHaveTextContent('database is locked');
   });
@@ -30,7 +30,10 @@ describe('LoadError', () => {
     rerender(
       <LoadError title="Failed" error="down" retrying onRetry={onRetry} />
     );
-    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Retrying…' });
+    expect(button).toBeDisabled();
+    // Inside it, each retry would have the whole error read again.
+    expect(screen.getByRole('alert')).not.toContainElement(button);
   });
 
   it('takes another text for the button', () => {

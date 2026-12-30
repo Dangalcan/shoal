@@ -360,7 +360,7 @@
     border: 1px solid var(--color-primary);
     border-radius: 0.5rem;
     background: transparent;
-    color: var(--color-primary);
+    color: var(--color-info);
     font-size: var(--font-size-sm);
     font-weight: 600;
     cursor: pointer;
@@ -415,7 +415,7 @@
     &--drag-over {
       border-color: var(--color-primary);
       background: rgb(var(--color-primary-rgb) / 0.1);
-      color: var(--color-primary);
+      color: var(--color-info);
     }
   }
 }

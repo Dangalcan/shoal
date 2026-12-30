@@ -19,6 +19,10 @@
   @include page-subtitle();
 }
 
+.dashboard-container > .tool-missing {
+  margin-bottom: var(--spacing-lg);
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -210,7 +214,7 @@
     @include smooth-transition(color, 150ms);
 
     &:hover {
-      color: var(--color-primary);
+      color: var(--color-info);
     }
   }
 

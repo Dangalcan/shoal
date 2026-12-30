@@ -27,10 +27,14 @@ export function LoadError({
   className,
 }: LoadErrorProps) {
   return (
-    <div className={cn('load-error', className)} role="alert">
+    <div className={cn('load-error', className)}>
       <AlertCircle size={32} className="load-error__icon" aria-hidden="true" />
-      <p className="load-error__title">{title}</p>
-      <p className="load-error__message">{error}</p>
+      {/* Without the button: the text of it changes with each retry, and an
+          alert is read again when something in it changes. */}
+      <div className="load-error__what" role="alert">
+        <p className="load-error__title">{title}</p>
+        <p className="load-error__message">{error}</p>
+      </div>
       <Button
         type="button"
         variant="secondary"
