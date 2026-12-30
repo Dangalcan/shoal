@@ -13,7 +13,9 @@
   border-bottom: 1px solid var(--border-color);
 
   @include dark() {
-    --row-active-bg: color-mix(in srgb, rgb(30 41 59) 60%, var(--card-bg));
+    /* What --bg-tertiary gives on a card, without its transparency: the panel of
+       the buttons has to cover what is under it. */
+    --row-active-bg: color-mix(in srgb, var(--bg-primary) 50%, var(--card-bg));
   }
 
   /* With the mouse, or with the keyboard in one of its buttons */
@@ -23,6 +25,7 @@
 
     .row-actions {
       opacity: 1;
+      pointer-events: auto;
       animation-name: row-actions-in-sight;
       animation-duration: auto;
       animation-timing-function: linear;
@@ -54,5 +57,7 @@
   padding: 0 var(--spacing-md);
   background-color: var(--row-active-bg);
   opacity: 0;
+  /* A finger on the last column does not press a button that is not seen */
+  pointer-events: none;
   @include smooth-transition(opacity, 150ms);
 }
