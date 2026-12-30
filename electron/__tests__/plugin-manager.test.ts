@@ -131,7 +131,7 @@ vi.mock('../services/plugins/storage-service', () => ({
     get: vi.fn(),
     set: vi.fn(),
     delete: vi.fn(),
-    clear: vi.fn(),
+    forget: vi.fn(),
   },
 }));
 
@@ -698,7 +698,7 @@ describe('PluginManager', () => {
         recursive: true,
         force: true,
       });
-      expect(storageService.clear).toHaveBeenCalledWith(pluginId);
+      expect(storageService.forget).toHaveBeenCalledWith(pluginId);
       expect(fs.promises.rm).toHaveBeenCalledWith(
         `/mock/user/data/plugin-storage/${pluginId}`,
         { recursive: true, force: true }

@@ -559,7 +559,9 @@ Reloads a plugin without restarting the application. Useful during plugin develo
 
 ### `uninstallPlugin(pluginId)`
 
-Removes a plugin from the plugins directory.
+Stops a plugin and removes everything of it: its files, its stored data, its
+settings and its license. The plugins that depend on it go first. A bundled
+plugin is refused.
 
 - **Parameters**: `pluginId`: `string`
 - **Returns**: `Promise<Result<boolean>>`

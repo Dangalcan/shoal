@@ -50,7 +50,7 @@ const mocks = vi.hoisted(() => ({
   },
   depResolver: { validateDependencies: vi.fn(), getDependents: vi.fn() },
   dataLoader: { loadPluginData: vi.fn(), applyDataToStorage: vi.fn() },
-  storage: { migrateFromJson: vi.fn(), clear: vi.fn() },
+  storage: { migrateFromJson: vi.fn(), forget: vi.fn() },
   eventBus: { emitPluginActivated: vi.fn(), emitPluginDeactivated: vi.fn() },
   pathService: {
     getUserPluginsDir: vi.fn(),
@@ -460,7 +460,7 @@ describe('PluginManager branches', () => {
         '[ERROR] getPluginPath returned undefined for p1'
       );
       expect(mocks.fsPromises.rm).not.toHaveBeenCalled();
-      expect(mocks.storage.clear).not.toHaveBeenCalled();
+      expect(mocks.storage.forget).not.toHaveBeenCalled();
       expect(mocks.log.info).toHaveBeenCalledWith(
         '[PluginManager] Plugin p1 uninstalled successfully'
       );

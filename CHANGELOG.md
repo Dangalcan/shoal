@@ -164,12 +164,7 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
-
-### Security
-
-- On Windows, Shoal runs its command-line tools, and the shells of its terminal,
-  only from the PATH. The folder a program starts in no longer has a say in which
-  one runs. The other systems were not affected.
+- Uninstalling a plugin deletes its settings and what it stored.
 - A plugin that is imported again while Shoal is open keeps the settings it had
   a moment ago. It went back to the ones it had when Shoal started.
 - Disabling a plugin whose folder is gone stops it. It went on running and
@@ -196,6 +191,12 @@ All notable changes to Shoal are documented here. The format follows
 - A notification with a very long text (a plugin that lists thousands of pods)
   no longer covers the window: it takes a third of it at most and its text
   scrolls.
+
+### Security
+
+- On Windows, Shoal runs its command-line tools, and the shells of its terminal,
+  only from the PATH. The folder a program starts in no longer has a say in which
+  one runs. The other systems were not affected.
 
 ## [0.10.0] - 2026-12-24
 

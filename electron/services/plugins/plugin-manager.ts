@@ -813,7 +813,7 @@ export class PluginManager {
           log.info(`[PluginManager] Deleted files for plugin ${pluginId}`);
           // Its stored data goes too: the key-value rows and the storage
           // directory (database, logs, cache) under the plugin's own id.
-          storageService.clear(pluginId);
+          storageService.forget(pluginId);
           await fs.promises.rm(pathService.getPluginStorageDir(pluginId), {
             recursive: true,
             force: true,

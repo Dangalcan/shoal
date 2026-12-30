@@ -118,6 +118,20 @@ describe('StorageService', () => {
     );
   });
 
+  it('rewrites the file when it forgets a plugin, and not when it clears one', () => {
+    const db = (storageService as any).db;
+    const execSpy = vi.spyOn(db, 'exec');
+    storageService.clear('test-id');
+    expect(execSpy).not.toHaveBeenCalledWith('VACUUM');
+
+    const prepareSpy = vi.spyOn(db, 'prepare');
+    storageService.forget('test-id');
+    expect(prepareSpy).toHaveBeenCalledWith(
+      expect.stringContaining('DELETE FROM plugin_kv WHERE plugin_id = ?')
+    );
+    expect(execSpy).toHaveBeenCalledWith('VACUUM');
+  });
+
   it('should handle JSON migration', async () => {
     const pluginId = 'test-p';
     // Success case

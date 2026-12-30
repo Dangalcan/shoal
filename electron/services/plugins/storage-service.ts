@@ -101,6 +101,16 @@ export class StorageService {
   }
 
   /**
+   * Leaves nothing of an uninstalled plugin. SQLite only marks what it deletes
+   * as free, and a token would stay readable in the file; rewriting the file
+   * leaves that out.
+   */
+  forget(pluginId: string): void {
+    this.clear(pluginId);
+    this.db!.exec('VACUUM');
+  }
+
+  /**
    * Migrate legacy JSON storage to SQLite
    */
   async migrateFromJson(pluginId: string): Promise<void> {
