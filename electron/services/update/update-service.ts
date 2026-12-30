@@ -26,8 +26,17 @@ export type UpdateStatus =
  * only a signed app), 'dev' (not a packaged build) or 'error' (the updater
  * threw; an 'error' status was emitted too).
  */
-export type UpdateCheckStart =
-  'started' | 'portable' | 'package' | 'unsigned' | 'dev' | 'error';
+export type UpdateCheckStart = 'started' | UpdateObstacle | 'error';
+
+/** What keeps a build from updating itself. */
+type UpdateObstacle = 'portable' | 'package' | 'unsigned' | 'dev';
+
+const SKIPPED: Record<UpdateObstacle, string> = {
+  portable: 'portable build cannot self-update',
+  dev: 'not a packaged build',
+  package: 'installed from a package, not the AppImage',
+  unsigned: 'the macOS build is not signed',
+};
 
 /** Minimal structural view of electron-updater's autoUpdater (for testing). */
 export interface UpdaterLike {
@@ -153,39 +162,46 @@ export class UpdateService {
   }
 
   /**
-   * Check for updates. Says why when it does not: outside packaged builds
-   * (unless forced; electron-updater cannot run against a dev build), in
-   * the Windows portable build, which cannot replace itself (the updater
+   * Why this build does not update itself, or null when it does: outside
+   * packaged builds (electron-updater cannot run against a dev build), in the
+   * Windows portable build, which cannot replace itself (the updater
    * would install a separate NSIS copy), in a Linux install that did not
    * come from the AppImage (the .deb), which the package manager updates,
    * and on macOS: the build is not code signed yet, and electron-updater's
    * macOS installer (Squirrel.Mac) refuses an update that is not signed by
    * the same developer as the running app. Until the build is signed, new
-   * macOS versions are downloaded from the Releases page.
-   * An updater failure is also reported through the status sink.
+   * macOS versions are downloaded from the Releases page. Forced, a build that
+   * is not packaged is no obstacle.
+   */
+  whyNot(force = false): UpdateObstacle | null {
+    if (process.env.PORTABLE_EXECUTABLE_DIR) return 'portable';
+    if (!isProduction() && !force) return 'dev';
+    if (process.platform === 'linux' && !process.env.APPIMAGE) return 'package';
+    if (process.platform === 'darwin') return 'unsigned';
+    return null;
+  }
+
+  /**
+   * The check of every start, unless the user turned it off: then nothing goes
+   * to the network until they choose "Check for updates".
+   */
+  async checkOnStart(automatic = true): Promise<void> {
+    if (automatic) {
+      await this.checkForUpdates();
+      return;
+    }
+    log.info('[UpdateService] Automatic updates are off');
+  }
+
+  /**
+   * Check for updates, or say why not. An updater failure is also reported
+   * through the status sink.
    */
   async checkForUpdates(force = false): Promise<UpdateCheckStart> {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
-      log.info(
-        '[UpdateService] Skipping update check (portable build cannot self-update)'
-      );
-      return 'portable';
-    }
-    if (!isProduction() && !force) {
-      log.info('[UpdateService] Skipping update check (not a packaged build)');
-      return 'dev';
-    }
-    if (process.platform === 'linux' && !process.env.APPIMAGE) {
-      log.info(
-        '[UpdateService] Skipping update check (installed from a package, not the AppImage)'
-      );
-      return 'package';
-    }
-    if (process.platform === 'darwin') {
-      log.info(
-        '[UpdateService] Skipping update check (the macOS build is not signed)'
-      );
-      return 'unsigned';
+    const obstacle = this.whyNot(force);
+    if (obstacle) {
+      log.info(`[UpdateService] Skipping update check (${SKIPPED[obstacle]})`);
+      return obstacle;
     }
     try {
       await this.runCheck();

@@ -206,6 +206,30 @@ describe('UpdateService', () => {
     }
   });
 
+  it('checks on start unless the user turned it off, and when asked anyway', async () => {
+    vi.mocked(isProduction).mockReturnValue(true);
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      const updater = makeUpdater();
+      const svc = new UpdateService(updater);
+      expect(svc.whyNot()).toBeNull();
+
+      await svc.checkOnStart(false);
+      expect(updater.checkForUpdates).not.toHaveBeenCalled();
+
+      expect(await svc.checkForUpdates()).toBe('started');
+      expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
+
+      // Nothing saved yet: on, as it always was.
+      await svc.checkOnStart(undefined);
+      await svc.checkOnStart(true);
+      expect(updater.checkForUpdates).toHaveBeenCalledTimes(3);
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
   it('runs the check in packaged builds', async () => {
     vi.mocked(isProduction).mockReturnValue(true);
     const updater = makeUpdater();

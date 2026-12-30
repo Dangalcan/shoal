@@ -415,7 +415,7 @@ Click on **"Settings"** in the sidebar to customize your experience:
 - **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts.
 - **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context).
 - **Auto-Refresh Data** and **Refresh Interval**: Whether the UI polls for resource changes, and how often.
-- **About & Support**: Shows your Shoal version and platform, and lets you check for updates, view the application logs, open their folder, report a problem, or star Shoal on GitHub.
+- **About & Support**: Shows your Shoal version and platform, and lets you check for updates, turn the automatic ones off, view the application logs, open their folder, report a problem, or star Shoal on GitHub.
 
 The light or dark theme is switched with the sun or moon button at the bottom of the sidebar.
 
@@ -429,6 +429,7 @@ Shoal updates itself automatically from GitHub Releases:
 
 - When a new version is found, a toast tells you it is downloading in the background.
 - Once downloaded, a persistent **"Restart"** prompt appears — click it to install the update and relaunch. You can also keep working and the update installs on the next app restart.
+- To stop it, turn off **Settings → About & Support → Automatic updates**. From the next start on, Shoal looks for a new version only when you choose **Check for updates**, and then downloads it as above. You will not hear about security fixes on your own computer: follow the [releases](https://github.com/Dangalcan/shoal/releases) instead.
 - To check right away, use **Settings → About & Support → Check for updates**. The portable Windows version and the `.deb` package cannot update themselves: download the new release instead.
 - The experimental macOS build never updates itself: macOS only installs an update signed by the same Apple developer as the running app, and this build is not signed yet. **Check for updates** says so and links to the README's installation guide, which says where to get the new `.dmg`.
 - On Linux the update replaces the AppImage in place (`Shoal-x86_64.AppImage` keeps its name), so desktop entries, launchers and scripts that point at it keep working. A file still named after its version (`Shoal-0.9.1.AppImage` or older) is replaced once by `Shoal-x86_64.AppImage` in the same folder, and whatever pointed at the old name needs updating that one time; to avoid even that, rename the file to a name without a version number (for example `Shoal.AppImage`) before updating, which the updater keeps.
