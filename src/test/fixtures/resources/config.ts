@@ -31,6 +31,3 @@ export const mockConfigMaps: ConfigMap[] = [
     data: { 'config.json': '{}' },
   },
 ];
-
-export const mockSecret = mockSecrets[0]!;
-export const mockConfigMap = mockConfigMaps[0]!;
