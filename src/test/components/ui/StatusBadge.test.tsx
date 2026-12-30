@@ -3,6 +3,14 @@ import { render, screen } from '@testing-library/react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 
 describe('StatusBadge (ui)', () => {
+  it('has its label as the tooltip, for a column narrower than it', () => {
+    render(<StatusBadge label="CrashLoopBackOff" variant="error" />);
+    expect(screen.getByText('CrashLoopBackOff')).toHaveAttribute(
+      'title',
+      'CrashLoopBackOff'
+    );
+  });
+
   it.each([
     ['success', 'status-badge-success'],
     ['warning', 'status-badge-warning'],

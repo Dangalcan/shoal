@@ -23,7 +23,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
       { id: 'name', label: 'Name', minWidth: 200 },
-      { id: 'status', label: 'Status', minWidth: 100 },
+      { id: 'status', label: 'Status', minWidth: 180 },
       { id: 'restarts', label: 'Restarts', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
       { id: 'ip', label: 'IP', minWidth: 120 },
@@ -145,7 +145,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
       { id: 'name', label: 'Name', minWidth: 200 },
-      { id: 'status', label: 'Status', minWidth: 100 },
+      { id: 'status', label: 'Status', minWidth: 140 },
       { id: 'completions', label: 'Completions', minWidth: 150 },
       { id: 'duration', label: 'Duration', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -270,7 +270,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
       { id: 'capacity', label: 'Capacity', minWidth: 120 },
       { id: 'access-modes', label: 'Access Modes', minWidth: 160 },
       { id: 'reclaim-policy', label: 'Reclaim Policy', minWidth: 170 },
-      { id: 'status', label: 'Status', minWidth: 100 },
+      { id: 'status', label: 'Status', minWidth: 140 },
       { id: 'claim', label: 'Claim', minWidth: 250 },
       { id: 'storageclass', label: 'StorageClass', minWidth: 160 },
       { id: 'volumemode', label: 'Volume Mode', minWidth: 150 },
@@ -297,7 +297,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
       { id: 'name', label: 'Name', minWidth: 200 },
-      { id: 'status', label: 'Status', minWidth: 100 },
+      { id: 'status', label: 'Status', minWidth: 140 },
       { id: 'volume', label: 'Volume', minWidth: 150 },
       { id: 'capacity', label: 'Capacity', minWidth: 120 },
       { id: 'access-modes', label: 'Access Modes', minWidth: 160 },
@@ -823,7 +823,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Server,
     columns: [
       { id: 'name', label: 'Name', minWidth: 200 },
-      { id: 'status', label: 'Status', minWidth: 100 },
+      { id: 'status', label: 'Status', minWidth: 140 },
       { id: 'roles', label: 'Roles', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
       { id: 'version', label: 'Version', minWidth: 120 },

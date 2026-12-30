@@ -15,5 +15,8 @@ interface StatusBadgeProps {
 }
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ label, variant }) => (
-  <span className={`status-badge ${VARIANT_CLASS[variant]}`}>{label}</span>
+  // A narrow table column cuts the label
+  <span className={`status-badge ${VARIANT_CLASS[variant]}`} title={label}>
+    {label}
+  </span>
 );
