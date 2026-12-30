@@ -14,8 +14,8 @@ The `styles/` directory is organized by functionality:
 
 - `index.scss`: The main entry point that `@use`s all other styles.
 - `variables.scss`: Design tokens (CSS variables) and Sass variables.
-- `mixins.scss`: Shared Sass mixins (e.g., `scrollbar`, `smooth-transition`), and the native page patterns (`page-title`, `stat-label`, `stat-value`, `icon-tile`, `tab-pill*`, `control-field`, `table-cell`, `empty-dashed`) that the app's pages and the K8sUI kit share. Change a value there and both follow, so plugin pages keep matching the app.
-- `components/`: Component-specific styles (e.g., `ui/Button.scss`).
+- `mixins.scss`: Shared Sass mixins (e.g., `scrollbar`, `smooth-transition`), and the native page patterns (`page-title`, `stat-label`, `stat-value`, `icon-tile`, `tab-pill*`, `control-field`, `table-cell`, `empty-dashed`, `page-column`) that the app's pages and the K8sUI kit share. Change a value there and both follow, so plugin pages keep matching the app.
+- `components/`: Component-specific styles (e.g., `ui/Button.scss`). `components/common/` has the ones of the components of `src/components/common/`.
 - `pages/`: Page-specific layout and styling.
 
 ### 2. Tailwind CSS
@@ -44,6 +44,27 @@ cascade layer. Tailwind's own layers come first (`theme`, `base`,
 page styles and utility classes override the kit without `!important`. A new
 kit component's SCSS goes inside `@layer components { ... }` too.
 
+### 4. One file for each class
+
+All the SCSS is global. A class with rules in two files gets both of them on
+every page, and which one wins depends on the order of `styles/index.scss`. So a
+class has its rules in one file, with a name that says whose it is
+(`.manifests-header`, not `.page-header`). A page that needs a shared component
+to look different does it from a class of its own (`.my-page .btn`).
+`src/test/styles/scss-structure.test.ts` fails when a class has two owners.
+
+Before you write the styles of something, look for the component that has it:
+
+| For                                                          | Use                                               |
+| ------------------------------------------------------------ | ------------------------------------------------- |
+| The title and the buttons of a page                          | `PageHeader` of the kit, with `compact` for a bar |
+| Nothing to show, or something that loads                     | `EmptyState`, `LoadingState` of the kit           |
+| Something that could not be loaded, with a retry             | `LoadError` (`src/components/common/`)            |
+| A warning over what is on the page, with or without a button | `Notice` (`src/components/common/`)               |
+| A checkbox with its text                                     | `CheckboxRow` (`src/components/common/`)          |
+| An icon that turns                                           | `Loader2` of Lucide with `animate-spin`           |
+| The column of a page, with the background up to the edges    | `@include page-column($width)`                    |
+
 ---
 
 ## Design Tokens (CSS Variables)
@@ -70,6 +91,16 @@ Tokens are scoped to `:root` (Light) and `[data-theme='dark']` (Dark).
   --text-primary: rgb(241 245 249);
 }
 ```
+
+### Contrast
+
+Text has a contrast of 4.5 or more with what is under it, in both themes
+(WCAG 2.2 AA). `--color-success`, `--color-warning` and `--color-error` are for
+icons, borders and large text. Small text of those colours uses
+`--badge-success-text`, `--badge-warning-text` and `--badge-error-text`. Do not
+lower the opacity of a text to make it grey: use `--text-muted`.
+`src/test/styles/tokens-contrast.test.ts` checks the tokens: add there a new
+text token, or a new surface.
 
 ### Spacing & Typography
 
@@ -153,6 +184,8 @@ export function MyComponent({ className, isActive }: Props) {
   }
   ```
 - **Follow BEM**: Keep selectors flat and maintainable.
+- **Show with the focus what you show with the mouse**: `&:hover, &:has(:focus-visible)`.
+- **Give each animation that moves something a still version**: `styles/animations.scss` writes them again, only with opacity, for `prefers-reduced-motion`. A test checks it.
 
 ### ❌ DON'T
 
