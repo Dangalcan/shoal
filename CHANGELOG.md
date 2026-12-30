@@ -189,6 +189,13 @@ All notable changes to Shoal are documented here. The format follows
   address, the `externalIPs` and the name of an `ExternalName`. It said
   `<none>`. **Ports** shows the port of the nodes too (`80:30080/TCP`).
 - A port forward that is still connecting when you close Shoal is stopped with it.
+- Tables with thousands of rows no longer stop the window. With 6,500 pods it
+  took 24 seconds to show them and 13 to sort them, and stopped again at every
+  refresh, because every row was drawn, those out of sight too. Now only the
+  ones on screen are.
+- A notification with a very long text (a plugin that lists thousands of pods)
+  no longer covers the window: it takes a third of it at most and its text
+  scrolls.
 
 ## [0.10.0] - 2026-12-24
 

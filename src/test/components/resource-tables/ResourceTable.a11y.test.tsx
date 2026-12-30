@@ -24,11 +24,14 @@ function renderTable({
       onResize={onResize}
       onResizeTo={onResizeTo}
       resizingId={resizingId}
+      rowCount={1}
     >
-      <tr>
-        <td>pod-a</td>
-        <td>1d</td>
-      </tr>
+      {() => (
+        <tr key="row">
+          <td>pod-a</td>
+          <td>1d</td>
+        </tr>
+      )}
     </ResourceTable>
   );
   return { onSort, onResize, onResizeTo };

@@ -9,6 +9,8 @@ import { renderCell } from './cell-renderers/renderCell';
 import { PluginResourceActions } from '../../features/plugins/PluginResourceActions';
 
 interface ResourceRowProps {
+  /** Its place in the table, where the header is row 1. */
+  rowIndex?: number;
   item: K8sResource;
   activeTab: ResourceType;
   visibleColumns: string[];
@@ -25,6 +27,7 @@ interface ResourceRowProps {
 }
 
 export const ResourceRow: React.FC<ResourceRowProps> = ({
+  rowIndex,
   item,
   activeTab,
   visibleColumns,
@@ -66,7 +69,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
   const columns = COLUMN_DEFINITIONS[activeTab] || [];
 
   return (
-    <tr className="table-row">
+    <tr className="table-row" aria-rowindex={rowIndex}>
       {columns.map((col) => {
         if (!visibleColumns.includes(col.id)) return null;
 
