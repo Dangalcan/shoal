@@ -22,7 +22,10 @@ vi.mock('electron', () => ({
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('../utils/safe-exec', () => ({ safeExec: vi.fn() }));
+vi.mock('../utils/safe-exec', async (original) => ({
+  ...(await original<typeof import('../utils/safe-exec')>()),
+  safeExec: vi.fn(),
+}));
 
 import { manifestDb } from '../database';
 import { safeExec } from '../utils/safe-exec';
