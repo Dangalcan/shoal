@@ -128,7 +128,7 @@
 }
 
 .log-content-text {
-  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.6;
   color: var(--text-primary);
