@@ -18,6 +18,7 @@ import { safeExec, stderrOf, stdoutOf } from '../../utils/safe-exec';
 import { assertContext, assertNamespace } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
+import { resourceReadCache } from '../kubernetes/resource-read-cache';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
 import type {
@@ -243,6 +244,8 @@ function announceApplied(
   stdout: string,
   namespace: string | undefined
 ): void {
+  // Before anybody hears of it: who does may read the cluster at once.
+  resourceReadCache.clear();
   const left = objectsOf(content);
   for (const line of stdout.split(/\r?\n/)) {
     const [, type, name, what] = APPLIED_LINE.exec(line.trim()) ?? [];

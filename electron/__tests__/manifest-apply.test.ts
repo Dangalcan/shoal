@@ -29,6 +29,7 @@ import {
   objectsOfOtherNamespaces,
 } from '../services/manifests/manifest-apply';
 import { safeExec } from '../utils/safe-exec';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 
 const CONFIG_MAP = `apiVersion: v1
@@ -661,6 +662,21 @@ describe('what the plugins hear of an apply', () => {
     );
     expect(created.mock.calls).toEqual([[object('Namespace', 'shop')]]);
     expect(updated.mock.calls).toEqual([[object('Deployment', 'web', 'shop')]]);
+  });
+
+  it('reads the cluster as it is now if it asks at once', async () => {
+    const key = 'namespaces';
+    await resourceReadCache.getOrFetch(key, async () => ['before']);
+    vi.mocked(safeExec).mockResolvedValue({
+      stdout: 'namespace/shop created\n',
+      stderr: '',
+    });
+    let seen: Promise<string[]> | undefined;
+    created.mockImplementationOnce(() => {
+      seen = resourceReadCache.getOrFetch(key, async () => ['after']);
+    });
+    await applyManifestContent(manifest(object('Namespace', 'shop')), 'dev');
+    expect(await seen).toEqual(['after']);
   });
 
   it('is told of both when two objects have the same kind and name', async () => {
