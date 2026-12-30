@@ -489,6 +489,18 @@ const statefulSet = (name: string, image: string) =>
 const copiesOfImages = () =>
   fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('shoal-image-'));
 
+/** What the log of Shoal says of the images: what a node answered, too. */
+async function imageLog(app: ElectronApplication): Promise<string> {
+  const userData = await app.evaluate(({ app: electron }) =>
+    electron.getPath('userData')
+  );
+  return fs
+    .readFileSync(path.join(userData, 'logs', 'main.log'), 'utf-8')
+    .split('\n')
+    .filter((line) => line.includes('[ImageLoad]'))
+    .join('\n');
+}
+
 /** Chooses the image in the dialog of the card, and starts to load it. */
 async function loadIntoCluster(window: Page, context: string, image: string) {
   await window.getByTitle(`Load image into ${context}`).click();
@@ -496,6 +508,36 @@ async function loadIntoCluster(window: Page, context: string, image: string) {
   await dialog.getByPlaceholder('Search images').fill(image);
   await dialog.getByRole('radio', { name: image }).check();
   await dialog.getByRole('button', { name: 'Load Image' }).click();
+}
+
+/** Waits until the image is loaded, or says at once why it was not. */
+async function expectLoaded(
+  app: ElectronApplication,
+  window: Page,
+  context: string,
+  image: string
+): Promise<void> {
+  const failed = toast(window, 'error', 'Failed to load the image');
+  await expect(
+    toast(window, 'success', `Image "${image}" loaded into "${context}".`).or(
+      failed
+    )
+  ).toBeVisible({ timeout: 120_000 });
+  // The notification goes away, and with it the reason.
+  if (await failed.isVisible()) {
+    throw new Error(`${await failed.innerText()}\n${await imageLog(app)}`);
+  }
+}
+
+/** Restarts the workloads that Shoal finds for the image it has loaded. */
+async function restartUsers(window: Page, workloads: string[]): Promise<void> {
+  const dialog = window.getByRole('dialog', { name: 'Restart Workloads?' });
+  await expect(dialog.getByRole('listitem')).toHaveText(workloads, {
+    timeout: 30_000,
+  });
+  await dialog
+    .getByRole('button', { name: `Restart ${workloads.length}` })
+    .click();
 }
 
 /** Runs `work` with Clusters open, on a cluster made for it. */
@@ -543,26 +585,26 @@ async function loadImage(provider: Provider): Promise<void> {
     provider,
     name,
     image,
-    async ({ window, kubeconfig, load }) => {
+    async ({ app, window, kubeconfig, load }) => {
       const isLoaded = () =>
-        expect(
-          toast(
-            window,
-            'success',
-            `Image "${image}" loaded into "${provider}-${name}".`
-          )
-        ).toBeVisible({ timeout: 120_000 });
+        expectLoaded(app, window, `${provider}-${name}`, image);
       /** What the pod of each workload says. */
       const versions = () =>
         ['deployment/web', 'statefulset/db'].map((workload) =>
           kubectl(kubeconfig, 'exec', workload, '--', 'printenv', 'VERSION')
         );
 
-      // ── 1. Load it, and run a pod that has nowhere else to get it from ──
+      // ── 1. Load it, and run pods that have nowhere else to get it from ──
+      // The Deployment is there before, waiting for its image: made after it,
+      // it may or may not be in time for Shoal to ask about it.
+      kubectl(kubeconfig, 'create', 'deployment', 'web', `--image=${image}`);
       await load();
       await isLoaded();
+      await restartUsers(window, ['Deployment default/web']);
+      await expect(
+        toast(window, 'success', 'Restarted 1 workload.')
+      ).toBeVisible({ timeout: 30_000 });
       await expect(window.getByRole('dialog')).toHaveCount(0);
-      kubectl(kubeconfig, 'create', 'deployment', 'web', `--image=${image}`);
       const manifest = path.join(path.dirname(kubeconfig), 'db.json');
       fs.writeFileSync(manifest, statefulSet('db', image));
       kubectl(kubeconfig, 'apply', '--filename', manifest);
@@ -575,17 +617,13 @@ async function loadImage(provider: Provider): Promise<void> {
       });
       await load();
       await isLoaded();
-      const restart = window.getByRole('dialog', {
-        name: 'Restart Workloads?',
-      });
-      await expect(restart.getByRole('listitem')).toHaveText([
-        'Deployment default/web',
-        'StatefulSet default/db',
-      ]);
       expect(versions()).toEqual(['one', 'one']);
 
       // ── 3. Until they are restarted ─────────────────────────────────────
-      await restart.getByRole('button', { name: 'Restart 2' }).click();
+      await restartUsers(window, [
+        'Deployment default/web',
+        'StatefulSet default/db',
+      ]);
       await expect(
         toast(window, 'success', 'Restarted 2 workloads.')
       ).toBeVisible({ timeout: 30_000 });
@@ -749,8 +787,7 @@ async function createWithOptions(provider: Provider): Promise<void> {
     expect(containers).not.toMatch(/0\.0\.0\.0:|\[?::\]?:/);
 
     // ── 3. An image that is loaded runs on it, and answers at the port ───
-    // The Deployment is there before, waiting for its image: made after it, it
-    // may or may not be in time for Shoal to ask about it.
+    // The Deployment is there before its image here too.
     kubectl(
       kubeconfig.file,
       ...['create', 'deployment', 'web', `--image=${image}`, '--'],
@@ -763,14 +800,8 @@ async function createWithOptions(provider: Provider): Promise<void> {
       ...['--tcp=80:80', '--node-port=30080']
     );
     await loadIntoCluster(window, context, image);
-    await expect(
-      toast(window, 'success', `Image "${image}" loaded into "${context}".`)
-    ).toBeVisible({ timeout: 120_000 });
-    const restart = window.getByRole('dialog', { name: 'Restart Workloads?' });
-    await expect(restart.getByRole('listitem')).toHaveText([
-      'Deployment default/web',
-    ]);
-    await restart.getByRole('button', { name: 'Restart 1' }).click();
+    await expectLoaded(app, window, context, image);
+    await restartUsers(window, ['Deployment default/web']);
     const answers = () =>
       expect.poll(() => answerAt(port), { timeout: 180_000 }).toBe('works\n');
     await answers();

@@ -303,7 +303,7 @@ be trusted:
   in `SECURITY.md`) and CodeQL on every push and pull request.
 - **Dependency overrides** (`overrides` in `package.json`, December 2026):
   the build tooling's own ranges kept vulnerable versions, so npm is told
-  to use the fixed ones. `tar` ^8.0.2 for `app-builder-lib` (it only calls
+  to use the fixed ones. `tar` ^8.2.1 for `app-builder-lib` (it only calls
   `tar.extract({ file, cwd, strip })`, which version 8 keeps) together with
   `node-gyp` ^13.2.0 for `@electron/rebuild`, the release that moved to tar
   8 (`npm run rebuild:node-pty` runs it); `minimatch` ^11.0.12 only where a

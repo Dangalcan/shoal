@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
+import { clearToasts } from '../fixtures/toasts';
 
 /**
  * Plugins page: installed list renders, enable/disable round-trip on a
@@ -104,18 +105,6 @@ async function recordToasts(): Promise<() => Promise<string[]>> {
     window.evaluate(
       () => (globalThis as { __e2eToasts?: string[] }).__e2eToasts ?? []
     );
-}
-
-/**
- * Waits until no toast is left. Toasts open at the top right, over the Load
- * Unpacked Plugin button, and Sonner keeps a toast while the pointer is on
- * it, so the pointer moves off first.
- */
-async function clearToasts(): Promise<void> {
-  await window.mouse.move(5, 5);
-  await expect(window.locator('[data-sonner-toast]')).toHaveCount(0, {
-    timeout: 20_000,
-  });
 }
 
 /** A ConfirmModal, found by the title inside its body. */
@@ -284,7 +273,7 @@ test('bundled plugins cannot be uninstalled @manage-plugins', async () => {
 test('a cancelled folder picker imports nothing and says nothing @import-plugins', async () => {
   const cards = await window.locator('.plugin-card').count();
   await answerFolderPicker(null);
-  await clearToasts();
+  await clearToasts(window);
   const toasts = await recordToasts();
   const load = window.getByRole('button', { name: 'Load Unpacked Plugin' });
   await load.click();
@@ -322,7 +311,7 @@ test('an unpacked plugin is imported from the folder picker @import-plugins', as
   ).toBe(true);
 
   // A second import of the same plugin is refused.
-  await clearToasts();
+  await clearToasts(window);
   await answerFolderPicker(IMPORT_SOURCE);
   await window.getByRole('button', { name: 'Load Unpacked Plugin' }).click();
   await expect(
@@ -335,7 +324,7 @@ test('an unpacked plugin is imported from the folder picker @import-plugins', as
 
 test('a paid plugin asks for a license key, which this beta cannot activate @marketplace', async () => {
   test.skip(PACKAGED, 'an installed build refuses the unsigned fixture');
-  await clearToasts();
+  await clearToasts(window);
   const card = pluginCard(IMPORTED_NAME);
   await card.getByRole('button', { name: 'Activate License' }).click();
 
@@ -390,7 +379,7 @@ test('a paid plugin asks for a license key, which this beta cannot activate @mar
 
 test('an imported plugin is uninstalled with its files @import-plugins', async () => {
   test.skip(PACKAGED, 'an installed build refuses the unsigned fixture');
-  await clearToasts();
+  await clearToasts(window);
   const card = pluginCard(IMPORTED_NAME);
   await card.locator('button[title="Uninstall Plugin"]').click();
   const confirm = confirmDialog('Uninstall Plugin');
