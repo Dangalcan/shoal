@@ -105,7 +105,7 @@
     {
       "id": "search-by-name",
       "area": "Resources",
-      "name": "Search a table by name",
+      "name": "Search a table by name or label",
       "since": "0.11.0"
     },
     {

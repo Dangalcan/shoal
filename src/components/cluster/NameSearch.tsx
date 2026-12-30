@@ -24,8 +24,8 @@ export function NameSearch({ search, total }: NameSearchProps) {
         onKeyDown={(e) => {
           if (e.key === 'Escape') clear();
         }}
-        placeholder="Search by name…"
-        ariaLabel="Search by name"
+        placeholder="Name or app=web…"
+        ariaLabel="Search by name or label"
       />
     </div>
   );
