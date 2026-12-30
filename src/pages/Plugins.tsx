@@ -6,6 +6,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { LoadError } from '../components/common/LoadError';
 import { usePlugins } from '../features/plugins/PluginProvider';
 import { handleAsyncOperation } from '../lib/async-operation-handler';
 import { handleError } from '../lib/error-handler';
@@ -170,12 +171,11 @@ export default function Plugins() {
         <div className="plugins__header">
           <h1 className="plugins__title">Plugins</h1>
         </div>
-        <div className="plugins__error">
-          <p className="error-message">{error}</p>
-          <button onClick={refreshPlugins} className="btn btn--primary">
-            Retry
-          </button>
-        </div>
+        <LoadError
+          title="The plugins could not be loaded"
+          error={error}
+          onRetry={refreshPlugins}
+        />
       </div>
     );
   }

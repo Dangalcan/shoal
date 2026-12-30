@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CheckboxRow } from '../common/CheckboxRow';
 import { ConfirmModal } from './ConfirmModal';
 import type { ResourceType } from '../../lib/resources/resource-definitions';
 
@@ -37,19 +38,16 @@ export function DeleteResourceModal({
     >
       {resourceType === 'pods' && (
         <>
-          <label className="confirm-modal-option">
-            <input
-              type="checkbox"
-              checked={force}
-              onChange={(event) => setForce(event.target.checked)}
-            />
-            <span>
-              Force it, without waiting for the pod to stop. For a pod that
-              stays in Terminating.
-            </span>
-          </label>
+          <CheckboxRow
+            className="confirm-modal-option"
+            checked={force}
+            onChange={setForce}
+          >
+            Force it, without waiting for the pod to stop. For a pod that stays
+            in Terminating.
+          </CheckboxRow>
           {force && (
-            <p className="confirm-modal-warning">
+            <p className="base-modal-warning">
               Its containers may go on running on their node. If the pod is of a
               StatefulSet, there can be two copies of it at once, and they can
               damage the data they share.

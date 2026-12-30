@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Server, ArrowLeft } from 'lucide-react';
+import { Button } from '../components/ui';
 import { isNewClusterName } from '../../electron/shared/new-cluster';
 import { ClusterCreationProgress } from '../features/clusters/ClusterCreationProgress';
 import { MissingClusterTools } from '../features/clusters/MissingClusterTools';
@@ -41,7 +42,7 @@ export function CreateCluster() {
       <header className="create-cluster-header">
         <button
           type="button"
-          className="back-button"
+          className="create-cluster-back"
           onClick={() => navigate('/clusters')}
         >
           <ArrowLeft size={20} />
@@ -92,16 +93,19 @@ export function CreateCluster() {
 
         <div className="form-actions">
           {/* Without a creation to cancel, it leaves the form. */}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="lg"
             className="cancel-button"
             onClick={() => (busy ? cancel() : navigate('/clusters'))}
             disabled={creation?.cancelling}
           >
             {creation?.cancelling ? 'Cancelling...' : 'Cancel'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            size="lg"
             className="submit-button"
             disabled={busy || providerTool.missing || isWrong}
             title={
@@ -109,7 +113,7 @@ export function CreateCluster() {
             }
           >
             {busy ? 'Creating...' : 'Create Cluster'}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

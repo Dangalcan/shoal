@@ -23,6 +23,8 @@
 
     &__title {
       margin: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
       font-size: var(--font-size-base);
       font-weight: 600;
       color: var(--text-primary);

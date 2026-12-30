@@ -73,20 +73,6 @@
     overflow-wrap: anywhere;
   }
 
-  &__notice {
-    display: flex;
-    gap: var(--spacing-sm);
-    padding: 0.75rem;
-    border: 1px solid var(--color-warning);
-    border-radius: 0.75rem;
-
-    svg {
-      flex-shrink: 0;
-      margin-top: 0.125rem;
-      color: var(--color-warning);
-    }
-  }
-
   &__users {
     max-height: 14rem;
     overflow-y: auto;

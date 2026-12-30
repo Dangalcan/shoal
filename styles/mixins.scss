@@ -80,19 +80,6 @@
   }
 }
 
-@mixin btn-variant($bg, $color, $border: transparent) {
-  background: $bg;
-  color: $color;
-  border: 1px solid $border;
-
-  @if $border != transparent {
-    &:hover:not(:disabled) {
-      background: $color;
-      color: white;
-    }
-  }
-}
-
 /* Apply styles only in dark mode, relative to the current selector */
 @mixin dark() {
   [data-theme='dark'] & {
@@ -151,6 +138,15 @@
 @mixin page-subtitle() {
   color: var(--text-secondary);
   margin-top: 0.25rem;
+}
+
+/* The background of a page takes the whole window, and what the page shows
+   keeps a column of $width in the middle. */
+@mixin page-column($width) {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--spacing-xl)
+    max(var(--spacing-xl), calc((100% - #{$width}) / 2));
 }
 
 /* Stat card label, value and icon tile (Dashboard) */

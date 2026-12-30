@@ -1,12 +1,6 @@
-/* Shared loading / error / empty states */
+/* The loading and error states of the dialogs. A page has LoadError, and the
+   EmptyState and LoadingState of the kit. */
 @use '../../mixins' as *;
-
-/* Base for page-level empty states — pages override height/padding */
-.empty-state {
-  @include empty-dashed();
-}
-
-/* Shared loading / error states used inside modals */
 
 .state-container {
   display: flex;
@@ -34,8 +28,8 @@
   margin-top: var(--spacing-xs);
   text-align: center;
   padding: 1.25rem 2rem;
-  color: var(--color-error);
-  font-family: ui-monospace, monospace;
+  color: var(--badge-error-text);
+  font-family: var(--font-mono);
   background-color: var(--color-error-bg);
   border-radius: 0.75rem;
   border: 1px solid var(--border-color);

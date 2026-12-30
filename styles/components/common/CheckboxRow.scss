@@ -1,0 +1,26 @@
+/* CheckboxRow.scss: a checkbox with its text */
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+  width: fit-content;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--text-primary);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    /* In the middle of the first line */
+    margin: calc((1lh - 1rem) / 2) 0 0;
+    accent-color: var(--color-primary);
+    cursor: inherit;
+  }
+
+  &:has(input:disabled) {
+    cursor: default;
+  }
+}

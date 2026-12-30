@@ -75,7 +75,6 @@
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
   margin: 0;
-  opacity: 0.8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -177,7 +176,7 @@
   margin: 0;
   white-space: pre-wrap;
   word-wrap: break-word;
-  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   line-height: 1.7;
   color: var(--text-primary);
@@ -225,7 +224,7 @@
 }
 
 .modal-mono-cell {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   color: var(--text-secondary);
 }
@@ -246,4 +245,15 @@
     background-color: var(--bg-secondary);
     border-color: var(--text-secondary);
   }
+}
+
+/* What cannot be undone, beside the choice that does it */
+.base-modal-warning {
+  margin-top: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: 0.5rem;
+  background: var(--color-error-bg);
+  color: var(--badge-error-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
 }

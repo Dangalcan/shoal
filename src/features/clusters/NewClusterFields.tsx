@@ -6,6 +6,7 @@ import {
   MAX_WORKERS,
   newClusterNameRule,
 } from '../../../electron/shared/new-cluster';
+import { CheckboxRow } from '../../components/common/CheckboxRow';
 import { Button } from '../../components/ui';
 import { useApi } from '../../services/api-context';
 import type { ClusterConfigFile, ClusterProvider } from '../../types.d';
@@ -267,14 +268,13 @@ function PortsField({ provider, form }: FieldsProps) {
       </Button>
       {ports.length > 0 && (
         <>
-          <label className="create-cluster-check">
-            <input
-              type="checkbox"
-              checked={openToNetwork}
-              onChange={(e) => form.update({ openToNetwork: e.target.checked })}
-            />
+          <CheckboxRow
+            className="create-cluster-check"
+            checked={openToNetwork}
+            onChange={(checked) => form.update({ openToNetwork: checked })}
+          >
             Let other computers use these ports
-          </label>
+          </CheckboxRow>
           <FieldHint wrong={openToNetwork}>
             {openToNetwork
               ? 'Anybody on a network this computer joins, a public Wi-Fi included, can open what answers on them. They listen on 0.0.0.0.'

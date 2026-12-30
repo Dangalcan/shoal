@@ -35,23 +35,21 @@
   }
 }
 
-.error-boundary-content {
-  .error-title {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    text-align: center;
-    margin-bottom: 0.75rem;
-    letter-spacing: -0.025em;
-  }
+.error-boundary-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: center;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.025em;
+}
 
-  .error-message {
-    color: var(--text-secondary);
-    text-align: center;
-    margin-bottom: var(--spacing-xl);
-    font-size: var(--font-size-base);
-    line-height: 1.6;
-  }
+.error-boundary-message {
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: var(--spacing-xl);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
 }
 
 .error-actions {
@@ -66,7 +64,7 @@
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 0.75rem;
-  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   color: var(--text-secondary);
   overflow-x: auto;

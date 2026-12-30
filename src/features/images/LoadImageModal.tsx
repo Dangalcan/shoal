@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
-import { AlertTriangle, PackagePlus, RefreshCw } from 'lucide-react';
+import { PackagePlus, RefreshCw } from 'lucide-react';
+import { Notice } from '../../components/common/Notice';
 import { ProgressNotice } from '../../components/common/ProgressNotice';
 import { BaseModal } from '../../components/modals/BaseModal';
 import { Button, SearchInput, Spinner } from '../../components/ui';
@@ -63,15 +63,6 @@ function LoadProgress({ load }: { load: ImageLoad }) {
         </>
       }
     />
-  );
-}
-
-function Notice({ children }: { children: ReactNode }) {
-  return (
-    <div className="load-image__notice">
-      <AlertTriangle size={16} aria-hidden="true" />
-      <div>{children}</div>
-    </div>
   );
 }
 
