@@ -15,6 +15,7 @@ import { pluginNotifications } from '../services/plugins/plugin-notifications';
 import { templateService } from '../services/plugins/template-service';
 import { pathService } from '../services/plugins/path-service';
 import { assertValidPluginId } from '../services/plugins/plugin-validator';
+import { marketplaceService } from '../services/marketplace/marketplace-service';
 import { licenseManager } from '../services/security/license-manager';
 import type { PluginScaffoldOptions } from '../types/plugin-types';
 import { onRendererUnload, handleIpc } from './ipc-utils';
@@ -57,7 +58,7 @@ export function registerPluginsIpcHandlers(): void {
   });
 
   handleIpc('check-for-plugin-updates', async () => {
-    await pluginManager.checkForUpdates();
+    await marketplaceService.markUpdates();
   });
 
   handleIpc(

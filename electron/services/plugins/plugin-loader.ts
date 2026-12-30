@@ -43,8 +43,6 @@ function appVersion(): string {
 export class PluginLoader {
   private pluginDirectories: string[] = [];
   private loadedPlugins: Map<string, Plugin> = new Map();
-  /** Per-plugin module cache used by the sandboxed require. */
-  private sandboxCaches: Map<string, Map<string, unknown>> = new Map();
   /** Live handles for plugins running in isolated utility processes. */
   private remoteHandles: Map<string, PluginModuleHandle> = new Map();
   /**
@@ -229,15 +227,13 @@ export class PluginLoader {
       await fs.access(mainFile);
 
       const code = await fs.readFile(mainFile, 'utf8');
-      const moduleCache = new Map<string, unknown>();
       const pluginModule = executeInSandbox(
         code,
         mainFile,
         pluginPath,
-        moduleCache
+        new Map()
       );
 
-      this.sandboxCaches.set(pluginId, moduleCache);
       log.info(`[PluginLoader] Loaded plugin code for ${pluginId} (sandboxed)`);
       return pluginModule as Record<string, unknown>;
     } catch (error: unknown) {
@@ -246,20 +242,6 @@ export class PluginLoader {
         getErrorMessage(error)
       );
       throw error;
-    }
-  }
-
-  /** Unload plugin code — clears the sandbox module cache. */
-  async unloadPluginCode(pluginId: string, _pluginPath: string): Promise<void> {
-    try {
-      this.localHandles.delete(pluginId);
-      this.sandboxCaches.delete(pluginId);
-      log.info(`[PluginLoader] Unloaded plugin code for ${pluginId}`);
-    } catch (error: unknown) {
-      log.error(
-        `[PluginLoader] Failed to unload plugin code for ${pluginId}:`,
-        getErrorMessage(error)
-      );
     }
   }
 
@@ -318,7 +300,7 @@ export class PluginLoader {
    * Get a callable handle to the plugin module. Isolated plugins reuse their
    * running utility process; in-process plugins reuse the vm instance created
    * by the first call (the one activate() ran in) until releaseModuleHandle
-   * or unloadPluginCode drops it.
+   * drops it.
    */
   async acquireModuleHandle(
     pluginId: string,

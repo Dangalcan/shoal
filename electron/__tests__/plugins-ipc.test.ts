@@ -152,13 +152,6 @@ describe('plugins IPC handlers', () => {
       ['enable-plugin', pm.enablePlugin, ['a'], ['b'], ['b']],
       ['disable-plugin', pm.disablePlugin, ['a'], [], []],
       [
-        'check-for-plugin-updates',
-        pm.checkForUpdates,
-        [],
-        undefined,
-        undefined,
-      ],
-      [
         'get-plugin-extensions',
         pm.getPluginExtensions,
         ['dashboard'],

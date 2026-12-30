@@ -9,6 +9,7 @@
  * run through safeExec (execFile, no shell).
  */
 
+import { randomBytes } from 'crypto';
 import fs from 'fs/promises';
 import { safeExec } from '../../utils/safe-exec';
 import {
@@ -70,6 +71,11 @@ function namespaceArgs(namespace: string): string[] {
   if (namespace === 'all') return ['-A'];
   assertNamespace(namespace);
   return ['-n', namespace];
+}
+
+/** The same for a command about one object, which "all" says nothing about. */
+function objectNamespaceArgs(namespace: string | undefined): string[] {
+  return !namespace || namespace === 'all' ? [] : namespaceArgs(namespace);
 }
 
 /** Workloads whose replica count can be changed with `kubectl scale`. */
@@ -157,6 +163,19 @@ const READ_ALIASES: Readonly<Record<string, string>> = {
 /** The kubectl resource type to read for a resource tab. */
 export function kubectlReadType(type: string): string {
   return READ_ALIASES[type] ?? type;
+}
+
+/** The longest name whose pods can still carry it in a label. */
+const MAX_JOB_NAME = 63;
+
+/** A name for a Job that is run by hand: `backup-manual-3f9a1c`. */
+function manualJobName(cronJob: string): string {
+  const suffix = `-manual-${randomBytes(3).toString('hex')}`;
+  // What is left of a long name cannot end in a dot or a hyphen.
+  const start = cronJob
+    .slice(0, MAX_JOB_NAME - suffix.length)
+    .replace(/[^a-z0-9]+$/, '');
+  return start + suffix;
 }
 
 export class KubernetesService {
@@ -280,15 +299,13 @@ export class KubernetesService {
       if (force && type !== 'pods') {
         throw new Error('Only the deletion of a pod can be forced');
       }
-      const nsArgs =
-        namespace === 'all' || !namespace ? [] : namespaceArgs(namespace);
       await safeExec('kubectl', [
         'delete',
         type,
         name,
         ...(force ? ['--grace-period=0', '--force'] : []),
         ...contextArgs(contextName),
-        ...nsArgs,
+        ...objectNamespaceArgs(namespace),
       ]);
 
       resourceReadCache.clear();
@@ -299,6 +316,55 @@ export class KubernetesService {
       log.error(`[KubernetesService] Failed to delete resource: ${msg}`);
       throw error;
     }
+  }
+
+  /** Replaces the pods of a workload, one after another, with new ones. */
+  async restartRollout(
+    type: string,
+    name: string,
+    namespace: string,
+    contextName?: string
+  ): Promise<void> {
+    assertResourceType(type);
+    assertResourceName(name);
+    await safeExec('kubectl', [
+      'rollout',
+      'restart',
+      `${type}/${name}`,
+      ...contextArgs(contextName),
+      ...objectNamespaceArgs(namespace),
+    ]);
+    resourceReadCache.clear();
+    pluginEventBus.emitResourceUpdated({ type, name, namespace });
+  }
+
+  /**
+   * Runs a CronJob now, whatever its schedule says.
+   *
+   * @returns the name of the Job
+   */
+  async runCronJob(
+    name: string,
+    namespace: string,
+    contextName?: string
+  ): Promise<string> {
+    assertResourceName(name);
+    const job = manualJobName(name);
+    await safeExec('kubectl', [
+      'create',
+      'job',
+      job,
+      `--from=cronjob/${name}`,
+      ...contextArgs(contextName),
+      ...objectNamespaceArgs(namespace),
+    ]);
+    resourceReadCache.clear();
+    pluginEventBus.emitResourceCreated({
+      apiVersion: 'batch/v1',
+      kind: 'Job',
+      metadata: { name: job, namespace },
+    });
+    return job;
   }
 
   /**
@@ -329,14 +395,12 @@ export class KubernetesService {
           `Invalid replica count: must be an integer between 0 and ${MAX_REPLICAS}`
         );
       }
-      const nsArgs =
-        namespace === 'all' || !namespace ? [] : namespaceArgs(namespace);
       await safeExec('kubectl', [
         'scale',
         `${type}/${name}`,
         `--replicas=${replicas}`,
         ...contextArgs(contextName),
-        ...nsArgs,
+        ...objectNamespaceArgs(namespace),
       ]);
 
       resourceReadCache.clear();

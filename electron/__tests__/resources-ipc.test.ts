@@ -19,6 +19,8 @@ vi.mock('../services/kubernetes/kubernetes-service', async (importOriginal) => {
     READ_TIMEOUT_MS: 30_000,
     kubectlReadType: actual.kubectlReadType,
     kubernetesService: {
+      restartRollout: actual.kubernetesService.restartRollout,
+      runCronJob: actual.kubernetesService.runCronJob,
       getResources: vi.fn(),
       getPodMetrics: vi.fn(),
       scaleResource: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock('../services/kubernetes/resource-read-cache', () => ({
 import { safeExec } from '../utils/safe-exec';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import { pluginEventBus } from '../services/plugins/plugin-events';
 import { registerResourcesIpcHandlers } from '../ipc/resources-ipc';
 
 type IpcHandler = (
@@ -235,7 +238,8 @@ describe('resource IPC handlers', () => {
     );
   });
 
-  it('rollout-restart runs kubectl and drops the read cache', async () => {
+  it('rollout-restart runs kubectl, drops the read cache and tells the plugins', async () => {
+    const updated = vi.spyOn(pluginEventBus, 'emitResourceUpdated');
     const result = await getHandler('rollout-restart')(mockEvent, {
       contextName: 'kind-dev',
       resourceType: 'deployments',
@@ -253,9 +257,15 @@ describe('resource IPC handlers', () => {
       'default',
     ]);
     expect(resourceReadCache.clear).toHaveBeenCalled();
+    expect(updated).toHaveBeenCalledWith({
+      type: 'deployments',
+      name: 'web',
+      namespace: 'default',
+    });
   });
 
-  it('run-cronjob creates a Job from it and says its name', async () => {
+  it('run-cronjob creates a Job from it, says its name and tells the plugins', async () => {
+    const created = vi.spyOn(pluginEventBus, 'emitResourceCreated');
     const result = await getHandler('run-cronjob')(mockEvent, {
       contextName: 'kind-dev',
       resourceName: 'backup',
@@ -276,6 +286,11 @@ describe('resource IPC handlers', () => {
       'shop',
     ]);
     expect(resourceReadCache.clear).toHaveBeenCalled();
+    expect(created).toHaveBeenCalledWith({
+      apiVersion: 'batch/v1',
+      kind: 'Job',
+      metadata: { name: result.data, namespace: 'shop' },
+    });
   });
 
   it.each([

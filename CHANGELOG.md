@@ -170,6 +170,18 @@ All notable changes to Shoal are documented here. The format follows
 - On Windows, Shoal runs its command-line tools, and the shells of its terminal,
   only from the PATH. The folder a program starts in no longer has a say in which
   one runs. The other systems were not affected.
+- A plugin that is imported again while Shoal is open keeps the settings it had
+  a moment ago. It went back to the ones it had when Shoal started.
+- Disabling a plugin whose folder is gone stops it. It went on running and
+  showed as disabled.
+- `watchResources` of the plugin API gives every object. One with a brace in a
+  text, or with an accented letter where the output of kubectl is cut, was lost
+  with those after it, and large objects took more and more time.
+- `onResourceCreated` and `onResourceUpdated` of the plugin API tell of the
+  manifests that are applied, the CronJobs that are run and the workloads that
+  are restarted. Only scaling and deleting told of it.
+- `storage.clear()` of the plugin API no longer takes the plugin's items away
+  from the sidebar.
 
 ## [0.10.0] - 2026-12-24
 

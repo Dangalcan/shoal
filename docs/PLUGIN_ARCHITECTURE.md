@@ -235,10 +235,11 @@ plugin guide.
 | `host/module-handle.ts`       | `PluginModuleHandle` abstraction — `LocalPluginModule` (in-process vm) and `RemotePluginModule` (utility process) behind one interface.                                                                                                                                                |
 | `host/host-protocol.ts`       | Typed message contract between main and plugin host processes.                                                                                                                                                                                                                         |
 | `plugin-registry.ts`          | Persists plugin state and settings in `plugin-config.json`: one save at a time, each replacing the file in one step (`utils/atomic-write.ts`); a file it cannot read is kept aside as `plugin-config.json.unreadable-<time>` and reported to the window (`get-plugin-config-problem`). |
+| `plugin-extensions.ts`        | What the running plugins add to the window (sidebar items, pages, resource actions). In memory: a plugin adds them again each time it starts.                                                                                                                                          |
 | `plugin-context.ts`           | Creates the scoped API surface (`kubernetes`, `ui`, `storage`, `logger`, `events`) injected into each plugin.                                                                                                                                                                          |
 | `plugin-log.ts`               | The only way to `main.log` for what a plugin causes (its logger, its process output, the lines its calls leave): 100 messages every 10 seconds per plugin, the rest counted in one line, 8,000 characters each.                                                                        |
 | `plugin-events.ts`            | Global event bus used by `context.events`. Supports `on`, `once`, `off`, `emit` and app-level events.                                                                                                                                                                                  |
-| `dependency-resolver.ts`      | Topological sort for activation order; detects circular dependencies; cascades disable to dependents.                                                                                                                                                                                  |
+| `dependency-resolver.ts`      | Checks that the dependencies of a plugin are there and in a version that serves; detects circular dependencies; finds the dependents that are disabled with a plugin. A plugin's dependencies are activated before it, by `plugin-manager.ts`.                                         |
 | `path-service.ts`             | Platform-aware path resolution for the plugins directory (`<userData>/plugins/`, i.e. `%APPDATA%\shoal\plugins\` on Windows and `~/.config/shoal/plugins/` on Linux) and the bundled plugins directory (`resources/plugins/` in packaged builds).                                      |
 | `storage-service.ts`          | Key-value storage scoped per plugin, one SQLite table (`plugin_kv` in `plugins_storage.db`) with JSON-serialised values.                                                                                                                                                               |
 | `data-loader.ts`              | Auto-loads files declared in the `data` manifest field into `context.storage`.                                                                                                                                                                                                         |
@@ -254,9 +255,10 @@ plugin guide.
 
 ### Marketplace Client (`electron/services/marketplace/`)
 
-| File                     | Description                                                                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `marketplace-service.ts` | HTTP client that fetches the plugin catalog from the marketplace backend and handles plugin installation (download + unzip). |
+| File                     | Description                                                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketplace-service.ts` | HTTP client of the marketplace backend: the plugin catalog, its details and which installed plugins have a newer version.                                                                                                                      |
+| `plugin-installer.ts`    | Installs or updates a plugin of the catalog. The download, its checksum and its signature are checked in `<userData>/plugins-incoming/`; only then is the running plugin stopped and its folder replaced, and a failure puts the old one back. |
 
 ### TypeScript Types (`electron/types/`)
 
@@ -284,12 +286,10 @@ All plugin-related IPC methods are exposed on `window.electron`. See [API_REFERE
 1. PathService resolves plugin directories
 2. PluginLoader scans directories for plugin.json manifests
 3. Manifests validated against schema (id, name, version, description, author, main, permissions, license)
-4. SignatureService verifies the signature and that every plugin file still matches its signed hash (a failure only warns in dev with ALLOW_UNSIGNED_PLUGINS)
-3. Manifests validated against schema (id, name, version, main, permissions)
 4. SignatureService verifies the signature and that every plugin file still matches its signed hash (a failure only warns in dev with ALLOW_UNSIGNED_PLUGINS). A plugin refused here, or in step 3, or kept in a folder not named after its id, stays listed in the error state (`loadFailed`) and never runs
-5. DependencyResolver sorts plugins by dependency graph
-6. PluginRegistry checks enabled/disabled state from plugin-config.json
-7. For enabled plugins: PluginContext created → the files are verified again → plugin.beforeActivate() → plugin.activate()
+5. PluginRegistry checks enabled/disabled state from plugin-config.json
+6. For each enabled plugin: DependencyResolver checks its dependencies, and those that are not running are activated first
+7. PluginContext created → the files are verified again → plugin.beforeActivate() → plugin.activate()
 8. UI extensions (sidebar items, pages) registered in extensions registry
 9. plugin.afterActivate() called
 ```

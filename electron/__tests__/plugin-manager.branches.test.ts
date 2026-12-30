@@ -34,7 +34,6 @@ const mocks = vi.hoisted(() => ({
   },
   loader: {
     getPluginPath: vi.fn(),
-    unloadPluginCode: vi.fn(),
     acquireModuleHandle: vi.fn(),
     releaseModuleHandle: vi.fn(),
     registerPlugin: vi.fn(),
@@ -44,13 +43,11 @@ const mocks = vi.hoisted(() => ({
     loadPluginFromDirectory: vi.fn(),
   },
   license: { checkLicense: vi.fn() },
-  marketplace: { checkForUpdates: vi.fn() },
   createPluginContext: vi.fn(),
   extensions: {
     getAllPluginExtensions: vi.fn(),
     clearPluginExtensions: vi.fn(),
   },
-  watcher: { watch: vi.fn(), stop: vi.fn() },
   depResolver: { validateDependencies: vi.fn(), getDependents: vi.fn() },
   dataLoader: { loadPluginData: vi.fn(), applyDataToStorage: vi.fn() },
   storage: { migrateFromJson: vi.fn(), clear: vi.fn() },
@@ -83,17 +80,11 @@ vi.mock('../services/plugins/plugin-loader', () => ({
 vi.mock('../services/security/license-manager', () => ({
   licenseManager: mocks.license,
 }));
-vi.mock('../services/marketplace/marketplace-service', () => ({
-  marketplaceService: mocks.marketplace,
-}));
 vi.mock('../services/plugins/plugin-context', () => ({
   createPluginContext: mocks.createPluginContext,
   disposePluginContext: vi.fn(),
 }));
 vi.mock('../services/plugins/plugin-extensions', () => mocks.extensions);
-vi.mock('../services/plugins/plugin-watcher', () => ({
-  pluginWatcher: mocks.watcher,
-}));
 vi.mock('../services/plugins/dependency-resolver', () => ({
   dependencyResolver: mocks.depResolver,
 }));
@@ -199,7 +190,6 @@ describe('PluginManager branches', () => {
     });
     mocks.license.checkLicense.mockReturnValue({ valid: true });
     mocks.loader.getPluginPath.mockResolvedValue('/plugins/p1');
-    mocks.loader.unloadPluginCode.mockResolvedValue(undefined);
     mocks.loader.acquireModuleHandle.mockResolvedValue(
       new LocalPluginModule({})
     );
@@ -211,29 +201,6 @@ describe('PluginManager branches', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
-  });
-
-  describe('checkForUpdates', () => {
-    it('ignores updates for unknown plugins and entries without an update', async () => {
-      vi.stubEnv('MARKETPLACE_ENABLED', 'true');
-      const entry = makeEntry('p1');
-      seedRegistry(entry);
-      mocks.marketplace.checkForUpdates.mockResolvedValue({
-        success: true,
-        data: [
-          { pluginId: 'gone', hasUpdate: true, latestVersion: '9.0.0' },
-          { pluginId: 'p1', hasUpdate: false, latestVersion: '1.0.0' },
-        ],
-      });
-
-      await manager.checkForUpdates();
-
-      expect(mocks.marketplace.checkForUpdates).toHaveBeenCalledWith([
-        { id: 'p1', version: '1.0.0' },
-      ]);
-      expect(entry.plugin.hasUpdate).toBeUndefined();
-      expect(entry.plugin.latestVersion).toBeUndefined();
-    });
   });
 
   describe('disable while the activation settles', () => {
@@ -306,7 +273,7 @@ describe('PluginManager branches', () => {
       await expect(manager.reloadPlugin('nope')).rejects.toThrow(
         'Plugin nope not found'
       );
-      expect(mocks.loader.unloadPluginCode).not.toHaveBeenCalled();
+      expect(mocks.loader.releaseModuleHandle).not.toHaveBeenCalled();
     });
 
     it('refuses a plugin whose directory cannot be found', async () => {
@@ -316,23 +283,7 @@ describe('PluginManager branches', () => {
       await expect(manager.reloadPlugin('p1')).rejects.toThrow(
         'Could not find path for plugin p1'
       );
-      expect(mocks.loader.unloadPluginCode).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('watchPlugin', () => {
-    it('reloads the plugin when the watcher reports a change', async () => {
-      const reload = vi.spyOn(manager, 'reloadPlugin').mockResolvedValue();
-      await manager.watchPlugin('p1');
-
-      const [watchedId, onReload] = mocks.watcher.watch.mock.calls[0] as [
-        string,
-        (id: string) => Promise<void>,
-      ];
-      expect(watchedId).toBe('p1');
-      await onReload('p1');
-
-      expect(reload).toHaveBeenCalledWith('p1');
+      expect(mocks.loader.releaseModuleHandle).not.toHaveBeenCalled();
     });
   });
 

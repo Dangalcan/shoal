@@ -8,14 +8,12 @@
  * again) and execute via safeExec argument arrays; no shell is involved.
  */
 
-import { randomBytes } from 'crypto';
 import { safeExec } from '../utils/safe-exec';
 import {
   kubernetesService,
   kubectlReadType,
   READ_TIMEOUT_MS,
 } from '../services/kubernetes/kubernetes-service';
-import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import {
   handleIpc,
   assertContext,
@@ -30,19 +28,6 @@ function optionalNamespaceArgs(namespace?: string): string[] {
   if (!namespace || namespace === 'all') return [];
   assertNamespace(namespace);
   return ['-n', namespace];
-}
-
-/** The longest name whose pods can still carry it in a label. */
-const MAX_JOB_NAME = 63;
-
-/** A name for a Job that is run by hand: `backup-manual-3f9a1c`. */
-function manualJobName(cronJob: string): string {
-  const suffix = `-manual-${randomBytes(3).toString('hex')}`;
-  // What is left of a long name cannot end in a dot or a hyphen.
-  const start = cronJob
-    .slice(0, MAX_JOB_NAME - suffix.length)
-    .replace(/[^a-z0-9]+$/, '');
-  return start + suffix;
 }
 
 export function registerResourcesIpcHandlers(): void {
@@ -181,17 +166,12 @@ export function registerResourcesIpcHandlers(): void {
     'rollout-restart',
     async (_event, { contextName, resourceType, resourceName, namespace }) => {
       assertContext(contextName);
-      assertResourceType(resourceType);
-      assertResourceName(resourceName);
-      await safeExec('kubectl', [
-        'rollout',
-        'restart',
-        `${resourceType}/${resourceName}`,
-        '--context',
-        contextName,
-        ...optionalNamespaceArgs(namespace),
-      ]);
-      resourceReadCache.clear();
+      await kubernetesService.restartRollout(
+        resourceType,
+        resourceName,
+        namespace,
+        contextName
+      );
     }
   );
 
@@ -199,19 +179,11 @@ export function registerResourcesIpcHandlers(): void {
     'run-cronjob',
     async (_event, { contextName, resourceName, namespace }) => {
       assertContext(contextName);
-      assertResourceName(resourceName);
-      const job = manualJobName(resourceName);
-      await safeExec('kubectl', [
-        'create',
-        'job',
-        job,
-        `--from=cronjob/${resourceName}`,
-        '--context',
-        contextName,
-        ...optionalNamespaceArgs(namespace),
-      ]);
-      resourceReadCache.clear();
-      return job;
+      return await kubernetesService.runCronJob(
+        resourceName,
+        namespace,
+        contextName
+      );
     }
   );
 

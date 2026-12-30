@@ -358,25 +358,6 @@ describe('PluginLoader', () => {
       );
     });
 
-    it('unloadPluginCode should clear the sandbox cache', async () => {
-      const p = { manifest: { id: 'p1', main: 'idx.js' } } as any;
-      loader.registerPlugin(p);
-
-      // Load the plugin to populate the sandbox cache
-      vi.mocked(fs.access).mockResolvedValue(undefined);
-      vi.mocked(fs.readFile).mockResolvedValue('module.exports = {};' as any);
-      await loader.loadPluginCode('p1', '/mock-plugins');
-
-      // Unload should succeed without throwing
-      await expect(
-        loader.unloadPluginCode('p1', '/mock-plugins')
-      ).resolves.toBeUndefined();
-    });
-
-    it('unloadPluginCode should do nothing if plugin not registered', async () => {
-      await loader.unloadPluginCode('none', '/p');
-    });
-
     it('acquireModuleHandle keeps one in-process instance until it is released', async () => {
       const p = { manifest: { id: 'p1', main: 'idx.js' } } as any;
       loader.registerPlugin(p);
@@ -398,15 +379,10 @@ describe('PluginLoader', () => {
       expect(third).not.toBe(first);
       expect(await third.invoke('tick')).toBe(1);
 
-      // Unload (reload) drops it as well.
-      await loader.unloadPluginCode('p1', '/p');
-      const fourth = await loader.acquireModuleHandle('p1', '/p');
-      expect(fourth).not.toBe(third);
-
       // So does unregistering the plugin.
       loader.unregisterPlugin('p1');
       loader.registerPlugin(p);
-      expect(await loader.acquireModuleHandle('p1', '/p')).not.toBe(fourth);
+      expect(await loader.acquireModuleHandle('p1', '/p')).not.toBe(third);
     });
 
     it('acquireModuleHandle never reads the code of a plugin refused at discovery', async () => {

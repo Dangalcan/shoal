@@ -38,6 +38,10 @@ export class StorageService {
       )
     `);
 
+    // Up to 0.10 the menu items of a plugin were kept here, among its own
+    // data (now in plugin-extensions.ts).
+    this.db.exec("DELETE FROM plugin_kv WHERE key = '__extensions__'");
+
     log.info(
       '[StorageService] Plugin storage database initialized at',
       tildify(dbPath)
@@ -94,27 +98,6 @@ export class StorageService {
    */
   clear(pluginId: string): void {
     this.db!.prepare('DELETE FROM plugin_kv WHERE plugin_id = ?').run(pluginId);
-  }
-
-  /**
-   * Get a specific key across all plugins (returns a Map of pluginId -> value)
-   */
-  getAllByKey(key: string): Map<string, unknown> {
-    const rows = this.db!.prepare(
-      'SELECT plugin_id, value FROM plugin_kv WHERE key = ?'
-    ).all(key) as { plugin_id: string; value: string }[];
-
-    const result = new Map<string, unknown>();
-    for (const row of rows) {
-      try {
-        result.set(row.plugin_id, JSON.parse(row.value));
-      } catch {
-        log.error(
-          `[StorageService] Failed to parse value for ${row.plugin_id}:${key}`
-        );
-      }
-    }
-    return result;
   }
 
   /**

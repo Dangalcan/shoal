@@ -29,7 +29,12 @@ const ENC_PREFIX = 'enc::';
 
 export class PluginRegistry {
   private registry: Map<string, PluginRegistryEntry> = new Map();
-  private configCache: Record<string, PluginConfig> = {};
+  /**
+   * The configuration of every plugin, by id, as it is saved. It includes the
+   * plugins that are not there this time: a folder that comes back finds its
+   * settings. The entry of a registered plugin holds the same object.
+   */
+  private configs: Record<string, PluginConfig> = {};
   private configFilePath: string;
   /** The save under way, or the last one; the next one waits for it. */
   private saving: Promise<void> = Promise.resolve();
@@ -78,10 +83,10 @@ export class PluginRegistry {
         }
       }
 
-      this.configCache = loadedConfig;
+      this.configs = loadedConfig;
       log.info(
         '[PluginRegistry] Loaded configuration for',
-        Object.keys(this.configCache).length,
+        Object.keys(this.configs).length,
         'plugins'
       );
     } catch (error: unknown) {
@@ -147,16 +152,10 @@ export class PluginRegistry {
 
   private async writeConfiguration(): Promise<void> {
     try {
-      const configToSave: Record<string, PluginConfig> = JSON.parse(
-        JSON.stringify(this.configCache)
-      );
-
       // A copy: the license key is encrypted below, and doing that on the
       // live config turned the key in memory into ciphertext that every
       // later save encrypted again.
-      for (const [pluginId, entry] of this.registry.entries()) {
-        configToSave[pluginId] = structuredClone(entry.config);
-      }
+      const configToSave = structuredClone(this.configs);
 
       // Encrypt sensitive data
       for (const pluginId in configToSave) {
@@ -197,7 +196,7 @@ export class PluginRegistry {
   async registerPlugin(plugin: Plugin, config?: PluginConfig): Promise<void> {
     const pluginId = plugin.manifest.id;
 
-    // Load existing config if available
+    // What was saved for it, unless the caller knows better
     let pluginConfig = config;
     if (!pluginConfig) {
       pluginConfig = (await this.getPluginConfig(pluginId)) || {
@@ -219,10 +218,10 @@ export class PluginRegistry {
     this.registry.set(pluginId, entry);
 
     // Migrate any plaintext secret-flagged values persisted by older builds
-    entry.config.settings = this.encryptSecretValues(
-      pluginId,
-      entry.config.settings ?? {}
-    );
+    this.setConfig(entry, {
+      ...pluginConfig,
+      settings: this.encryptSecretValues(pluginId, pluginConfig.settings ?? {}),
+    });
 
     await this.saveConfiguration();
 
@@ -231,11 +230,19 @@ export class PluginRegistry {
     );
   }
 
+  /** Changes the configuration of a plugin, here and in what is saved. */
+  private setConfig(entry: PluginRegistryEntry, config: PluginConfig): void {
+    entry.config = config;
+    this.configs[entry.plugin.manifest.id] = config;
+  }
+
   /**
-   * Unregister a plugin
+   * Forgets a plugin that is uninstalled: its settings and its licence too, so
+   * that a plugin with the same id starts from nothing, and disabled.
    */
   async unregisterPlugin(pluginId: string): Promise<void> {
     this.registry.delete(pluginId);
+    delete this.configs[pluginId];
     await this.saveConfiguration();
 
     log.info(`[PluginRegistry] Unregistered plugin: ${pluginId}`);
@@ -268,7 +275,7 @@ export class PluginRegistry {
    * Get plugin configuration
    */
   async getPluginConfig(pluginId: string): Promise<PluginConfig | null> {
-    return this.configCache[pluginId] || null;
+    return this.configs[pluginId] ?? null;
   }
 
   /**
@@ -283,10 +290,7 @@ export class PluginRegistry {
       throw new Error(`Plugin ${pluginId} not found in registry`);
     }
 
-    entry.config = {
-      ...entry.config,
-      ...config,
-    };
+    this.setConfig(entry, { ...entry.config, ...config });
 
     // Sync license info if present
     if (config.licenseInfo) {
@@ -380,9 +384,12 @@ export class PluginRegistry {
       throw new Error(`Plugin ${pluginId} not found in registry`);
     }
 
-    entry.config.settings = this.encryptSecretValues(pluginId, {
-      ...entry.config.settings,
-      ...settings,
+    this.setConfig(entry, {
+      ...entry.config,
+      settings: this.encryptSecretValues(pluginId, {
+        ...entry.config.settings,
+        ...settings,
+      }),
     });
 
     await this.saveConfiguration();
@@ -445,17 +452,11 @@ export class PluginRegistry {
   }
 
   /**
-   * Get plugin count
-   */
-  getPluginCount(): number {
-    return this.registry.size;
-  }
-
-  /**
    * Clear all plugins (for testing)
    */
   clear(): void {
     this.registry.clear();
+    this.configs = {};
   }
 }
 

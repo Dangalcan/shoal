@@ -33,7 +33,6 @@ const mocks = vi.hoisted(() => ({
     registerPlugin: vi.fn(),
     getPluginPath: vi.fn().mockResolvedValue('/mock/plugin'),
     loadPluginCode: vi.fn().mockResolvedValue({}),
-    unloadPluginCode: vi.fn().mockResolvedValue(undefined),
     acquireModuleHandle: vi.fn(),
     releaseModuleHandle: vi.fn(),
     updatePluginState: vi.fn(),
@@ -64,13 +63,6 @@ const mocks = vi.hoisted(() => ({
     emit: vi.fn(),
     on: vi.fn(),
   },
-  watcher: {
-    watch: vi.fn().mockResolvedValue(undefined),
-    stop: vi.fn(),
-  },
-  marketplace: {
-    checkForUpdates: vi.fn().mockResolvedValue({ success: true, data: [] }),
-  },
   pathService: {
     getPluginsDir: vi.fn().mockReturnValue('/mock/plugins'),
   },
@@ -96,12 +88,6 @@ vi.mock('../services/plugins/data-loader', () => ({
 }));
 vi.mock('../services/plugins/plugin-events', () => ({
   pluginEventBus: mocks.eventBus,
-}));
-vi.mock('../services/plugins/plugin-watcher', () => ({
-  pluginWatcher: mocks.watcher,
-}));
-vi.mock('../services/marketplace/marketplace-service', () => ({
-  marketplaceService: mocks.marketplace,
 }));
 vi.mock('../services/plugins/path-service', () => ({
   pathService: mocks.pathService,
@@ -311,49 +297,6 @@ describe('PluginManager', () => {
       const cascaded = await manager.disablePlugin('main-plugin');
 
       expect(cascaded).toContain('dependent-plugin');
-    });
-  });
-
-  describe('checkForUpdates', () => {
-    beforeEach(() => {
-      vi.stubEnv('MARKETPLACE_ENABLED', 'true');
-    });
-
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
-
-    it('does nothing while the marketplace is disabled', async () => {
-      vi.stubEnv('MARKETPLACE_ENABLED', '');
-
-      await manager.checkForUpdates();
-
-      expect(mocks.marketplace.checkForUpdates).not.toHaveBeenCalled();
-    });
-
-    it('returns early with no plugins installed', async () => {
-      mocks.registry.getAllPlugins.mockReturnValue([]);
-
-      await manager.checkForUpdates();
-
-      expect(mocks.marketplace.checkForUpdates).toHaveBeenCalledWith([]);
-    });
-
-    it('marks plugins with updates', async () => {
-      const plugin = makePluginEntry('test-plugin').plugin;
-      mocks.registry.getAllPlugins.mockReturnValue([plugin]);
-      mocks.marketplace.checkForUpdates.mockResolvedValue({
-        success: true,
-        data: [
-          { pluginId: 'test-plugin', hasUpdate: true, latestVersion: '2.0.0' },
-        ],
-      });
-      mocks.registry.getPlugin.mockReturnValue({ plugin });
-
-      await manager.checkForUpdates();
-
-      expect(plugin.hasUpdate).toBe(true);
-      expect(plugin.latestVersion).toBe('2.0.0');
     });
   });
 
