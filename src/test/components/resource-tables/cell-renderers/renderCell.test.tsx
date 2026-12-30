@@ -37,7 +37,11 @@ describe('renderCell', () => {
         </tbody>
       </table>
     );
-    expect(screen.getByText(mockPod.metadata.namespace!)).toBeInTheDocument();
+    // The title has the whole of it when the column cuts it.
+    expect(screen.getByText(mockPod.metadata.namespace!)).toHaveAttribute(
+      'title',
+      mockPod.metadata.namespace
+    );
   });
 
   it('renders pod specific cells', () => {

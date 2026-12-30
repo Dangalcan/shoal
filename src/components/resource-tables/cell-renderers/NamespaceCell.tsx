@@ -11,7 +11,11 @@ export const NamespaceCell: React.FC<NamespaceCellProps> = ({
   resource,
   style,
 }) => (
-  <td className="table-cell table-cell-namespace" style={style}>
+  <td
+    className="table-cell table-cell-namespace"
+    title={resource.metadata.namespace}
+    style={style}
+  >
     {resource.metadata.namespace}
   </td>
 );
