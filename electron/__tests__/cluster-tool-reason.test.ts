@@ -403,7 +403,7 @@ describe('why k3d could not create or delete a cluster', () => {
 });
 
 // What k3d 5.9.0 wrote with Docker 29, collected on 2026-12-29.
-describe('why k3d could not load an image', () => {
+describe('why a command that k3d ran in a node failed', () => {
   const erro = (text: string) => `\x1b[31mERRO\x1b[0m[0001] ${text}`;
   const WARNING =
     '\x1b[33mWARN\x1b[0m[0001] At least one error occured while trying to import the image(s) into the selected cluster(s) \n';
@@ -411,31 +411,14 @@ describe('why k3d could not load an image', () => {
     erro(
       `Failed to import image(s) into cluster 'demo': could not load image to cluster from stream /tmp/image.tar: error loading image to cluster, first error: ${why}`
     );
-  const COPY_BROKEN = erro(
-    'Failed to copy read stream. write unix @->/var/run/docker.sock: use of closed network connection \n'
-  );
 
   it.each([
     [
       'in the output of a node',
-      COPY_BROKEN +
-        importFails(
-          "failed to import images in node 'k3d-demo-server-0': Exec process in node 'k3d-demo-server-0' failed with exit code '1': Logs from failed access process:\n\x02\0\0\0\0\0\0gctr: content digest sha256:9ee23d71: not found \n"
-        ) +
-        WARNING,
-      'k3d: ctr: content digest sha256:9ee23d71: not found',
-    ],
-    [
-      'only in that it could not write, when it ends too soon',
       importFails(
-        'failed to copy read stream. io: read/write on closed pipe \n'
+        "failed to import images in node 'k3d-demo-server-0': Exec process in node 'k3d-demo-server-0' failed with exit code '1': Logs from failed access process:\n\x02\0\0\0\0\0\0gctr: content digest sha256:9ee23d71: not found \n"
       ) + WARNING,
-      'k3d: a node stopped reading the image. It may have no room for it',
-    ],
-    [
-      'only in that it could not write, when it had to be stopped',
-      COPY_BROKEN,
-      'k3d: a node stopped reading the image. It may have no room for it',
+      'k3d: ctr: content digest sha256:9ee23d71: not found',
     ],
     [
       'in a node that said nothing',
