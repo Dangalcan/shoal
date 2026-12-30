@@ -12,7 +12,8 @@ import { randomUUID } from 'crypto';
 import { pipeline } from 'stream/promises';
 import { app } from 'electron';
 import semver from 'semver';
-import { Result, MarketplaceEntry } from '../../types/plugin-types';
+import type { MarketplaceEntry } from '../../types/plugin-types';
+import type { Result } from '../../types/result';
 import {
   cleanupTempFile,
   extractZipSafe,
@@ -238,7 +239,8 @@ export class MarketplaceService {
       const pluginDir = path.join(pluginsDir, pluginId);
       await fs.rm(pluginDir, { recursive: true, force: true });
 
-      if (plugin.downloadUrl.startsWith('local://')) {
+      const downloadUrl = plugin.downloadUrl ?? '';
+      if (downloadUrl.startsWith('local://')) {
         // Bundled plugin shipped with the app
         const sourcePath = path.join(
           pathService.getBundledPluginsDir(),
@@ -263,14 +265,14 @@ export class MarketplaceService {
           `[MarketplaceService] Copied bundled plugin "${pluginId}" to ${pluginDir}`
         );
       } else if (
-        plugin.downloadUrl.startsWith('http://') ||
-        plugin.downloadUrl.startsWith('https://')
+        downloadUrl.startsWith('http://') ||
+        downloadUrl.startsWith('https://')
       ) {
         // Full download from backend
         log.info(
-          `[MarketplaceService] Downloading ${plugin.name} from ${plugin.downloadUrl}`
+          `[MarketplaceService] Downloading ${plugin.name} from ${downloadUrl}`
         );
-        const response = await fetch(plugin.downloadUrl, {
+        const response = await fetch(downloadUrl, {
           signal: AbortSignal.timeout(60_000),
         });
         if (!response.ok || !response.body) {
@@ -324,7 +326,7 @@ export class MarketplaceService {
 
       // 3. Refresh discovery to register the new plugin
       await pluginManager.refreshDiscovery(pluginId);
-      return { success: true };
+      return { success: true, data: undefined };
     } catch (error: unknown) {
       log.error('[MarketplaceService] Installation failed:', error);
       return {

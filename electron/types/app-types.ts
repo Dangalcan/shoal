@@ -61,3 +61,9 @@ export interface RendererErrorReport {
   message: string;
   stack?: string;
 }
+
+/** Runtime feature switches decided by the main process. */
+export interface FeatureFlags {
+  /** Plugin marketplace (catalog, installs, checkout, licenses). */
+  marketplace: boolean;
+}

@@ -23,6 +23,7 @@ import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { resourceReadCache } from './resource-read-cache';
 import log from '../../logger';
+import type { K8sResource, PodMetrics } from '../../types/k8s-resource';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
 
 /**
@@ -77,15 +78,6 @@ const SCALABLE_RESOURCE_TYPES = new Set([
   'statefulsets',
   'replicasets',
 ]);
-
-export interface PodMetrics {
-  namespace: string;
-  name: string;
-  /** CPU usage in millicores (kubectl top "5m" → 5, "1" core → 1000). */
-  cpuMillicores: number;
-  /** Memory usage in MiB. */
-  memoryMi: number;
-}
 
 /** "250m" → 250; "1" → 1000; "1.5" → 1500. */
 export function parseCpuToMillicores(v: string): number {
@@ -175,7 +167,7 @@ export class KubernetesService {
     type: string,
     namespace: string,
     contextName?: string
-  ): Promise<unknown[]> {
+  ): Promise<K8sResource[]> {
     try {
       assertResourceType(type);
       // Validate eagerly so a cache hit can never bypass validation
@@ -192,7 +184,7 @@ export class KubernetesService {
             { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
           );
           const data = JSON.parse(stdout) as Record<string, unknown>;
-          return (data.items as unknown[]) || [];
+          return (data.items as K8sResource[]) || [];
         }
       );
     } catch (caught: unknown) {
@@ -368,7 +360,7 @@ export class KubernetesService {
     const ctx = contextArgs(contextName);
     const ns = namespaceArgs(namespace);
     try {
-      return (await resourceReadCache.getOrFetch(
+      return await resourceReadCache.getOrFetch(
         `${contextName ?? ''}|top-pods|${namespace}`,
         async () => {
           const { stdout } = await safeExec(
@@ -378,7 +370,7 @@ export class KubernetesService {
           );
           return parseTopPodsOutput(stdout, namespace);
         }
-      )) as PodMetrics[];
+      );
     } catch (error: unknown) {
       const msg = getErrorMessage(error);
       if (

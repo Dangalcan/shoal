@@ -66,44 +66,49 @@ export class PortForwardService {
 export const portForwardService = new PortForwardService();
 ```
 
-#### B. Register IPC Handlers
+#### B. Describe the Bridge
 
-Expose the service via IPC in `electron/ipc/`. Use `wrapIpcHandler` to standardize responses and `assert*` helpers (or the service's own validation) before anything reaches a shell command.
+Add the method to `ElectronAPI` (`electron/types/electron-api.ts`), and its channel to `electron/types/ipc-channels.ts`: `IpcChannels` for what the window asks, `IpcEvents` for what the main process tells it. The handler, the preload script and the renderer take their types from there, so one that does not agree with the others does not compile.
+
+```typescript
+// electron-api.ts
+portForwardStart: (args: PortForwardArgs) => Promise<Result<PortForwardInfo>>;
+
+// ipc-channels.ts
+'portforward:start': ElectronAPI['portForwardStart'];
+```
+
+#### C. Register IPC Handlers
+
+Expose the service via IPC in `electron/ipc/`. Use `handleIpc` to standardize responses and `assert*` helpers (or the service's own validation) before anything reaches a shell command.
 
 **File**: `electron/ipc/portforward-ipc.ts`
 
 ```typescript
-import { ipcMain } from 'electron';
-import { wrapIpcHandler } from './ipc-utils';
-import {
-  portForwardService,
-  PortForwardArgs,
-} from '../services/portforward/portforward-service';
+import { portForwardService } from '../services/portforward/portforward-service';
+import { sendEvent } from '../utils/send-event';
+import { handleIpc } from './ipc-utils';
 
 export function registerPortForwardIpcHandlers(): void {
-  ipcMain.handle(
-    'portforward:start',
-    wrapIpcHandler('portforward:start', async (event, args: PortForwardArgs) =>
-      portForwardService.startForward(args, (info, error) => {
-        if (!event.sender.isDestroyed()) {
-          event.sender.send('portforward:closed', { info, error });
-        }
-      })
-    )
+  handleIpc('portforward:start', async (event, args) =>
+    portForwardService.startForward(args, (info, error) => {
+      if (!event.sender.isDestroyed()) {
+        sendEvent(event.sender, 'portforward:closed', { info, error });
+      }
+    })
   );
 }
 ```
 
-#### C. Update Preload Script
+#### D. Update Preload Script
 
-Expose the new IPC methods to the renderer in `electron/preload.ts`, and add their types to `src/types.d.ts` (`ElectronAPI`), the mock in `src/test/utils/mocks.ts` and `docs/API_REFERENCE.md`.
+Expose the new IPC methods to the renderer in `electron/preload.ts`, and add them to the mock in `src/test/utils/mocks.ts` and to `docs/API_REFERENCE.md`.
 
 ```typescript
-contextBridge.exposeInMainWorld('electron', {
-  portForwardStart: (args: PortForwardArgs) =>
-    ipcRenderer.invoke('portforward:start', args),
+const electronApi: ElectronAPI = {
+  portForwardStart: (args) => invoke('portforward:start', args),
   // ...
-});
+};
 ```
 
 ---
@@ -176,10 +181,10 @@ export function PortForwards() {
 
 ### ✅ DO (Backend)
 
-- **Use `wrapIpcHandler`**: Ensures all responses follow the `{ success, data, error }` pattern and provides automatic logging.
-- **Validate Arguments**: Always use `assertContext`, `assertNamespace`, `assertResourceName`, etc., from `ipc-utils.ts` before using arguments in shell commands or filesystem calls.
+- **Use `handleIpc`**: Ensures all responses follow the `{ success, data, error }` pattern, that the channel and its types are the ones of `ipc-channels.ts`, and provides automatic logging.
+- **Validate Arguments**: Types are not a check when the app runs. Always use `assertContext`, `assertNamespace`, `assertResourceName`, etc., from `ipc-utils.ts` before using arguments in shell commands or filesystem calls.
 - **Isolate Logic**: Keep IPC handlers thin; put complex logic in `electron/services/`.
-- **Handle Errors**: Use `try/catch` and return meaningful error messages that `wrapIpcHandler` will format for the frontend.
+- **Handle Errors**: Use `try/catch` and return meaningful error messages that `handleIpc` will format for the frontend.
 
 ### ✅ DO (Frontend)
 

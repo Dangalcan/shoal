@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EventEmitter } from 'events';
 import { spawn } from 'child_process';
-import {
-  PortForwardService,
-  PortForwardArgs,
-} from '../services/portforward/portforward-service';
+import { PortForwardService } from '../services/portforward/portforward-service';
+import type { PortForwardArgs } from '../types/stream-types';
 
 vi.mock('../logger', () => ({
   default: {

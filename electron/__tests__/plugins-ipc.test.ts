@@ -151,7 +151,13 @@ describe('plugins IPC handlers', () => {
       ],
       ['enable-plugin', pm.enablePlugin, ['a'], ['b'], ['b']],
       ['disable-plugin', pm.disablePlugin, ['a'], [], []],
-      ['check-for-plugin-updates', pm.checkForUpdates, [], undefined, true],
+      [
+        'check-for-plugin-updates',
+        pm.checkForUpdates,
+        [],
+        undefined,
+        undefined,
+      ],
       [
         'get-plugin-extensions',
         pm.getPluginExtensions,
@@ -159,7 +165,7 @@ describe('plugins IPC handlers', () => {
         [{ id: 'w' }],
         [{ id: 'w' }],
       ],
-      ['reload-plugin', pm.reloadPlugin, ['a'], undefined, true],
+      ['reload-plugin', pm.reloadPlugin, ['a'], undefined, undefined],
       [
         'get-plugin-settings',
         pm.getPluginSettings,

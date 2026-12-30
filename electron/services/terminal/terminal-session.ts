@@ -1,21 +1,7 @@
-/**
- * A running shell behind a terminal tab, whatever carries its bytes: a
- * pseudo-terminal (node-pty, see pty-session.ts) or plain pipes
- * (child_process.spawn, see pipe-session.ts). The IPC layer only sees this
- * interface.
- */
-export type TerminalTransport = 'pty' | 'pipe';
-
-/**
- * The Windows pseudo-terminal behind a `pty` session, in the shape of
- * xterm's `windowsPty` option: ConPTY reflows its own screen buffer when the
- * window is resized, and xterm has to know so it does not reflow as well.
- */
-export interface TerminalWindowsPty {
-  backend: 'conpty';
-  /** Windows build number (for example 22631). */
-  buildNumber?: number;
-}
+import type {
+  TerminalTransport,
+  TerminalWindowsPty,
+} from '../../types/terminal-types';
 
 export interface TerminalSessionEvents {
   /** Output from the shell, decoded as UTF-8 text. */

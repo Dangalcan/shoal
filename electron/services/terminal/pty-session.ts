@@ -1,11 +1,11 @@
 import os from 'os';
+import type { TerminalWindowsPty } from '../../types/terminal-types';
 import type { IPty } from 'node-pty';
 import log from '../../logger';
 import { loadNodePty } from './node-pty-loader';
 import type {
   TerminalSession,
   TerminalSessionEvents,
-  TerminalWindowsPty,
 } from './terminal-session';
 
 /**

@@ -230,7 +230,7 @@ describe('LicenseManager', () => {
     it('should call activateLicense with TRIAL-REQUEST', async () => {
       const activateSpy = vi
         .spyOn(licenseManager, 'activateLicense')
-        .mockResolvedValue({ success: true });
+        .mockResolvedValue({ success: true, data: undefined });
 
       const result = await licenseManager.startTrial('plugin-1');
 

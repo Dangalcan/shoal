@@ -1,6 +1,6 @@
 # API Reference 📚
 
-This document describes all IPC methods available to the renderer process via the `window.electron` API, as defined in `electron/preload.ts`.
+This document describes all IPC methods available to the renderer process via the `window.electron` API, as defined in `electron/preload.ts`. Their types are in `electron/types/electron-api.ts`, and those of the channels behind them in `electron/types/ipc-channels.ts`.
 
 All `invoke` methods return a `Promise<Result<T>>`. See the [Types](#types) section for the definition of `Result<T>`.
 
@@ -555,7 +555,7 @@ Says whether the saved plugin configuration (`plugin-config.json`) could not be 
 Reloads a plugin without restarting the application. Useful during plugin development.
 
 - **Parameters**: `pluginId`: `string`
-- **Returns**: `Promise<Result<boolean>>`
+- **Returns**: `Promise<Result<void>>`
 
 ### `uninstallPlugin(pluginId)`
 
@@ -615,7 +615,7 @@ Opens a directory picker dialog to load an unpacked plugin from any local path.
 
 Checks the marketplace for available updates for installed plugins.
 
-- **Returns**: `Promise<Result<boolean>>`
+- **Returns**: `Promise<Result<void>>`
 
 ---
 

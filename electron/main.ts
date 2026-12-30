@@ -43,6 +43,7 @@ import {
 import log, { flushRepeatedMessages } from './logger';
 import { installApplicationMenu } from './menu';
 import { trackWindowState, usableBounds } from './window-state';
+import { sendEvent } from './utils/send-event';
 
 // `shoal --version` answers on the console and exits instead of opening
 // a window.
@@ -279,7 +280,7 @@ function createWindow(): void {
   // Push update status to the renderer, then run a startup check (packaged
   // only, and unless the user turned it off).
   updateService.init((status) => {
-    win?.webContents.send('update-status', status);
+    if (win) sendEvent(win.webContents, 'update-status', status);
   });
   void updateService.checkOnStart(saved.automaticUpdates);
 }

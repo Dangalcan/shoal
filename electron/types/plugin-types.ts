@@ -6,16 +6,6 @@
  */
 
 // ============================================================================
-// Common Types
-// ============================================================================
-
-export interface Result<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-}
-
-// ============================================================================
 // License Types
 // ============================================================================
 
@@ -429,6 +419,7 @@ export interface PluginRegistryEntry {
 // Marketplace API Types
 // ============================================================================
 
+/** A plugin of the catalog, as the server sends it: it may leave things out. */
 export interface MarketplaceEntry {
   id: string;
   name: string;
@@ -436,27 +427,21 @@ export interface MarketplaceEntry {
   description: string;
   longDescription?: string;
   author: string;
-  category:
-    | 'Monitoring'
-    | 'Security'
-    | 'DevTools'
-    | 'Networking'
-    | 'Themes'
-    | 'Logging'
-    | 'Storage'
-    | 'CI/CD';
+  /** Monitoring, Security, DevTools... The catalog may have new ones. */
+  category: string;
   price: number;
-  icon: string;
-  screenshots: string[];
-  rating: number;
-  reviews: number;
-  downloadUrl: string;
+  icon?: string;
+  screenshots?: string[];
+  rating?: number;
+  reviews?: number;
+  downloadUrl?: string;
   /** Hex SHA-256 of the download archive (optional "sha256:" prefix). */
   checksum?: string;
-  tags: string[];
+  tags?: string[];
   featured?: boolean;
   changelog?: string;
-  manifest?: PluginManifest;
+  /** The permissions may be of a newer Shoal. */
+  manifest?: { permissions?: string[] };
   /** The Shoal versions this version runs on (its manifest's engines). */
   engines?: { shoal?: string };
   /**
@@ -464,47 +449,6 @@ export interface MarketplaceEntry {
    * (its engines.shoal excludes the running version). Installing is refused.
    */
   incompatible?: string;
-}
-
-export interface MarketplacePlugin {
-  manifest: PluginManifest;
-  downloadUrl: string;
-  signature: string;
-  checksum: string;
-  reviews: PluginReview[];
-}
-
-export interface MarketplaceFilters {
-  category?: string;
-  tags?: string[];
-  priceType?: 'free' | 'paid' | 'all';
-  minRating?: number;
-  search?: string;
-}
-
-export interface PluginInstallOptions {
-  enableAfterInstall?: boolean;
-}
-
-// ============================================================================
-// IPC Result Types
-// ============================================================================
-
-export interface PluginListResult {
-  plugins: Plugin[];
-  total: number;
-}
-
-export interface LicenseActivationResult {
-  success: boolean;
-  licenseInfo?: PluginLicenseInfo;
-  error?: string;
-}
-
-export interface PluginInstallResult {
-  success: boolean;
-  pluginId?: string;
-  error?: string;
 }
 
 // ============================================================================

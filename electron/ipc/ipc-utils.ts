@@ -6,9 +6,13 @@
  * same rules; execution goes through utils/safe-exec.ts (execFile, no shell).
  */
 
+import { ipcMain } from 'electron';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
+import type { IpcChannels, IpcData, IpcEvents } from '../types/ipc-channels';
+import type { Result } from '../types/result';
 import { getErrorMessage } from '../utils/error-utils';
 import log from '../logger';
+import { sendEvent } from '../utils/send-event';
 import { describeArgs, isSilentChannel } from './describe-args';
 
 export const DEFAULT_LOG_TAIL_LINES = 200;
@@ -38,24 +42,27 @@ export function onRendererUnload(
 }
 
 /** Sends to the main frame only. False when the window is gone. */
-export function sendToMainFrame(
+export function sendToMainFrame<C extends keyof IpcEvents>(
   sender: WebContents,
-  channel: string,
-  payload: unknown
+  channel: C,
+  ...payload: IpcEvents[C]
 ): boolean {
   if (sender.isDestroyed()) return false;
   try {
-    sender.mainFrame.send(channel, payload);
+    sendEvent(sender.mainFrame, channel, ...payload);
     return true;
   } catch {
     return false;
   }
 }
 
-export const wrapIpcHandler = <T>(
+/**
+ * Turns what `handler` gives, or throws, into a Result, refuses a caller that
+ * is not the app's own page, and writes the log.
+ */
+export const wrapIpcHandler = <Args extends unknown[], T>(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<T>
+  handler: (event: IpcMainInvokeEvent, ...args: Args) => Promise<T>
 ) => {
   return async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     const timestamp = new Date().toISOString();
@@ -75,7 +82,7 @@ export const wrapIpcHandler = <T>(
       if (frame && frame.parent !== null) {
         throw new Error('IPC is only available to the main frame');
       }
-      const result = await handler(event, ...args);
+      const result = await handler(event, ...(args as Args));
       const formattedResult =
         result && typeof result === 'object' && 'success' in result
           ? result
@@ -90,3 +97,17 @@ export const wrapIpcHandler = <T>(
     }
   };
 };
+
+/**
+ * Answers `channel`. The arguments have the types of types/ipc-channels.ts,
+ * which are what the window should send: check them before they reach a command.
+ */
+export function handleIpc<C extends keyof IpcChannels>(
+  channel: C,
+  handler: (
+    event: IpcMainInvokeEvent,
+    ...args: Parameters<IpcChannels[C]>
+  ) => Promise<IpcData<C> | Result<IpcData<C>>>
+): void {
+  ipcMain.handle(channel, wrapIpcHandler(channel, handler));
+}

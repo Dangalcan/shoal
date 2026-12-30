@@ -40,8 +40,7 @@ export function usePluginActions(
     const result = await api.enablePlugin(pluginId);
     if (!result.success)
       throw new Error(result.error || 'Failed to enable plugin');
-    const autoDeps: string[] = Array.isArray(result.data) ? result.data : [];
-    const depNames = autoDeps.map(
+    const depNames = result.data.map(
       (id) => plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     );
     await refreshPlugins();
@@ -56,8 +55,7 @@ export function usePluginActions(
     const result = await api.disablePlugin(pluginId);
     if (!result.success)
       throw new Error(result.error || 'Failed to disable plugin');
-    const cascaded = result.data ?? [];
-    const cascadeNames = (cascaded as string[]).map(
+    const cascadeNames = result.data.map(
       (id) => plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     );
     await refreshPlugins();

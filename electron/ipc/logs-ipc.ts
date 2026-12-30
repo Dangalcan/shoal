@@ -12,13 +12,10 @@
  * renderer cannot leave kubectl processes behind.
  */
 
-import { app, ipcMain } from 'electron';
+import { app } from 'electron';
 import type { WebContents } from 'electron';
-import { onRendererUnload, sendToMainFrame, wrapIpcHandler } from './ipc-utils';
-import {
-  logStreamService,
-  LogStreamArgs,
-} from '../services/logs/log-stream-service';
+import { onRendererUnload, sendToMainFrame, handleIpc } from './ipc-utils';
+import { logStreamService } from '../services/logs/log-stream-service';
 import log from '../logger';
 
 /** Windows whose reload/crash/close already stops their streams. */
@@ -35,44 +32,38 @@ function stopStreamsOnUnload(sender: WebContents): void {
 }
 
 export function registerLogsIpcHandlers(): void {
-  ipcMain.handle(
-    'logs:stream-start',
-    wrapIpcHandler('logs:stream-start', async (event, args: LogStreamArgs) => {
-      // Input validation (context/pod/namespace/container) lives in the
-      // service, before kubectl is spawned.
-      const sender = event.sender;
-      stopStreamsOnUnload(sender);
-      const { streamId } = logStreamService.start(
-        args,
-        {
-          onLines: (lines) => {
-            const sent = sendToMainFrame(sender, 'logs:stream-lines', {
-              streamId,
-              lines,
-            });
-            if (!sent) logStreamService.stop(streamId);
-          },
-          onEnded: (end) => {
-            sendToMainFrame(sender, 'logs:stream-ended', { streamId, ...end });
-          },
+  handleIpc('logs:stream-start', async (event, args) => {
+    // Input validation (context/pod/namespace/container) lives in the
+    // service, before kubectl is spawned.
+    const sender = event.sender;
+    stopStreamsOnUnload(sender);
+    const { streamId } = logStreamService.start(
+      args,
+      {
+        onLines: (lines) => {
+          const sent = sendToMainFrame(sender, 'logs:stream-lines', {
+            streamId,
+            lines,
+          });
+          if (!sent) logStreamService.stop(streamId);
         },
-        sender.id
-      );
-      return { streamId };
-    })
-  );
+        onEnded: (end) => {
+          sendToMainFrame(sender, 'logs:stream-ended', { streamId, ...end });
+        },
+      },
+      sender.id
+    );
+    return { streamId };
+  });
 
-  ipcMain.handle(
+  handleIpc(
     'logs:stream-stop',
-    wrapIpcHandler(
-      'logs:stream-stop',
-      async (_event, { streamId }: { streamId: string }) => {
-        if (typeof streamId !== 'string') {
-          throw new Error('A stream id is required');
-        }
-        return logStreamService.stop(streamId);
+    async (_event, { streamId }: { streamId: string }) => {
+      if (typeof streamId !== 'string') {
+        throw new Error('A stream id is required');
       }
-    )
+      return logStreamService.stop(streamId);
+    }
   );
 
   // kubectl processes are plain children: without this they outlive the app.

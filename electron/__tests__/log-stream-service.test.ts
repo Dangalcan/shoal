@@ -7,7 +7,7 @@ import {
   MAX_ACTIVE_STREAMS,
   MAX_PENDING_LINES,
 } from '../services/logs/log-stream-service';
-import type { LogStreamArgs } from '../services/logs/log-stream-service';
+import type { LogStreamArgs } from '../types/stream-types';
 
 vi.mock('../logger', () => ({
   default: {

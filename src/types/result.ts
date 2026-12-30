@@ -1,31 +1,6 @@
-/**
- * Generic Result type for operations that can succeed or fail.
- *
- * This provides a type-safe way to handle success/error cases without throwing exceptions.
- *
- * @template T - The type of data returned on success
- *
- * @example
- * ```typescript
- * async function fetchUser(id: string): Promise<Result<User>> {
- *   try {
- *     const user = await api.getUser(id);
- *     return { success: true, data: user };
- *   } catch (error) {
- *     return { success: false, error: 'Failed to fetch user' };
- *   }
- * }
- *
- * const result = await fetchUser('123');
- * if (isSuccess(result)) {
- *   console.log(result.data.name); // TypeScript knows data exists
- * } else {
- *   console.error(result.error); // TypeScript knows error exists
- * }
- * ```
- */
-export type Result<T = void> =
-  { success: true; data: T } | { success: false; error: string };
+import type { Result } from '../../electron/types/result';
+
+export type { Result };
 
 /**
  * Type guard to check if a Result is successful.

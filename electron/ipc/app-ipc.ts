@@ -6,7 +6,7 @@
  * much it holds, and writing to it the renderer's errors and the ones it shows.
  */
 
-import { ipcMain, app, BrowserWindow, dialog, shell } from 'electron';
+import { app, BrowserWindow, dialog, shell } from 'electron';
 import type { SaveDialogOptions } from 'electron';
 import log, {
   clearLogs,
@@ -14,7 +14,7 @@ import log, {
   isVerbose,
   setVerbose,
 } from '../logger';
-import { wrapIpcHandler } from './ipc-utils';
+import { handleIpc } from './ipc-utils';
 import { tildify } from '../utils/tildify';
 import { appLogService } from '../services/logs/app-log-service';
 import type {
@@ -76,91 +76,62 @@ async function exportLogs(
 }
 
 export function registerAppIpcHandlers(): void {
-  ipcMain.handle(
-    'get-app-info',
-    wrapIpcHandler('get-app-info', async (): Promise<AppInfo> => ({
-      version: `v${app.getVersion()}`,
-      platform: process.platform,
-      arch: process.arch,
-      electron: process.versions.electron ?? '',
-      logsPath: tildify(getLogsDirectory()),
-    }))
-  );
+  handleIpc('get-app-info', async (): Promise<AppInfo> => ({
+    version: `v${app.getVersion()}`,
+    platform: process.platform,
+    arch: process.arch,
+    electron: process.versions.electron ?? '',
+    logsPath: tildify(getLogsDirectory()),
+  }));
 
-  ipcMain.handle(
-    'open-logs-folder',
-    wrapIpcHandler('open-logs-folder', async () => {
-      // shell.openPath resolves with an error message instead of throwing.
-      const error = await shell.openPath(getLogsDirectory());
-      if (error) throw new Error(error);
-      return true;
-    })
-  );
+  handleIpc('open-logs-folder', async () => {
+    // shell.openPath resolves with an error message instead of throwing.
+    const error = await shell.openPath(getLogsDirectory());
+    if (error) throw new Error(error);
+    return true;
+  });
 
-  ipcMain.handle(
+  handleIpc(
     'app-logs:read',
-    wrapIpcHandler(
-      'app-logs:read',
-      async (_event, cursor?: unknown): Promise<AppLogChunk> =>
-        appLogService.read(assertLogCursor(cursor))
-    )
+    async (_event, cursor?: unknown): Promise<AppLogChunk> =>
+      appLogService.read(assertLogCursor(cursor))
   );
 
-  ipcMain.handle(
-    'app-logs:export',
-    wrapIpcHandler('app-logs:export', async (event) =>
-      exportLogs(BrowserWindow.fromWebContents(event.sender))
-    )
+  handleIpc('app-logs:export', async (event) =>
+    exportLogs(BrowserWindow.fromWebContents(event.sender))
   );
 
-  ipcMain.handle(
-    'app-logs:clear',
-    wrapIpcHandler('app-logs:clear', async () => {
-      clearLogs();
-      return true;
-    })
-  );
+  handleIpc('app-logs:clear', async () => {
+    clearLogs();
+    return true;
+  });
 
-  ipcMain.handle(
-    'app-logs:get-verbose',
-    wrapIpcHandler('app-logs:get-verbose', async () => isVerbose())
-  );
+  handleIpc('app-logs:get-verbose', async () => isVerbose());
 
-  ipcMain.handle(
-    'app-logs:set-verbose',
-    wrapIpcHandler('app-logs:set-verbose', async (_event, enabled: unknown) => {
-      if (typeof enabled !== 'boolean') {
-        throw new Error('Verbose logging is either on or off');
-      }
-      setVerbose(enabled);
-      return true;
-    })
-  );
+  handleIpc('app-logs:set-verbose', async (_event, enabled: unknown) => {
+    if (typeof enabled !== 'boolean') {
+      throw new Error('Verbose logging is either on or off');
+    }
+    setVerbose(enabled);
+    return true;
+  });
 
-  ipcMain.handle(
-    'log-shown-error',
-    wrapIpcHandler('log-shown-error', async (_event, shown: ShownError) => {
-      const title = clip(shown?.title) || 'Unknown error';
-      const description = clip(shown?.description);
-      // A warning: what went wrong is usually an entry of its own already.
-      log.warn(`[UI] ${title}${description ? `: ${description}` : ''}`);
-      return true;
-    })
-  );
+  handleIpc('log-shown-error', async (_event, shown: ShownError) => {
+    const title = clip(shown?.title) || 'Unknown error';
+    const description = clip(shown?.description);
+    // A warning: what went wrong is usually an entry of its own already.
+    log.warn(`[UI] ${title}${description ? `: ${description}` : ''}`);
+    return true;
+  });
 
-  ipcMain.handle(
+  handleIpc(
     'log-renderer-error',
-    wrapIpcHandler(
-      'log-renderer-error',
-      async (_event, report: RendererErrorReport) => {
-        const source = clip(report?.source) || 'renderer';
-        const message = clip(report?.message) || 'Unknown error';
-        const stack = clip(report?.stack);
-        log.error(
-          `[Renderer:${source}] ${message}${stack ? `\n${stack}` : ''}`
-        );
-        return true;
-      }
-    )
+    async (_event, report: RendererErrorReport) => {
+      const source = clip(report?.source) || 'renderer';
+      const message = clip(report?.message) || 'Unknown error';
+      const stack = clip(report?.stack);
+      log.error(`[Renderer:${source}] ${message}${stack ? `\n${stack}` : ''}`);
+      return true;
+    }
   );
 }

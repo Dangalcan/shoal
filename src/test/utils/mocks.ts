@@ -127,7 +127,7 @@ export function createMockElectronAPI(
     getPluginConfigProblem: vi
       .fn()
       .mockResolvedValue({ success: true, data: null }),
-    enablePlugin: vi.fn().mockResolvedValue({ success: true, data: true }),
+    enablePlugin: vi.fn().mockResolvedValue({ success: true, data: [] }),
     disablePlugin: vi.fn().mockResolvedValue({ success: true, data: [] }),
     checkForPluginUpdates: vi
       .fn()

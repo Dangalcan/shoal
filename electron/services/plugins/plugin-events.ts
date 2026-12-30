@@ -7,6 +7,7 @@
 import { EventEmitter } from 'events';
 import type { BrowserWindow } from 'electron';
 import type { PluginStateChange } from '../../types/plugin-types';
+import { sendEvent } from '../../utils/send-event';
 
 export class PluginEventBus extends EventEmitter {
   /** Reference to the main BrowserWindow, set by main.ts after window creation. */
@@ -89,7 +90,7 @@ export class PluginEventBus extends EventEmitter {
     this.emit('plugin:state-changed', change);
     const win = this.mainWindow;
     if (win && !win.isDestroyed()) {
-      win.webContents.send('plugin-state-changed', change);
+      sendEvent(win.webContents, 'plugin-state-changed', change);
     }
   }
 
@@ -101,9 +102,10 @@ export class PluginEventBus extends EventEmitter {
    */
   emitPluginExtensionsChanged(pluginId: string): void {
     this.emit('plugin:extensions-changed', pluginId);
-    this.getMainWindow()?.webContents.send('plugin-extensions-changed', {
-      pluginId,
-    });
+    const win = this.getMainWindow();
+    if (win) {
+      sendEvent(win.webContents, 'plugin-extensions-changed', { pluginId });
+    }
   }
 }
 

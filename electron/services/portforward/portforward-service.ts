@@ -20,22 +20,10 @@ import {
 import { startFromPath } from '../../utils/start-from-path';
 import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
-
-export type ForwardResourceType = 'pod' | 'service';
-
-export interface PortForwardArgs {
-  contextName: string;
-  namespace: string;
-  resourceType: ForwardResourceType;
-  resourceName: string;
-  localPort: number;
-  remotePort: number;
-}
-
-export interface PortForwardInfo extends PortForwardArgs {
-  id: string;
-  startedAt: string;
-}
+import type {
+  PortForwardArgs,
+  PortForwardInfo,
+} from '../../types/stream-types';
 
 /** Called when a running forward dies on its own (not via stopForward). */
 export type ForwardClosedCallback = (

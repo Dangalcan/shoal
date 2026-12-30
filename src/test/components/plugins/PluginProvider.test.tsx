@@ -244,7 +244,7 @@ describe('PluginProvider', () => {
   );
 
   it('should enable a plugin', async () => {
-    mockApi.enablePlugin.mockResolvedValue({ success: true });
+    mockApi.enablePlugin.mockResolvedValue({ success: true, data: [] });
 
     render(
       <PluginProvider>
@@ -268,7 +268,7 @@ describe('PluginProvider', () => {
   });
 
   it('should disable a plugin', async () => {
-    mockApi.disablePlugin.mockResolvedValue({ success: true });
+    mockApi.disablePlugin.mockResolvedValue({ success: true, data: [] });
 
     render(
       <PluginProvider>

@@ -32,6 +32,7 @@ import {
   KUBERNETES_METHOD_PERMISSION,
   assertPluginPermission,
 } from './plugin-permissions';
+import { sendEvent } from '../../utils/send-event';
 
 async function wrapK8sCall<T>(fn: () => Promise<T>, label: string): Promise<T> {
   try {
@@ -391,7 +392,7 @@ export function createPluginContext(
           }
           const win = pluginEventBus.getMainWindow();
           if (win) {
-            win.webContents.send('plugin-modal', {
+            sendEvent(win.webContents, 'plugin-modal', {
               pluginId,
               component,
               props,

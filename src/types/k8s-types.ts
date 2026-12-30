@@ -3,38 +3,16 @@
  * This file provides strong typing for K8s API objects to replace 'any' usage
  */
 
-// ============================================================================
-// Base Types
-// ============================================================================
+import type {
+  K8sMetadata,
+  K8sResource,
+} from '../../electron/types/k8s-resource';
 
-export interface K8sMetadata {
-  name: string;
-  namespace?: string;
-  uid?: string;
-  resourceVersion?: string;
-  creationTimestamp: string;
-  deletionTimestamp?: string;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-  ownerReferences?: OwnerReference[];
-}
-
-export interface OwnerReference {
-  apiVersion: string;
-  kind: string;
-  name: string;
-  uid: string;
-  controller?: boolean;
-  blockOwnerDeletion?: boolean;
-}
-
-export interface K8sResource<TSpec = unknown, TStatus = unknown> {
-  apiVersion?: string;
-  kind?: string;
-  metadata: K8sMetadata;
-  spec?: TSpec;
-  status?: TStatus;
-}
+export type {
+  K8sMetadata,
+  K8sResource,
+  OwnerReference,
+} from '../../electron/types/k8s-resource';
 
 // ============================================================================
 // Pod Types
