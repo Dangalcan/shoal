@@ -28,7 +28,9 @@ import { clearToasts } from '../fixtures/toasts';
 
 test.describe.configure({ mode: 'serial' });
 
-const [PROD, DEV] = ['e2e-prod', 'e2e-dev'];
+// The second as OpenShift writes the ones of IBM Cloud, which a URL and a
+// check of names could both cut short.
+const [PROD, DEV] = ['e2e-prod', 'e2e-dev/c100.example:31234/IAM#jane+1@x'];
 
 let cluster: FakeCluster;
 let app: ElectronApplication;
@@ -204,7 +206,12 @@ test('two thousand pods open without the window standing still @browse-resources
     }, 50);
   });
   await open(PROD, 'Pods');
-  await expect(rows()).toHaveCount(2_000, { timeout: 60_000 });
+  // The last one is read by going there: the table may only draw what is seen.
+  await rows().first().hover({ timeout: 60_000 });
+  await expect(async () => {
+    await window.mouse.wheel(0, 1_000_000);
+    await expect(row('web-1999')).toBeInViewport({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
 
   const longest = await window.evaluate(
     () => (globalThis as unknown as { longest: number }).longest
