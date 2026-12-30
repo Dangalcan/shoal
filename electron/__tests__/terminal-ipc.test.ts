@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { app, ipcMain } from 'electron';
+import { app } from 'electron';
 import { spawn } from 'child_process';
 import { EventEmitter } from 'events';
 import { registerTerminalIpcHandlers } from '../ipc/terminal-ipc';
@@ -12,6 +12,8 @@ import {
 } from '../services/terminal/local-shells';
 import { loadNodePty } from '../services/terminal/node-pty-loader';
 import type { NodePty } from '../services/terminal/node-pty-loader';
+import type { IpcHandler } from './ipc-handlers';
+import { getHandler as getRawHandler } from './ipc-handlers';
 
 vi.mock('../logger', () => ({
   default: {
@@ -77,11 +79,6 @@ vi.mock('../services/terminal/local-shells', () => ({
   ),
 }));
 
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
 function makeFakeChild() {
   return {
     stdout: { on: vi.fn(), pause: vi.fn(), resume: vi.fn() },
@@ -145,14 +142,6 @@ const mockEvent = {
     once: vi.fn(),
   },
 } as unknown as IpcMainInvokeEvent;
-
-function getRawHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 /**
  * The handler for a channel. terminal:create also attaches, as the renderer
@@ -1109,7 +1098,7 @@ describe('terminal-ipc', () => {
     });
   });
 
-  describe('session lifecycle', () => {
+  describe('session lifecycle, per platform and when it fails', () => {
     const originalPlatform = process.platform;
     const setPlatform = (value: string) =>
       Object.defineProperty(process, 'platform', { value, configurable: true });

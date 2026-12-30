@@ -3,6 +3,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { ipcMain } from 'electron';
 import { registerHelmIpcHandlers } from '../ipc/helm-ipc';
 import { helmService } from '../services/helm/helm-service';
+import { getHandler } from './ipc-handlers';
 
 /**
  * The Helm IPC handlers are thin: each one forwards its argument to the
@@ -28,19 +29,6 @@ vi.mock('../services/helm/helm-service', () => ({
     repoList: vi.fn(),
   },
 }));
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 const mainFrameEvent = {
   senderFrame: { parent: null },

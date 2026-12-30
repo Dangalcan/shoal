@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { app, ipcMain, shell } from 'electron';
+import { app, shell } from 'electron';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -62,21 +62,9 @@ import { nodeImages } from '../services/cluster/node-images';
 import { chooseConfigFile } from '../services/cluster/chosen-config-file';
 import { pickFiles } from '../ipc/pick-files';
 import type { ClusterCreation } from '../types/cluster-types';
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
+import { getHandler } from './ipc-handlers';
 
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 describe('cluster IPC handlers', () => {
   const originalKubeconfig = process.env.KUBECONFIG;
