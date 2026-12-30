@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import { handleError } from '../../lib/error-handler';
 import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
-import { useAsyncData } from '../../hooks/useAsyncData';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
+import { useClusterContext } from '../clusters/ClusterContext';
 import { MIGRATION_SOURCES } from './sources';
 import type {
   MigrationConversion,
@@ -48,9 +48,6 @@ export interface UseMigrationResult {
   importManifests: (projectName: string) => Promise<{ success: boolean }>;
   reset: () => void;
 }
-
-/** No usable kubectl context — getCurrentContext returns this literal. */
-const NO_CONTEXT = 'None';
 
 /**
  * The files that give values to the variables of the files of a source
@@ -247,9 +244,8 @@ function useConversion(source: MigrationSource) {
 /** Review step: save the manifests as a folder of the manifest library. */
 function useManifestImport(conversion: MigrationConversion | null) {
   const api = useApi();
-  const { data: currentContext } = useAsyncData<string>({
-    fetchFn: () => api.getCurrentContext(),
-  });
+  // The one of the sidebar, which can change while the files are on the page.
+  const { currentContext } = useClusterContext();
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] =
     useState<MigrationImportResult | null>(null);
@@ -260,7 +256,7 @@ function useManifestImport(conversion: MigrationConversion | null) {
         errorToast('Nothing to import');
         return { success: false };
       }
-      if (!currentContext || currentContext === NO_CONTEXT) {
+      if (!currentContext) {
         errorToast(
           'No active cluster context. Create or select a cluster first.'
         );
@@ -298,7 +294,13 @@ function useManifestImport(conversion: MigrationConversion | null) {
 
   const clear = useCallback(() => setImportResult(null), []);
 
-  return { currentContext, importing, importResult, importManifests, clear };
+  return {
+    currentContext: currentContext || null,
+    importing,
+    importResult,
+    importManifests,
+    clear,
+  };
 }
 
 /**

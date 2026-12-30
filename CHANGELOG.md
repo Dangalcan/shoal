@@ -172,6 +172,9 @@ All notable changes to Shoal are documented here. The format follows
   context, Shoal says that none is active. It went on showing the one before,
   and stored new manifests for it. A manifest that you edit then keeps its own
   context.
+- Migrate saves the manifests for the context that is active when you import them.
+  It used the one of when the page opened, so choosing another did nothing, also
+  after Shoal asked for one.
 - When kubectl, helm, kind or docker gives a warning and then fails, the message
   has the reason of the failure and not the warning. When kubectl fails for
   several objects, the message names up to three.
