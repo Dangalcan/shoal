@@ -155,6 +155,46 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- Describe, YAML and Delete work on objects with a colon or an at sign in their
+  name, such as the ClusterRole `system:node`. They said that the name was not
+  valid.
+- The manifest editor no longer closes when you select text and let the mouse go
+  outside of it, and neither does any other dialog. A click outside, Escape and
+  the cross ask before they lose what you typed, and two clicks on **Save** store
+  one manifest and not two.
+- If your account may not list the namespaces of a cluster, you can type the one
+  you have, in the page of the cluster and in **Settings → Default Namespace**.
+  There was only **All Namespaces**, which such an account may not read either.
+- The question before a deletion says the namespace and the cluster. All the
+  dialogs take the keyboard when they open, keep it, and give it back when they
+  close, and a screen reader says their name.
+- After the active context is removed, or with a kubeconfig that has no current
+  context, Shoal says that none is active. It went on showing the one before,
+  and stored new manifests for it.
+- When kubectl gives a warning and then fails, the message has the reason of the
+  failure and not the warning. When it fails for several objects, the message
+  names up to three.
+- The Migrate page reads Nomad jobs and Compose files in UTF-16, which is what
+  `>` writes in the PowerShell that comes with Windows, and the ones that start
+  with a byte order mark. The same goes for the configuration files of kind and
+  k3d.
+- If the settings file is damaged, Shoal says so when it starts, keeps the file,
+  and leaves the automatic updates off. It used to replace the file without a
+  word, and to look for updates again even if you had turned that off.
+- If the kubeconfig that you chose in Settings is gone, Shoal says so instead of
+  **No clusters found**.
+- **Retry** in the Manifests page works when the library was locked while Shoal
+  started. An import from Migrate that fails halfway leaves no folder behind.
+- A `.json` file can be uploaded to the library of manifests, or dropped on it.
+- **Create the namespace if it does not exist** works for a namespace that is
+  there when your account may not create namespaces.
+- The window no longer grows some pixels at every start on Windows with the screen
+  at 125 %.
+- Closing Shoal while a port forward is starting stops it. Its `kubectl` went on
+  running.
+- What you do to an object of a namespace called `all` is refused. Shoal left the
+  namespace out, and kubectl acted on the object of the same name in the default
+  namespace. Nothing changes for plugins.
 
 ### Security
 

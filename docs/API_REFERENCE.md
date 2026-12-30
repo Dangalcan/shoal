@@ -28,7 +28,7 @@ are accepted.
 
 ### `getClusters()`
 
-Returns a list of all detected Kubernetes clusters (kubeconfig contexts).
+Returns a list of all detected Kubernetes clusters (kubeconfig contexts). It fails when the kubeconfig chosen in Settings is gone, and names it.
 
 - **Returns**: `Promise<Result<string[]>>`
 
@@ -238,7 +238,7 @@ Deletes the specified cluster, then removes its context from the kubeconfig. For
 
 ### `getCurrentContext()`
 
-Returns the name of the current kubeconfig context. When the kubeconfig names none (or there is no kubeconfig) the result is a failure with `kubectl: error: current-context is not set`; that case is not written to the log as an error, because somebody with no cluster yet starts Shoal like that.
+Returns the name of the current kubeconfig context. When the kubeconfig names none, or one that it does not have (`kubectl config delete-context` leaves the name behind), or there is no kubeconfig, the result is a failure with `kubectl: error: current-context is not set`; that case is not written to the log as an error, because somebody with no cluster yet starts Shoal like that.
 
 - **Returns**: `Promise<Result<string>>`
 
@@ -277,6 +277,11 @@ Fetches resources of a specific type from a namespace.
   - `namespace`: `string` (use 'all' for all namespaces)
 - **Returns**: `Promise<Result<any[]>>`
 - **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
+
+The methods below that name one object (`getLogs`, `describeResource`,
+`getResourceYaml`, `rolloutRestart`, `runCronJob`, `deleteResource` and
+`scaleResource`) take an empty `namespace` for an object of the whole cluster,
+and refuse `'all'`.
 
 ### `getLogs(args)`
 
