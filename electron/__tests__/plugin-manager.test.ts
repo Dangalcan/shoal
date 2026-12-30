@@ -329,12 +329,17 @@ describe('PluginManager', () => {
     });
 
     it('checkForUpdates should handle marketplace service failure', async () => {
+      const plugin = { manifest: { id: 'p1', version: '1.0.0' } } as any;
+      vi.mocked(pluginRegistry.getAllPlugins).mockReturnValue([plugin]);
       vi.mocked(marketplaceService.checkForUpdates).mockResolvedValue({
         success: false,
         error: 'Network error',
       });
-      // Should not throw
+
       await pluginManager.checkForUpdates();
+
+      expect(marketplaceService.checkForUpdates).toHaveBeenCalled();
+      expect(plugin).toEqual({ manifest: { id: 'p1', version: '1.0.0' } });
     });
   });
 
@@ -960,7 +965,11 @@ describe('PluginManager', () => {
 
       await pluginManager.enablePlugin(pluginId);
 
-      expect(dataLoader.applyDataToStorage).toHaveBeenCalled();
+      expect(dataLoader.applyDataToStorage).toHaveBeenCalledExactlyOnceWith(
+        pluginId,
+        mockData,
+        mockContext.storage
+      );
     });
 
     it('activatePlugin should fail if data loading fails', async () => {

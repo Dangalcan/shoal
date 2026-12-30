@@ -358,23 +358,25 @@ describe('PluginLoader', () => {
       );
     });
 
-    it('unloadPluginCode should clear the sandbox cache', async () => {
+    it('unloadPluginCode makes the plugin start from its files again', async () => {
       const p = { manifest: { id: 'p1', main: 'idx.js' } } as any;
       loader.registerPlugin(p);
-
-      // Load the plugin to populate the sandbox cache
       vi.mocked(fs.access).mockResolvedValue(undefined);
-      vi.mocked(fs.readFile).mockResolvedValue('module.exports = {};' as any);
-      await loader.loadPluginCode('p1', '/mock-plugins');
+      const code = (version: number) =>
+        vi
+          .mocked(fs.readFile)
+          .mockResolvedValue(
+            `module.exports = { version: () => ${version} };` as any
+          );
 
-      // Unload should succeed without throwing
-      await expect(
-        loader.unloadPluginCode('p1', '/mock-plugins')
-      ).resolves.toBeUndefined();
-    });
+      code(1);
+      const before = await loader.acquireModuleHandle('p1', '/p');
+      code(2);
+      await loader.unloadPluginCode('p1', '/p');
+      const after = await loader.acquireModuleHandle('p1', '/p');
 
-    it('unloadPluginCode should do nothing if plugin not registered', async () => {
-      await loader.unloadPluginCode('none', '/p');
+      expect(await before.invoke('version')).toBe(1);
+      expect(await after.invoke('version')).toBe(2);
     });
 
     it('acquireModuleHandle keeps one in-process instance until it is released', async () => {
@@ -487,8 +489,9 @@ describe('PluginLoader', () => {
     });
 
     it('updatePluginState should do nothing if plugin not found', () => {
-      // Should not throw
       loader.updatePluginState('none', 'enabled');
+
+      expect(loader.getPlugin('none')).toBeUndefined();
     });
   });
 });

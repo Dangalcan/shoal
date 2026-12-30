@@ -9,8 +9,6 @@ import {
 } from '../utils';
 import { ClusterDetails } from '../../pages/ClusterDetails';
 import { createMockElectronAPI } from '../utils/mocks';
-// Imports from test-utils consolidated above
-import '../mocks/component-mocks';
 import '../mocks/modal-mocks';
 import {
   mockNamespaces,
@@ -52,10 +50,46 @@ import { configure } from '@testing-library/dom';
 // Increase timeout for async operations (state transitions)
 configure({ asyncUtilTimeout: 3000 });
 
-describe('ClusterDetails Page - Exhaustive Coverage', () => {
-  // Smaller scale mock data for specialized edge cases (others moved to fixtures)
-  // Mocks imported from fixtures
+/** What the cluster answers for each kind; a kind that is not here is empty. */
+const RESOURCES: Record<string, unknown[]> = {
+  pods: mockPods,
+  deployments: mockDeployments,
+  persistentvolumeclaim: mockPVC,
+  nodes: mockNodes,
+  services: mockServices,
+  hpa: mockHPA,
+  ingress: mockIngress,
+  secrets: mockSecrets,
+  configmap: mockConfigMaps,
+  statefulsets: mockStatefulSets,
+  persistentvolume: mockPV,
+  storageclass: mockSC,
+  volumesnapshot: mockVS,
+  volumesnapshotclass: mockVSC,
+  replicasets: mockReplicaSets,
+  daemonsets: mockDaemonSets,
+  jobs: mockJobs,
+  cronjobs: mockCronJobs,
+  replicationcontroller: mockReplicationControllers,
+  role: mockRoles,
+  clusterrole: mockRoles,
+  rolebinding: mockRoleBindings,
+  clusterrolebinding: mockRoleBindings,
+  serviceaccounts: mockServiceAccounts,
+  networkpolicy: mockNetworkPolicies,
+  endpoints: mockEndpoints,
+  poddisruptionbudget: mockPodDisruptionBudgets,
+  resourcequota: mockResourceQuotas,
+  customresourcedefinition: mockCRDs,
+  mutatingwebhookconfiguration: mockWebhooks,
+  validatingwebhookconfiguration: mockWebhooks,
+  apiservice: mockAPIServices,
+  lease: mockLeases,
+  priorityclass: mockPriorityClasses,
+  certificatesigningrequest: mockCSRs,
+};
 
+describe('ClusterDetails Page', () => {
   let mockApi: ReturnType<typeof createMockElectronAPI>;
 
   function renderPage() {
@@ -75,75 +109,10 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
       .mockResolvedValue({ success: true, data: mockNamespaces });
     mockApi.getResources = vi
       .fn()
-      .mockImplementation(async ({ resourceType }) => {
-        if (resourceType === 'pods') return { success: true, data: mockPods };
-        if (resourceType === 'deployments')
-          return { success: true, data: mockDeployments };
-        if (resourceType === 'persistentvolumeclaim')
-          return { success: true, data: mockPVC };
-        if (resourceType === 'nodes') return { success: true, data: mockNodes };
-        if (resourceType === 'services')
-          return { success: true, data: mockServices };
-        if (resourceType === 'hpa') return { success: true, data: mockHPA };
-        if (resourceType === 'ingress')
-          return { success: true, data: mockIngress };
-        if (resourceType === 'secrets')
-          return { success: true, data: mockSecrets };
-        if (resourceType === 'configmap')
-          return { success: true, data: mockConfigMaps };
-        if (resourceType === 'statefulsets')
-          return { success: true, data: mockStatefulSets };
-        if (resourceType === 'persistentvolume')
-          return { success: true, data: mockPV };
-        if (resourceType === 'storageclass')
-          return { success: true, data: mockSC };
-        if (resourceType === 'volumesnapshot')
-          return { success: true, data: mockVS };
-        if (resourceType === 'volumesnapshotclass')
-          return { success: true, data: mockVSC };
-        if (resourceType === 'replicasets')
-          return { success: true, data: mockReplicaSets };
-        if (resourceType === 'daemonsets')
-          return { success: true, data: mockDaemonSets };
-        if (resourceType === 'jobs') return { success: true, data: mockJobs };
-        if (resourceType === 'cronjobs')
-          return { success: true, data: mockCronJobs };
-        if (resourceType === 'replicationcontroller')
-          return { success: true, data: mockReplicationControllers };
-        if (resourceType === 'role' || resourceType === 'clusterrole')
-          return { success: true, data: mockRoles };
-        if (
-          resourceType === 'rolebinding' ||
-          resourceType === 'clusterrolebinding'
-        )
-          return { success: true, data: mockRoleBindings };
-        if (resourceType === 'serviceaccounts')
-          return { success: true, data: mockServiceAccounts };
-        if (resourceType === 'networkpolicy')
-          return { success: true, data: mockNetworkPolicies };
-        if (resourceType === 'endpoints')
-          return { success: true, data: mockEndpoints };
-        if (resourceType === 'poddisruptionbudget')
-          return { success: true, data: mockPodDisruptionBudgets };
-        if (resourceType === 'resourcequota')
-          return { success: true, data: mockResourceQuotas };
-        if (resourceType === 'customresourcedefinition')
-          return { success: true, data: mockCRDs };
-        if (
-          resourceType === 'mutatingwebhookconfiguration' ||
-          resourceType === 'validatingwebhookconfiguration'
-        )
-          return { success: true, data: mockWebhooks };
-        if (resourceType === 'apiservice')
-          return { success: true, data: mockAPIServices };
-        if (resourceType === 'lease')
-          return { success: true, data: mockLeases };
-        if (resourceType === 'priorityclass')
-          return { success: true, data: mockPriorityClasses };
-        if (resourceType === 'certificatesigningrequest')
-          return { success: true, data: mockCSRs };
-        return { success: true, data: [] };
-      });
+      .mockImplementation(async ({ resourceType }) => ({
+        success: true,
+        data: RESOURCES[resourceType] ?? [],
+      }));
     mockApi.rolloutRestart = vi
       .fn()
       .mockResolvedValue({ success: true, data: undefined });
@@ -230,22 +199,6 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
       expect(hasName).toBe(true);
       expect(headers.length).toBe(1);
     });
-  });
-  it('should navigate back correctly', async () => {
-    const { container } = renderPage();
-
-    // Wait for initial load
-    await waitFor(() => expect(screen.getByText('pod-1')).toBeInTheDocument());
-
-    const backBtn = container.querySelector('.back-button');
-    expect(backBtn).toBeInTheDocument();
-
-    fireEvent.click(backBtn!);
-
-    // Since we are mocking the router, we can't easily verify URL change unless we spy on useNavigate or inspecting history.
-    // But the error was about "An update to ClusterDetails inside a test was not wrapped in act(...)".
-    // This is likely because the back button triggers something or the component unmounts while a promise is pending.
-    // Waiting for the initial pods to load ensures pending promises are resolved.
   });
 
   describe('Resource Rendering Scopes', () => {
@@ -671,230 +624,6 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
       );
       expect(screen.getByText('pod-1')).toBeInTheDocument();
     });
-
-    it('should sort exhaustive column types', async () => {
-      // Because we now have multi-item mocks in beforeEach, we can just use them.
-      // mockNodes has node-A (created 2024, Ready=True) and node-B (created 2023, Ready=False)
-
-      renderPage();
-      const tabs = screen.getByRole('banner').querySelector('.tabs-container')!;
-      fireEvent.click(within(tabs as HTMLElement).getByText('Nodes'));
-      await waitFor(() =>
-        expect(screen.getByText('node-B')).toBeInTheDocument()
-      );
-
-      const thead = screen.getByRole('table').querySelector('thead')!;
-
-      // Sort by Name (already exists, but click to toggle)
-      fireEvent.click(within(thead).getByText('Name')); // asc: node-A, node-B
-      fireEvent.click(within(thead).getByText('Name')); // desc: node-B, node-A
-
-      // Sort by Version
-      fireEvent.click(within(thead).getByText('Version'));
-
-      // Sort by Roles
-      fireEvent.click(within(thead).getByText('Roles'));
-
-      // Sort by Internal IP
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(
-        within(
-          screen.getByText('Display Settings').closest('.settings-dropdown')!
-        )
-          .getByText('Internal IP')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(within(thead).getByText('Internal IP'));
-
-      // Sort by External IP (Nodes)
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(
-        within(
-          screen.getByText('Display Settings').closest('.settings-dropdown')!
-        )
-          .getByText('External IP')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(within(thead).getByText('External IP'));
-
-      // Sort by status (Nodes)
-      fireEvent.click(within(thead).getByText('Status'));
-
-      // Sort by OS Image
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(
-        within(
-          screen.getByText('Display Settings').closest('.settings-dropdown')!
-        )
-          .getByText('OS Image')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(within(thead).getByText('OS Image'));
-
-      // Sort by Kernel Version
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(
-        within(
-          screen.getByText('Display Settings').closest('.settings-dropdown')!
-        )
-          .getByText('Kernel Version')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(within(thead).getByText('Kernel Version'));
-
-      // Sort by Container Runtime
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(
-        within(
-          screen.getByText('Display Settings').closest('.settings-dropdown')!
-        )
-          .getByText('Container Runtime')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(within(thead).getByText('Container Runtime'));
-
-      // Switch to Pods for more sort branches
-      fireEvent.click(within(tabs as HTMLElement).getByText('Pods'));
-      await waitFor(() =>
-        expect(screen.getByText('pod-1')).toBeInTheDocument()
-      );
-
-      const podsThead = screen.getByRole('table').querySelector('thead')!;
-      fireEvent.click(within(podsThead).getByText('Restarts'));
-      fireEvent.click(within(podsThead).getByText('Age'));
-
-      // Sort by Pod Status
-      fireEvent.click(within(podsThead).getByText('Status'));
-
-      // Sort by IP
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(
-        within(
-          screen.getByText('Display Settings').closest('.settings-dropdown')!
-        )
-          .getByText('IP')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(within(podsThead).getByText('IP'));
-
-      // Sort by Node
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(
-        within(
-          screen.getByText('Display Settings').closest('.settings-dropdown')!
-        )
-          .getByText('Node')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      fireEvent.click(within(podsThead).getByText('Node'));
-
-      // Exhaustive sorting branches
-      fireEvent.click(within(podsThead).getByText('Name'));
-
-      // Deployments for replicas
-      fireEvent.click(within(tabs as HTMLElement).getByText('Deployments'));
-      await waitFor(() =>
-        expect(screen.getByText('dep-1')).toBeInTheDocument()
-      );
-
-      // Toggle Available column
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      const deployDrop = screen
-        .getByText('Display Settings')
-        .closest('.settings-dropdown')! as HTMLElement;
-      fireEvent.click(
-        within(deployDrop).getByText('Available').closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-
-      const depThead = screen.getByRole('table').querySelector('thead')!;
-      fireEvent.click(within(depThead).getByText('Ready'));
-      fireEvent.click(within(depThead).getByText('Up-To-Date'));
-      fireEvent.click(within(depThead).getByText('Available'));
-
-      // Additional Pod fields
-      fireEvent.click(within(tabs as HTMLElement).getByText('Pods'));
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      const podDrop = screen
-        .getByText('Display Settings')
-        .closest('.settings-dropdown')! as HTMLElement;
-      const extraCols = ['Containers', 'Images', 'Selector'];
-      extraCols.forEach((c) =>
-        fireEvent.click(within(podDrop).getByText(c).closest('button')!)
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-
-      await waitFor(() => {
-        const thead = screen.getByRole('table').querySelector('thead')!;
-        fireEvent.click(within(thead).getByText('Containers'));
-      });
-      await waitFor(() => {
-        const thead = screen.getByRole('table').querySelector('thead')!;
-        fireEvent.click(within(thead).getByText('Images'));
-      });
-      await waitFor(() => {
-        const thead = screen.getByRole('table').querySelector('thead')!;
-        fireEvent.click(within(thead).getByText('Selector'));
-      });
-
-      // Secrets Data Count Sort
-      fireEvent.click(within(tabs as HTMLElement).getByText('Secrets'));
-      await waitFor(() =>
-        expect(screen.getByText('sec-1')).toBeInTheDocument()
-      );
-      const secThead = screen.getByRole('table').querySelector('thead')!;
-      fireEvent.click(within(secThead).getByText('Data'));
-
-      // PVC Status Sort
-      fireEvent.click(within(tabs as HTMLElement).getByText('PVCs'));
-      await waitFor(() =>
-        expect(screen.getByText('pvc-1')).toBeInTheDocument()
-      );
-      const pvcThead = screen.getByRole('table').querySelector('thead')!;
-      fireEvent.click(within(pvcThead).getByText('Status'));
-
-      // PVC Capacity Sort
-      fireEvent.click(within(pvcThead).getByText('Capacity'));
-    }, 15000);
-
-    it('should sort by namespace when present', async () => {
-      const multiNsPods = [
-        {
-          metadata: {
-            name: 'pod-a',
-            namespace: 'a-ns',
-            creationTimestamp: '2024-01-01T10:00:00Z',
-          },
-          status: { phase: 'Running' },
-        },
-        {
-          metadata: {
-            name: 'pod-z',
-            namespace: 'z-ns',
-            creationTimestamp: '2024-01-01T10:00:00Z',
-          },
-          status: { phase: 'Running' },
-        },
-      ];
-      mockApi.getResources = vi
-        .fn()
-        .mockResolvedValueOnce({ success: true, data: multiNsPods });
-
-      renderPage();
-      await waitFor(() =>
-        expect(screen.getByText('pod-a')).toBeInTheDocument()
-      );
-
-      const thead = screen.getByRole('table').querySelector('thead')!;
-      fireEvent.click(within(thead).getByText('Namespace'));
-    });
   });
 
   describe('State Resilience', () => {
@@ -1120,99 +849,6 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
           expect.any(Object)
         )
       );
-    });
-
-    it('should handle sorting with missing optional fields (branch coverage)', async () => {
-      const sparseNodes = [
-        {
-          metadata: {
-            name: 'node-empty',
-            creationTimestamp: '2024-01-01T10:00:00Z',
-            labels: {},
-          }, // No roles
-          status: {
-            conditions: [],
-            nodeInfo: {}, // No version/OS info
-            addresses: [], // No IPs
-          },
-        },
-        {
-          metadata: {
-            name: 'node-full',
-            creationTimestamp: '2024-01-01T10:00:00Z',
-            labels: { 'node-role.kubernetes.io/worker': '' },
-          },
-          status: {
-            conditions: [{ type: 'Ready', status: 'True' }],
-            nodeInfo: { kubeletVersion: 'v1.29', osImage: 'Linux' },
-            addresses: [
-              { type: 'ExternalIP', address: '1.2.3.4' },
-              { type: 'InternalIP', address: '10.0.0.1' },
-            ],
-          },
-        },
-      ];
-
-      (mockApi.getResources as any).mockImplementation(async (args: any) => {
-        if (args.resourceType === 'nodes')
-          return { success: true, data: sparseNodes };
-        return { success: true, data: [] };
-      });
-
-      renderPage();
-      const tabs = screen.getByRole('banner').querySelector('.tabs-container')!;
-      fireEvent.click(within(tabs as HTMLElement).getByText('Nodes'));
-      await waitFor(() =>
-        expect(screen.getByText('node-empty')).toBeInTheDocument()
-      );
-
-      // Enable all optional columns first
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      const drop = screen
-        .getByText('Display Settings')
-        .closest('.settings-dropdown')!;
-      const optionalCols = ['OS Image', 'Kernel Version', 'Container Runtime'];
-      for (const c of optionalCols) {
-        const btn = within(drop as HTMLElement)
-          .getByText(c)
-          .closest('button');
-        if (btn) fireEvent.click(btn);
-      }
-      fireEvent.click(screen.getByTitle('Display Settings'));
-
-      const thead = screen.getByRole('table').querySelector('thead')!;
-
-      // Trigger sorts that access optional fields
-      const sortCols = [
-        'Roles',
-        'Version',
-        'OS Image',
-        'Kernel Version',
-        'Container Runtime',
-      ];
-      for (const col of sortCols) {
-        fireEvent.click(within(thead).getByText(col));
-      }
-
-      // Toggle and sort by IPs which are missing in sparse node
-      fireEvent.click(screen.getByTitle('Display Settings'));
-      const dropSort = screen
-        .getByText('Display Settings')
-        .closest('.settings-dropdown')!;
-      fireEvent.click(
-        within(dropSort as HTMLElement)
-          .getByText('External IP')
-          .closest('button')!
-      );
-      fireEvent.click(
-        within(dropSort as HTMLElement)
-          .getByText('Internal IP')
-          .closest('button')!
-      );
-      fireEvent.click(screen.getByTitle('Display Settings'));
-
-      fireEvent.click(within(thead).getByText('External IP'));
-      fireEvent.click(within(thead).getByText('Internal IP'));
     });
 
     it('should fallback to pods when visibleResources is empty', async () => {

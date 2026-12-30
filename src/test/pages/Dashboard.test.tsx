@@ -131,17 +131,6 @@ describe('Dashboard Page', () => {
     ]);
   });
 
-  it('should navigate to cluster details', async () => {
-    mockClusterState(['nav-cluster'], 'None', mockApi);
-    render(<Dashboard />, { api: mockApi });
-    await findByTextWithTimeout('nav-cluster');
-
-    const clusterContent = screen
-      .getByText('nav-cluster')
-      .closest('.cluster-item-content')!;
-    fireEvent.click(clusterContent);
-  });
-
   it('should open pod viewer modal', async () => {
     mockClusterState(['view-cluster'], 'view-cluster', mockApi);
 

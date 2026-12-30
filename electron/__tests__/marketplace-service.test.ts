@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MarketplaceService } from '../services/marketplace/marketplace-service';
 import path from 'path';
 import fs from 'fs/promises';
-import { app } from 'electron';
 import { isProduction } from '../utils/env-utils';
 
 vi.mock('../utils/env-utils', () => ({
@@ -594,20 +593,6 @@ describe('MarketplaceService', () => {
       ]);
       expect(result.success).toBe(false);
       expect(result.error).toContain('File not found');
-    });
-  });
-
-  describe('loadLocalMarketplaceData – packaged app path', () => {
-    it('should use resourcesPath when app is packaged', async () => {
-      // Simulate packaged app
-      (app as any).isPackaged = true;
-      vi.mocked(fs.readFile).mockResolvedValue('[]');
-
-      await service.getMarketplacePlugins();
-
-      // Should not call getAppPath for the data path when packaged
-      // (uses process.resourcesPath instead)
-      (app as any).isPackaged = false;
     });
   });
 
