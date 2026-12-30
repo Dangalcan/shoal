@@ -41,9 +41,6 @@ const K3D_ERROR = /^(?:ERRO|FATA)\[[^\]]*\]\s*/;
 /** What k3d says before the output of a command that failed in a node. */
 const K3D_COMMAND_OUTPUT = 'Logs from failed access process:';
 
-/** A node stopped reading the image that k3d was giving it. */
-export const K3D_COPY_BROKEN = /failed to copy read stream/i;
-
 /** What k3d ends a deletion with, on stdout. */
 const K3D_DELETED = 'Successfully deleted cluster ';
 
@@ -133,9 +130,6 @@ function kindStopped(lines: string[]): string {
  *   ERRO[0001] Failed to import image(s) into cluster 'demo': ... failed with
  *   exit code '1': Logs from failed access process:
  *   .......gctr: content digest sha256:...: not found
- *
- * It can end before it reads that output, and then it only says that it could
- * not write to the node.
  */
 function k3dReason(lines: string[]): string | null {
   const errors = lines.filter((line) => K3D_ERROR.test(line));
@@ -145,9 +139,6 @@ function k3dReason(lines: string[]): string | null {
   const output = reason.endsWith(K3D_COMMAND_OUTPUT)
     ? lines[lines.indexOf(reason) + 1]
     : undefined;
-  if (!output && K3D_COPY_BROKEN.test(reason)) {
-    return 'a node stopped reading the image. It may have no room for it';
-  }
   return withoutNoise((output ?? reason).replace(K3D_ERROR, ''));
 }
 

@@ -5,6 +5,7 @@ import { app } from 'electron';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clustersBusy, operate } from '../services/cluster/cluster-operations';
 import { ImageLoadService } from '../services/cluster/image-load-service';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { describeExecError, safeExec, safeSpawn } from '../utils/safe-exec';
 import type { SafeSpawnOptions, ToolOutput } from '../utils/safe-exec';
 import type { ImageLoad } from '../types/cluster-types';
@@ -28,16 +29,12 @@ class FakeTool {
 
   constructor(
     readonly command: string[],
-    private readonly options: SafeSpawnOptions = {}
+    readonly options: SafeSpawnOptions = {}
   ) {
     this.done = new Promise((resolve, reject) => {
       this.resolve = resolve;
       this.reject = reject;
     });
-  }
-
-  write(line: string) {
-    this.options.onLine?.(line);
   }
 
   succeed() {
@@ -54,6 +51,10 @@ class FakeTool {
 
 const LAYERS = ['sha256:aa', 'sha256:bb'];
 const CREATED = '2026-12-29T10:00:00.123456789Z';
+const CONFIG = {
+  Env: ['PATH=/bin', 'VERSION=two'],
+  Cmd: ['sleep', '3600'],
+};
 
 const inspected = (change: object = {}) =>
   JSON.stringify([
@@ -63,14 +64,19 @@ const inspected = (change: object = {}) =>
       Created: CREATED,
       Size: 5_000,
       RootFS: { Layers: LAYERS },
+      Config: CONFIG,
       ...change,
     },
   ]);
 
 /** What `crictl inspecti` says of an image that a node has. */
-const inNode = (created: string | undefined = CREATED, layers = LAYERS) =>
+const inNode = (
+  created: string | undefined = CREATED,
+  layers = LAYERS,
+  config: object | undefined = CONFIG
+) =>
   JSON.stringify({
-    info: { imageSpec: { created, rootfs: { diff_ids: layers } } },
+    info: { imageSpec: { created, rootfs: { diff_ids: layers }, config } },
   });
 
 const node = (cluster: string, role: string, state = 'running') =>
@@ -85,7 +91,7 @@ describe('ImageLoadService', () => {
   let imageData: string;
   /** The version of the API and what the nodes run. */
   let version: string;
-  /** What kind and k3d say of their version, or why they do not run. */
+  /** What kind says of its version, or why it does not run. */
   let provider: Error | string;
   /** What each node says of the image. An error when it does not have it. */
   let nodeAnswers: Record<string, string>;
@@ -229,6 +235,21 @@ describe('ImageLoadService', () => {
     }
   );
 
+  it('has the workloads read again once it is loaded', async () => {
+    const list = (...names: string[]) =>
+      resourceReadCache.getOrFetch(
+        'kind-dev|deployments|all',
+        async () => names
+      );
+    await list();
+    const loading = loadApi();
+    (await nextTool(1)).succeed();
+    (await nextTool(2)).succeed();
+    await loading;
+    // Made with kubectl a moment ago: it was not in the list.
+    await expect(list('api')).resolves.toEqual(['api']);
+  });
+
   describe('believes the nodes, and not the tool', () => {
     /** Loads, with kind ending as `end` says. */
     const loadWith = async (end: (copy: FakeTool) => void) => {
@@ -257,10 +278,10 @@ describe('ImageLoadService', () => {
       );
     });
 
-    it('is not loaded when a node does not have it, though kind did not fail', async () => {
+    it('is not loaded when a node does not have it, though nothing failed', async () => {
       delete nodeAnswers['dev-worker'];
       await expect(loadWith(succeed)).rejects.toThrow(
-        'kind did not fail, but the node "dev-worker" does not have the image. Try again'
+        'Nothing failed, but the node "dev-worker" does not have the image. Try again'
       );
     });
 
@@ -268,6 +289,16 @@ describe('ImageLoadService', () => {
       ['other layers', inNode(CREATED, ['sha256:cc'])],
       ['another date', inNode('2026-12-28T10:00:00Z')],
       ['no date', inNode('')],
+      // Built again with another ENV or CMD, the layers and the date are the same.
+      [
+        'another variable',
+        inNode(CREATED, LAYERS, {
+          ...CONFIG,
+          Env: ['PATH=/bin', 'VERSION=one'],
+        }),
+      ],
+      ['another command', inNode(CREATED, LAYERS, { ...CONFIG, Cmd: ['sh'] })],
+      ['a user', inNode(CREATED, LAYERS, { ...CONFIG, User: '1000' })],
     ])('tells an old image with the same name: %s', async (_what, old) => {
       nodeAnswers['dev-control-plane'] = old;
       await expect(loadWith(succeed)).rejects.toThrow('"dev-control-plane"');
@@ -278,6 +309,44 @@ describe('ImageLoadService', () => {
       nodeAnswers = {
         'dev-control-plane': inNode('0001-01-01T00:00:00Z', []),
         'dev-worker': inNode('', []),
+      };
+      await expect(loadWith(succeed)).resolves.toBe('loaded');
+    });
+
+    it('does not mind how each one writes the same configuration', async () => {
+      // An old Docker writes the fields of a container too.
+      const { Env, Cmd } = CONFIG;
+      imageData = inspected({
+        Config: {
+          ...{ Hostname: '', AttachStdin: false, Image: '', OnBuild: null },
+          ...{ User: '', Entrypoint: null, Labels: {}, WorkingDir: '' },
+          ...{ Env, Cmd, Volumes: { '/b': {}, '/a': {} } },
+          // Docker 29 adds the protocol when it does not use containerd.
+          ExposedPorts: { '8080/tcp': {} },
+          // crictl does not say it, and Kubernetes does not use it.
+          Healthcheck: { Test: ['CMD', 'true'] },
+        },
+      });
+      nodeAnswers['dev-control-plane'] = nodeAnswers['dev-worker'] = inNode(
+        CREATED,
+        LAYERS,
+        {
+          ...{ Env, Cmd, Volumes: { '/a': {}, '/b': {} } },
+          ...{ ExposedPorts: { '8080': {} }, ArgsEscaped: true },
+        }
+      );
+      await expect(loadWith(succeed)).resolves.toBe('loaded');
+    });
+
+    it('compares images without a configuration', async () => {
+      imageData = inspected({ Config: null });
+      nodeAnswers = {
+        'dev-control-plane': inNode(CREATED, LAYERS, {}),
+        'dev-worker': JSON.stringify({
+          info: {
+            imageSpec: { created: CREATED, rootfs: { diff_ids: LAYERS } },
+          },
+        }),
       };
       await expect(loadWith(succeed)).resolves.toBe('loaded');
     });
@@ -298,72 +367,53 @@ describe('ImageLoadService', () => {
       );
       nodeAnswers = { 'k3d-dev-server': inNode(), 'k3d-dev-agent': inNode() };
     });
-    afterEach(() => vi.useRealTimers());
 
-    const startCopy = async () => {
+    /** Loads until each node is being given the image. */
+    const startCopies = async () => {
       const loading = service.load('k3d-dev', 'api:dev');
       loading.catch(() => {});
       const save = await nextTool(1);
       save.succeed();
-      return { loading, copy: await nextTool(2), file: save.command[5] };
+      await nextTool(3);
+      return { loading, copies: tools.slice(1), file: save.command[5] };
     };
 
-    it('gives it the file, in the mode that says when it fails', async () => {
-      const { loading, copy, file } = await startCopy();
-      expect(copy.command).toEqual([
-        'k3d',
-        'image',
-        'import',
-        file,
-        '--cluster',
-        'dev',
-        '--mode',
-        'direct',
-      ]);
-      copy.succeed();
+    it('gives each node the file, without k3d', async () => {
+      const { loading, copies, file } = await startCopies();
+      expect(copies.map(({ command }) => command)).toEqual(
+        ['k3d-dev-server', 'k3d-dev-agent'].map((name) => [
+          ...['docker', 'exec', '--privileged', '--interactive', name],
+          ...['ctr', 'image', 'import', '--all-platforms', '-'],
+        ])
+      );
+      for (const { options } of copies) expect(options.inputFile).toBe(file);
+      copies[0].succeed();
+      copies[1].succeed();
       await expect(loading).resolves.toBe('loaded');
+      expect(
+        vi.mocked(safeExec).mock.calls.map(([tool]) => tool)
+      ).not.toContain('k3d');
     });
 
-    it('asks the nodes, because k3d can end well without the image', async () => {
+    it('says why a node failed, once the other one has ended', async () => {
       delete nodeAnswers['k3d-dev-agent'];
-      const { loading, copy } = await startCopy();
-      copy.succeed();
+      const { loading, copies, file } = await startCopies();
+      await fs.writeFile(file, 'the image');
+      copies[1].fail('docker failed', 'ctr: no space left on device');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // The other one still reads it.
+      await expect(fs.readFile(file, 'utf-8')).resolves.toBe('the image');
+      copies[0].succeed();
       await expect(loading).rejects.toThrow(
-        'k3d did not fail, but the node "k3d-dev-agent" does not have the image. Try again'
+        'docker: ctr: no space left on device'
       );
     });
 
-    const BROKEN =
-      'ERRO[0001] Failed to copy read stream. write unix @->/var/run/docker.sock: use of closed network connection';
-
-    it('stops it when it waits for a node that stopped reading', async () => {
-      delete nodeAnswers['k3d-dev-agent'];
-      const { loading, copy } = await startCopy();
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      copy.stop.mockImplementation(() => copy.fail('was stopped', BROKEN));
-      copy.write('INFO[0000] Importing images from 1 tarball(s)...');
-      vi.advanceTimersByTime(60 * 60_000);
-      expect(copy.stop).not.toHaveBeenCalled();
-
-      copy.write(BROKEN);
-      copy.write(BROKEN);
-      // It may end by itself, and say more.
-      expect(copy.stop).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(5_000);
-      expect(copy.stop).toHaveBeenCalledTimes(1);
-      await expect(loading).rejects.toThrow(
-        'k3d: a node stopped reading the image. It may have no room for it'
-      );
-    });
-
-    it('does not stop it when it ends by itself', async () => {
-      const { loading, copy } = await startCopy();
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      copy.write(BROKEN);
-      copy.succeed();
-      await expect(loading).resolves.toBe('loaded');
-      vi.advanceTimersByTime(5_000);
-      expect(copy.stop).not.toHaveBeenCalled();
+    it('stops all of them when it is cancelled', async () => {
+      const { loading, copies } = await startCopies();
+      service.cancel();
+      for (const { stop } of copies) expect(stop).toHaveBeenCalledTimes(1);
+      await expect(loading).resolves.toBe('cancelled');
     });
   });
 
