@@ -47,9 +47,17 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     let superseded = false;
     const fetchCurrentContext = async () => {
       const result = await api.getCurrentContext();
-      // No current context is an answer too: the one before may be gone, or be
-      // of another kubeconfig.
-      if (!superseded) setCurrentContext(result.success ? result.data : '');
+      if (superseded) return;
+      if (result.success) {
+        setCurrentContext(result.data);
+        return;
+      }
+      // No current context is an answer too. A kubectl that failed is not: the
+      // one before is still active, unless it is of another kubeconfig.
+      const none = /current-context is not set/.test(result.error ?? '');
+      setCurrentContext((current) =>
+        !none && clusters?.includes(current) ? current : ''
+      );
     };
     fetchCurrentContext().catch((err) =>
       handleError(err, 'Failed to read the current context')

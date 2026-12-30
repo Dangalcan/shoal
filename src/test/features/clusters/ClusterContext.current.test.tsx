@@ -40,11 +40,31 @@ describe('the active context', () => {
     api.getClusters.mockResolvedValue({ success: true, data: ['other'] });
     api.getCurrentContext.mockResolvedValue({
       success: false,
-      error: 'No current context is set',
+      error: 'kubectl: error: current-context is not set',
     });
     await act(async () => context.current.fetchClusters());
 
     await waitFor(() => expect(context.current.currentContext).toBe(''));
+  });
+
+  it.each([
+    ['stays when it could not be read again', ['dev', 'prod'], 'prod'],
+    ['goes when it is not in the kubeconfig either', ['other'], ''],
+  ])('%s', async (_name, clusters, expected) => {
+    const context = await start('prod');
+    const reads = api.getCurrentContext.mock.calls.length;
+
+    api.getClusters.mockResolvedValue({ success: true, data: clusters });
+    api.getCurrentContext.mockResolvedValue({
+      success: false,
+      error: 'kubectl did not answer within 30 seconds',
+    });
+    await act(async () => context.current.fetchClusters());
+    await waitFor(() =>
+      expect(api.getCurrentContext.mock.calls.length).toBeGreaterThan(reads)
+    );
+
+    await waitFor(() => expect(context.current.currentContext).toBe(expected));
   });
 
   it('is the last one asked for, though an earlier answer comes later', async () => {
