@@ -157,6 +157,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "run-cronjob",
+      "area": "Resources",
+      "name": "Run a CronJob without waiting for its schedule",
+      "since": "0.11.0"
+    },
+    {
       "id": "pod-security",
       "area": "Resources",
       "name": "Show the Pod Security levels of each namespace",
@@ -167,6 +173,12 @@
       "area": "Pods",
       "name": "View the pods of a cluster from the cluster list",
       "since": "0.10.0"
+    },
+    {
+      "id": "force-delete-pod",
+      "area": "Pods",
+      "name": "Force the deletion of a pod that does not stop",
+      "since": "0.11.0"
     },
     {
       "id": "pod-logs",
@@ -371,6 +383,12 @@
       "area": "App",
       "name": "Update the app by itself",
       "since": "0.10.0"
+    },
+    {
+      "id": "updates-off",
+      "area": "App",
+      "name": "Turn the automatic updates off",
+      "since": "0.11.0"
     }
   ]
 }

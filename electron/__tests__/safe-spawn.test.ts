@@ -1,5 +1,6 @@
-import { realpathSync } from 'fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
+import path from 'path';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { ALLOWED_TOOLS, safeSpawn } from '../utils/safe-exec';
 
@@ -83,6 +84,23 @@ describe('safeSpawn', () => {
       'nodes: 2\n'
     );
     expect((await run(echo).done).stdout).toBe('');
+  });
+
+  it('gives the tool a file as its input, and lets go of it', async () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'shoal-test-'));
+    const inputFile = path.join(folder, 'image.tar');
+    writeFileSync(inputFile, 'x'.repeat(5_000_000));
+    const count =
+      'let size = 0; process.stdin.on("data", (part) => (size += part.length)).on("end", () => console.log(size))';
+    // Each one reads all of it.
+    const tools = [run(count, { inputFile }), run(count, { inputFile })];
+    for (const { done } of tools) {
+      expect((await done).stdout).toBe('5000000\n');
+    }
+    await run('process.exit(0)', { inputFile }).done;
+    rmSync(folder, { recursive: true });
+
+    expect(() => run(count, { inputFile })).toThrow('ENOENT');
   });
 
   it('does not mind a tool that never reads its input', async () => {

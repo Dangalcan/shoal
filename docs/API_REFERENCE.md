@@ -194,11 +194,13 @@ Loads an image of Docker into every node of a kind or k3d cluster that is runnin
   - `contextName`: `string`, the name of the context (`kind-demo`, `k3d-demo`)
   - `image`: `string`, one of the names `getLocalImages` gives. Docker is asked again, and any other name is refused.
 - **Returns**: `Promise<Result<'loaded' | 'cancelled'>>`, when it ends
-- **Errors**: `error` is the reason Docker, kind or k3d gave (`kind: failed to load image: ctr: ...`). When there was less free space than the image can take, it says how much of each. It also fails for an image of another platform (`"api:dev" is for linux/arm64, and the cluster runs linux/amd64`), for a cluster that is stopped, and while another image is being loaded.
+- **Errors**: `error` is the reason that Docker, kind or a node gave (`kind: failed to load image: ctr: ...`). When there was less free space than the image can take, it says how much of each. It also fails for an image of another platform (`"api:dev" is for linux/arm64, and the cluster runs linux/amd64`), for a cluster that is stopped, and while another image is being loaded.
 
-It runs `docker save --platform <the image's> --output <file>`, in a folder of its own under the temporary folder, and then `kind load image-archive <file>` or `k3d image import <file> --mode direct`. It does not give them the name of the image: both fail with every image that was pulled when Docker keeps its images in containerd ([kind#3795](https://github.com/kubernetes-sigs/kind/issues/3795)). `--platform` is left out with a Docker older than 28, which does not have it.
+It runs `docker save --platform <the image's> --output <file>`, in a folder of its own under the temporary folder, and then `kind load image-archive <file>`, or for k3d `docker exec` with `ctr image import` in each node, which reads the file. It does not give kind the name of the image: `kind load docker-image` and `k3d image import` fail with every image that was pulled when Docker keeps its images in containerd ([kind#3795](https://github.com/kubernetes-sigs/kind/issues/3795)). `--platform` is left out with a Docker older than 28, which does not have it.
 
-The nodes have the last word. When the tool ends, well or not, each node is asked for the image (`crictl inspecti`), and it is loaded when all of them have the same contents under that name. k3d can end well without the image ([k3d#1756](https://github.com/k3d-io/k3d/issues/1756)); then `error` is `k3d did not fail, but the node "k3d-demo-server-0" does not have the image. Try again`. When a node of k3d stops reading the image, k3d may wait for ever, so Shoal stops it after 5 seconds: `k3d: a node stopped reading the image. It may have no room for it`.
+k3d has no part in it. It runs the same `ctr image import`, but now and then it takes it for finished before it has begun, and then it fails or ends well without the image ([k3d#1756](https://github.com/k3d-io/k3d/issues/1756)).
+
+The nodes have the last word. When the tool ends, well or not, each node is asked for the image (`crictl inspecti`), and it is loaded when all of them have the same one under that name: the same layers, date and what a pod takes from its configuration (`ENV`, `CMD`, `USER`...). If one does not have it and nothing failed, `error` is `Nothing failed, but the node "k3d-demo-server-0" does not have the image. Try again`.
 
 ### `getImageLoad()`
 
@@ -324,11 +326,20 @@ Triggers a rollout restart for a Deployment, StatefulSet or DaemonSet.
 - **Arguments**: Same as `getResourceYaml`
 - **Returns**: `Promise<Result<void>>`
 
+### `runCronJob(args)`
+
+Runs a CronJob now, with `kubectl create job --from`. Returns the name of the
+Job, `<cronjob>-manual-<6 hexadecimal digits>`, cut to 63 characters.
+
+- **Arguments**: `contextName`, `resourceName`, `namespace`
+- **Returns**: `Promise<Result<string>>`
+
 ### `deleteResource(args)`
 
-Deletes a specific resource.
+Deletes a specific resource. With `force: true`, which only a pod takes, it adds
+`--grace-period=0 --force`.
 
-- **Arguments**: Same as `getResourceYaml`
+- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`
 - **Returns**: `Promise<Result<void>>`
 
 ### `scaleResource(args)`
@@ -685,6 +696,15 @@ Triggers a manual update check. Development builds do not check: they answer
   and which macOS would not let electron-updater replace; `dev` an
   unpackaged build; `error` an updater failure (an `error`
   status is emitted as well).
+
+### `getAutomaticUpdates()` / `setAutomaticUpdates(enabled)`
+
+Whether Shoal checks for updates on every start: on by default, and kept in
+`app-settings.json`. The answer is `null` in a build that never updates itself
+(portable, `.deb`, macOS), so Settings has nothing to show there. A change
+counts from the next start on, and `checkForAppUpdates` works either way.
+
+- **Returns**: `Promise<Result<boolean | null>>` and `Promise<Result<void>>`
 
 ### `getUpdateStatus()`
 

@@ -15,6 +15,7 @@ vi.mock('../../lib/async-operation-handler', () => ({
 describe('useResourceActions', () => {
   const mockApi = {
     rolloutRestart: vi.fn(),
+    runCronJob: vi.fn(),
     deleteResource: vi.fn(),
     scaleResource: vi.fn(),
   };
@@ -60,6 +61,35 @@ describe('useResourceActions', () => {
     expect(mockApi.rolloutRestart).not.toHaveBeenCalled();
   });
 
+  it('runs a CronJob and names the Job it created', async () => {
+    const { result } = renderHook(() =>
+      useResourceActions('test-ctx', onActionComplete)
+    );
+
+    await act(() => result.current.handleRun('backup', 'shop'));
+
+    const [operation, options] = vi.mocked(handleAsyncOperation).mock.calls[0]!;
+    await operation();
+    expect(mockApi.runCronJob).toHaveBeenCalledWith({
+      contextName: 'test-ctx',
+      resourceName: 'backup',
+      namespace: 'shop',
+    });
+    expect(options.successMessage).toBeTypeOf('function');
+    expect(
+      (options.successMessage as (job: unknown) => string)('backup-manual-1')
+    ).toBe('Created the Job backup-manual-1');
+    expect(options.onSuccess).toBe(onActionComplete);
+  });
+
+  it('does not run a CronJob without a context', async () => {
+    const { result } = renderHook(() =>
+      useResourceActions(undefined, onActionComplete)
+    );
+    await act(() => result.current.handleRun('backup', 'shop'));
+    expect(handleAsyncOperation).not.toHaveBeenCalled();
+  });
+
   it('should call api.deleteResource when handleDelete is called with context', async () => {
     const { result } = renderHook(() =>
       useResourceActions('test-ctx', onActionComplete)
@@ -78,6 +108,23 @@ describe('useResourceActions', () => {
       resourceType: 'Pod',
       resourceName: 'res',
       namespace: 'ns',
+    });
+  });
+
+  it('passes on that a deletion is forced', async () => {
+    const { result } = renderHook(() =>
+      useResourceActions('test-ctx', onActionComplete)
+    );
+
+    await act(() => result.current.handleDelete('web-0', 'shop', 'pods', true));
+    await vi.mocked(handleAsyncOperation).mock.calls[0]![0]();
+
+    expect(mockApi.deleteResource).toHaveBeenCalledWith({
+      contextName: 'test-ctx',
+      resourceType: 'pods',
+      resourceName: 'web-0',
+      namespace: 'shop',
+      force: true,
     });
   });
 

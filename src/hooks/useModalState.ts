@@ -2,7 +2,14 @@ import { useState } from 'react';
 import type { K8sResource } from '../types/k8s-types';
 
 type ModalType =
-  'describe' | 'yaml' | 'logs' | 'delete' | 'exec' | 'forward' | 'scale';
+  | 'describe'
+  | 'yaml'
+  | 'logs'
+  | 'delete'
+  | 'exec'
+  | 'forward'
+  | 'scale'
+  | 'run';
 
 interface ModalStateResult {
   selectedItem: K8sResource | null;
@@ -14,6 +21,7 @@ interface ModalStateResult {
   openExec: (item: K8sResource) => void;
   openForward: (item: K8sResource) => void;
   openScale: (item: K8sResource) => void;
+  openRun: (item: K8sResource) => void;
   closeAll: () => void;
 }
 
@@ -41,6 +49,7 @@ export function useModalState(): ModalStateResult {
     openExec: open('exec'),
     openForward: open('forward'),
     openScale: open('scale'),
+    openRun: open('run'),
     closeAll,
   };
 }

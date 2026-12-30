@@ -8,12 +8,15 @@
  * that was pulled when Docker keeps its images in containerd, as new installs
  * do (kubernetes-sigs/kind#3795): the file lists all the platforms of the
  * image and has the contents of one. `k3d image import` fails too. Shoal has
- * Docker save that one platform, and gives the tool the file.
+ * Docker save that one platform, and loads the file.
+ *
+ * k3d does not take part. It starts `ctr` in each node, and now and then takes
+ * it for finished before it has begun (k3d-io/k3d#1756): the load fails, or
+ * ends well without the image. `docker exec` waits for it.
  *
  * Whether it worked is asked to the nodes, not read from how the tool ended.
  * With an old containerd (the nodes up to Kubernetes 1.32) kind fails because
- * of the attestation that comes with a pulled image, once the image is in. And
- * k3d can end well without the image (k3d-io/k3d#1756).
+ * of the attestation that comes with a pulled image, once the image is in.
  */
 
 import fs from 'fs/promises';
@@ -21,7 +24,6 @@ import path from 'path';
 import { isDeepStrictEqual } from 'util';
 import { app } from 'electron';
 import type {
-  ClusterProvider,
   ImageLoad,
   ImageLoadOutcome,
   LocalImage,
@@ -31,6 +33,7 @@ import { getErrorMessage } from '../../utils/error-utils';
 import { assertClusterName, assertContext } from '../../utils/k8s-validate';
 import { safeExec, safeSpawn } from '../../utils/safe-exec';
 import type { RunningTool } from '../../utils/safe-exec';
+import { resourceReadCache } from '../kubernetes/resource-read-cache';
 import { DOCKER_TIMEOUT_MS, readNodes } from './cluster-nodes';
 import { assertIdle, operate } from './cluster-operations';
 import {
@@ -39,7 +42,6 @@ import {
   runClusterTool,
 } from './cluster-tool';
 import type { ClusterTool, LocalCluster } from './cluster-tool';
-import { K3D_COPY_BROKEN } from './cluster-tool-reason';
 
 const FOLDER_PREFIX = 'shoal-image-';
 
@@ -54,34 +56,52 @@ const UNNAMED = '<none>';
 /** The nodes that run pods. The load balancer of a cluster has no images. */
 const POD_ROLES = new Set(['control-plane', 'worker', 'server', 'agent']);
 
-/** How each tool copies a file with an image into the nodes. */
-const COPY: Record<ClusterProvider, (file: string, name: string) => string[]> =
-  {
-    kind: (file, name) => ['load', 'image-archive', file, '--name', name],
-    // In its other modes k3d ends well when it has loaded nothing
-    // (k3d-io/k3d#1538).
-    k3d: (file, name) => [
-      'image',
-      'import',
-      file,
-      '--cluster',
-      name,
-      '--mode',
-      'direct',
-    ],
-  };
+interface ToolRun {
+  tool: ClusterTool;
+  args: string[];
+  /** A file that is its standard input. */
+  inputFile?: string;
+}
 
-/**
- * For k3d to end by itself, with the reason, once a node has stopped reading
- * the image. With several nodes it can wait for ever.
- */
-const K3D_GRACE_MS = 5_000;
+/** What copies the file with the image into all the nodes. */
+function copiesOf(
+  { provider, name }: LocalCluster,
+  nodes: string[],
+  file: string
+): ToolRun[] {
+  if (provider === 'kind') {
+    const args = ['load', 'image-archive', file, '--name', name];
+    return [{ tool: 'kind', args }];
+  }
+  // What k3d runs in each node.
+  const load = ['ctr', 'image', 'import', '--all-platforms', '-'];
+  return nodes.map((node) => ({
+    tool: 'docker',
+    args: ['exec', '--privileged', '--interactive', node, ...load],
+    inputFile: file,
+  }));
+}
 
 /** What tells an image from another one that had the same name before. */
 interface ImageContents {
   created: string;
   layers: string[];
+  config: Record<string, unknown>;
 }
+
+/**
+ * What a pod takes from the configuration of its image. An image that is built
+ * again with another `ENV` or `CMD` can have the layers and the date of the old
+ * one.
+ *
+ * Not `ExposedPorts`, which Kubernetes does not use: Docker 29 says `8080/tcp`
+ * of an image that has `8080`, when it does not keep its images in containerd,
+ * and the nodes say what the image has.
+ */
+const CONFIG_FIELDS = [
+  ...['User', 'Env', 'Entrypoint', 'Cmd'],
+  ...['WorkingDir', 'StopSignal', 'Volumes'],
+];
 
 interface SourceImage extends ImageContents {
   name: string;
@@ -106,19 +126,24 @@ interface InspectedImage {
   Created?: string;
   Size: number;
   RootFS: { Layers?: string[] };
+  Config?: Record<string, unknown> | null;
 }
 
 /** The part of `crictl inspecti` that is read here. */
 interface NodeImage {
   info: {
-    imageSpec: { created?: string; rootfs: { diff_ids: string[] } };
+    imageSpec: {
+      created?: string;
+      rootfs: { diff_ids: string[] };
+      config?: Record<string, unknown>;
+    };
   };
 }
 
 interface Running {
   load: ImageLoad;
-  /** The tool that is working now. */
-  tool: RunningTool | null;
+  /** The tools that are working now. */
+  tools: Set<RunningTool>;
 }
 
 const askDocker = async (...args: string[]) =>
@@ -165,6 +190,7 @@ async function readSource(name: string): Promise<SourceImage> {
     otherThan: platform === nodes ? null : nodes,
     created: image.Created ?? '',
     layers: image.RootFS.Layers ?? [],
+    config: configOf(image.Config),
   };
 }
 
@@ -186,6 +212,14 @@ async function podNodes({ provider, name }: LocalCluster): Promise<string[]> {
 const dateOf = (created?: string) =>
   Math.max(0, Date.parse(created ?? '') || 0);
 
+/** Without what is empty, which some versions write and others leave out. */
+const configOf = (config?: Record<string, unknown> | null) =>
+  Object.fromEntries(
+    CONFIG_FIELDS.map((field) => [field, config?.[field]]).filter(
+      ([, value]) => value && Object.keys(value).length > 0
+    )
+  );
+
 async function nodeHas(node: string, image: SourceImage): Promise<boolean> {
   try {
     const { stdout } = await safeExec(
@@ -194,10 +228,12 @@ async function nodeHas(node: string, image: SourceImage): Promise<boolean> {
       { timeout: DOCKER_TIMEOUT_MS }
     );
     const { imageSpec } = (JSON.parse(stdout) as NodeImage).info;
-    return (
+    const same =
       isDeepStrictEqual(imageSpec.rootfs.diff_ids, image.layers) &&
-      dateOf(imageSpec.created) === dateOf(image.created)
-    );
+      isDeepStrictEqual(configOf(imageSpec.config), image.config) &&
+      dateOf(imageSpec.created) === dateOf(image.created);
+    if (!same) log.info(`[ImageLoad] ${node} has another ${image.name}`);
+    return same;
   } catch (error: unknown) {
     log.info(
       `[ImageLoad] ${node} does not have ${image.name}: ${getErrorMessage(error)}`
@@ -291,7 +327,7 @@ export class ImageLoadService {
         startedAt: Date.now(),
         cancelling: false,
       },
-      tool: null,
+      tools: new Set(),
     };
     this.running = running;
     this.listener(this.current());
@@ -315,7 +351,7 @@ export class ImageLoadService {
     if (!running.load.cancelling) {
       log.info(`[ImageLoad] Cancelling the load of ${running.load.image}`);
       this.update(running, { cancelling: true });
-      running.tool?.stop();
+      for (const tool of running.tools) tool.stop();
     }
     return true;
   }
@@ -334,9 +370,8 @@ export class ImageLoadService {
         podNodes(cluster),
         readSource(running.load.image),
         // Before the image is saved, which can take minutes: is it there?
-        runClusterTool(cluster.provider, ['version'], {
-          timeout: DOCKER_TIMEOUT_MS,
-        }),
+        cluster.provider === 'kind' &&
+          runClusterTool('kind', ['version'], { timeout: DOCKER_TIMEOUT_MS }),
       ]);
       await withFolder(async (folder) => {
         const file = path.join(folder, 'image.tar');
@@ -344,6 +379,9 @@ export class ImageLoadService {
         this.update(running, { step: 'copying' });
         await this.copy(running, cluster, nodes, image, file);
       });
+      // The window looks now for what uses the image. A list of some seconds
+      // ago may not have a workload that was made outside Shoal.
+      resourceReadCache.clear();
       return 'loaded';
     } catch (error: unknown) {
       if (running.load.cancelling) return 'cancelled';
@@ -354,26 +392,17 @@ export class ImageLoadService {
   /** Runs a tool that cancel() can stop. */
   private async runTool(
     running: Running,
-    tool: ClusterTool,
-    args: string[]
+    { tool, args, inputFile }: ToolRun
   ): Promise<void> {
     if (running.load.cancelling) throw new Error('It was cancelled');
-    let grace: NodeJS.Timeout | undefined;
-    const started = safeSpawn(tool, args, {
-      onLine: (line) => {
-        if (K3D_COPY_BROKEN.test(line)) {
-          grace ??= setTimeout(started.stop, K3D_GRACE_MS);
-        }
-      },
-    });
-    running.tool = started;
+    const started = safeSpawn(tool, args, { inputFile });
+    running.tools.add(started);
     try {
       await started.done;
     } catch (error: unknown) {
       throw clusterToolError(tool, error);
     } finally {
-      clearTimeout(grace);
-      running.tool = null;
+      running.tools.delete(started);
     }
   }
 
@@ -389,13 +418,10 @@ export class ImageLoadService {
       ? ['--platform', image.platform]
       : [];
     try {
-      await this.runTool(running, 'docker', [
-        'save',
-        ...platform,
-        '--output',
-        file,
-        image.name,
-      ]);
+      await this.runTool(running, {
+        tool: 'docker',
+        args: ['save', ...platform, '--output', file, image.name],
+      });
     } catch (error: unknown) {
       if (free >= image.size) throw error;
       // Windows gives the reason in its own language, so it is not looked for.
@@ -408,18 +434,18 @@ export class ImageLoadService {
 
   private async copy(
     running: Running,
-    { provider, name }: LocalCluster,
+    cluster: LocalCluster,
     nodes: string[],
     image: SourceImage,
     file: string
   ): Promise<void> {
-    let failure: unknown = null;
-    try {
-      await this.runTool(running, provider, COPY[provider](file, name));
-    } catch (error: unknown) {
-      if (running.load.cancelling) throw error;
-      failure = error;
-    }
+    // All of them end before the file is deleted.
+    const copies = await Promise.allSettled(
+      copiesOf(cluster, nodes, file).map((copy) => this.runTool(running, copy))
+    );
+    const failed = copies.find((copy) => copy.status === 'rejected');
+    const failure: unknown = failed?.reason ?? null;
+    if (failure !== null && running.load.cancelling) throw failure;
 
     const has = await Promise.all(nodes.map((node) => nodeHas(node, image)));
     const without = nodes.find((_node, index) => !has[index]);
@@ -438,7 +464,7 @@ export class ImageLoadService {
     throw (
       failure ??
       new Error(
-        `${provider} did not fail, but the node "${without}" does not have the image. Try again`
+        `Nothing failed, but the node "${without}" does not have the image. Try again`
       )
     );
   }

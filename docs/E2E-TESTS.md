@@ -466,6 +466,8 @@ exists, and `pause`, which writes nothing.
 | Pod port-forward    | `pod/<name>` → 8080 answers over HTTP; a local port held on both loopbacks keeps the form open with the error                                                                                                            |
 | Port-forward        | `service/kube-dns` → 9153 on a free local port answers `/metrics` over HTTP; **Stop** closes the tunnel                                                                                                                  |
 | Pod Security        | With `default` labelled by kubectl, the PodSecurityAdmission tab shows its levels; rows describe, never delete                                                                                                           |
+| Run a CronJob       | **Run Now** on a suspended CronJob creates a Job that ends, its pod wrote what it had to, and the CronJob is still suspended                                                                                             |
+| Force a pod         | A pod with ten minutes to stop, which ignores the signal, goes at once when the box is ticked, after the warning                                                                                                         |
 | Delete              | The row's delete action and its confirmation remove the Deployment and its pods                                                                                                                                          |
 | Saved YAML          | The manifest saved from the YAML modal is in the library under the cluster's context                                                                                                                                     |
 | Delete the cluster  | The details page's **Delete Cluster** removes the card, the context from the file and the cluster from kind                                                                                                              |
@@ -510,7 +512,8 @@ with its info toast (skipped against a packaged build, which would really
 ask GitHub). A kubeconfig path that does not exist is refused; another one
 replaces the cluster list at once. Preferences (refresh interval through the
 slider's keyboard, auto-refresh, default namespace, theme) show **Settings
-saved.** and, together with the kubeconfig path, survive a restart even
+saved.** and, together with the kubeconfig path and **Automatic updates** turned
+off, survive a restart even
 though the second launch gets the original `KUBECONFIG` again.
 
 ### `app-logs.spec.ts`
@@ -547,10 +550,11 @@ The update itself, on Linux, from AppImages that run as users have them:
 | Test         | What is verified                                                                                                                                                        |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Last release | On its own, at the start, it finds this version, downloads it and says it is ready. When it closes, its file is the new one, byte for byte, and answers the new version |
+| Turned off   | With **Automatic updates** off, a start sends nothing to the server, and **Check for updates** does                                                                     |
 | This version | **Check for updates** says it is the latest; once there is a later one, it downloads it, and **Restart** in the toast replaces the file and starts it                   |
 
 An update runs the updater of the version that is installed, so the first test
-is what users are about to do and the second what they will do next time.
+is what users are about to do and the last what they will do next time.
 
 `release-server.ts` answers for GitHub: the feed, the latest release and the
 files, from another host and in parts. Two Chromium switches lead `github.com`

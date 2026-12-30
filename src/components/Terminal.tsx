@@ -35,6 +35,12 @@ interface TerminalProps {
   className?: string;
 }
 
+/**
+ * How many lines above the screen can be read again. The default of xterm is
+ * 1,000, and one `kubectl describe` after another goes past it.
+ */
+const SCROLLBACK_LINES = 10_000;
+
 /** Output drawn between two reports to the main process. */
 const ACK_EVERY = 128 * 1024;
 
@@ -123,6 +129,7 @@ export function Terminal({
 
     const terminal = new XTerm({
       cursorBlink: true,
+      scrollback: SCROLLBACK_LINES,
       fontSize: 13,
       // One stack for every platform: Windows, macOS and the common Linux
       // fonts, then the generic family. xterm needs a concrete value.

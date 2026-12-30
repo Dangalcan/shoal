@@ -17,6 +17,8 @@ import path from 'path';
 export interface ReleaseServer {
   /** Makes a tag the latest release. Its files are in `<folder>/<tag>/`. */
   publish(tag: string): void;
+  /** How many requests have come so far. */
+  requests(): number;
   appArguments: string[];
   close(): Promise<void>;
 }
@@ -59,9 +61,11 @@ export async function startReleaseServer(
   folder: string
 ): Promise<ReleaseServer> {
   let latest = '';
+  let requests = 0;
   const { key, cert, hash } = certificate();
 
   const server = https.createServer({ key, cert }, (request, response) => {
+    requests += 1;
     const { pathname } = new URL(request.url!, `https://${FILES}`);
     if (request.headers.host === FILES) {
       sendFile(path.join(folder, pathname), request.headers.range);
@@ -105,6 +109,7 @@ export async function startReleaseServer(
     publish: (tag) => {
       latest = tag;
     },
+    requests: () => requests,
     appArguments: [
       `--host-resolver-rules=MAP github.com:443 127.0.0.1:${port}, MAP ${FILES}:443 127.0.0.1:${port}`,
       `--ignore-certificate-errors-spki-list=${hash}`,

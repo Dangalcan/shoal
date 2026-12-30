@@ -276,11 +276,12 @@ function createWindow(): void {
 
   pluginEventBus.setMainWindow(mainWindow);
 
-  // Push update status to the renderer, then run a startup check (packaged only).
+  // Push update status to the renderer, then run a startup check (packaged
+  // only, and unless the user turned it off).
   updateService.init((status) => {
     win?.webContents.send('update-status', status);
   });
-  void updateService.checkForUpdates();
+  void updateService.checkOnStart(saved.automaticUpdates);
 }
 
 /**

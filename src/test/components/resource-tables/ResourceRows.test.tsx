@@ -20,10 +20,12 @@ vi.mock('../../../components/resource-tables/ResourceCells', () => ({
         <button onClick={actions.onRestart}>Restart</button>
       )}
       {actions.onScale && <button onClick={actions.onScale}>Scale</button>}
+      {actions.onRun && <button onClick={actions.onRun}>Run</button>}
       <span data-testid="flags">
         {[
           actions.showRestart && 'restart',
           actions.showScale && 'scale',
+          actions.showRun && 'run',
           actions.showLogs && 'logs',
           actions.showExec && 'exec',
           actions.showForward && 'forward',
@@ -117,6 +119,26 @@ describe('ResourceRow', () => {
     expect(onForward).toHaveBeenCalledWith(mockPod);
     expect(defaultProps.onYaml).toHaveBeenCalledWith(mockPod);
     expect(screen.getByTestId('flags').textContent).toBe('logs,exec,forward');
+  });
+
+  it('shows run for CronJobs only and wires it', () => {
+    const onRun = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <ResourceRow
+            {...defaultProps}
+            activeTab={'cronjobs' as any}
+            onRun={onRun}
+          />
+        </tbody>
+      </table>
+    );
+
+    fireEvent.click(screen.getByText('Run'));
+
+    expect(onRun).toHaveBeenCalledWith(mockPod);
+    expect(screen.getByTestId('flags').textContent).toBe('run');
   });
 
   it('shows restart and scale for deployments and wires them', () => {

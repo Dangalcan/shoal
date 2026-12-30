@@ -34,6 +34,17 @@ describe('handleAsyncOperation', () => {
     expect(mockToast.error).not.toHaveBeenCalled();
   });
 
+  it('takes the message from the result when it is a function', async () => {
+    await handleAsyncOperation(async () => ({ success: true, data: 'job-1' }), {
+      ...options,
+      successMessage: (job: string) => `Created ${job}`,
+    });
+
+    expect(mockToast.success).toHaveBeenCalledWith('Created job-1', {
+      id: 'toast-1',
+    });
+  });
+
   it('succeeds without an onSuccess callback', async () => {
     const result = await handleAsyncOperation(
       async () => ({ success: true, data: undefined }),

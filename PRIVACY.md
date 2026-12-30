@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** 20 December 2026. **Applies to:** the Shoal desktop app, version 0.9.3 and later, in every package (Windows installer and portable build, AppImage, `.deb`, and the packages published to winget, Scoop and similar channels).
+**Last updated:** 30 December 2026. **Applies to:** the Shoal desktop app, version 0.9.3 and later, in every package (Windows installer and portable build, AppImage, `.deb`, and the packages published to winget, Scoop and similar channels).
 
 Shoal is a desktop app that runs on your computer and manages your Kubernetes clusters with your own credentials. There is no Shoal account and no Shoal server. The app has no telemetry, analytics, advertising or crash reporting, and its author receives no data from it. What it reads and stores stays on your computer, except for the connections listed under [Network connections](#network-connections).
 
@@ -21,7 +21,7 @@ Everything is in your user profile: `%APPDATA%\shoal` on Windows, `~/.config/sho
 | What                                                                                                                                                       | Where                                     | Protection                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Manifests you save in the manifest library, with their folders and the name of their cluster context                                                       | `manifests.db`                            | **Not encrypted.** A Secret manifest saved there keeps its values readable                                 |
-| The path of your kubeconfig, if you set one, and the window's size and position                                                                            | `app-settings.json`                       | Not encrypted                                                                                              |
+| The path of your kubeconfig, if you set one, the window's size and position, and whether you turned automatic updates off                                  | `app-settings.json`                       | Not encrypted                                                                                              |
 | Preferences: theme, default namespace, refresh interval, the last tab opened in each cluster                                                               | `Local Storage`                           | Not encrypted                                                                                              |
 | Plugin settings, and which plugins are enabled. A file Shoal could not read is kept beside it as `plugin-config.json.unreadable-…`                         | `plugin-config.json`                      | Settings a plugin marks as secret, and license keys, are encrypted (AES-256-GCM); the rest is not          |
 | Data plugins keep. The bundled ones store their settings, the number of namespaces, times of the last update, and pod names with restart counts            | `plugins_storage.db`                      | Not encrypted                                                                                              |
@@ -44,7 +44,7 @@ The update library also keeps a random identifier in `.updaterId`. Shoal does no
 
 Shoal makes one request of its own:
 
-- **Update check.** The Windows installer version and the AppImage ask GitHub Releases for the latest version on every start, and when you choose **Check for updates**. If there is a newer one, they download it from GitHub. The request carries no identifier and nothing about you or your clusters. As with any web request, GitHub sees your IP address and which version is being asked for, and handles them under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). The portable build, the `.deb` and the macOS build make no update check.
+- **Update check.** The Windows installer version and the AppImage ask GitHub Releases for the latest version on every start, and when you choose **Check for updates**. From version 0.11.0 on, **Settings → About & Support → Automatic updates** turns off the one of every start. If there is a newer one, they download it from GitHub. The request carries no identifier and nothing about you or your clusters. As with any web request, GitHub sees your IP address and which version is being asked for, and handles them under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). The portable build, the `.deb` and the macOS build make no update check.
 
 Other connections happen because of what you do, and go where you point them:
 

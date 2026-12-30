@@ -20,6 +20,7 @@ interface ResourceRowProps {
   onExec?: (item: K8sResource) => void;
   onForward?: (item: K8sResource) => void;
   onScale?: (item: K8sResource) => void;
+  onRun?: (item: K8sResource) => void;
   onDelete: (item: K8sResource) => void;
 }
 
@@ -35,6 +36,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
   onExec,
   onForward,
   onScale,
+  onRun,
   onDelete,
 }) => {
   const actions = {
@@ -45,6 +47,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
     onExec: onExec ? () => onExec(item) : undefined,
     onForward: onForward ? () => onForward(item) : undefined,
     onScale: onScale ? () => onScale(item) : undefined,
+    onRun: onRun ? () => onRun(item) : undefined,
     // A Pod Security row is a namespace (the tab reads namespace labels):
     // deleting from there would remove the namespace, so it offers no delete.
     onDelete:
@@ -54,6 +57,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
       activeTab === 'statefulsets' ||
       activeTab === 'daemonsets',
     showScale: activeTab === 'deployments' || activeTab === 'statefulsets',
+    showRun: activeTab === 'cronjobs',
     showLogs: activeTab === 'pods',
     showExec: activeTab === 'pods',
     showForward: activeTab === 'pods' || activeTab === 'services',

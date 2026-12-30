@@ -7,6 +7,7 @@ import { Card, Button } from '../../components/ui';
 import { useApi } from '../../services/api-context';
 import { useSupportActions } from './useSupportActions';
 import { VerboseLoggingSetting } from '../app-logs/VerboseLoggingSetting';
+import { AutomaticUpdatesSetting } from '../updates/AutomaticUpdatesSetting';
 import type { UpdateStatus } from '../../types.d';
 
 const REPO_URL = 'https://github.com/Dangalcan/shoal';
@@ -110,6 +111,8 @@ export function AboutCard() {
             Check for updates
           </Button>
         </div>
+
+        <AutomaticUpdatesSetting />
 
         <div className="settings-form__row">
           <div>
