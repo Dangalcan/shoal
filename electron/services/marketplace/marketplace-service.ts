@@ -248,6 +248,13 @@ export class MarketplaceService {
       }
 
       const plugin = detailsResult.data;
+      // The entry is what gets installed, and its id is the one that names the
+      // folder: it has to be the one that was asked for and checked above.
+      if (plugin.id !== pluginId) {
+        throw new Error(
+          `The marketplace answered with another plugin than "${pluginId}"`
+        );
+      }
       if (plugin.incompatible) {
         throw new Error(plugin.incompatible);
       }

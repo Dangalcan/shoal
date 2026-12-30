@@ -6,7 +6,7 @@ import { app } from 'electron';
 import { isMarketplaceEnabled, isProduction } from '../utils/env-utils';
 import { installFromCatalog } from '../services/marketplace/plugin-installer';
 import { pluginManager } from '../services/plugins/plugin-manager';
-import type { Plugin } from '../types/plugin-types';
+import type { MarketplaceEntry, Plugin } from '../types/plugin-types';
 
 vi.mock('../utils/env-utils', () => ({
   isProduction: vi.fn(),
@@ -258,6 +258,20 @@ describe('MarketplaceService', () => {
       expect(result.success).toBe(false);
       expect(result.error).toContain('Checksum mismatch');
     });
+
+    it.each(['p2', '../../elsewhere'])(
+      'does not install %j when it asked for another plugin',
+      async (id) => {
+        vi.spyOn(service, 'getPluginDetails').mockResolvedValue({
+          success: true,
+          data: { id, name: 'P', version: '1.0.0' } as MarketplaceEntry,
+        });
+        const result = await service.installPlugin('p1');
+        expect(result.success).toBe(false);
+        expect(result.error).toContain('another plugin than "p1"');
+        expect(installFromCatalog).not.toHaveBeenCalled();
+      }
+    );
 
     it.each([
       ['p1', 'Marketplace data missing'],

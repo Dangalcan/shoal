@@ -107,7 +107,16 @@ export class StorageService {
    */
   forget(pluginId: string): void {
     this.clear(pluginId);
-    this.db!.exec('VACUUM');
+    try {
+      this.db!.exec('VACUUM');
+    } catch (error: unknown) {
+      // No room on the disk, or another program has the file. The rows are
+      // gone, and the rest of the uninstall goes on.
+      log.warn(
+        '[StorageService] Could not rewrite the storage file:',
+        getErrorMessage(error)
+      );
+    }
   }
 
   /**

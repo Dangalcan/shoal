@@ -731,7 +731,10 @@ describe('PluginManager', () => {
 
       await pluginManager.uninstallPlugin(pluginId);
 
-      expect(fs.promises.rm).not.toHaveBeenCalled();
+      // Only what it stored.
+      expect(vi.mocked(fs.promises.rm).mock.calls.map(([dir]) => dir)).toEqual([
+        `/mock/user/data/plugin-storage/${pluginId}`,
+      ]);
     });
 
     it('importPlugin should validate and copy files', async () => {
@@ -1012,6 +1015,8 @@ describe('PluginManager', () => {
         expect.stringContaining('Failed to delete files'),
         'Delete fail'
       );
+      // Another plugin with its id would find what it left.
+      expect(storageService.forget).toHaveBeenCalledWith(pluginId);
       consoleSpy.mockRestore();
     });
   });

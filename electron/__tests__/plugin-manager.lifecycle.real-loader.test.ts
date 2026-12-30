@@ -541,6 +541,25 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     expect(probe('ticks')).toBe(0);
   });
 
+  // Nothing could stop it afterwards: the registry no longer had it.
+  it('uninstalling a plugin that is still activating stops it too', async () => {
+    vi.spyOn(pathService, 'isBundledPluginId').mockResolvedValueOnce(false);
+    const { startup, cluster } = await startWithActivationInFlight(manager);
+
+    const uninstalled = manager.uninstallPlugin(PLUGIN_ID);
+    cluster.resolve([]);
+    await startup;
+    await uninstalled;
+
+    expect(pluginRegistry.hasPlugin(PLUGIN_ID)).toBe(false);
+    await vi.advanceTimersByTimeAsync(TICK_MS * 3);
+    pluginEventBus.emitClusterConnected('kind-dev');
+    await vi.advanceTimersByTimeAsync(TICK_MS);
+    for (const key of ['activations', 'ticks', 'connections']) {
+      expect(probe(key)).toBe(0);
+    }
+  });
+
   // The signature is only a boundary if nothing starts what discovery refused:
   // 0.9.1 listed an unsigned plugin as an error and then ran it on Enable.
   describe('a plugin that fails its signature check', () => {

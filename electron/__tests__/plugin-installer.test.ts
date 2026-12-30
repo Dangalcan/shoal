@@ -242,6 +242,18 @@ describe('installFromCatalog', () => {
     });
   });
 
+  it('is done when only the old version could not be deleted', async () => {
+    installOld();
+    serve(archive(NEW_FILES));
+    const rm = vi
+      .spyOn(fs.promises, 'rm')
+      .mockRejectedValueOnce(new Error('EBUSY'));
+    await installFromCatalog(entry());
+    expect(rm.mock.calls[0]![0]).toMatch(/old$/);
+    expect(installedFiles()).toEqual(NEW_FILES);
+    rm.mockRestore();
+  });
+
   it('checks the signature of what was downloaded, before it is in place', async () => {
     const check = vi.spyOn(signatureService, 'checkPlugin');
     serve(archive(NEW_FILES));

@@ -786,6 +786,13 @@ export class PluginManager {
     if (pluginRegistry.isPluginEnabled(pluginId)) {
       await this.disablePlugin(pluginId);
     }
+    // One that is still starting would go on running, with nobody left to stop
+    // it. Without its process, whatever it waits for ends now.
+    const starting = this.activations.get(pluginId);
+    if (starting) {
+      pluginLoader.releaseModuleHandle(pluginId);
+      await starting;
+    }
 
     // Unregister from registry and loader
     await pluginRegistry.unregisterPlugin(pluginId);
@@ -811,13 +818,6 @@ export class PluginManager {
         if (isUserPlugin) {
           await fs.promises.rm(pluginPath, { recursive: true, force: true });
           log.info(`[PluginManager] Deleted files for plugin ${pluginId}`);
-          // Its stored data goes too: the key-value rows and the storage
-          // directory (database, logs, cache) under the plugin's own id.
-          storageService.forget(pluginId);
-          await fs.promises.rm(pathService.getPluginStorageDir(pluginId), {
-            recursive: true,
-            force: true,
-          });
         } else {
           log.info(
             `[PluginManager] Plugin ${pluginId} is a bundled plugin, skipping file deletion`
@@ -827,6 +827,21 @@ export class PluginManager {
     } catch (error: unknown) {
       log.error(
         `[PluginManager] Failed to delete files for ${pluginId}:`,
+        getErrorMessage(error)
+      );
+    }
+
+    // Its stored data goes too, also when its folder could not be deleted or
+    // was gone: the key-value rows, and the storage directory (logs, cache).
+    try {
+      storageService.forget(pluginId);
+      await fs.promises.rm(pathService.getPluginStorageDir(pluginId), {
+        recursive: true,
+        force: true,
+      });
+    } catch (error: unknown) {
+      log.error(
+        `[PluginManager] Failed to delete the stored data of ${pluginId}:`,
         getErrorMessage(error)
       );
     }

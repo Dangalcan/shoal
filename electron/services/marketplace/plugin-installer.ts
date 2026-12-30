@@ -132,7 +132,16 @@ async function swap(
     if (replaced) await fs.rename(previous, installed);
     throw error;
   }
-  if (replaced) await fs.rm(previous, { recursive: true, force: true });
+  if (!replaced) return;
+  try {
+    await fs.rm(previous, { recursive: true, force: true });
+  } catch (error: unknown) {
+    // The new version is in place, which is what counts.
+    log.warn(
+      `[PluginInstaller] Could not delete the old version, in ${previous}:`,
+      getErrorMessage(error)
+    );
+  }
 }
 
 /**

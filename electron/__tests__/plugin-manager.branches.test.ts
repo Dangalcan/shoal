@@ -55,7 +55,7 @@ const mocks = vi.hoisted(() => ({
   pathService: {
     getUserPluginsDir: vi.fn(),
     isBundledPluginId: vi.fn(),
-    getPluginStorageDir: vi.fn(),
+    getPluginStorageDir: vi.fn((id: string) => `/plugin-storage/${id}`),
   },
   signature: { checkPlugin: vi.fn() },
   fsPromises: {
@@ -447,7 +447,7 @@ describe('PluginManager branches', () => {
   });
 
   describe('uninstallPlugin', () => {
-    it('logs and skips file deletion when the plugin path is unknown', async () => {
+    it('deletes only what it stored when the plugin path is unknown', async () => {
       seedRegistry(makeEntry('p1', { enabled: false }));
       mocks.registry.isPluginEnabled.mockReturnValue(false);
       mocks.loader.getPluginPath.mockResolvedValue(null);
@@ -459,8 +459,12 @@ describe('PluginManager branches', () => {
       expect(mocks.log.error).toHaveBeenCalledWith(
         '[ERROR] getPluginPath returned undefined for p1'
       );
-      expect(mocks.fsPromises.rm).not.toHaveBeenCalled();
-      expect(mocks.storage.forget).not.toHaveBeenCalled();
+      expect(mocks.storage.forget).toHaveBeenCalledWith('p1');
+      expect(mocks.fsPromises.rm).toHaveBeenCalledTimes(1);
+      expect(mocks.fsPromises.rm).toHaveBeenCalledWith('/plugin-storage/p1', {
+        recursive: true,
+        force: true,
+      });
       expect(mocks.log.info).toHaveBeenCalledWith(
         '[PluginManager] Plugin p1 uninstalled successfully'
       );

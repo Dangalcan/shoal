@@ -132,6 +132,20 @@ describe('StorageService', () => {
     expect(execSpy).toHaveBeenCalledWith('VACUUM');
   });
 
+  it('forgets a plugin also when the file cannot be rewritten', () => {
+    const db = (storageService as any).db;
+    vi.spyOn(db, 'exec').mockImplementationOnce(() => {
+      throw new Error('database or disk is full');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    storageService.forget('test-id');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Could not rewrite'),
+      'database or disk is full'
+    );
+    warn.mockRestore();
+  });
+
   it('should handle JSON migration', async () => {
     const pluginId = 'test-p';
     // Success case
