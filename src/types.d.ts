@@ -27,6 +27,14 @@ import type { ToolStatus } from '../electron/types/tool-types';
 import type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ClusterOptions,
+  ClusterPort,
+  ClusterProvider,
+  ImageLoad,
+  ImageLoadOutcome,
+  LocalClusterStatus,
+  LocalImage,
+  NodeImage,
 } from '../electron/types/cluster-types';
 import type {
   ManifestApplyOptions,
@@ -53,6 +61,14 @@ export type {
 export type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ClusterOptions,
+  ClusterPort,
+  ClusterProvider,
+  ImageLoad,
+  ImageLoadOutcome,
+  LocalClusterStatus,
+  LocalImage,
+  NodeImage,
   ToolStatus,
   ManifestApplyOptions,
   ManifestApplyOutcome,
@@ -161,8 +177,11 @@ export interface ElectronAPI {
   openExternal: (url: string) => Promise<Result<boolean>>;
   createCluster: (
     name: string,
-    provider: string
+    provider: ClusterProvider,
+    options?: ClusterOptions
   ) => Promise<Result<ClusterCreateOutcome>>;
+  /** The node images of the local Docker, the newest first. */
+  getNodeImages: (provider: ClusterProvider) => Promise<Result<NodeImage[]>>;
   getClusterCreation: () => Promise<Result<ClusterCreation | null>>;
   cancelClusterCreation: () => Promise<Result<boolean>>;
   onClusterCreationChanged: (
@@ -170,6 +189,22 @@ export interface ElectronAPI {
   ) => () => void;
   getClusters: () => Promise<Result<string[]>>;
   deleteCluster: (name: string) => Promise<Result<void>>;
+  /** By context. The kind and k3d clusters whose state is known. */
+  getClusterStates: () => Promise<Result<Record<string, LocalClusterStatus>>>;
+  stopCluster: (contextName: string) => Promise<Result<void>>;
+  startCluster: (contextName: string) => Promise<Result<void>>;
+  /** The images of the local Docker that have a name. */
+  getLocalImages: () => Promise<Result<LocalImage[]>>;
+  /** Loads one into a kind or k3d cluster. Ends when it is there. */
+  loadImage: (
+    contextName: string,
+    image: string
+  ) => Promise<Result<ImageLoadOutcome>>;
+  getImageLoad: () => Promise<Result<ImageLoad | null>>;
+  cancelImageLoad: () => Promise<Result<boolean>>;
+  onImageLoadChanged: (
+    callback: (load: ImageLoad | null) => void
+  ) => () => void;
   getCurrentContext: () => Promise<Result<string>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
   getPods: (contextName: string) => Promise<Result<K8sResource[]>>;

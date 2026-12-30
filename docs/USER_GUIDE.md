@@ -74,8 +74,11 @@ Shoal makes it easy to spin up local development clusters.
 
 1. Open **"Clusters"** in the left sidebar and click **"Create Cluster"**.
 2. Select your preferred provider (**kind** or **k3d**). If its CLI is missing, or Docker is not running, a notice explains what to install or start.
-3. Give your cluster a name.
-4. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
+3. Give your cluster a name. Under the field is what the tool takes: kind has no capitals and up to 49 characters, k3d up to 32.
+4. Choose [the version, the workers and the ports](#choosing-the-version-the-workers-and-the-ports), or leave them as they are.
+5. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
+
+When the cluster is created its nodes may need some seconds more to be ready, above all with workers. What you apply meanwhile waits until they are.
 
 Shoal creates one cluster at a time. The Kubernetes API of the new cluster listens on `127.0.0.1`, so other computers on your network cannot reach it.
 
@@ -83,9 +86,67 @@ Shoal creates one cluster at a time. The Kubernetes API of the new cluster liste
 
 If Shoal could not finish (the computer lost power, or the process was killed), some containers of the half-made cluster may stay in Docker, and the cluster is not in the list. Delete them with `kind delete cluster --name <name>` or `k3d cluster delete <name>`.
 
+### Choosing the Version, the Workers and the Ports
+
+All three are optional. Untouched, you get the cluster that kind or k3d creates by itself: its version of Kubernetes, one node and no ports.
+
+- **Kubernetes Version**: the default of the tool, a version whose image is already on your computer, or **Another version...**, where you type a whole version, such as `1.33.4`, or the name of an image with its tag, for instance from a registry of yours. The image that kind downloads for its default version is not in the list, because Docker keeps it without a version. A version that is not on your computer is downloaded, which for kind is about 1 GB. **See the versions there are** opens the list in your browser. A kind much older or newer than the version may not be able to create it; the [releases of kind](https://github.com/kubernetes-sigs/kind/releases) say which images each one was made for.
+- **Workers**: nodes besides the first one, up to 5, to try what depends on several nodes. With workers, the first node of kind runs no pods of yours; the one of k3d does. Each worker takes about 200 MB of memory before it runs anything.
+- **Ports**: each one takes a port of your computer to a port of the cluster, so that you can open what runs in it without a port forward. The port of the cluster is the `nodePort` of a Service of type `NodePort`, which is between 30000 and 32767:
+
+  ```yaml
+  apiVersion: v1
+  kind: Service
+  metadata:
+    name: web
+  spec:
+    type: NodePort
+    selector:
+      app: web
+    ports:
+      - port: 80
+        nodePort: 30080
+  ```
+
+  With `8080` → `30080`, the pods with `app: web` answer at `http://localhost:8080`. Choose the ports now: kind cannot add one to a cluster that is already made. If one is taken, Shoal says which one and creates nothing.
+
+Only your computer can open those ports. With **Let other computers use these ports**, anybody on a network your computer joins, a public Wi-Fi included, can open what answers on them, and Docker may let them through your firewall. If `DOCKER_HOST` names a Docker on another computer, all of them are ports of that computer, and Shoal cannot check whether they are free.
+
+**Kubernetes 1.35 and later need cgroup v2.** Where Docker uses cgroup v1, as on many Windows computers with WSL 2, they [do not start](https://kubernetes.io/docs/concepts/architecture/cgroups/), and Shoal tells you before it creates anything. With the default version of kind it can only tell you when kind fails, some minutes later. Choose 1.34 or older there. `docker info` says which one Docker uses, in the line `Cgroup Version`.
+
 ### Switching Contexts
 
 If you have multiple clusters, you can switch between them with the context switcher at the top of the sidebar, or with the check mark on a cluster card. The active context determines which cluster's resources are displayed. Switching runs `kubectl config use-context`, so your terminal and every other tool that reads the same kubeconfig switch with it.
+
+### Stopping and Starting a Cluster
+
+A local cluster uses memory and CPU even when nobody works with it. The stop button on the card of a kind or k3d cluster stops its containers and gives both back; the start button brings the cluster back.
+
+- **What stays**: everything in the cluster (volumes and the images you loaded included) and its entry in your kubeconfig.
+- **What stops**: the pods, and with them the logs, terminals and port forwards you have open on that cluster. Shoal asks first.
+- **After a start**: Shoal says that the cluster has started, which means that its containers run. The Kubernetes API needs some seconds more to answer, and the pods up to a minute to reach each other, so you may see a connection error meanwhile.
+- **Badges**: **Stopped**, or **Partly running** when only some of the nodes run, for instance because one could not start. A cluster that is partly running has both buttons. Docker is asked when you open the page and when you refresh it.
+- **If it does not start**, the message gives the reason. When another program has taken the port of the cluster, close that program and start the cluster again. One case gives no error: a cluster made with kind 0.29 and Kubernetes 1.33 [may not answer again](https://github.com/kubernetes-sigs/kind/issues/3941) after it has been stopped, which kind 0.30 fixed for the clusters it creates.
+
+The buttons are missing when Shoal cannot be sure that the cluster will come back or does not know its state: a cluster with several control planes ([kind](https://github.com/kubernetes-sigs/kind/issues/1689), [k3d](https://github.com/k3d-io/k3d/issues/1452)), one that runs in [Podman](https://github.com/kubernetes-sigs/kind/issues/2272), or a Docker that does not answer.
+
+Shoal does one thing at a time to each cluster: while one is being stopped, it cannot be deleted. If you close Shoal meanwhile, it waits up to 20 seconds for that to end.
+
+### Loading an Image into a Cluster
+
+The nodes of a local cluster keep their own images, apart from the ones Docker has. An image that you built, and that no registry has, must be loaded into the cluster before a pod can use it.
+
+1. Click the box with a plus on the card of a kind or k3d cluster that is running.
+2. Choose the image. The list has what Docker has on this computer; type to search it.
+3. Click **Load Image**. Shoal saves a temporary copy of the image and copies it into every node. The dialog shows the step and the time it has taken: there is no way to know how much is left. A large image can take minutes. You can close the dialog and go on; the button on the card turns, and opens it again.
+4. If the cluster has Deployments, StatefulSets or DaemonSets that use the image, Shoal lists them and asks whether to restart them. Until then their pods keep the image they started with, also when the new one has the same name. Two cases are listed apart, because a restart does not help: with `imagePullPolicy: Always` the pods ask a registry each time, so they never use the one you loaded, and with `updateStrategy: OnDelete` they change when you delete them. A pod that you created on its own is not listed: delete it and create it again. A CronJob uses the new image in its next run.
+
+- **Tags**: give the image a tag other than `latest`, such as `dev`. With `latest`, or no tag, Kubernetes asks a registry each time unless the pod sets `imagePullPolicy: IfNotPresent`. Shoal warns you.
+- **Cancelling**: **Cancel Load** stops it and deletes the temporary copy. So does closing Shoal.
+- **Disk space**: the temporary copy can be as large as the image, and the cluster keeps another one. When there is no room for the copy, the message says how much it can take and how much is free. When there is none in the cluster, it gives the reason of kind or k3d. If Shoal is killed halfway, the copy stays, and a load after a day or more deletes it. Docker installed with Snap may have no access to the temporary folder ([kind has the same limit](https://kind.sigs.k8s.io/docs/user/known-issues/#docker-installed-with-snap)): start Shoal with `TMPDIR` set to a folder of yours, inside your home folder.
+- **Another platform**: an image built only for ARM may not load into a cluster that runs on x86, nor the other way round. The message says so when that is the reason.
+
+Shoal loads one image at a time, and meanwhile that cluster cannot be stopped or deleted. The button is missing when the cluster is stopped or runs in Podman, or when Docker does not answer.
 
 ### Deleting a Cluster or Removing a Context
 
@@ -209,14 +270,16 @@ services:
     image: shop-api:dev
 ```
 
-Build it, load it, and only then apply the manifests:
+Build it, load it, and only then apply the manifests. When the current cluster is a kind or k3d cluster that runs, the review has a **Load** button beside each image that is ready ([Loading an Image into a Cluster](#loading-an-image-into-a-cluster)). For any other, there are the commands:
 
 ```bash
 docker compose build
-kind load docker-image shop-api:dev --name <cluster>   # kind
-k3d image import shop-api:dev -c <cluster>             # k3d
-minikube image load shop-api:dev                       # minikube
+kind load docker-image shop-api:dev --name <cluster>       # kind
+k3d image import shop-api:dev -c <cluster> --mode direct   # k3d
+minikube image load shop-api:dev                           # minikube
 ```
+
+Without `--mode direct`, k3d can say that it imported an image when it did not.
 
 The review lists the other images as **not ready to load**. Their pods would end in `ErrImagePull` or `ImagePullBackOff` even with the image loaded, for one of these reasons:
 

@@ -134,6 +134,8 @@ export interface SafeSpawnOptions {
   onLine?: (line: string) => void;
   /** The whole environment of the tool, in place of the app's. */
   env?: NodeJS.ProcessEnv;
+  /** Text written to the tool's standard input, which is then closed. */
+  input?: string;
 }
 
 /** A tool that is still running. */
@@ -158,7 +160,7 @@ export function safeSpawn(
 ): RunningTool {
   assertAllowed(tool, args);
   const child = spawn(tool, args, {
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['pipe', 'pipe', 'pipe'],
     env: options.env,
     windowsHide: true,
     shell: false,
@@ -166,6 +168,11 @@ export function safeSpawn(
     // On Windows it would only open a console window.
     detached: process.platform !== 'win32',
   });
+
+  // A tool that is missing or that exits early closes its input; `done` reports
+  // that failure, not the broken pipe.
+  child.stdin.on('error', () => undefined);
+  child.stdin.end(options.input);
 
   const output = { stdout: '', stderr: '' };
   const splitters = { stdout: new LineSplitter(), stderr: new LineSplitter() };

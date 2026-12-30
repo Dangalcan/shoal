@@ -1,32 +1,53 @@
 /**
  * Cluster Tool
  *
- * What creating and deleting a cluster share: how kind and k3d are run, and
- * how each of them deletes a cluster.
+ * What creating, deleting, stopping and starting a cluster share: which
+ * cluster a context is, how kind and k3d are run, and how each of them deletes
+ * a cluster.
  */
 
 import { safeExec } from '../../utils/safe-exec';
-import type { ToolOutput } from '../../utils/safe-exec';
+import type { SafeExecOptions, ToolOutput } from '../../utils/safe-exec';
 import type { ClusterProvider } from '../../types/cluster-types';
 import { clusterToolReason, k3dDeleteFailure } from './cluster-tool-reason';
 
-/** The error of a kind or k3d that failed, with why it did when it says so. */
-export function clusterToolError(
-  tool: ClusterProvider,
-  error: unknown
-): unknown {
+/** kind has no command to stop or start a cluster: Docker does it. */
+export type ClusterTool = ClusterProvider | 'docker';
+
+export interface LocalCluster {
+  provider: ClusterProvider;
+  name: string;
+}
+
+/**
+ * The kind or k3d cluster of a context, which both call `<tool>-<name>`. Null
+ * for any other context.
+ */
+export function localClusterOf(contextName: string): LocalCluster | null {
+  for (const provider of ['kind', 'k3d'] as const) {
+    if (contextName === provider) return { provider, name: provider };
+    if (contextName.startsWith(`${provider}-`)) {
+      return { provider, name: contextName.slice(provider.length + 1) };
+    }
+  }
+  return null;
+}
+
+/** The error of a tool that failed, with why it did when it says so. */
+export function clusterToolError(tool: ClusterTool, error: unknown): unknown {
   const reason = clusterToolReason(tool, error);
   return reason === null
     ? error
     : new Error(`${tool}: ${reason}`, { cause: error });
 }
 
-async function runClusterTool(
-  tool: ClusterProvider,
-  args: string[]
+export async function runClusterTool(
+  tool: ClusterTool,
+  args: string[],
+  options?: SafeExecOptions
 ): Promise<ToolOutput> {
   try {
-    return await safeExec(tool, args);
+    return await safeExec(tool, args, options);
   } catch (error: unknown) {
     throw clusterToolError(tool, error);
   }

@@ -1,0 +1,129 @@
+import net from 'net';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { newCluster } from '../services/cluster/cluster-create-command';
+import { assertPortsFree } from '../services/cluster/free-ports';
+import log from '../logger';
+
+vi.mock('../logger', () => ({
+  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+/** With real ports: what counts is what the system does with them. */
+describe('assertPortsFree', () => {
+  const servers: net.Server[] = [];
+
+  /** Takes a port, any one that is free unless told which. */
+  async function take(address: string, port = 0): Promise<number> {
+    const server = net.createServer();
+    servers.push(server);
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, address, resolve);
+    });
+    return (server.address() as net.AddressInfo).port;
+  }
+
+  const check = (hostPorts: number[], openToNetwork = false) =>
+    assertPortsFree(
+      newCluster('demo', 'kind', {
+        ports: hostPorts.map((hostPort) => ({ hostPort, nodePort: 30080 })),
+        openToNetwork,
+      })
+    );
+
+  /** The error of a system that does not let a port be used. */
+  function refuseWith(code: string) {
+    vi.spyOn(net.Server.prototype, 'listen').mockImplementation(function (
+      this: net.Server
+    ) {
+      queueMicrotask(() =>
+        this.emit('error', Object.assign(new Error(code), { code }))
+      );
+      return this;
+    });
+  }
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    await Promise.all(
+      servers
+        .splice(0)
+        .map((server) => new Promise((resolve) => server.close(resolve)))
+    );
+  });
+
+  it('is fine with no ports, and with free ones, which stay free', async () => {
+    await expect(check([])).resolves.toBeUndefined();
+    const port = await take('127.0.0.1');
+    await new Promise((resolve) => servers.pop()!.close(resolve));
+    await expect(check([port])).resolves.toBeUndefined();
+    await expect(check([port], true)).resolves.toBeUndefined();
+    await expect(take('127.0.0.1', port)).resolves.toBe(port);
+  });
+
+  // On Windows and macOS the second one could listen there too.
+  it.each([
+    ['127.0.0.1', false],
+    ['127.0.0.1', true],
+    ['0.0.0.0', false],
+    ['0.0.0.0', true],
+  ])('names the one taken on %s, open: %s', async (address, open) => {
+    const port = await take(address);
+    await expect(check([port], open)).rejects.toThrow(
+      `The port ${port} is already in use on this computer. Choose another one`
+    );
+  });
+
+  it('finds one that only answers at the address localhost can have', async () => {
+    // Such as the server of a web project. Not every computer has IPv6.
+    const port = await take('::1').catch(() => null);
+    if (port === null) return;
+    await expect(check([port])).rejects.toThrow(`port ${port} `);
+  });
+
+  it('looks at all of them', async () => {
+    const [free, taken] = [await take('127.0.0.1'), await take('127.0.0.1')];
+    await new Promise((resolve) => servers.shift()!.close(resolve));
+    await expect(check([free, taken])).rejects.toThrow(`port ${taken} `);
+  });
+
+  it.each([
+    ['win32', '127.0.0.1'],
+    ['darwin', '127.0.0.1'],
+    ['linux', '0.0.0.0'],
+  ])('on %s listens on %s, for the firewall', async (platform, address) => {
+    const port = await take('127.0.0.1');
+    await new Promise((resolve) => servers.pop()!.close(resolve));
+    vi.stubGlobal('process', { ...process, platform });
+    const listen = vi.spyOn(net.Server.prototype, 'listen');
+    await check([port], true);
+    expect(listen.mock.calls.map((call) => call[1])).toEqual([address]);
+  });
+
+  it('does not wait for a port that says nothing', async () => {
+    vi.spyOn(net, 'connect').mockImplementation(() => {
+      const socket = new net.Socket();
+      queueMicrotask(() => socket.emit('timeout'));
+      return socket;
+    });
+    const port = await take('127.0.0.1');
+    await new Promise((resolve) => servers.pop()!.close(resolve));
+    await expect(check([port])).resolves.toBeUndefined();
+  });
+
+  it('says that Windows keeps a port', async () => {
+    refuseWith('EACCES');
+    vi.stubGlobal('process', { ...process, platform: 'win32' });
+    await expect(check([9800])).rejects.toThrow(
+      'Windows keeps the port 9800 for itself. Choose another one'
+    );
+  });
+
+  it('leaves to Docker a port that only Shoal cannot have', async () => {
+    refuseWith('EACCES');
+    vi.stubGlobal('process', { ...process, platform: 'linux' });
+    await expect(check([80])).resolves.toBeUndefined();
+    expect(log.info).toHaveBeenCalledWith('[ClusterManager] Port 80: EACCES');
+  });
+});

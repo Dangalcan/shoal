@@ -362,6 +362,13 @@
   color: var(--text-muted);
 }
 
+.migration-page__loadable-images li {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-top: 6px;
+}
+
 /* Whole sentences, some with the path of a file. */
 .migration-page__warnings--kompose {
   overflow-wrap: anywhere;

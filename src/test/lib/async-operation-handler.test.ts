@@ -56,6 +56,17 @@ describe('handleAsyncOperation', () => {
     });
   });
 
+  it('says more about the success', async () => {
+    await handleAsyncOperation(async () => ({ success: true, data: 1 }), {
+      ...options,
+      successDescription: 'Its pods too.',
+    });
+    expect(mockToast.success).toHaveBeenCalledWith('Cluster deleted.', {
+      id: 'toast-1',
+      description: 'Its pods too.',
+    });
+  });
+
   it('says it was cancelled, neither green nor red', async () => {
     const onSuccess = vi.fn();
     const cancelledMessage = vi.fn((data: string) =>

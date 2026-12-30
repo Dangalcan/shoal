@@ -9,6 +9,11 @@ function dataOf<T>(result: Result<T>): T {
 }
 
 describe('mockApi', () => {
+  it('has a node image for kind', async () => {
+    expect(dataOf(await mockApi.getNodeImages('kind'))).toHaveLength(1);
+    expect(dataOf(await mockApi.getNodeImages('k3d'))).toEqual([]);
+  });
+
   it('should manage clusters', async () => {
     // Initial state
     let result = await mockApi.getClusters();
@@ -16,14 +21,14 @@ describe('mockApi', () => {
     if (!result.success) throw new Error('Failed to get clusters');
 
     // Create cluster
-    await mockApi.createCluster('new-cluster', 'minikube');
+    await mockApi.createCluster('new-cluster', 'kind');
     result = await mockApi.getClusters();
     if (!result.success) throw new Error('Failed to get clusters');
     expect(result.data).toContain('new-cluster');
     const countAfterFirstCreate = result.data.length;
 
     // Create existing cluster (Branch coverage: createCluster if !mockClusters.includes(name) is false)
-    await mockApi.createCluster('new-cluster', 'minikube');
+    await mockApi.createCluster('new-cluster', 'kind');
     result = await mockApi.getClusters();
     if (!result.success) throw new Error('Failed to get clusters');
     expect(result.data.length).toBe(countAfterFirstCreate);
@@ -47,8 +52,8 @@ describe('mockApi', () => {
     expect(currentCtx.data).toBe('');
 
     // Delete a cluster that is NOT the current context (Branch coverage: deleteCluster if mockCurrentContext === name is false)
-    await mockApi.createCluster('c1', 'minikube');
-    await mockApi.createCluster('c2', 'minikube');
+    await mockApi.createCluster('c1', 'kind');
+    await mockApi.createCluster('c2', 'kind');
     await mockApi.switchContext('c1');
     await mockApi.deleteCluster('c2');
     currentCtx = await mockApi.getCurrentContext();
@@ -57,11 +62,11 @@ describe('mockApi', () => {
 
     // Restore initial state for other tests if necessary
     await mockApi.deleteCluster('c1');
-    await mockApi.createCluster('minikube', 'minikube');
+    await mockApi.createCluster('kind', 'kind');
   });
 
   it('creates clusters at once, so there is never one to follow or cancel', async () => {
-    expect(await mockApi.createCluster('minikube', 'kind')).toEqual({
+    expect(await mockApi.createCluster('kind', 'kind')).toEqual({
       success: true,
       data: 'created',
     });
@@ -74,6 +79,21 @@ describe('mockApi', () => {
       data: false,
     });
     mockApi.onClusterCreationChanged(() => undefined)();
+  });
+
+  it('stops and starts the kind clusters', async () => {
+    const state = async () => {
+      const result = await mockApi.getClusterStates();
+      return result.success ? result.data['kind-demo']?.state : undefined;
+    };
+    await mockApi.createCluster('kind-demo', 'kind');
+    expect(await state()).toBe('running');
+    await mockApi.stopCluster('kind-demo');
+    expect(await state()).toBe('stopped');
+    await mockApi.startCluster('kind-demo');
+    expect(await state()).toBe('running');
+    await mockApi.deleteCluster('kind-demo');
+    expect(await state()).toBeUndefined();
   });
 
   it('should manage contexts', async () => {

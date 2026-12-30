@@ -5,6 +5,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$here" | paste -sd: -)
 export PATH
 if [ "$1 $2" = "cluster create" ] && [ -n "$SHOAL_E2E_K3S_IMAGE" ]; then
-  exec k3d "$@" --image "$SHOAL_E2E_K3S_IMAGE"
+  case " $* " in
+    *" --image "*) ;;
+    *) set -- "$@" --image "$SHOAL_E2E_K3S_IMAGE" ;;
+  esac
 fi
 exec k3d "$@"

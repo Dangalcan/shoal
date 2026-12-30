@@ -18,7 +18,11 @@ import type {
   ShownError,
 } from './types/app-types';
 import type { ManifestApplyOptions } from './types/manifest-types';
-import type { ClusterCreation } from './types/cluster-types';
+import type {
+  ClusterCreation,
+  ClusterOptions,
+  ImageLoad,
+} from './types/cluster-types';
 
 // Plugin frames have no network, and their CSP cannot say so for WebRTC: it has
 // no directive for it, so a peer connection reaches any address over UDP and
@@ -36,8 +40,10 @@ contextBridge.executeInMainWorld({
 const electronApi = {
   getToolStatus: (tool: string) => ipcRenderer.invoke('get-tool-status', tool),
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
-  createCluster: (name: string, provider: string) =>
-    ipcRenderer.invoke('create-cluster', { name, provider }),
+  createCluster: (name: string, provider: string, options?: ClusterOptions) =>
+    ipcRenderer.invoke('create-cluster', { ...options, name, provider }),
+  getNodeImages: (provider: string) =>
+    ipcRenderer.invoke('cluster-creation:node-images', provider),
   getClusterCreation: () => ipcRenderer.invoke('cluster-creation:get'),
   cancelClusterCreation: () => ipcRenderer.invoke('cluster-creation:cancel'),
   onClusterCreationChanged: (
@@ -52,6 +58,22 @@ const electronApi = {
   },
   getClusters: () => ipcRenderer.invoke('get-clusters'),
   deleteCluster: (name: string) => ipcRenderer.invoke('delete-cluster', name),
+  getClusterStates: () => ipcRenderer.invoke('cluster-states:get'),
+  stopCluster: (contextName: string) =>
+    ipcRenderer.invoke('cluster:stop', contextName),
+  startCluster: (contextName: string) =>
+    ipcRenderer.invoke('cluster:start', contextName),
+  getLocalImages: () => ipcRenderer.invoke('image-load:images'),
+  loadImage: (contextName: string, image: string) =>
+    ipcRenderer.invoke('image-load:start', { contextName, image }),
+  getImageLoad: () => ipcRenderer.invoke('image-load:get'),
+  cancelImageLoad: () => ipcRenderer.invoke('image-load:cancel'),
+  onImageLoadChanged: (callback: (load: ImageLoad | null) => void) => {
+    const handler = (_event: IpcRendererEvent, load: ImageLoad | null) =>
+      callback(load);
+    ipcRenderer.on('image-load:changed', handler);
+    return () => ipcRenderer.off('image-load:changed', handler);
+  },
   getCurrentContext: () => ipcRenderer.invoke('get-current-context'),
   switchContext: (contextName: string) =>
     ipcRenderer.invoke('switch-context', contextName),

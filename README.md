@@ -88,6 +88,9 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 ### Cluster Management
 
 - 🚀 Create local clusters with kind or k3d, see each step, and cancel with nothing left behind
+- 🎛️ Choose the Kubernetes version, the workers and the ports of a new cluster
+- ⏯️ Stop kind and k3d clusters to get their memory back, and start them again with everything in them
+- 📦 Load an image you built into a kind or k3d cluster, without a registry, and restart what uses it
 - 📋 List every kubeconfig context, with the provider shown for kind and k3d clusters
 - 🔄 Switch between kubeconfig contexts from the sidebar
 - 🗑️ Delete kind and k3d clusters, or remove any other context from the kubeconfig
@@ -293,7 +296,7 @@ shoal/
 │   └── tsconfig.json      # Main process TS config
 ├── src/                    # ⚛️ Renderer Source (React)
 │   ├── components/        # Reusable UI components (tables, modals, sidebar, terminal)
-│   ├── features/          # Feature modules (app-logs, clusters, logs, manifests, migration, marketplace, plugins, portforward, settings, terminal, updates)
+│   ├── features/          # Feature modules (app-logs, clusters, images, logs, manifests, migration, marketplace, plugins, portforward, settings, terminal, updates)
 │   ├── hooks/             # Custom React hooks
 │   ├── layouts/           # Page layouts
 │   ├── pages/             # Route-level components (AppLogs, Dashboard, Clusters, ClusterDetails, CreateCluster, PluginPage, Manifests, Migration, Plugins, PortForwards, Terminal, Settings)

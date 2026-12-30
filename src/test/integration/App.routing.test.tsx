@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import App from '../../App';
 import { ApiProvider } from '../../services/api-context';
 import { ClusterProvider } from '../../features/clusters/ClusterContext';
+import { ImageLoadProvider } from '../../features/images/ImageLoadContext';
 import { PluginProvider } from '../../features/plugins/PluginProvider';
 import { createMockElectronAPI } from '../utils/mocks';
 
@@ -20,9 +21,11 @@ describe('App routing', () => {
     return render(
       <ApiProvider api={api}>
         <ClusterProvider>
-          <PluginProvider>
-            <App />
-          </PluginProvider>
+          <ImageLoadProvider>
+            <PluginProvider>
+              <App />
+            </PluginProvider>
+          </ImageLoadProvider>
         </ClusterProvider>
       </ApiProvider>
     );

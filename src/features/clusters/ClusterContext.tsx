@@ -13,6 +13,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { Result } from '../../types/result';
 import { ClusterContextValue } from './types';
 import { isToolMissingMessage } from '../../lib/tool-errors';
+import { useClusterPower } from './useClusterPower';
 
 const ClusterContext = createContext<ClusterContextValue | null>(null);
 
@@ -38,6 +39,8 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     // when kubectl is missing; a toast saying the same would be noise.
     shouldReport: (message) => !isToolMissingMessage(message),
   });
+
+  const power = useClusterPower(clusters ?? []);
 
   // Fetch current context on mount and after cluster list changes
   useEffect(() => {
@@ -116,6 +119,7 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     fetchClusters,
     switchContext,
     deleteCluster,
+    ...power,
   };
 
   return (

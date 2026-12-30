@@ -18,6 +18,45 @@ All notable changes to Shoal are documented here. The format follows
   already had that name is not touched. Closing Shoal, or installing an update,
   while a cluster is being created does the same. Before, the tool stopped
   halfway and its containers kept running.
+- Create Cluster lets you choose three things, for kind and k3d. Left as they are,
+  the cluster is the same as before:
+  - The **Kubernetes version**: the default of the tool, one whose image is
+    already on your computer, or another one that you type.
+  - The number of **workers**, up to 5.
+  - The **ports** of your computer that lead to a NodePort of the cluster, so that
+    you can open what runs in it without a port forward. Only your computer can
+    open them unless you say otherwise. If a port is taken, Shoal names it and
+    creates nothing.
+- Kubernetes 1.35 and later do not start where Docker uses cgroup v1, as on many
+  Windows computers, and Create Cluster gives that reason. It says so before it
+  creates anything, except with the default version of kind, which is not known
+  until kind runs: there it comes with the error. Before, kind only said, after
+  minutes, that the kubelet was not healthy.
+- Create Cluster says which names kind or k3d takes while you type one. Before,
+  kind refused capitals and long names after you had sent the form. When a
+  cluster is created it also says that its nodes may need some seconds more to be
+  ready.
+- The card of a kind or k3d cluster has buttons to **stop** it, which gives back
+  the memory it uses, and to **start** it again. Its data, the images loaded into
+  it and its entry in the kubeconfig stay. A stopped cluster has a **Stopped**
+  badge; before, it only gave the connection error of kubectl. If a cluster does
+  not start, the message says why (its port is taken, for instance). It is not
+  offered for clusters with several control planes, nor with Podman, because they
+  may not start again.
+- The card of a kind or k3d cluster has a button to **load an image** that Docker
+  has on this computer, so that its pods can use it without a registry. It works
+  with images you built and with images you pulled, also where
+  `kind load docker-image` and `k3d image import` fail with
+  `content digest ... not found`. Shoal asks the nodes whether they have the
+  image, because k3d can say that it was imported when it was not. You can
+  cancel it, and closing Shoal cancels it too: the temporary copy of the image is
+  deleted. When it ends, Shoal lists the Deployments, StatefulSets and DaemonSets
+  that use the image and offers to restart them, because their pods keep the old
+  one until then. It is not offered on a stopped cluster nor with Podman.
+- **Migrate** has a **Load** button beside each locally built image that is ready
+  to load, when the current cluster is a kind or k3d cluster that runs. Before, it
+  only gave the commands. The one for k3d has `--mode direct` now: without it, k3d
+  can say that it imported the image when it did not.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and
@@ -35,7 +74,10 @@ All notable changes to Shoal are documented here. The format follows
 - The Kubernetes API of a new k3d cluster listens on `127.0.0.1` only, as that
   of a kind cluster does. k3d opens it to every network the computer is on. The
   clusters you already have stay as they are.
-- Shoal creates one cluster at a time.
+- Shoal creates one cluster at a time, and does one thing at a time to each kind
+  or k3d cluster: one that is being created, stopped, started or deleted refuses
+  anything else until that ends. Closing Shoal, or installing an update, lets a
+  stop, a start or a deletion end first, for 20 seconds at most.
 - The Restarts column of the Pods table shows how long ago the last restart
   was (`4 (50s ago)`), as `kubectl get pods` does. The full date is in the
   tooltip.
@@ -77,6 +119,9 @@ All notable changes to Shoal are documented here. The format follows
   cluster was deleted and to remove its context, and the containers were still
   there when Docker came back. The same goes for a container that Docker does
   not remove: the error names it.
+- Escape closes only the dialog on top when there are several, such as the
+  question about restarting that comes when an image is loaded. It closed all of
+  them, and what was typed in the ones below was lost.
 
 ## [0.10.0] - 2026-12-24
 

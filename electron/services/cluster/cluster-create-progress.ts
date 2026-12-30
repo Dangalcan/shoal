@@ -43,6 +43,8 @@ export interface CreateProgress {
   settling: boolean;
   /** The network k3d made. It reuses one that was there, and says so. */
   network: boolean;
+  /** The node image, which kind names first. Empty until then, and with k3d. */
+  image: string;
 }
 
 export const NO_PROGRESS: CreateProgress = {
@@ -51,13 +53,14 @@ export const NO_PROGRESS: CreateProgress = {
   started: false,
   settling: false,
   network: false,
+  image: '',
 };
 
 /** A step, without the emoji that follows its name. */
 const KIND_STEP = /^• ([\x20-\x7e]+)/;
 const KIND_STEP_ENDED = /^[✓✗] /;
 /** The only step that makes nothing: the image is the computer's to keep. */
-const KIND_IMAGE_STEP = 'Ensuring node image';
+const KIND_IMAGE_STEP = /^Ensuring node image(?: \((.+)\))?/;
 
 const K3D_INFO = /^INFO\[[^\]]*\]\s+(.+)$/;
 /** The first line after the check of the name. */
@@ -69,13 +72,14 @@ function kindProgress(before: CreateProgress, line: string): CreateProgress {
     .replace(/\.\.\.$/, '')
     .trim();
   if (!step) return before;
-  const downloading = step.startsWith(KIND_IMAGE_STEP);
+  const imageStep = KIND_IMAGE_STEP.exec(step);
   return {
     ...before,
     step,
-    downloading,
-    started: before.started || !downloading,
+    downloading: imageStep !== null,
+    started: before.started || imageStep === null,
     settling: false,
+    image: imageStep?.[1] ?? before.image,
   };
 }
 
@@ -83,6 +87,7 @@ function k3dProgress(before: CreateProgress, line: string): CreateProgress {
   const step = K3D_INFO.exec(line)?.[1];
   if (!step) return before;
   return {
+    ...before,
     step,
     // It pulls each image as it creates the container that needs it, says when
     // it begins and not when it ends. All of them come before the start.

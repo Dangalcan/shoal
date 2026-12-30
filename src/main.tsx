@@ -4,6 +4,7 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ApiProvider } from './services/api-context';
 import { ClusterProvider } from './features/clusters/ClusterContext';
+import { ImageLoadProvider } from './features/images/ImageLoadContext';
 import '../styles/tailwind.css';
 import '../styles/index.scss';
 import { PluginProvider } from './features/plugins/PluginProvider';
@@ -25,11 +26,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <ApiProvider>
         <ClusterProvider>
-          <PluginProvider>
-            <PluginNotifications />
-            <PluginModalBridge />
-            <App />
-          </PluginProvider>
+          <ImageLoadProvider>
+            <PluginProvider>
+              <PluginNotifications />
+              <PluginModalBridge />
+              <App />
+            </PluginProvider>
+          </ImageLoadProvider>
         </ClusterProvider>
       </ApiProvider>
     </ErrorBoundary>

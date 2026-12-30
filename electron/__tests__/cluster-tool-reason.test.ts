@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ClusterCreationService } from '../services/cluster/cluster-creation-service';
 import { ClusterManagementService } from '../services/cluster/cluster-management-service';
+import { clusterToolError } from '../services/cluster/cluster-tool';
 import { describeExecError, safeExec, safeSpawn } from '../utils/safe-exec';
 
 vi.mock('../logger', () => ({
@@ -20,6 +21,12 @@ vi.mock('../services/plugins/plugin-events', () => ({
   },
 }));
 
+/** The error of safeExec and safeSpawn for a process that ended with one. */
+function toolError(tool: string, failure: Error & { stderr: string }) {
+  const { stderr } = failure;
+  return Object.assign(describeExecError(tool, failure), { stderr });
+}
+
 /** Fails as safeExec and safeSpawn do when the process ends with an error. */
 function toolFails(
   tool: string,
@@ -30,7 +37,7 @@ function toolFails(
     ...how,
     stderr,
   });
-  const error = Object.assign(describeExecError(tool, failure), { stderr });
+  const error = toolError(tool, failure);
   vi.mocked(safeExec).mockRejectedValue(error);
   vi.mocked(safeSpawn).mockImplementation(() => ({
     done: Promise.reject(error),
@@ -304,6 +311,48 @@ Command Output: error during connect: Get "http://127.0.0.1:1/v1.57/containers/j
   );
 });
 
+/** The error of a load that fails after kind or k3d wrote `stderr`. */
+const loadError = (tool: 'kind' | 'k3d', stderr: string) =>
+  clusterToolError(
+    tool,
+    toolError(tool, Object.assign(new Error('failed'), { stderr }))
+  );
+
+// What kind 0.23 and 0.33 wrote with Docker 29, collected on 2026-12-29.
+describe('why kind could not load an image', () => {
+  const DIGEST = `sha256:${'654ad504'.repeat(8)}`;
+  const importFails = (
+    output: string
+  ) => `ERROR: failed to load image: command "docker exec --privileged -i demo-control-plane ctr --namespace=k8s.io images import --all-platforms --digests --snapshotter=overlayfs -" failed with error: exit status 1
+
+Command Output: ${output}
+`;
+  it.each([
+    [
+      'the file is cut',
+      importFails(
+        `ctr: failed to ingest "blobs/${DIGEST}": failed to read expected number of bytes: unexpected EOF`
+      ),
+      `kind: failed to load image: ctr: failed to ingest "blobs/${DIGEST}": failed to read expected number of bytes: unexpected EOF`,
+    ],
+    [
+      'an old containerd refuses it, after what it was unpacking',
+      importFails(
+        `unpacking docker.io/library/busybox:1.37 (${DIGEST})...done
+unpacking import-2026-12-29@${DIGEST} (${DIGEST})...ctr: mismatched image rootfs and manifest layers`
+      ),
+      'kind: failed to load image: ctr: mismatched image rootfs and manifest layers',
+    ],
+    [
+      'the cluster is gone',
+      'ERROR: no nodes found for cluster "nope"\n',
+      'kind: no nodes found for cluster "nope"',
+    ],
+  ])('says so when %s', (_what, stderr, reason) => {
+    expect(loadError('kind', stderr)).toMatchObject({ message: reason });
+  });
+});
+
 // k3d was not run: these lines are put together from the source of 5.9.0
 // (cmd/cluster/clusterCreate.go, pkg/client/cluster.go) and the format of
 // logrus, which it uses with ForceColors.
@@ -350,5 +399,57 @@ describe('why k3d could not create or delete a cluster', () => {
     expect(
       await createError('k3d', 'Error: unknown flag: --nope\nUsage:\n')
     ).toBe('k3d: Error: unknown flag: --nope');
+  });
+});
+
+// What k3d 5.9.0 wrote with Docker 29, collected on 2026-12-29.
+describe('why k3d could not load an image', () => {
+  const erro = (text: string) => `\x1b[31mERRO\x1b[0m[0001] ${text}`;
+  const WARNING =
+    '\x1b[33mWARN\x1b[0m[0001] At least one error occured while trying to import the image(s) into the selected cluster(s) \n';
+  const importFails = (why: string) =>
+    erro(
+      `Failed to import image(s) into cluster 'demo': could not load image to cluster from stream /tmp/image.tar: error loading image to cluster, first error: ${why}`
+    );
+  const COPY_BROKEN = erro(
+    'Failed to copy read stream. write unix @->/var/run/docker.sock: use of closed network connection \n'
+  );
+
+  it.each([
+    [
+      'in the output of a node',
+      COPY_BROKEN +
+        importFails(
+          "failed to import images in node 'k3d-demo-server-0': Exec process in node 'k3d-demo-server-0' failed with exit code '1': Logs from failed access process:\n\x02\0\0\0\0\0\0gctr: content digest sha256:9ee23d71: not found \n"
+        ) +
+        WARNING,
+      'k3d: ctr: content digest sha256:9ee23d71: not found',
+    ],
+    [
+      'only in that it could not write, when it ends too soon',
+      importFails(
+        'failed to copy read stream. io: read/write on closed pipe \n'
+      ) + WARNING,
+      'k3d: a node stopped reading the image. It may have no room for it',
+    ],
+    [
+      'only in that it could not write, when it had to be stopped',
+      COPY_BROKEN,
+      'k3d: a node stopped reading the image. It may have no room for it',
+    ],
+    [
+      'in a node that said nothing',
+      importFails(
+        "in node 'k3d-demo-server-0': Logs from failed access process:"
+      ),
+      "k3d: Failed to import image(s) into cluster 'demo': could not load image to cluster from stream /tmp/image.tar: error loading image to cluster, first error: in node 'k3d-demo-server-0': Logs from failed access process:",
+    ],
+    [
+      'in a cluster that is gone',
+      '\x1b[31mFATA\x1b[0m[0000] failed to get cluster nope: No nodes found for given cluster \n',
+      'k3d: failed to get cluster nope: No nodes found for given cluster',
+    ],
+  ])('finds it %s', (_where, stderr, reason) => {
+    expect(loadError('k3d', stderr)).toMatchObject({ message: reason });
   });
 });

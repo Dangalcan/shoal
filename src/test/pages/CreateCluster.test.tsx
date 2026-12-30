@@ -80,7 +80,8 @@ describe('CreateCluster Page', () => {
 
     expect(mockApi.createCluster).toHaveBeenCalledWith(
       'my-new-cluster',
-      'kind'
+      'kind',
+      {}
     );
 
     await waitFor(() => {
@@ -131,7 +132,8 @@ describe('CreateCluster Page', () => {
 
     expect(mockApi.createCluster).toHaveBeenCalledWith(
       'failed-cluster',
-      'kind'
+      'kind',
+      {}
     );
 
     // Error from toast or error handler might be displayed.
@@ -200,7 +202,7 @@ describe('CreateCluster Page', () => {
     });
     await user.click(submitButton);
 
-    expect(mockApi.createCluster).toHaveBeenCalledWith('bad', 'kind');
+    expect(mockApi.createCluster).toHaveBeenCalledWith('bad', 'kind', {});
 
     // catch block runs handleError; name is not cleared on failure
     await waitFor(() => {

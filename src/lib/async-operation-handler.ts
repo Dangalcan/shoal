@@ -12,6 +12,8 @@ export interface AsyncOperationOptions<T = unknown> {
   loadingMessage?: string;
   /** Message to show in success toast */
   successMessage: string;
+  /** More about it, under the message. */
+  successDescription?: string;
   /** Title for error toast */
   errorTitle: string;
   /**
@@ -71,7 +73,10 @@ export async function handleAsyncOperation<T = void>(
         toast.info(cancelled, { id: toastId });
         return result;
       }
-      toast.success(options.successMessage, { id: toastId });
+      toast.success(options.successMessage, {
+        id: toastId,
+        description: options.successDescription,
+      });
 
       // Run success callback if provided
       if (options.onSuccess) {

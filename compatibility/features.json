@@ -31,6 +31,24 @@
       "since": "0.11.0"
     },
     {
+      "id": "cluster-options",
+      "area": "Clusters",
+      "name": "Choose the Kubernetes version, the workers and the ports of a kind or k3d cluster",
+      "since": "0.11.0"
+    },
+    {
+      "id": "stop-start-cluster",
+      "area": "Clusters",
+      "name": "Stop a kind or k3d cluster and start it again",
+      "since": "0.11.0"
+    },
+    {
+      "id": "load-image",
+      "area": "Clusters",
+      "name": "Load an image of Docker into a kind or k3d cluster",
+      "since": "0.11.0"
+    },
+    {
       "id": "dashboard",
       "area": "Clusters",
       "name": "Dashboard with the contexts and the active one",

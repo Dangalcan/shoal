@@ -1,15 +1,16 @@
 /**
  * Cluster Tool Reason
  *
- * Why kind or k3d could not create or delete a cluster. Both write what they
+ * Why kind or k3d could not do something with a cluster. Both write what they
  * are doing to stderr first and the reason near the end, so the first line,
- * which safeExec shows for every tool, says nothing about the failure.
+ * which safeExec shows for every tool, says nothing about the failure. Docker,
+ * which stops and starts the kind clusters, says it at once, with some noise.
  */
 
 import { getErrorMessage } from '../../utils/error-utils';
 import { stderrOf } from '../../utils/safe-exec';
 import { readableLines } from '../../utils/tool-output';
-import type { ClusterProvider } from '../../types/cluster-types';
+import type { ClusterTool } from './cluster-tool';
 
 /** kind's steps (`• Preparing nodes ...`) and what it says around them. */
 const KIND_PROGRESS =
@@ -37,17 +38,27 @@ const DOCKER_HELP = /^(?:Run|See) 'docker .*--help'/;
 /** How k3d begins a line about an error: `ERRO[0003] ` or `FATA[0000] `. */
 const K3D_ERROR = /^(?:ERRO|FATA)\[[^\]]*\]\s*/;
 
+/** What k3d says before the output of a command that failed in a node. */
+const K3D_COMMAND_OUTPUT = 'Logs from failed access process:';
+
+/** A node stopped reading the image that k3d was giving it. */
+export const K3D_COPY_BROKEN = /failed to copy read stream/i;
+
 /** What k3d ends a deletion with, on stdout. */
 const K3D_DELETED = 'Successfully deleted cluster ';
 
 /** The error of a container that Docker did not remove. */
 const K3D_CONTAINER_LEFT = 'failed to remove the container ';
 
-/** Drops what Docker adds around its reason: who says it, and long ids. */
-function withoutDockerNoise(text: string): string {
+/**
+ * Drops what is written around a reason: who says it and long ids, for Docker,
+ * and what the `ctr` that loads an image into a node wrote before its error.
+ */
+function withoutNoise(text: string): string {
   return text
     .replace(/(?:docker: )?Error response from daemon: /, '')
-    .replace(/ \([0-9a-f]{64}\)/, '');
+    .replace(/ \([0-9a-f]{64}\)/, '')
+    .replace(/^.*(?=ctr: )/, '');
 }
 
 /**
@@ -91,7 +102,7 @@ function kindReason(lines: string[]): string {
   // With no output, what follows the command says it: it is not installed.
   const reason =
     commandReason(output) ?? message.slice(command.index + command[0].length);
-  return message.slice(0, command.index) + withoutDockerNoise(reason);
+  return message.slice(0, command.index) + withoutNoise(reason);
 }
 
 /** For a kind that ended without an `ERROR:` line, killed for instance. */
@@ -115,13 +126,29 @@ function kindStopped(lines: string[]): string {
  *   ERRO[0003] Failed to create cluster >>> Rolling Back
  *   FATA[0004] Cluster creation FAILED, all changes have been rolled back!
  *
- * A failure before it starts, or while deleting, is one `FATA` line.
+ * A failure before it starts, or while deleting, is one `FATA` line. When a
+ * command failed in a node, the reason is in its output, which begins with
+ * some bytes that are not text:
+ *
+ *   ERRO[0001] Failed to import image(s) into cluster 'demo': ... failed with
+ *   exit code '1': Logs from failed access process:
+ *   .......gctr: content digest sha256:...: not found
+ *
+ * It can end before it reads that output, and then it only says that it could
+ * not write to the node.
  */
 function k3dReason(lines: string[]): string | null {
   const errors = lines.filter((line) => K3D_ERROR.test(line));
   const rollback = errors.findIndex((line) => line.endsWith('Rolling Back'));
   const reason = errors.at(rollback > 0 ? rollback - 1 : -1);
-  return reason ? withoutDockerNoise(reason.replace(K3D_ERROR, '')) : null;
+  if (!reason) return null;
+  const output = reason.endsWith(K3D_COMMAND_OUTPUT)
+    ? lines[lines.indexOf(reason) + 1]
+    : undefined;
+  if (!output && K3D_COPY_BROKEN.test(reason)) {
+    return 'a node stopped reading the image. It may have no room for it';
+  }
+  return withoutNoise((output ?? reason).replace(K3D_ERROR, ''));
 }
 
 /**
@@ -157,11 +184,12 @@ export function k3dDeleteFailure(output: {
  * something this module does not know.
  */
 export function clusterToolReason(
-  tool: ClusterProvider,
+  tool: ClusterTool,
   error: unknown
 ): string | null {
   const lines = readableLines(stderrOf(error));
   // Only the first line of stderr is replaced, never safeExec's own words.
   if (getErrorMessage(error) !== `${tool}: ${lines[0]}`) return null;
+  if (tool === 'docker') return withoutNoise(lines[0]);
   return tool === 'kind' ? kindReason(lines) : k3dReason(lines);
 }

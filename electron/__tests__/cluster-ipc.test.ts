@@ -19,15 +19,24 @@ vi.mock('../utils/safe-exec', () => ({ safeExec: vi.fn() }));
 vi.mock('../services/cluster/cluster-management-service', () => ({
   clusterManagementService: { deleteCluster: vi.fn() },
 }));
+vi.mock('../services/cluster/cluster-power-service', () => ({
+  clusterPowerService: { states: vi.fn(), stop: vi.fn(), start: vi.fn() },
+}));
+vi.mock('../services/cluster/cluster-operations', () => ({
+  clustersBusy: vi.fn(() => false),
+}));
 vi.mock('../services/cluster/cluster-creation-service', () => ({
   clusterCreationService: {
     onChange: vi.fn(),
     current: vi.fn(() => null),
     create: vi.fn(),
     cancel: vi.fn(),
-    cancelAndWait: vi.fn(),
   },
 }));
+vi.mock('../services/cluster/cluster-shutdown', () => ({
+  settleClusters: vi.fn(),
+}));
+vi.mock('../services/cluster/node-images', () => ({ nodeImages: vi.fn() }));
 vi.mock('../services/settings/app-settings', () => ({
   appSettings: { update: vi.fn() },
   assertKubeconfigPath: vi.fn(),
@@ -42,6 +51,10 @@ import { safeExec } from '../utils/safe-exec';
 import log from '../logger';
 import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
+import { clustersBusy } from '../services/cluster/cluster-operations';
+import { clusterPowerService } from '../services/cluster/cluster-power-service';
+import { settleClusters } from '../services/cluster/cluster-shutdown';
+import { nodeImages } from '../services/cluster/node-images';
 import type { ClusterCreation } from '../types/cluster-types';
 
 type IpcHandler = (
@@ -205,10 +218,27 @@ describe('cluster IPC handlers', () => {
       const result = await getHandler('create-cluster')(fakeWindow().event, {
         name: 'dev',
         provider: 'kind',
+        version: '1.33.4',
+        workers: 1,
       });
 
-      expect(clusterCreationService.create).toHaveBeenCalledWith('dev', 'kind');
+      expect(clusterCreationService.create).toHaveBeenCalledWith(
+        'dev',
+        'kind',
+        { version: '1.33.4', workers: 1 }
+      );
       expect(result).toEqual({ success: true, data: 'cancelled' });
+    });
+
+    it('can have a node image that Docker has', async () => {
+      const images = [
+        { image: 'kindest/node:v1.31.0', version: 'v1.31.0', size: '1GB' },
+      ];
+      vi.mocked(nodeImages).mockResolvedValue(images);
+      await expect(
+        getHandler('cluster-creation:node-images')(mockEvent, 'kind')
+      ).resolves.toEqual({ success: true, data: images });
+      expect(nodeImages).toHaveBeenCalledWith('kind');
     });
 
     it('sends each step to the last window that asked', async () => {
@@ -259,28 +289,59 @@ describe('cluster IPC handlers', () => {
       };
 
       it('is cancelled first, and Shoal closes after that', async () => {
-        vi.mocked(clusterCreationService.current).mockReturnValue(creation);
+        vi.mocked(clustersBusy).mockReturnValue(true);
         let finish = () => {};
-        vi.mocked(clusterCreationService.cancelAndWait).mockReturnValue(
+        vi.mocked(settleClusters).mockReturnValue(
           new Promise((resolve) => (finish = resolve))
         );
 
         expect(quit().preventDefault).toHaveBeenCalled();
-        expect(clusterCreationService.cancelAndWait).toHaveBeenCalledTimes(1);
+        expect(settleClusters).toHaveBeenCalledTimes(1);
         expect(app.quit).not.toHaveBeenCalled();
 
         finish();
         await vi.waitFor(() => expect(app.quit).toHaveBeenCalledTimes(1));
         // It gave up waiting: the second time it closes all the same.
         expect(quit().preventDefault).not.toHaveBeenCalled();
-        vi.mocked(clusterCreationService.current).mockReturnValue(null);
+        vi.mocked(clustersBusy).mockReturnValue(false);
       });
 
-      it('does not hold it when nothing is being created', () => {
+      it('does not hold it when nothing is being done to a cluster', () => {
         expect(quit().preventDefault).not.toHaveBeenCalled();
-        expect(clusterCreationService.cancelAndWait).not.toHaveBeenCalled();
+        expect(settleClusters).not.toHaveBeenCalled();
       });
     });
+  });
+
+  describe('stopping and starting clusters', () => {
+    it('gives the state of the clusters', async () => {
+      const states = {
+        'kind-dev': { state: 'stopped' as const, canStopAndStart: true },
+      };
+      vi.mocked(clusterPowerService.states).mockResolvedValue(states);
+      await expect(
+        getHandler('cluster-states:get')(mockEvent)
+      ).resolves.toEqual({ success: true, data: states });
+    });
+
+    it.each(['stop', 'start'] as const)(
+      'leaves %s to the service, and gives its error',
+      async (action) => {
+        const handler = getHandler(`cluster:${action}`);
+        await expect(handler(mockEvent, 'kind-dev')).resolves.toMatchObject({
+          success: true,
+        });
+        expect(clusterPowerService[action]).toHaveBeenCalledWith('kind-dev');
+
+        vi.mocked(clusterPowerService[action]).mockRejectedValueOnce(
+          new Error('docker: port is already allocated')
+        );
+        await expect(handler(mockEvent, 'kind-dev')).resolves.toEqual({
+          success: false,
+          error: 'docker: port is already allocated',
+        });
+      }
+    );
   });
 
   describe('clusters and contexts', () => {

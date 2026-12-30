@@ -16,6 +16,7 @@ import type {
 // Stateful mock for browser testing
 let mockClusters = ['minikube', 'kind-cluster-1', 'docker-desktop'];
 let mockCurrentContext = 'minikube';
+const mockStopped = new Set<string>();
 
 export const mockApi: ElectronAPI = {
   getToolStatus: async (tool: string) => ({
@@ -26,13 +27,26 @@ export const mockApi: ElectronAPI = {
     console.log('[MockAPI] openExternal:', url);
     return { success: true, data: true };
   },
-  createCluster: async (name: string, provider: string) => {
-    console.log('[MockAPI] createCluster:', name, provider);
+  createCluster: async (name, provider, options) => {
+    console.log('[MockAPI] createCluster:', name, provider, options);
     if (!mockClusters.includes(name)) {
       mockClusters.push(name);
     }
     return { success: true, data: 'created' };
   },
+  getNodeImages: async (provider) => ({
+    success: true,
+    data:
+      provider === 'kind'
+        ? [
+            {
+              image: 'kindest/node:v1.34.0',
+              version: 'v1.34.0',
+              size: '1.05GB',
+            },
+          ]
+        : [],
+  }),
   getClusterCreation: async () => ({ success: true, data: null }),
   cancelClusterCreation: async () => ({ success: true, data: false }),
   onClusterCreationChanged: () => () => {},
@@ -48,6 +62,44 @@ export const mockApi: ElectronAPI = {
     }
     return { success: true, data: undefined };
   },
+  getClusterStates: async () => ({
+    success: true,
+    data: Object.fromEntries(
+      mockClusters
+        .filter((name) => name.startsWith('kind-'))
+        .map((name) => [
+          name,
+          {
+            state: mockStopped.has(name) ? 'stopped' : 'running',
+            canStopAndStart: true,
+          },
+        ])
+    ),
+  }),
+  stopCluster: async (contextName: string) => {
+    console.log('[MockAPI] stopCluster:', contextName);
+    mockStopped.add(contextName);
+    return { success: true, data: undefined };
+  },
+  startCluster: async (contextName: string) => {
+    console.log('[MockAPI] startCluster:', contextName);
+    mockStopped.delete(contextName);
+    return { success: true, data: undefined };
+  },
+  getLocalImages: async () => ({
+    success: true,
+    data: [
+      { name: 'shop-api:dev', size: '84.2MB', created: '5 minutes ago' },
+      { name: 'shop-web:latest', size: '52.1MB', created: '2 hours ago' },
+    ],
+  }),
+  loadImage: async (contextName: string, image: string) => {
+    console.log('[MockAPI] loadImage:', contextName, image);
+    return { success: true, data: 'loaded' };
+  },
+  getImageLoad: async () => ({ success: true, data: null }),
+  cancelImageLoad: async () => ({ success: true, data: false }),
+  onImageLoadChanged: () => () => {},
   getCurrentContext: async () => {
     console.log('[MockAPI] getCurrentContext');
     return { success: true, data: mockCurrentContext };
