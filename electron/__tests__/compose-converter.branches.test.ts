@@ -38,7 +38,7 @@ function mockFile(compose = 'services:\n  web:\n    image: nginx\n') {
     isFile: () => true,
     size: 128,
   } as Awaited<ReturnType<typeof fs.stat>>);
-  vi.mocked(fs.readFile).mockResolvedValue(compose);
+  vi.mocked(fs.readFile).mockResolvedValue(Buffer.from(compose));
 }
 
 function komposeAnswers(stdout: string, stderr = '') {

@@ -41,8 +41,8 @@ function disk(files: Record<string, string>) {
       ReturnType<typeof fs.stat>
     >;
   });
-  vi.mocked(fs.readFile).mockImplementation(
-    async (file) => files[String(file)] as never
+  vi.mocked(fs.readFile).mockImplementation(async (file) =>
+    Buffer.from(files[String(file)])
   );
 }
 

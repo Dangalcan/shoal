@@ -1,4 +1,5 @@
 import fs from 'fs/promises';
+import { decodeText } from './decode-text';
 
 /** More than any file a person writes by hand. */
 const MAX_FILE_SIZE = 1024 * 1024;
@@ -20,7 +21,7 @@ export async function readUserFile(filePath: string): Promise<string> {
     throw new Error('The file is too large (max 1 MiB)');
   }
   try {
-    return await fs.readFile(filePath, 'utf-8');
+    return decodeText(await fs.readFile(filePath));
   } catch {
     // The reason of the system has the whole path, and this goes to the log.
     throw new Error(
