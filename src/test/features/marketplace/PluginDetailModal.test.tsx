@@ -100,9 +100,16 @@ describe('PluginDetailModal', () => {
     it('shows the category in its colour, rating and price of a paid plugin', () => {
       renderModal({ ...paidEntry, rating: 4.5, reviews: 12 });
 
-      expect(screen.getByText('DevTools')).toHaveStyle({
+      const badge = screen.getByText('DevTools');
+      expect(badge).toHaveStyle({
         color: 'rgb(217, 119, 6)',
       });
+      expect(badge.style.background).toBe(
+        'color-mix(in srgb, rgb(217, 119, 6) 13%, transparent 87%)'
+      );
+      expect(badge.style.border).toBe(
+        '1px solid color-mix(in srgb, rgb(217, 119, 6) 27%, transparent 73%)'
+      );
       expect(screen.getByLabelText('4.5 out of 5 stars')).toBeInTheDocument();
       expect(screen.getByText('4.5 (12)')).toBeInTheDocument();
       expect(screen.getByText('$19')).toBeInTheDocument();
@@ -112,9 +119,19 @@ describe('PluginDetailModal', () => {
     it('uses the theme colour for an unknown category and says Free without a rating', () => {
       renderModal({ ...freeEntry, category: 'FinOps' });
 
-      expect(screen.getByText('FinOps').style.color).toBe(
-        'var(--color-primary)'
+      const badge = screen.getByText('FinOps');
+      expect(badge.style.color).toBe('var(--color-primary)');
+      expect(badge.style.background).toBe(
+        'color-mix(in srgb, var(--color-primary) 13%, transparent)'
       );
+      expect(badge.style.border).toBe(
+        '1px solid color-mix(in srgb, var(--color-primary) 27%, transparent)'
+      );
+      const iconBox = document.querySelector<HTMLElement>(
+        '.plugin-detail-modal__icon'
+      );
+      expect(iconBox?.style.background).toBe(badge.style.background);
+      expect(iconBox?.style.border).toBe(badge.style.border);
       expect(screen.queryByLabelText(/out of 5 stars/)).not.toBeInTheDocument();
       expect(screen.getByText('Free')).toBeInTheDocument();
     });
