@@ -171,9 +171,24 @@ All notable changes to Shoal are documented here. The format follows
 - After the active context is removed, or with a kubeconfig that has no current
   context, Shoal says that none is active. It went on showing the one before,
   and stored new manifests for it.
-- When kubectl gives a warning and then fails, the message has the reason of the
-  failure and not the warning. When it fails for several objects, the message
-  names up to three.
+- When kubectl, helm, kind or docker gives a warning and then fails, the message
+  has the reason of the failure and not the warning. When kubectl fails for
+  several objects, the message names up to three.
+- When kubectl or helm runs out of time, the message has what it was waiting for,
+  such as the code to type in the browser to sign in to the cluster. A context
+  whose user has no credentials says so at once, and not after 30 seconds.
+- Shoal works with the contexts whose name has a `#`, a `+`, spaces or accents,
+  such as the ones of OpenShift in IBM Cloud. It listed them and then said that
+  their name was not valid.
+- The logs of a pod that writes in colour no longer have the codes of the colours
+  between the words, and neither has what you copy or filter.
+- A port forward that closes by itself is told on any page, and not only on **Port
+  Forwards**.
+- **Settings → Default Namespace** shows a namespace that the active cluster does
+  not have. It said **All Namespaces** while the tables showed the other one.
+- Leaving the kubeconfig path empty in Settings goes back at once to the
+  `KUBECONFIG` of your system. Its clusters were missing until you started Shoal
+  again.
 - The Migrate page reads Nomad jobs and Compose files in UTF-16, which is what
   `>` writes in the PowerShell that comes with Windows, and the ones that start
   with a byte order mark. The same goes for the configuration files of kind and

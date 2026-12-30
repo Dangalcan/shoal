@@ -139,6 +139,10 @@ You can cancel the creation and load images as with any other cluster. Shoal doe
 
 If you have multiple clusters, you can switch between them with the context switcher at the top of the sidebar, or with the check mark on a cluster card. The active context determines which cluster's resources are displayed. **Clusters** and the **Dashboard** mark it with **Active context**, whether the cluster runs or not. Switching runs `kubectl config use-context`, so your terminal and every other tool that reads the same kubeconfig switch with it.
 
+### Signing In to a Cluster
+
+Some clusters (AKS, EKS with SSO, OpenShift behind a company login) ask you to sign in with a browser, through a program that the kubeconfig names. Shoal gives `kubectl` 30 seconds to read something, which may not be enough for that. The message then has what the program said, with the address and the code to type. If they no longer work, run any `kubectl` command in the [Terminal](#terminal) page, sign in, and go back to the cluster: the sign-in is kept for both.
+
 ### Stopping and Starting a Cluster
 
 A local cluster uses memory and CPU even when nobody works with it. The stop button on the card of a kind or k3d cluster stops its containers and gives both back; the start button brings the cluster back.
@@ -195,7 +199,7 @@ Navigate to **"Clusters"** in the sidebar to see a list of your connected cluste
 Hover a row to reveal its action buttons:
 
 - **Describe** and **YAML**: Inspect the resource as `kubectl describe` and `kubectl get -o yaml` show it.
-- **Logs**: Show the last 200 lines of a pod's log, with a filter box, a container picker for pods with several containers (sidecars and init containers), auto-refresh and a copy button. Turn on **Follow** to stream new lines as the pod writes them (like `kubectl logs -f`):
+- **Logs**: Show the last 200 lines of a pod's log, with a filter box, a container picker for pods with several containers (sidecars and init containers), auto-refresh and a copy button. The colours that a program writes in its log are left out. Turn on **Follow** to stream new lines as the pod writes them (like `kubectl logs -f`):
   - The view scrolls with new lines while it is at the bottom. Scroll up to read and auto-scroll pauses; **Jump to latest** resumes it.
   - The viewer keeps the last 5,000 lines; older ones are dropped and the footer says so.
   - When the stream stops on its own (the container stopped, the pod was deleted, kubectl failed), a banner shows kubectl's reason and a **Reconnect** button.
@@ -387,7 +391,7 @@ Port forwarding opens a local tunnel to a pod or service in your cluster (`kubec
 
 ### Managing Tunnels
 
-Click **"Port Forwards"** in the sidebar to see every active tunnel, with its local and remote port, target, and start time. Stop any tunnel from there. If a tunnel dies on its own (for example the pod was deleted), you get a notification.
+Click **"Port Forwards"** in the sidebar to see every active tunnel, with its local and remote port, target, and start time. Stop any tunnel from there. If a tunnel dies on its own (for example the pod was deleted), you get a notification, on whichever page you are.
 
 ---
 
@@ -415,8 +419,8 @@ Installed builds of the beta only run plugins signed with the Shoal key, which m
 
 Click on **"Settings"** in the sidebar to customize your experience:
 
-- **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts. If it is not there any more, Shoal says so where the clusters go.
-- **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context). You type it when your account may not list them.
+- **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts. If it is not there any more, Shoal says so where the clusters go. Left empty, it is the one of your system: the files of `KUBECONFIG` if you have it, or `~/.kube/config`.
+- **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context). It is for every cluster, also one that does not have it. You type it when your account may not list them.
 - **Auto-Refresh Data** and **Refresh Interval**: Whether the UI polls for resource changes, and how often.
 - **About & Support**: Shows your Shoal version and platform, and lets you check for updates, turn the automatic ones off, view the application logs, open their folder, report a problem, or star Shoal on GitHub.
 
