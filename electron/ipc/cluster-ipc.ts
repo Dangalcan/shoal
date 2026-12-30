@@ -24,6 +24,7 @@ import { safeExec } from '../utils/safe-exec';
 import {
   appSettings,
   assertKubeconfigPath,
+  missingKubeconfig,
 } from '../services/settings/app-settings';
 import { chooseConfigFile } from '../services/cluster/chosen-config-file';
 import { clusterCreationService } from '../services/cluster/cluster-creation-service';
@@ -34,6 +35,7 @@ import { settleClusters } from '../services/cluster/cluster-shutdown';
 import { assertProvider } from '../services/cluster/cluster-tool';
 import { nodeImages } from '../services/cluster/node-images';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { wrapIpcHandler, assertContext, sendToMainFrame } from './ipc-utils';
 import { pickFiles } from './pick-files';
 import { isMarketplaceEnabled } from '../utils/env-utils';
@@ -166,6 +168,12 @@ export function registerClusterIpcHandlers(): void {
   ipcMain.handle(
     'get-clusters',
     wrapIpcHandler('get-clusters', async () => {
+      const missing = await missingKubeconfig(appSettings.get());
+      if (missing) {
+        throw new Error(
+          `The kubeconfig chosen in Settings is not there: ${missing}`
+        );
+      }
       const { stdout } = await safeExec('kubectl', [
         'config',
         'get-contexts',
@@ -196,6 +204,8 @@ export function registerClusterIpcHandlers(): void {
     wrapIpcHandler('switch-context', async (_event, contextName) => {
       assertContext(contextName);
       await safeExec('kubectl', ['config', 'use-context', contextName]);
+      // Plugins read without naming a context: what is kept is of another one.
+      resourceReadCache.clear();
       return true;
     })
   );
@@ -228,12 +238,14 @@ export function registerClusterIpcHandlers(): void {
       const value = typeof pathStr === 'string' ? pathStr.trim() : '';
       if (value) {
         await assertKubeconfigPath(value);
-        process.env.KUBECONFIG = value;
         await appSettings.update({ kubeconfigPath: value });
+        process.env.KUBECONFIG = value;
       } else {
-        delete process.env.KUBECONFIG;
         await appSettings.update({ kubeconfigPath: undefined });
+        delete process.env.KUBECONFIG;
       }
+      // Another file can have a context with the same name.
+      resourceReadCache.clear();
       return true;
     })
   );

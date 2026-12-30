@@ -470,21 +470,34 @@ describe('pod metrics', () => {
 
   it('getCurrentContext reads the name from the kubeconfig', async () => {
     const svc = new KubernetesService();
-    mockSafeExec.mockResolvedValue({ stdout: 'kind-dev\n', stderr: '' });
+    mockSafeExec.mockResolvedValue({
+      stdout: 'kind-dev\nkind-dev\nprod\n',
+      stderr: '',
+    });
 
     await expect(svc.getCurrentContext()).resolves.toBe('kind-dev');
     expect(lastArgs()).toEqual([
       'config',
       'view',
       '-o',
-      'jsonpath={.current-context}',
+      expect.stringContaining('{.current-context}'),
     ]);
   });
 
   it('getCurrentContext is null when the kubeconfig names no current context', async () => {
     const svc = new KubernetesService();
-    // kubectl prints nothing and exits 0, with or without a kubeconfig.
-    mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
+    // kubectl exits 0, with or without a kubeconfig.
+    mockSafeExec.mockResolvedValue({ stdout: '\n', stderr: '' });
+    await expect(svc.getCurrentContext()).resolves.toBeNull();
+
+    mockSafeExec.mockResolvedValue({ stdout: '\nkind-dev\n', stderr: '' });
+    await expect(svc.getCurrentContext()).resolves.toBeNull();
+  });
+
+  it('getCurrentContext is null when the current context is one that was deleted', async () => {
+    const svc = new KubernetesService();
+    // `kubectl config delete-context prod` leaves the name behind.
+    mockSafeExec.mockResolvedValue({ stdout: 'prod\nkind-dev\n', stderr: '' });
 
     await expect(svc.getCurrentContext()).resolves.toBeNull();
   });

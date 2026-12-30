@@ -1,0 +1,94 @@
+/**
+ * What is read right after a change is asked to the cluster again. With the
+ * real cache of the lists: only kubectl is a stand-in.
+ */
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import type { IpcMainInvokeEvent } from 'electron';
+
+type Handler = (
+  event: IpcMainInvokeEvent,
+  args?: unknown
+) => Promise<{ success: boolean }>;
+
+const handlers = vi.hoisted(() => new Map<string, unknown>());
+
+vi.mock('electron', () => ({
+  app: { getPath: vi.fn(() => ''), on: vi.fn() },
+  ipcMain: {
+    handle: (channel: string, handler: unknown) =>
+      handlers.set(channel, handler),
+  },
+  shell: { openExternal: vi.fn() },
+}));
+vi.mock('../logger', () => ({
+  default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+vi.mock('../utils/safe-exec', () => ({ safeExec: vi.fn() }));
+vi.mock('../services/settings/app-settings', () => ({
+  appSettings: { get: vi.fn(() => ({})), update: vi.fn() },
+  assertKubeconfigPath: vi.fn(),
+  missingKubeconfig: vi.fn(),
+}));
+
+import { registerClusterIpcHandlers } from '../ipc/cluster-ipc';
+import { registerResourcesIpcHandlers } from '../ipc/resources-ipc';
+import { kubernetesService } from '../services/kubernetes/kubernetes-service';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import { safeExec } from '../utils/safe-exec';
+
+const send = async (channel: string, args?: unknown): Promise<void> => {
+  const handler = handlers.get(channel) as Handler;
+  await expect(handler({} as IpcMainInvokeEvent, args)).resolves.toMatchObject({
+    success: true,
+  });
+};
+
+const web = {
+  contextName: 'kind-dev',
+  resourceType: 'deployments',
+  resourceName: 'web',
+  namespace: 'shop',
+};
+
+describe('a list read again within seconds', () => {
+  let rows: string[];
+
+  beforeAll(() => {
+    registerClusterIpcHandlers();
+    registerResourcesIpcHandlers();
+  });
+
+  beforeEach(() => {
+    vi.stubEnv('KUBECONFIG', 'before');
+    resourceReadCache.clear();
+    rows = ['before'];
+    vi.mocked(safeExec).mockImplementation(async (_tool, args) => ({
+      stdout: args[0] === 'get' ? JSON.stringify({ items: rows }) : 'deleted\n',
+      stderr: '',
+    }));
+  });
+
+  // Plugins read like this, without naming a context.
+  const read = () => kubernetesService.getResources('deployments', 'all');
+
+  it('is not asked twice when nothing changed', async () => {
+    await read();
+    rows = ['after'];
+    await expect(read()).resolves.toEqual(['before']);
+  });
+
+  it.each([
+    ['another context', 'switch-context', 'kind-prod'],
+    ['another kubeconfig', 'set-kubeconfig-path', '/home/jane/prod.yaml'],
+    ['the default kubeconfig', 'set-kubeconfig-path', ''],
+    ['a deletion', 'delete-resource', web],
+    ['a scale', 'scale-resource', { ...web, replicas: 3 }],
+    ['a restart', 'rollout-restart', web],
+    ['a CronJob that was run', 'run-cronjob', web],
+  ])('has what is there after %s', async (_change, channel, args) => {
+    await read();
+    rows = ['after'];
+    await send(channel, args);
+    await expect(read()).resolves.toEqual(['after']);
+  });
+});

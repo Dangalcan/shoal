@@ -32,6 +32,10 @@ import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
  */
 export const READ_TIMEOUT_MS = 30_000;
 
+/** The current context in the first line, and then every context. */
+const CURRENT_AND_ALL_CONTEXTS =
+  'jsonpath={.current-context}{"\\n"}{range .contexts[*]}{.name}{"\\n"}{end}';
+
 /**
  * The most a list read keeps of what kubectl prints. safeExec's 10 MiB is
  * plenty for one object or one page of text, and too little for a list: a
@@ -408,9 +412,14 @@ export class KubernetesService {
         'config',
         'view',
         '-o',
-        'jsonpath={.current-context}',
+        CURRENT_AND_ALL_CONTEXTS,
       ]);
-      return stdout.trim() || null;
+      const [current, ...contexts] = stdout
+        .split('\n')
+        .map((line) => line.trim());
+      // Deleting a context does not change which one is current, so the name
+      // can be of one that is gone.
+      return current && contexts.includes(current) ? current : null;
     } catch (error: unknown) {
       const msg = getErrorMessage(error);
       log.error(`[KubernetesService] Failed to get current context: ${msg}`);
