@@ -36,6 +36,8 @@
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
     color: var(--badge-error-text);
+    /* kubectl gives a reason on each line */
+    white-space: pre-line;
     overflow-wrap: anywhere;
   }
 }
