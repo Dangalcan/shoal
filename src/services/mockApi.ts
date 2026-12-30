@@ -27,13 +27,26 @@ export const mockApi: ElectronAPI = {
     console.log('[MockAPI] openExternal:', url);
     return { success: true, data: true };
   },
-  createCluster: async (name: string, provider: string) => {
-    console.log('[MockAPI] createCluster:', name, provider);
+  createCluster: async (name, provider, options) => {
+    console.log('[MockAPI] createCluster:', name, provider, options);
     if (!mockClusters.includes(name)) {
       mockClusters.push(name);
     }
     return { success: true, data: 'created' };
   },
+  getNodeImages: async (provider) => ({
+    success: true,
+    data:
+      provider === 'kind'
+        ? [
+            {
+              image: 'kindest/node:v1.34.0',
+              version: 'v1.34.0',
+              size: '1.05GB',
+            },
+          ]
+        : [],
+  }),
   getClusterCreation: async () => ({ success: true, data: null }),
   cancelClusterCreation: async () => ({ success: true, data: false }),
   onClusterCreationChanged: () => () => {},

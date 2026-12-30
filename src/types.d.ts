@@ -27,10 +27,14 @@ import type { ToolStatus } from '../electron/types/tool-types';
 import type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ClusterOptions,
+  ClusterPort,
+  ClusterProvider,
   ImageLoad,
   ImageLoadOutcome,
   LocalClusterStatus,
   LocalImage,
+  NodeImage,
 } from '../electron/types/cluster-types';
 import type {
   ManifestApplyOptions,
@@ -57,10 +61,14 @@ export type {
 export type {
   ClusterCreateOutcome,
   ClusterCreation,
+  ClusterOptions,
+  ClusterPort,
+  ClusterProvider,
   ImageLoad,
   ImageLoadOutcome,
   LocalClusterStatus,
   LocalImage,
+  NodeImage,
   ToolStatus,
   ManifestApplyOptions,
   ManifestApplyOutcome,
@@ -169,8 +177,11 @@ export interface ElectronAPI {
   openExternal: (url: string) => Promise<Result<boolean>>;
   createCluster: (
     name: string,
-    provider: string
+    provider: ClusterProvider,
+    options?: ClusterOptions
   ) => Promise<Result<ClusterCreateOutcome>>;
+  /** The node images of the local Docker, the newest first. */
+  getNodeImages: (provider: ClusterProvider) => Promise<Result<NodeImage[]>>;
   getClusterCreation: () => Promise<Result<ClusterCreation | null>>;
   cancelClusterCreation: () => Promise<Result<boolean>>;
   onClusterCreationChanged: (

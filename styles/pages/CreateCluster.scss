@@ -88,6 +88,67 @@
   }
 }
 
+// What a field takes, under it
+.create-cluster-hint {
+  margin-top: 0.5rem;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+
+  &--error {
+    color: var(--color-error);
+  }
+}
+
+// The fields that nobody has to touch: version, workers and ports
+.create-cluster-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+  min-width: 0;
+}
+
+.create-cluster-columns {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.25rem;
+}
+
+.create-cluster-version {
+  margin-top: 0.75rem;
+}
+
+.create-cluster-link {
+  color: var(--color-info);
+  text-decoration: underline;
+}
+
+.create-cluster-port {
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: 1fr 1rem 1fr 2.25rem;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+// Over the second field: the arrow is in the column before it
+.create-cluster-port-second {
+  grid-column: 3;
+}
+
+.create-cluster-add {
+  margin-top: 0.75rem;
+}
+
+.create-cluster-check {
+  margin-top: var(--spacing-md);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-primary);
+}
+
 .provider-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

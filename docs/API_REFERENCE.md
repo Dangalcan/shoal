@@ -32,7 +32,7 @@ Returns a list of all detected Kubernetes clusters (kubeconfig contexts).
 
 - **Returns**: `Promise<Result<string[]>>`
 
-### `createCluster(name, provider)`
+### `createCluster(name, provider, options?)`
 
 Creates a new Kubernetes cluster using the specified provider. The promise ends with the creation, minutes later; [`onClusterCreationChanged`](#onclustercreationchangedcallback) follows it until then. Shoal creates one cluster at a time and refuses a second one.
 
@@ -40,9 +40,49 @@ k3d gets `--api-port 127.0.0.1:random`, so that only this computer reaches the K
 
 - **Parameters**:
   - `name`: `string`
-  - `provider`: `string` ('kind', 'k3d')
-- **Returns**: `Promise<Result<'created' | 'cancelled'>>`. A creation that was cancelled is not a failure.
+  - `provider`: `'kind' | 'k3d'`
+  - `options`: `ClusterOptions`, optional. Each field left out is what the tool does by itself, and without any the command is the same as without `options`.
+- **Returns**: `Promise<Result<'created' | 'cancelled'>>`. A creation that was cancelled is not a failure. `'created'` means that the tool has ended: with workers, the nodes can need some seconds more to be `Ready`.
 - **Errors**: `error` is the reason kind or k3d gave, without its progress and without the `docker` command that failed: `kind: failed to create cluster: failed to pull image "kindest/node:v9.9.9": manifest for kindest/node:v9.9.9 not found: manifest unknown: manifest unknown`. The same goes for `deleteCluster`.
+
+```typescript
+interface ClusterOptions {
+  // "1.33.4", or a whole image name with its tag: "kindest/node:v1.33.4"
+  version?: string;
+  workers?: number; // besides the first node, 0 to 5
+  ports?: { hostPort: number; nodePort: number }[]; // TCP
+  openToNetwork?: boolean; // the ports listen on 0.0.0.0, and not on 127.0.0.1
+}
+```
+
+The main process checks all of it, so nothing that starts with `-` reaches a tool as an option: `Invalid cluster name for kind: "My_demo"`, `Invalid Kubernetes version for kind: "1.33"`, `Invalid number of workers: "6"`, `Invalid port: "0"`, `The port 8080 is there twice`. The rules are in `electron/shared/new-cluster.ts`, which the form uses too.
+
+| Option            | kind                                                           | k3d                                              |
+| ----------------- | -------------------------------------------------------------- | ------------------------------------------------ |
+| `version: 1.33.4` | `--image kindest/node:v1.33.4`                                 | `--image rancher/k3s:v1.33.4-k3s1`               |
+| `workers: 2`      | two `role: worker` nodes in a configuration that goes by stdin | `--agents 2`                                     |
+| `ports`           | `extraPortMappings` of the control plane                       | `--port 127.0.0.1:8080:30080@server:0`, for each |
+
+Two things are looked at before the tool starts, and then nothing is created:
+
+- **The ports.** Each one must be free: `The port 8080 is already in use on this computer. Choose another one`, or `Windows keeps the port 9800 for itself. Choose another one`. Shoal connects to it, on `127.0.0.1` and on `::1`, where `localhost` can lead, and then listens on it for a moment. On Windows and macOS it always listens on `127.0.0.1`, because every address could make the firewall ask the user about Shoal. With a `DOCKER_HOST` on another computer nothing is tried, because the ports are of that computer.
+- **cgroup v2.** The kubelet of Kubernetes 1.35 and later does not start on cgroup v1: `Kubernetes 1.35 needs cgroup v2, and Docker uses cgroup v1 on this computer. Choose version 1.34 or older`. The default version of k3d is looked at too (`k3d version`). The one of kind is not known until kind runs: when it fails, the same sentence follows its reason. An image with no version in its tag is not looked at.
+
+### `getNodeImages(provider)`
+
+The node images Docker has on this computer, the newest version first, to create a cluster without a download. It asks no registry. An image with no version in its tag is left out: the one kind downloads by itself has no tag, and it is what kind uses without a `version`. There are none when Docker does not answer.
+
+- **Parameters**:
+  - `provider`: `'kind' | 'k3d'`
+- **Returns**: `Promise<Result<NodeImage[]>>`
+
+```typescript
+interface NodeImage {
+  image: string; // for `version` of `createCluster`
+  version: string; // "v1.31.0", "v1.33.4-k3s1"
+  size: string; // as Docker says it: "1.04GB"
+}
+```
 
 ### `getClusterCreation()`
 

@@ -69,6 +69,22 @@ describe('safeSpawn', () => {
     expect((await tool.done).stdout).toBe('info\n');
   });
 
+  it('gives the tool its input, or none', async () => {
+    const echo = 'process.stdin.pipe(process.stdout)';
+    expect((await run(echo, { input: 'nodes: 2' }).done).stdout).toBe(
+      'nodes: 2\n'
+    );
+    expect((await run(echo).done).stdout).toBe('');
+  });
+
+  it('does not mind a tool that never reads its input', async () => {
+    const input = 'x'.repeat(5_000_000);
+    await expect(run('process.exit(0)', { input }).done).resolves.toEqual({
+      stdout: '',
+      stderr: '',
+    });
+  });
+
   it('fails like safeExec: the first line of stderr, and all of it aside', async () => {
     const tool = run(
       `process.stderr.write('ERROR: no\\nmore'); process.exitCode = 3;`

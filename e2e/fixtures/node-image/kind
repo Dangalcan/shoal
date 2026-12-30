@@ -1,9 +1,10 @@
 #!/bin/sh
 # kind, with the node image of SHOAL_E2E_NODE_IMAGE on `create cluster`.
 #
-# Shoal creates clusters with the Kubernetes version kind brings and has no
-# option for another one. With this folder first on the PATH, the specs run
-# on the version asked for and the app under test stays as users have it:
+# Shoal creates clusters with the Kubernetes version kind brings, unless its form
+# asks for another one, which this leaves as it is. With this folder first on the
+# PATH, the specs run on the version asked for and the app under test stays as
+# users have it:
 #
 #   PATH="$PWD/e2e/fixtures/node-image:$PATH" \
 #   SHOAL_E2E_NODE_IMAGE=kindest/node:v1.35.8 npx playwright test cluster-
@@ -14,6 +15,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$here" | paste -sd: -)
 export PATH
 if [ "$1 $2" = "create cluster" ] && [ -n "$SHOAL_E2E_NODE_IMAGE" ]; then
-  exec kind "$@" --image "$SHOAL_E2E_NODE_IMAGE"
+  case " $* " in
+    *" --image "*) ;;
+    *) set -- "$@" --image "$SHOAL_E2E_NODE_IMAGE" ;;
+  esac
 fi
 exec kind "$@"
