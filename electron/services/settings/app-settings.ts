@@ -15,6 +15,7 @@ import log from '../../logger';
 import { writeFileAtomicSync } from '../../utils/atomic-write';
 import { getErrorMessage } from '../../utils/error-utils';
 import { keepAside } from '../../utils/keep-aside';
+import { rememberSystemKubeconfig } from './system-kubeconfig';
 
 export interface AppSettings {
   /** Value for KUBECONFIG (one path, or several joined by path.delimiter). */
@@ -159,6 +160,7 @@ export async function missingKubeconfig(
 
 /** Applies the saved kubeconfig path to this process (startup). */
 export function applySavedKubeconfig(settings: AppSettings): void {
+  rememberSystemKubeconfig();
   if (settings.kubeconfigPath) {
     process.env.KUBECONFIG = settings.kubeconfigPath;
   }

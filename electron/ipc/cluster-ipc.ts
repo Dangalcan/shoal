@@ -26,6 +26,7 @@ import {
   assertKubeconfigPath,
   missingKubeconfig,
 } from '../services/settings/app-settings';
+import { restoreSystemKubeconfig } from '../services/settings/system-kubeconfig';
 import { chooseConfigFile } from '../services/cluster/chosen-config-file';
 import { clusterCreationService } from '../services/cluster/cluster-creation-service';
 import { clusterManagementService } from '../services/cluster/cluster-management-service';
@@ -242,7 +243,7 @@ export function registerClusterIpcHandlers(): void {
         process.env.KUBECONFIG = value;
       } else {
         await appSettings.update({ kubeconfigPath: undefined });
-        delete process.env.KUBECONFIG;
+        restoreSystemKubeconfig();
       }
       // Another file can have a context with the same name.
       resourceReadCache.clear();
