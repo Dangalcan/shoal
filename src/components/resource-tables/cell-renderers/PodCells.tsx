@@ -6,6 +6,7 @@ import React from 'react';
 import type { Pod } from '../../../types/k8s-types';
 import { TextCell } from '../ResourceCells';
 import { formatHumanDuration } from '../../../lib/human-duration';
+import { podRestarts } from '../../../lib/resources/pod-restarts';
 
 interface CellProps {
   resource: Pod;
@@ -17,21 +18,7 @@ interface CellProps {
  * (`4 (50s ago)`), as `kubectl get pods` does
  */
 export const RestartsCell: React.FC<CellProps> = ({ resource, style }) => {
-  const statuses = resource.status?.containerStatuses ?? [];
-  const restarts = statuses.reduce((acc, c) => acc + (c.restartCount || 0), 0);
-
-  // The latest time any container finished, which is its last restart.
-  let lastRestart: number | undefined;
-  for (const c of statuses) {
-    const finished = c.lastState?.terminated?.finishedAt;
-    const time = finished ? Date.parse(finished) : NaN;
-    if (
-      Number.isFinite(time) &&
-      (lastRestart === undefined || time > lastRestart)
-    ) {
-      lastRestart = time;
-    }
-  }
+  const { count: restarts, last: lastRestart } = podRestarts(resource);
 
   if (!restarts || lastRestart === undefined) {
     return <TextCell key="restarts" content={String(restarts)} style={style} />;

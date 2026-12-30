@@ -19,6 +19,7 @@ import type { ResourceType } from '../resources/resource-definitions';
 import type { SorterFunction } from './types';
 import { sortByString, sortByNumber, sortByDate } from './sortStrategies';
 import { getResourceStatus } from '../resources/resource-status';
+import { podRestarts } from '../resources/pod-restarts';
 import { podSpecOf } from '../resources/pod-spec';
 import { isPod, isRecord } from '../type-guards';
 
@@ -54,19 +55,9 @@ export const getStatusSorter = (resourceType: ResourceType): SorterFunction =>
   sortByString((r) => getResourceStatus(r, resourceType));
 
 // Pod Specific
-// A container status without restartCount counts as 0, as RestartsCell
-// shows it; adding undefined would turn the whole sum into NaN.
-export const sortByRestarts = sortByNumber((r) => {
-  if (isPod(r)) {
-    return (
-      r.status?.containerStatuses?.reduce(
-        (acc: number, c) => acc + (c.restartCount ?? 0),
-        0
-      ) ?? 0
-    );
-  }
-  return 0;
-});
+export const sortByRestarts = sortByNumber((r) =>
+  isPod(r) ? podRestarts(r).count : 0
+);
 
 export const sortByIP = sortByString((r) => {
   if (isRecord(r.status) && 'podIP' in r.status)
