@@ -97,8 +97,10 @@ Tokens are scoped to `:root` (Light) and `[data-theme='dark']` (Dark).
 Text has a contrast of 4.5 or more with what is under it, in both themes
 (WCAG 2.2 AA). `--color-success`, `--color-warning` and `--color-error` are for
 icons, borders and large text. Small text of those colours uses
-`--badge-success-text`, `--badge-warning-text` and `--badge-error-text`. Do not
-lower the opacity of a text to make it grey: use `--text-muted`.
+`--badge-success-text`, `--badge-warning-text` and `--badge-error-text`. Blue
+text uses `--color-info`: `--color-primary` is for fills and borders, and is too
+dark for text in the dark theme. Do not lower the opacity of a text to make it
+grey: use `--text-muted`.
 `src/test/styles/tokens-contrast.test.ts` checks the tokens: add there a new
 text token, or a new surface.
 
