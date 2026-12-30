@@ -25,6 +25,7 @@ describe('useModalState', () => {
     ['openExec', 'exec'],
     ['openForward', 'forward'],
     ['openScale', 'scale'],
+    ['openRun', 'run'],
   ] as const)('%s opens the %s modal for the item', (opener, modal) => {
     const pod = podNamed('web-1');
     const { result } = renderHook(() => useModalState());

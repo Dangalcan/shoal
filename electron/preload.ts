@@ -149,11 +149,17 @@ const electronApi = {
     resourceName: string;
     namespace: string;
   }) => ipcRenderer.invoke('rollout-restart', args),
+  runCronJob: (args: {
+    contextName: string;
+    resourceName: string;
+    namespace: string;
+  }) => ipcRenderer.invoke('run-cronjob', args),
   deleteResource: (args: {
     contextName: string;
     resourceType: string;
     resourceName: string;
     namespace: string;
+    force?: boolean;
   }) => ipcRenderer.invoke('delete-resource', args),
   scaleResource: (args: {
     contextName: string;

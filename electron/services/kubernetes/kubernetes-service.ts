@@ -272,23 +272,29 @@ export class KubernetesService {
   }
 
   /**
-   * Delete a resource
+   * Delete a resource. Forced, which only a pod can be, Kubernetes forgets it
+   * without waiting for its node to say that its containers stopped.
    */
   async deleteResource(
     type: string,
     name: string,
     namespace: string,
-    contextName?: string
+    contextName?: string,
+    force = false
   ): Promise<void> {
     try {
       assertResourceType(type);
       assertResourceName(name);
+      if (force && type !== 'pods') {
+        throw new Error('Only the deletion of a pod can be forced');
+      }
       const nsArgs =
         namespace === 'all' || !namespace ? [] : namespaceArgs(namespace);
       await safeExec('kubectl', [
         'delete',
         type,
         name,
+        ...(force ? ['--grace-period=0', '--force'] : []),
         ...contextArgs(contextName),
         ...nsArgs,
       ]);

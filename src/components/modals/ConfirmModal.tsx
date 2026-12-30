@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { BaseModal } from './BaseModal';
@@ -12,6 +13,8 @@ interface ConfirmModalProps {
   cancelLabel?: string;
   variant?: 'danger' | 'warning' | 'info';
   loading?: boolean;
+  /** What else there is to decide, under the message. */
+  children?: ReactNode;
 }
 
 export function ConfirmModal({
@@ -24,6 +27,7 @@ export function ConfirmModal({
   cancelLabel = 'Cancel',
   variant = 'danger',
   loading,
+  children,
 }: ConfirmModalProps) {
   const variantMap = {
     danger: {
@@ -55,6 +59,7 @@ export function ConfirmModal({
           <div className="confirm-modal-content">
             <h3 className="confirm-modal-title">{title}</h3>
             <p className="confirm-modal-message">{message}</p>
+            {children}
           </div>
         </div>
 

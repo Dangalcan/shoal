@@ -164,7 +164,7 @@ The nodes of a local cluster keep their own images, apart from the ones Docker h
 
 - **Tags**: give the image a tag other than `latest`, such as `dev`. With `latest`, or no tag, Kubernetes asks a registry each time unless the pod sets `imagePullPolicy: IfNotPresent`. Shoal warns you.
 - **Cancelling**: **Cancel Load** stops it and deletes the temporary copy. So does closing Shoal.
-- **Disk space**: the temporary copy can be as large as the image, and the cluster keeps another one. When there is no room for the copy, the message says how much it can take and how much is free. When there is none in the cluster, it gives the reason of kind or k3d. If Shoal is killed halfway, the copy stays, and a load after a day or more deletes it. Docker installed with Snap may have no access to the temporary folder ([kind has the same limit](https://kind.sigs.k8s.io/docs/user/known-issues/#docker-installed-with-snap)): start Shoal with `TMPDIR` set to a folder of yours, inside your home folder.
+- **Disk space**: the temporary copy can be as large as the image, and the cluster keeps another one. When there is no room for the copy, the message says how much it can take and how much is free. When there is none in the cluster, it gives the reason of the node. If Shoal is killed halfway, the copy stays, and a load after a day or more deletes it. Docker installed with Snap may have no access to the temporary folder ([kind has the same limit](https://kind.sigs.k8s.io/docs/user/known-issues/#docker-installed-with-snap)): start Shoal with `TMPDIR` set to a folder of yours, inside your home folder.
 - **Another platform**: an image built only for ARM may not load into a cluster that runs on x86, nor the other way round. The message says so when that is the reason.
 
 Shoal loads one image at a time, and meanwhile that cluster cannot be stopped or deleted. The button is missing when the cluster is stopped or runs in Podman, or when Docker does not answer.
@@ -199,7 +199,9 @@ Hover a row to reveal its action buttons:
   - The viewer keeps the last 5,000 lines; older ones are dropped and the footer says so.
   - When the stream stops on its own (the container stopped, the pod was deleted, kubectl failed), a banner shows kubectl's reason and a **Reconnect** button.
   - Turning Follow off stops the stream and keeps its lines on screen. Closing the viewer, choosing another container or opening another pod stops it too.
-- **Rollout Restart** and **Delete**: Perform rollouts or deletions directly from the UI, after a confirmation.
+- **Rollout Restart**: Replace the pods of a Deployment, StatefulSet or DaemonSet, a few at a time.
+- **Run Now**: Run a CronJob without waiting for its schedule, after a confirmation. Shoal creates a Job named after it (`backup-manual-3f9a1c`), which starts at once, also when the CronJob is suspended or its last Job still runs. The schedule stays as it is. The Job counts in the history of the CronJob, so Kubernetes deletes it in time like the others. The **CronJobs** and **Jobs** tabs are hidden until you turn them on with the gear button.
+- **Delete**: Delete the resource, after a confirmation. For a pod, you can also **force** it: Kubernetes forgets the pod without waiting for its containers to stop (`kubectl delete --grace-period=0 --force`). It is for a pod that stays in Terminating, often because its node is gone. Do not force a pod of a StatefulSet unless you know that its node is off: Kubernetes starts another copy, and two of them on the same data can damage it. A pod that a finalizer holds stays, forced or not.
 - **Scale**: Set the replica count for Deployments and StatefulSets (0–1000).
 - **Open Shell**: Start a terminal session inside a pod (see [Terminal](#terminal)).
 - **Forward Port**: Open a `kubectl port-forward` tunnel to a pod or service (see [Port Forwarding](#port-forwarding)).
@@ -364,6 +366,7 @@ The **Terminal** page provides direct shell access — either a local shell on y
 - Pod exec sessions run `kubectl exec -it` inside the same pseudo-terminal, so the container shell has a TTY and behaves the same way; what the container's `TERM` and image allow is up to them.
 - If the pseudo-terminal cannot start (the log says why; usually the node-pty binary is missing for the platform), the session runs over plain pipes as earlier versions did: the terminal echoes what you type, the shell is not resized and full-screen programs do not work. Pod sessions then use `kubectl exec -i` without a TTY.
 - On Windows, resizing the window while the scrollback holds output written at another width can leave lines misplaced (ConPTY repaints its own copy of the screen). `clear` or `cls` restores the display. `k9s` can also leave the bottom of its last frame on screen when you quit it in a window narrower than the one it started in: it does not use the alternate screen on Windows and its own clean-up then stops short of the last rows. `vim` and `less` are not affected, and neither is Linux.
+- The terminal keeps the last 10,000 lines above the screen; older ones are dropped.
 - One local session at a time: **New Terminal**, or picking another shell, replaces the current session.
 - Open sessions are closed when Shoal quits.
 

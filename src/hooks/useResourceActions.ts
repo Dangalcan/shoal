@@ -4,7 +4,14 @@ import { useApi } from '../services/api-context';
 
 interface UseResourceActionsResult {
   handleRestart: (resName: string, ns: string, type: string) => Promise<void>;
-  handleDelete: (resName: string, ns: string, type: string) => Promise<void>;
+  /** Runs a CronJob now. */
+  handleRun: (resName: string, ns: string) => Promise<void>;
+  handleDelete: (
+    resName: string,
+    ns: string,
+    type: string,
+    force?: boolean
+  ) => Promise<void>;
   handleScale: (
     resName: string,
     ns: string,
@@ -42,8 +49,31 @@ export function useResourceActions(
     [api, contextName, onActionComplete]
   );
 
+  const handleRun = useCallback(
+    async (resName: string, ns: string) => {
+      if (!contextName) return;
+
+      await handleAsyncOperation(
+        () =>
+          api.runCronJob({
+            contextName,
+            resourceName: resName,
+            namespace: ns,
+          }),
+        {
+          loadingMessage: `Running cronjobs/${resName}...`,
+          successMessage: (job) => `Created the Job ${job}`,
+          successDescription: 'Its pod is in the Pods tab.',
+          errorTitle: 'Failed to run the CronJob',
+          onSuccess: onActionComplete,
+        }
+      );
+    },
+    [api, contextName, onActionComplete]
+  );
+
   const handleDelete = useCallback(
-    async (resName: string, ns: string, type: string) => {
+    async (resName: string, ns: string, type: string, force = false) => {
       if (!contextName) return;
 
       await handleAsyncOperation(
@@ -53,6 +83,7 @@ export function useResourceActions(
             resourceType: type,
             resourceName: resName,
             namespace: ns,
+            ...(force && { force }),
           }),
         {
           loadingMessage: `Deleting ${type}/${resName}...`,
@@ -90,5 +121,5 @@ export function useResourceActions(
     [api, contextName, onActionComplete]
   );
 
-  return { handleRestart, handleDelete, handleScale };
+  return { handleRestart, handleRun, handleDelete, handleScale };
 }

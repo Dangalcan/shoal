@@ -10,6 +10,7 @@ import {
   writeKubeconfig,
 } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
+import { clearToasts } from '../fixtures/toasts';
 
 /**
  * An update keeps what the user had. The last release, the installed file
@@ -74,6 +75,8 @@ async function openPluginSettings() {
 }
 
 async function saveManifest(name: string): Promise<void> {
+  // The notification of the step before can be over the button.
+  await clearToasts(window);
   await window.getByRole('button', { name: 'New Manifest' }).click();
   await window.locator('#manifest-name').fill(name);
   await window.locator('#manifest-content').fill(YAML);

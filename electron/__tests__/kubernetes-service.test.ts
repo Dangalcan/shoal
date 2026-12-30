@@ -310,6 +310,22 @@ describe('KubernetesService', () => {
       expect(pluginEventBus.emitResourceDeleted).toHaveBeenCalled();
     });
 
+    it('forces the deletion of a pod, and of nothing else', async () => {
+      execResolves('deleted');
+
+      await service.deleteResource('pods', 'p1', 'default', 'dev', true);
+      expect(lastArgs()).toEqual([
+        ...['delete', 'pods', 'p1', '--grace-period=0', '--force'],
+        ...['--context', 'dev', '-n', 'default'],
+      ]);
+
+      mockSafeExec.mockClear();
+      await expect(
+        service.deleteResource('statefulsets', 'db', 'default', 'dev', true)
+      ).rejects.toThrow('Only the deletion of a pod can be forced');
+      expect(mockSafeExec).not.toHaveBeenCalled();
+    });
+
     it('never deletes through a read alias', async () => {
       // A Pod Security row is a namespace; deleting it must not remove one.
       execResolves('deleted');

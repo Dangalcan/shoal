@@ -72,6 +72,9 @@ export function createMockElectronAPI(
     rolloutRestart: vi
       .fn()
       .mockResolvedValue({ success: true, data: undefined }),
+    runCronJob: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: 'backup-manual-3f9a1c' }),
     deleteResource: vi
       .fn()
       .mockResolvedValue({ success: true, data: undefined }),

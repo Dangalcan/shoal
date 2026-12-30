@@ -2,6 +2,7 @@ import { LogViewerModal } from '../modals/LogViewerModal';
 import { DescribeModal } from '../modals/DescribeModal';
 import { YamlModal } from '../modals/YamlModal';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { DeleteResourceModal } from '../modals/DeleteResourceModal';
 import { PodTerminalModal } from '../modals/PodTerminalModal';
 import { PortForwardModal } from '../modals/PortForwardModal';
 import { ScaleResourceModal } from '../modals/ScaleResourceModal';
@@ -18,8 +19,9 @@ interface ClusterDetailsModalsProps {
   name: string;
   activeTab: ResourceType;
   modals: ReturnType<typeof useModalState>;
-  onDeleteItem: (item: K8sResource) => void;
+  onDeleteItem: (item: K8sResource, force: boolean) => void;
   onScaleItem: (item: K8sResource, replicas: number) => void;
+  onRunItem: (item: K8sResource) => void;
   clusterDeletion: ClusterDeletion;
 }
 
@@ -34,6 +36,17 @@ function replicasOf(item: K8sResource | null): number {
   return (item?.spec as { replicas?: number } | undefined)?.replicas ?? 0;
 }
 
+/** What running a CronJob by hand does, for the question before it. */
+function runMessage(item: K8sResource | null): string {
+  const { suspend } = (item?.spec ?? {}) as { suspend?: boolean };
+  return [
+    `This creates a Job from ${item?.metadata.name}, which starts at once.`,
+    suspend
+      ? 'The CronJob is suspended, and stays so.'
+      : 'Its schedule does not change.',
+  ].join(' ');
+}
+
 /** The row modals of the cluster details page plus the cluster deletion dialog. */
 export function ClusterDetailsModals({
   name,
@@ -41,6 +54,7 @@ export function ClusterDetailsModals({
   modals,
   onDeleteItem,
   onScaleItem,
+  onRunItem,
   clusterDeletion,
 }: ClusterDetailsModalsProps) {
   const item = modals.selectedItem;
@@ -75,17 +89,26 @@ export function ClusterDetailsModals({
         namespace={itemNamespace}
       />
 
+      {modals.activeModal === 'delete' && item && (
+        <DeleteResourceModal
+          resourceType={activeTab}
+          resourceName={itemName}
+          onClose={modals.closeAll}
+          onDelete={(force) => onDeleteItem(item, force)}
+        />
+      )}
+
       <ConfirmModal
-        isOpen={modals.activeModal === 'delete'}
+        isOpen={modals.activeModal === 'run'}
         onClose={modals.closeAll}
         onConfirm={() => {
-          if (item) onDeleteItem(item);
+          if (item) onRunItem(item);
           modals.closeAll();
         }}
-        title={`Delete ${activeTab}`}
-        message={`Are you sure you want to delete ${activeTab}/${item?.metadata.name}? This action cannot be undone.`}
-        confirmLabel={`Delete ${activeTab}`}
-        variant="danger"
+        title="Run the CronJob now"
+        message={runMessage(item)}
+        confirmLabel="Run now"
+        variant="info"
       />
 
       <ConfirmModal
