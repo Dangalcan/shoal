@@ -45,7 +45,6 @@ function defaultDisk(): void {
     throw enoent();
   });
 }
-defaultDisk();
 
 // Mock node-machine-id so machineIdSync() returns a stable value.
 const machineIdMock = vi.hoisted(() => ({
@@ -99,6 +98,13 @@ const keyFileWrites = () =>
   );
 
 describe('encryption-utils', () => {
+  // Every test starts without a keystore and with a salt on the disk, whatever
+  // the one before it set up.
+  beforeEach(() => {
+    vi.resetAllMocks();
+    defaultDisk();
+  });
+
   describe('encrypt (machine-bound, no keystore)', () => {
     it('should return a colon-separated hex string (IV:authTag:ciphertext)', () => {
       const result = encrypt('hello world');
@@ -197,13 +203,6 @@ describe('encryption-utils', () => {
   });
 
   describe('getOrCreateSalt – persistence', () => {
-    beforeEach(() => {
-      // Reset fs mock impls to defaults before each test.
-      fsMock.readFileSync.mockReset();
-      atomicMock.writeFileAtomicSync.mockReset();
-      defaultDisk();
-    });
-
     it('creates and persists a new salt when none exists', async () => {
       fsMock.readFileSync.mockImplementation(() => {
         throw enoent();
@@ -240,17 +239,7 @@ describe('encryption-utils', () => {
     const { safeStorage } = electronMock;
 
     beforeEach(() => {
-      fsMock.readFileSync.mockReset();
-      atomicMock.writeFileAtomicSync.mockReset();
-      defaultDisk();
-      safeStorage.isEncryptionAvailable.mockReset();
       safeStorage.isEncryptionAvailable.mockReturnValue(true);
-      safeStorage.encryptString.mockClear();
-      safeStorage.decryptString.mockClear();
-      machineIdMock.machineIdSync.mockClear();
-      logMock.info.mockClear();
-      logMock.warn.mockClear();
-      logMock.error.mockClear();
     });
 
     /** Puts a wrapped 32-byte key on the mock disk and returns the raw key. */
