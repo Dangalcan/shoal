@@ -216,7 +216,7 @@ describe('resource IPC handlers', () => {
 
     const namespaces = await getHandler('get-namespaces')(
       mockEvent,
-      'bad context'
+      'bad;context'
     );
     expect(namespaces.success).toBe(false);
   });

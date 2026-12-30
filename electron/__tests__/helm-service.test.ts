@@ -122,7 +122,7 @@ describe('HelmService', () => {
       ['chart ref metachars', { ...base, chart: 'a;rm -rf /' }],
       ['version', { ...base, chart: 'x/y', version: '--set=a' }],
       ['namespace', { ...base, namespace: 'NOT_VALID', chart: 'x/y' }],
-      ['context', { ...base, contextName: 'bad ctx', chart: 'x/y' }],
+      ['context', { ...base, contextName: 'bad;ctx', chart: 'x/y' }],
     ])('rejects invalid %s', async (_label, args) => {
       await expect(
         service.install(args as Parameters<HelmService['install']>[0])
