@@ -246,7 +246,7 @@ Click the **edit** icon next to any saved manifest to open it in the editor. Mak
 
 ### Applying a Manifest
 
-Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment.
+Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment. When none is active, a manifest that you edit keeps its own, and a new one is stored under `default`.
 
 Click the **play** icon (▶) next to a manifest. A dialog names the manifest and **its context** and asks where it goes:
 

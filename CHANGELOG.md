@@ -170,7 +170,8 @@ All notable changes to Shoal are documented here. The format follows
   close, and a screen reader says their name.
 - After the active context is removed, or with a kubeconfig that has no current
   context, Shoal says that none is active. It went on showing the one before,
-  and stored new manifests for it.
+  and stored new manifests for it. A manifest that you edit then keeps its own
+  context.
 - When kubectl, helm, kind or docker gives a warning and then fails, the message
   has the reason of the failure and not the warning. When kubectl fails for
   several objects, the message names up to three.
