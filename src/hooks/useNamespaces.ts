@@ -8,6 +8,8 @@ interface UseNamespacesResult {
   namespaces: string[];
   selectedNamespace: string;
   setSelectedNamespace: (ns: string) => void;
+  /** The user may not list the namespaces, and has to type one. */
+  mustType: boolean;
   loading: boolean;
   error: string | null;
 }
@@ -65,6 +67,7 @@ export function useNamespaces(
     namespaces: namespaces || [],
     selectedNamespace,
     setSelectedNamespace,
+    mustType: !namespaces?.length && /\bforbidden\b/i.test(error ?? ''),
     loading,
     error,
   };

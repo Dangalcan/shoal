@@ -70,6 +70,7 @@ describe('Settings Page', () => {
       namespaces: ['default', 'kube-system', 'all'],
       selectedNamespace: 'all',
       setSelectedNamespace: vi.fn(),
+      mustType: false,
       loading: false,
       error: null,
     });
@@ -132,6 +133,7 @@ describe('Settings Page', () => {
       namespaces: [],
       selectedNamespace: 'all',
       setSelectedNamespace: vi.fn(),
+      mustType: false,
       loading: true,
       error: null,
     });
@@ -139,6 +141,26 @@ describe('Settings Page', () => {
     render(<Settings />, { api: mockApi });
 
     expect(screen.getByLabelText('Default Namespace')).toBeDisabled();
+  });
+
+  it('lets the default namespace be typed when they cannot be listed', () => {
+    vi.mocked(useNamespaces).mockReturnValue({
+      namespaces: [],
+      selectedNamespace: 'all',
+      setSelectedNamespace: vi.fn(),
+      mustType: true,
+      loading: false,
+      error: 'namespaces is forbidden',
+    });
+
+    render(<Settings />, { api: mockApi });
+
+    const field = screen.getByRole('textbox', { name: 'Default Namespace' });
+    fireEvent.change(field, { target: { value: 'team-a' } });
+    fireEvent.blur(field);
+    expect(mockSettingsValues.setDefaultNamespace).toHaveBeenCalledWith(
+      'team-a'
+    );
   });
 
   it('should toggle auto-refresh', () => {
