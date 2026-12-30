@@ -193,6 +193,25 @@ test('local preferences are saved as they change @settings', async () => {
   await expect(saved).toBeVisible();
 });
 
+test('automatic updates can be turned off @updates-off', async () => {
+  const automatic = window.getByLabel('Automatic updates');
+  // The .deb and the macOS build never update themselves.
+  test.skip(
+    PACKAGED && (await automatic.count()) === 0,
+    'this build has no automatic updates'
+  );
+  await expect(automatic).toBeChecked();
+  // It changes once Shoal has saved it, so not with uncheck(), which looks at
+  // the box right after the click.
+  await automatic.click();
+  await expect(automatic).not.toBeChecked();
+  expect(
+    JSON.parse(
+      fs.readFileSync(path.join(userDataDir, 'app-settings.json'), 'utf-8')
+    )
+  ).toHaveProperty('automaticUpdates', false);
+});
+
 test('the kubeconfig path, preferences and theme survive a restart @settings', async () => {
   const theme = await window.locator('html').getAttribute('data-theme');
   await app.close();
@@ -200,7 +219,7 @@ test('the kubeconfig path, preferences and theme survive a restart @settings', a
   // interrupted write used to leave this file empty on most quits.
   const saved = JSON.parse(
     fs.readFileSync(path.join(userDataDir, 'app-settings.json'), 'utf-8')
-  ) as { kubeconfigPath?: string };
+  ) as { kubeconfigPath?: string; automaticUpdates?: boolean };
   expect(saved.kubeconfigPath).toBe(alternative.file);
 
   // The same KUBECONFIG as the first launch: the saved path must win.
@@ -210,6 +229,9 @@ test('the kubeconfig path, preferences and theme survive a restart @settings', a
     alternative.file
   );
   await expect(window.getByLabel('Auto-Refresh Data')).not.toBeChecked();
+  if (saved.automaticUpdates === false) {
+    await expect(window.getByLabel('Automatic updates')).not.toBeChecked();
+  }
   await expect(window.getByLabel('Refresh Interval')).toHaveValue('60');
   await expect(window.getByLabel('Default Namespace')).toHaveValue('default');
   await expect(window.locator('html')).toHaveAttribute(

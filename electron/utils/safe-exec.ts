@@ -10,6 +10,7 @@
  */
 
 import { execFile, spawn } from 'child_process';
+import { closeSync, openSync } from 'fs';
 import { LineSplitter } from './line-splitter';
 import { killProcessTree } from './process-tree';
 import { pathOnlyEnv, startFromPath } from './start-from-path';
@@ -139,6 +140,8 @@ export interface SafeSpawnOptions {
   env?: NodeJS.ProcessEnv;
   /** Text written to the tool's standard input, which is then closed. */
   input?: string;
+  /** In place of `input`, a file that is the tool's standard input. */
+  inputFile?: string;
   /** Working directory of the tool. Defaults to the app's. */
   cwd?: string;
 }
@@ -164,9 +167,11 @@ export function safeSpawn(
   options: SafeSpawnOptions = {}
 ): RunningTool {
   assertAllowed(tool, args);
+  const { inputFile } = options;
+  const file = inputFile === undefined ? null : openSync(inputFile, 'r');
   const child = startFromPath(() =>
     spawn(tool, args, {
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: [file ?? 'pipe', 'pipe', 'pipe'],
       cwd: options.cwd,
       env: options.env && pathOnlyEnv(options.env),
       windowsHide: true,
@@ -177,10 +182,13 @@ export function safeSpawn(
     })
   );
 
+  // The tool has its own.
+  if (file !== null) closeSync(file);
+
   // A tool that is missing or that exits early closes its input; `done` reports
   // that failure, not the broken pipe.
-  child.stdin.on('error', () => undefined);
-  child.stdin.end(options.input);
+  child.stdin?.on('error', () => undefined);
+  child.stdin?.end(options.input);
 
   const output = { stdout: '', stderr: '' };
   const splitters = { stdout: new LineSplitter(), stderr: new LineSplitter() };
@@ -191,7 +199,7 @@ export function safeSpawn(
     }
   };
   for (const stream of ['stdout', 'stderr'] as const) {
-    child[stream].on('data', (chunk: Buffer) =>
+    child[stream]!.on('data', (chunk: Buffer) =>
       take(stream, splitters[stream].push(chunk))
     );
   }

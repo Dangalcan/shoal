@@ -54,8 +54,9 @@ All notable changes to Shoal are documented here. The format follows
   has on this computer, so that its pods can use it without a registry. It works
   with images you built and with images you pulled, also where
   `kind load docker-image` and `k3d image import` fail with
-  `content digest ... not found`. Shoal asks the nodes whether they have the
-  image, because k3d can say that it was imported when it was not. You can
+  `content digest ... not found`. For k3d, Shoal copies the image into the nodes
+  itself, because `k3d image import` fails now and then, or says that it was
+  imported when it was not. It always asks the nodes whether they have it. You can
   cancel it, and closing Shoal cancels it too: the temporary copy of the image is
   deleted. When it ends, Shoal lists the Deployments, StatefulSets and DaemonSets
   that use the image and offers to restart them, because their pods keep the old
@@ -64,6 +65,9 @@ All notable changes to Shoal are documented here. The format follows
   to load, when the current cluster is a kind or k3d cluster that runs. Before, it
   only gave the commands. The one for k3d has `--mode direct` now: without it, k3d
   can say that it imported the image when it did not.
+- **Settings → About & Support → Automatic updates** turns off the check for a new
+  version that Shoal makes on every start. Shoal then makes no request of its own
+  until you choose **Check for updates**.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and
@@ -74,7 +78,14 @@ All notable changes to Shoal are documented here. The format follows
 - The tables of a cluster have a search box that leaves only the rows whose name
   contains what you type, and says how many they are (`3 of 40`). The text stays
   when you change the tab or the namespace. Events are searched by the object
-  they are about.
+  they are about. It takes labels too: `app=web`, or several with commas between
+  them.
+- A CronJob has a **Run Now** button, which creates a Job from it without waiting
+  for its schedule. Shoal asks first and says the name of the Job. It works on a
+  suspended CronJob too, which stays suspended.
+- The deletion of a pod can be **forced**, for one that stays in Terminating. The
+  dialog says what can go wrong: its containers may still run, and a StatefulSet
+  can have two copies of it at once.
 
 ### Changed
 
@@ -93,6 +104,7 @@ All notable changes to Shoal are documented here. The format follows
   the Dashboard. It was a green **Active**, which looked as if the cluster ran
   even when it was stopped. The Dashboard also says which clusters are stopped,
   and no longer calls the other ones **Available**.
+- The terminal keeps the last 10,000 lines above the screen. It kept 1,000.
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.

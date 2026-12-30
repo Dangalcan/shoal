@@ -161,6 +161,10 @@ export const mockApi: ElectronAPI = {
     console.log('[MockAPI] rolloutRestart:', args);
     return { success: true, data: undefined };
   },
+  runCronJob: async (args) => {
+    console.log('[MockAPI] runCronJob:', args);
+    return { success: true, data: `${args.resourceName}-manual-000000` };
+  },
   deleteResource: async (args) => {
     console.log('[MockAPI] deleteResource:', args);
     return { success: true, data: undefined };
@@ -191,6 +195,8 @@ export const mockApi: ElectronAPI = {
   }),
   exportAppLogs: async () => ({ success: true, data: null }),
   clearAppLogs: async () => ({ success: true, data: true }),
+  getAutomaticUpdates: async () => ({ success: true, data: true }),
+  setAutomaticUpdates: async () => ({ success: true, data: undefined }),
   getVerboseLogging: async () => ({ success: true, data: false }),
   setVerboseLogging: async () => ({ success: true, data: true }),
   logShownError: async () => ({ success: true, data: true }),

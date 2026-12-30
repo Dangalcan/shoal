@@ -23,6 +23,57 @@ describe('AboutCard', () => {
     });
   });
 
+  describe('automatic updates', () => {
+    const toggle = () => screen.findByLabelText('Automatic updates');
+
+    it('shows whether they are on, and changes it', async () => {
+      render(<AboutCard />, { api });
+      expect(await toggle()).toBeChecked();
+
+      fireEvent.click(await toggle());
+      await waitFor(async () => expect(await toggle()).not.toBeChecked());
+      expect(api.setAutomaticUpdates).toHaveBeenCalledWith(false);
+    });
+
+    it('stays as it was when it cannot be changed', async () => {
+      api.setAutomaticUpdates.mockResolvedValue({
+        success: false,
+        error: 'no',
+      });
+      render(<AboutCard />, { api });
+      fireEvent.click(await toggle());
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Could not change the automatic updates',
+          { description: 'no' }
+        )
+      );
+      expect(await toggle()).toBeChecked();
+    });
+
+    it.each([
+      [
+        'the build has none',
+        () =>
+          api.getAutomaticUpdates.mockResolvedValue({
+            success: true,
+            data: null,
+          }),
+      ],
+      [
+        'the answer does not come',
+        () => api.getAutomaticUpdates.mockRejectedValue(new Error('closed')),
+      ],
+    ])('is not there when %s', async (_why, answer) => {
+      answer();
+      const { unmount } = render(<AboutCard />, { api });
+      await waitFor(() => expect(api.getAutomaticUpdates).toHaveBeenCalled());
+      await screen.findByLabelText('Verbose logging');
+      expect(screen.queryByLabelText('Automatic updates')).toBeNull();
+      unmount();
+    });
+  });
+
   describe('verbose logging', () => {
     const toggle = () => screen.getByLabelText('Verbose logging');
 

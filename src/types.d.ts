@@ -267,11 +267,19 @@ export interface ElectronAPI {
     resourceName: string;
     namespace: string;
   }) => Promise<Result<void>>;
+  /** Runs a CronJob now, whatever its schedule says. Gives the name of the Job. */
+  runCronJob: (args: {
+    contextName: string;
+    resourceName: string;
+    namespace: string;
+  }) => Promise<Result<string>>;
   deleteResource: (args: {
     contextName: string;
     resourceType: string;
     resourceName: string;
     namespace: string;
+    /** Only for a pod: do not wait for its containers to stop. */
+    force?: boolean;
   }) => Promise<Result<void>>;
   scaleResource: (args: {
     contextName: string;
@@ -290,6 +298,9 @@ export interface ElectronAPI {
   exportAppLogs: () => Promise<Result<string | null>>;
   clearAppLogs: () => Promise<Result<boolean>>;
   /** Debug entries in the log. Off at every start. */
+  /** Null when this build never updates itself. */
+  getAutomaticUpdates: () => Promise<Result<boolean | null>>;
+  setAutomaticUpdates: (enabled: boolean) => Promise<Result<void>>;
   getVerboseLogging: () => Promise<Result<boolean>>;
   setVerboseLogging: (enabled: boolean) => Promise<Result<boolean>>;
   /** Writes an error shown in a toast to the log (lib/error-toast.ts). */

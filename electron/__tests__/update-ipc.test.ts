@@ -11,7 +11,11 @@ vi.mock('../services/update', () => ({
     checkForUpdates: vi.fn(),
     quitAndInstall: vi.fn(),
     getStatus: vi.fn(),
+    whyNot: vi.fn(),
   },
+}));
+vi.mock('../services/settings/app-settings', () => ({
+  appSettings: { get: vi.fn(), update: vi.fn() },
 }));
 vi.mock('../services/cluster/cluster-shutdown', () => ({
   settleClusters: vi.fn(),
@@ -19,6 +23,7 @@ vi.mock('../services/cluster/cluster-shutdown', () => ({
 
 import { registerUpdateIpcHandlers } from '../ipc/update-ipc';
 import { settleClusters } from '../services/cluster/cluster-shutdown';
+import { appSettings } from '../services/settings/app-settings';
 import { updateService } from '../services/update';
 
 type IpcHandler = (
@@ -62,6 +67,43 @@ describe('update IPC handlers', () => {
     expect(settleClusters).toHaveBeenCalledBefore(
       vi.mocked(updateService.quitAndInstall)
     );
+  });
+
+  it.each([
+    ['on, without a saved answer', null, {}, true],
+    ['off', null, { automaticUpdates: false }, false],
+    ['the same in a development build', 'dev', {}, true],
+    ['nothing in a build without updates', 'portable', {}, null],
+    ['nothing in the .deb', 'package', { automaticUpdates: false }, null],
+  ] as const)(
+    'get-automatic-updates says %s',
+    async (_what, obstacle, saved, expected) => {
+      vi.mocked(updateService.whyNot).mockReturnValue(obstacle);
+      vi.mocked(appSettings.get).mockReturnValue(saved);
+
+      const result = await getHandler('get-automatic-updates')(mockEvent);
+
+      expect(result).toEqual({ success: true, data: expected });
+    }
+  );
+
+  it('set-automatic-updates saves only that they are off', async () => {
+    const set = getHandler('set-automatic-updates');
+
+    expect((await set(mockEvent, false)).success).toBe(true);
+    expect(appSettings.update).toHaveBeenLastCalledWith({
+      automaticUpdates: false,
+    });
+    expect((await set(mockEvent, true)).success).toBe(true);
+    expect(appSettings.update).toHaveBeenLastCalledWith({
+      automaticUpdates: undefined,
+    });
+  });
+
+  it('set-automatic-updates refuses anything but on and off', async () => {
+    const result = await getHandler('set-automatic-updates')(mockEvent, 'no');
+    expect(result.success).toBe(false);
+    expect(appSettings.update).not.toHaveBeenCalled();
   });
 
   it('get-update-status returns the last status the service saw', async () => {

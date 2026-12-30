@@ -149,11 +149,17 @@ const electronApi = {
     resourceName: string;
     namespace: string;
   }) => ipcRenderer.invoke('rollout-restart', args),
+  runCronJob: (args: {
+    contextName: string;
+    resourceName: string;
+    namespace: string;
+  }) => ipcRenderer.invoke('run-cronjob', args),
   deleteResource: (args: {
     contextName: string;
     resourceType: string;
     resourceName: string;
     namespace: string;
+    force?: boolean;
   }) => ipcRenderer.invoke('delete-resource', args),
   scaleResource: (args: {
     contextName: string;
@@ -170,6 +176,9 @@ const electronApi = {
     ipcRenderer.invoke('app-logs:read', cursor),
   exportAppLogs: () => ipcRenderer.invoke('app-logs:export'),
   clearAppLogs: () => ipcRenderer.invoke('app-logs:clear'),
+  getAutomaticUpdates: () => ipcRenderer.invoke('get-automatic-updates'),
+  setAutomaticUpdates: (enabled: boolean) =>
+    ipcRenderer.invoke('set-automatic-updates', enabled),
   getVerboseLogging: () => ipcRenderer.invoke('app-logs:get-verbose'),
   setVerboseLogging: (enabled: boolean) =>
     ipcRenderer.invoke('app-logs:set-verbose', enabled),
