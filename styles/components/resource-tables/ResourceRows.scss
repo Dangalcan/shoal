@@ -6,28 +6,53 @@
 }
 
 .table-row {
+  --row-active-bg: var(--bg-tertiary);
+
+  position: relative;
   @include smooth-transition(background-color, 150ms);
   border-bottom: 1px solid var(--border-color);
 
-  &:hover {
-    background-color: var(--bg-tertiary);
+  @include dark() {
+    --row-active-bg: color-mix(in srgb, rgb(30 41 59) 60%, var(--card-bg));
+  }
+
+  /* With the mouse, or with the keyboard in one of its buttons */
+  &:hover,
+  &:has(:focus-visible) {
+    background-color: var(--row-active-bg);
 
     .row-actions {
       opacity: 1;
-    }
-
-    [data-theme='dark'] & {
-      background-color: rgb(30 41 59 / 0.6);
+      animation-name: row-actions-in-sight;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --table-scroll-x;
     }
   }
 }
 
+/* Over the end of the row and not in the cell of the name, which would lose
+   the room of the buttons also while they are hidden. In a table that scrolls
+   to the side, the end is the one of what is seen: `cqw` before it scrolls, and
+   the animation, which the scroll of .table-scroll moves, from there on. */
+@keyframes row-actions-in-sight {
+  to {
+    right: 0;
+  }
+}
+
 .row-actions {
+  position: absolute;
+  top: 0;
+  /* The line between the rows */
+  bottom: 1px;
+  right: calc(100% - 100cqw);
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--spacing-xs);
+  padding: 0 var(--spacing-md);
+  background-color: var(--row-active-bg);
   opacity: 0;
   @include smooth-transition(opacity, 150ms);
-  padding-right: var(--spacing-sm);
 }

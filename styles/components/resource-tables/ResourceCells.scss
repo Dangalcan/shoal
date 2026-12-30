@@ -6,7 +6,7 @@
   @include table-cell();
 
   &-namespace {
-    font-family: ui-monospace, 'Cascadia Code', monospace;
+    font-family: var(--font-mono);
     color: var(--text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -35,7 +35,7 @@
     white-space: nowrap;
 
     &-mono {
-      font-family: ui-monospace, 'Cascadia Code', monospace;
+      font-family: var(--font-mono);
       color: var(--text-muted);
       overflow: hidden;
       text-overflow: ellipsis;
