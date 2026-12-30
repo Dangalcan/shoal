@@ -91,6 +91,36 @@ describe('failureIn', () => {
     );
   });
 
+  it.each([
+    [
+      'helm, of a kubeconfig that others can read',
+      'WARNING: Kubernetes configuration file is group-readable. This is insecure. Location: /home/jane/.kube/config',
+      'Error: Kubernetes cluster unreachable: Get "https://10.0.0.1:6443/version": dial tcp 10.0.0.1:6443: connect: connection refused',
+    ],
+    [
+      'helm, of the values of a chart',
+      'coalesce.go:286: warning: cannot overwrite table with non table for web.ingress (map[])',
+      'Error: release: not found',
+    ],
+    [
+      'helm 4',
+      'level=WARN msg="unable to find exact version requested; falling back to closest available version"',
+      'Error: uninstall: Release not loaded: web: release: not found',
+    ],
+    [
+      'docker, of its configuration',
+      'WARNING: Error loading config file: open /home/jane/.docker/config.json: permission denied',
+      'Error response from daemon: No such container: demo-control-plane',
+    ],
+    [
+      'the program that signs in to the cluster',
+      'Refreshing the session of jane',
+      'error: You must be logged in to the server (Unauthorized)',
+    ],
+  ])('skips what comes before the reason: %s', (_who, before, reason) => {
+    expect(failureIn(printed(before, reason))).toBe(reason);
+  });
+
   it('has nothing to say about empty output', () => {
     expect(failureIn(' \n')).toBeUndefined();
   });

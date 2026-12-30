@@ -57,8 +57,14 @@ export function readableLines(output: string): string[] {
     : lines.slice(0, 1).map((line) => line.replace(DEBUG_HEADER, ''));
 }
 
-/** What the server says of a request, however the command ends. */
-const WARNING = /^Warning: /;
+/**
+ * What a tool says however the command ends: of a request (kubectl), or of a
+ * file of this computer that others can read or that it could not (helm, kind
+ * and docker, in capitals).
+ */
+const WARNING = /^(?:Warning|WARNING): /;
+/** How most tools begin the reason, after what they say on the way to it. */
+const ERROR = /^error: /i;
 /** One per object that fails, and `kubectl apply -f` goes on after each. */
 const SERVER_ERROR = /^Error from server\b/;
 /** The next line is the patch, which for a Secret is what it keeps. */
@@ -80,7 +86,7 @@ const summary = (failures: string[]): string[] => {
 };
 
 /**
- * Why a command failed, from its standard error: the first line that says it,
+ * Why a command failed, from its standard error: the line that says it,
  * with the fields it is about, or a line for each object that the cluster
  * refused. Undefined if it printed nothing.
  */
@@ -105,7 +111,8 @@ export function failureIn(stderr: string): string | undefined {
   });
   if (failures.length > 0) return summary(failures).join('\n');
 
-  const [first, ...rest] = said;
+  const start = said.findIndex((line) => ERROR.test(line));
+  const [first, ...rest] = said.slice(Math.max(start, 0));
   const fields = rest.filter((line) => INVALID_FIELD.test(line));
   return first.endsWith(':') && fields.length > 0
     ? [first, ...summary(fields)].join('\n')
