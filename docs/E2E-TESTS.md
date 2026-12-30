@@ -23,6 +23,7 @@ e2e/
 │   ├── app.fixture.ts            # Shared Electron launch fixture (app + window)
 │   ├── kubeconfig.ts             # Throwaway kubeconfig files (empty, unreachable contexts)
 │   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
+│   ├── toasts.ts                 # Waits until no notification covers the page
 │   ├── kubernetes-version.ts     # The Kubernetes version a run asks for, and the one it got
 │   ├── node-image/               # `kind` and `k3d` that create clusters with the image a run asks for
 │   ├── release-server.ts         # GitHub Releases on this machine, for the updater

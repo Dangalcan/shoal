@@ -6,6 +6,7 @@ import net from 'net';
 import os from 'os';
 import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
+import { clearToasts } from '../fixtures/toasts';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
 import { serverVersion } from '../fixtures/kubernetes-version';
@@ -526,6 +527,7 @@ test('scaling the Deployment to 2 replicas starts a second pod @scale-workload',
 
 test('View Pods on the cluster list shows the workload with both containers ready @view-pods', async () => {
   await window.getByRole('link', { name: 'Clusters' }).click();
+  await clearToasts(window);
   const card = window.locator('.cluster-card', { hasText: CLUSTER });
   await card.locator('button[title="View Pods"]').click();
 

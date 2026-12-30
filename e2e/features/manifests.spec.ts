@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { launchApp, mainWindow } from '../fixtures/launch';
+import { clearToasts } from '../fixtures/toasts';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -284,6 +285,41 @@ test('uploads YAML files and reports the ones it cannot import @import-manifests
   await card.locator('button[title="Delete"]').click();
   await window.getByRole('button', { name: 'Delete Manifest' }).last().click();
   await expect(card).not.toBeVisible();
+});
+
+test('the other notifications go when one is closed @edit-manifests', async () => {
+  await clearToasts(window);
+  const toasts = window.locator('[data-sonner-toast]');
+  for (const name of ['first', 'second', 'third']) {
+    // Not with the pointer, which has another place to be.
+    await window
+      .getByRole('button', { name: 'New Manifest' })
+      .dispatchEvent('click');
+    await window.locator('#manifest-name').fill(`e2e-${name}-${RUN_ID}`);
+    await window.locator('#manifest-content').fill(SAMPLE_YAML);
+    await window
+      .getByRole('button', { name: 'Save Manifest' })
+      .dispatchEvent('click');
+    // They wait for the next one while the pointer is on them.
+    await toasts.first().hover();
+  }
+  await expect(toasts).toHaveCount(3);
+
+  // The one at the bottom, so that nothing takes its place under the pointer.
+  await toasts.last().getByRole('button', { name: 'Close toast' }).click();
+  await expect(toasts).toHaveCount(2);
+  await clearToasts(window);
+
+  for (const name of ['first', 'second', 'third']) {
+    const card = window.locator('.manifest-card', { hasText: `e2e-${name}-` });
+    await card.hover();
+    await card.locator('button[title="Delete"]').click();
+    await window
+      .getByRole('button', { name: 'Delete Manifest' })
+      .last()
+      .click();
+    await expect(card).not.toBeVisible();
+  }
 });
 
 test('deletes the folder and the manifest @edit-manifests @manifest-folders', async () => {

@@ -109,6 +109,8 @@ All notable changes to Shoal are documented here. The format follows
   **Stop Cluster**, had the monospace font of the logs and the YAML, which keep
   it. In narrow dialogs, such as the one of a port forward, a long subtitle no
   longer pushes the close button out of sight.
+- When a notification is closed with its button, the others still go away by
+  themselves. They stayed over the page until the pointer passed over them.
 - The text of the Migrate page has enough contrast to read, in light and in
   dark. The grey text, some titles and some links had between 2.3 and 3.8, and
   the accessibility guidelines (WCAG AA) ask for 4.5.
