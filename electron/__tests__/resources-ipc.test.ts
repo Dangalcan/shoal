@@ -255,6 +255,57 @@ describe('resource IPC handlers', () => {
     expect(resourceReadCache.clear).toHaveBeenCalled();
   });
 
+  it('run-cronjob creates a Job from it and says its name', async () => {
+    const result = await getHandler('run-cronjob')(mockEvent, {
+      contextName: 'kind-dev',
+      resourceName: 'backup',
+      namespace: 'shop',
+    });
+    expect(result).toEqual({
+      success: true,
+      data: expect.stringMatching(/^backup-manual-[0-9a-f]{6}$/),
+    });
+    expect(safeExec).toHaveBeenCalledWith('kubectl', [
+      'create',
+      'job',
+      result.data,
+      '--from=cronjob/backup',
+      '--context',
+      'kind-dev',
+      '-n',
+      'shop',
+    ]);
+    expect(resourceReadCache.clear).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['of 52 letters', 'a'.repeat(52), 'a'.repeat(49)],
+    ['cut at a dot', `${'a'.repeat(48)}.bcd`, 'a'.repeat(48)],
+    ['cut after a hyphen', `${'a'.repeat(47)}--bcd`, 'a'.repeat(47)],
+  ])(
+    'run-cronjob keeps the name of the Job valid for a CronJob %s',
+    async (_what, cronJob, start) => {
+      const result = await getHandler('run-cronjob')(mockEvent, {
+        contextName: 'kind-dev',
+        resourceName: cronJob,
+        namespace: 'shop',
+      });
+      const job = result.data as string;
+      expect(job).toMatch(new RegExp(`^${start}-manual-[0-9a-f]{6}$`));
+      expect(job.length).toBeLessThanOrEqual(63);
+    }
+  );
+
+  it('run-cronjob refuses a name that kubectl would read as an option', async () => {
+    const result = await getHandler('run-cronjob')(mockEvent, {
+      contextName: 'kind-dev',
+      resourceName: '--all',
+      namespace: 'shop',
+    });
+    expect(result.success).toBe(false);
+    expect(safeExec).not.toHaveBeenCalled();
+  });
+
   it('scale-resource validates the replica count', async () => {
     vi.mocked(kubernetesService.scaleResource).mockResolvedValue(
       undefined as never

@@ -2,12 +2,13 @@
  * Kubernetes Resource IPC Handlers
  *
  * Covers: pods, namespaces, generic resources, logs, describe,
- * YAML export, rollout restart, and resource deletion.
+ * YAML export, rollout restart, running a CronJob, and resource deletion.
  *
  * Handlers validate inputs (defense in depth — the service layer validates
  * again) and execute via safeExec argument arrays; no shell is involved.
  */
 
+import { randomBytes } from 'crypto';
 import { ipcMain } from 'electron';
 import { safeExec } from '../utils/safe-exec';
 import {
@@ -30,6 +31,19 @@ function optionalNamespaceArgs(namespace?: string): string[] {
   if (!namespace || namespace === 'all') return [];
   assertNamespace(namespace);
   return ['-n', namespace];
+}
+
+/** The longest name whose pods can still carry it in a label. */
+const MAX_JOB_NAME = 63;
+
+/** A name for a Job that is run by hand: `backup-manual-3f9a1c`. */
+function manualJobName(cronJob: string): string {
+  const suffix = `-manual-${randomBytes(3).toString('hex')}`;
+  // What is left of a long name cannot end in a dot or a hyphen.
+  const start = cronJob
+    .slice(0, MAX_JOB_NAME - suffix.length)
+    .replace(/[^a-z0-9]+$/, '');
+  return start + suffix;
 }
 
 export function registerResourcesIpcHandlers(): void {
@@ -214,6 +228,29 @@ export function registerResourcesIpcHandlers(): void {
           ...optionalNamespaceArgs(namespace),
         ]);
         resourceReadCache.clear();
+      }
+    )
+  );
+
+  ipcMain.handle(
+    'run-cronjob',
+    wrapIpcHandler(
+      'run-cronjob',
+      async (_event, { contextName, resourceName, namespace }) => {
+        assertContext(contextName);
+        assertResourceName(resourceName);
+        const job = manualJobName(resourceName);
+        await safeExec('kubectl', [
+          'create',
+          'job',
+          job,
+          `--from=cronjob/${resourceName}`,
+          '--context',
+          contextName,
+          ...optionalNamespaceArgs(namespace),
+        ]);
+        resourceReadCache.clear();
+        return job;
       }
     )
   );

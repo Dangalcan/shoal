@@ -157,6 +157,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "run-cronjob",
+      "area": "Resources",
+      "name": "Run a CronJob without waiting for its schedule",
+      "since": "0.11.0"
+    },
+    {
       "id": "pod-security",
       "area": "Resources",
       "name": "Show the Pod Security levels of each namespace",

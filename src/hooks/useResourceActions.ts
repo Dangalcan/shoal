@@ -4,6 +4,8 @@ import { useApi } from '../services/api-context';
 
 interface UseResourceActionsResult {
   handleRestart: (resName: string, ns: string, type: string) => Promise<void>;
+  /** Runs a CronJob now. */
+  handleRun: (resName: string, ns: string) => Promise<void>;
   handleDelete: (resName: string, ns: string, type: string) => Promise<void>;
   handleScale: (
     resName: string,
@@ -35,6 +37,29 @@ export function useResourceActions(
           loadingMessage: `Restarting ${type}/${resName}...`,
           successMessage: 'Restart triggered successfully',
           errorTitle: 'Failed to restart resource',
+          onSuccess: onActionComplete,
+        }
+      );
+    },
+    [api, contextName, onActionComplete]
+  );
+
+  const handleRun = useCallback(
+    async (resName: string, ns: string) => {
+      if (!contextName) return;
+
+      await handleAsyncOperation(
+        () =>
+          api.runCronJob({
+            contextName,
+            resourceName: resName,
+            namespace: ns,
+          }),
+        {
+          loadingMessage: `Running cronjobs/${resName}...`,
+          successMessage: (job) => `Created the Job ${job}`,
+          successDescription: 'Its pod is in the Pods tab.',
+          errorTitle: 'Failed to run the CronJob',
           onSuccess: onActionComplete,
         }
       );
@@ -90,5 +115,5 @@ export function useResourceActions(
     [api, contextName, onActionComplete]
   );
 
-  return { handleRestart, handleDelete, handleScale };
+  return { handleRestart, handleRun, handleDelete, handleScale };
 }

@@ -324,6 +324,14 @@ Triggers a rollout restart for a Deployment, StatefulSet or DaemonSet.
 - **Arguments**: Same as `getResourceYaml`
 - **Returns**: `Promise<Result<void>>`
 
+### `runCronJob(args)`
+
+Runs a CronJob now, with `kubectl create job --from`. Returns the name of the
+Job, `<cronjob>-manual-<6 hexadecimal digits>`, cut to 63 characters.
+
+- **Arguments**: `contextName`, `resourceName`, `namespace`
+- **Returns**: `Promise<Result<string>>`
+
 ### `deleteResource(args)`
 
 Deletes a specific resource.

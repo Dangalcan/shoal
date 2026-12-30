@@ -20,6 +20,7 @@ interface ClusterDetailsModalsProps {
   modals: ReturnType<typeof useModalState>;
   onDeleteItem: (item: K8sResource) => void;
   onScaleItem: (item: K8sResource, replicas: number) => void;
+  onRunItem: (item: K8sResource) => void;
   clusterDeletion: ClusterDeletion;
 }
 
@@ -34,6 +35,17 @@ function replicasOf(item: K8sResource | null): number {
   return (item?.spec as { replicas?: number } | undefined)?.replicas ?? 0;
 }
 
+/** What running a CronJob by hand does, for the question before it. */
+function runMessage(item: K8sResource | null): string {
+  const { suspend } = (item?.spec ?? {}) as { suspend?: boolean };
+  return [
+    `This creates a Job from ${item?.metadata.name}, which starts at once.`,
+    suspend
+      ? 'The CronJob is suspended, and stays so.'
+      : 'Its schedule does not change.',
+  ].join(' ');
+}
+
 /** The row modals of the cluster details page plus the cluster deletion dialog. */
 export function ClusterDetailsModals({
   name,
@@ -41,6 +53,7 @@ export function ClusterDetailsModals({
   modals,
   onDeleteItem,
   onScaleItem,
+  onRunItem,
   clusterDeletion,
 }: ClusterDetailsModalsProps) {
   const item = modals.selectedItem;
@@ -86,6 +99,19 @@ export function ClusterDetailsModals({
         message={`Are you sure you want to delete ${activeTab}/${item?.metadata.name}? This action cannot be undone.`}
         confirmLabel={`Delete ${activeTab}`}
         variant="danger"
+      />
+
+      <ConfirmModal
+        isOpen={modals.activeModal === 'run'}
+        onClose={modals.closeAll}
+        onConfirm={() => {
+          if (item) onRunItem(item);
+          modals.closeAll();
+        }}
+        title="Run the CronJob now"
+        message={runMessage(item)}
+        confirmLabel="Run now"
+        variant="info"
       />
 
       <ConfirmModal
