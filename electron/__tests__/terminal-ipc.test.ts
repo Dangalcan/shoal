@@ -373,6 +373,7 @@ describe('terminal-ipc: when the renderer goes away', () => {
     once: vi.fn(),
   });
   let sender: ReturnType<typeof makeSender>;
+  let windows = 100;
   let realPlatform: PropertyDescriptor;
 
   beforeEach(() => {
@@ -382,7 +383,8 @@ describe('terminal-ipc: when the renderer goes away', () => {
     vi.mocked(loadNodePty).mockReturnValue(null);
     vi.mocked(spawn).mockImplementation(() => makeChild() as never);
     registerTerminalIpcHandlers();
-    sender = makeSender(7);
+    // Another window each time: some tests leave their sessions open.
+    sender = makeSender((windows += 1));
   });
 
   afterEach(() => {
