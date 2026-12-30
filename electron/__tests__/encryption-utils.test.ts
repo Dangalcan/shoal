@@ -33,7 +33,10 @@ vi.mock('fs', () => ({ default: fsMock, ...fsMock }));
 const atomicMock = vi.hoisted(() => ({
   writeFileAtomicSync: vi.fn(),
 }));
-vi.mock('../utils/atomic-write', () => atomicMock);
+vi.mock('../utils/atomic-write', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/atomic-write')>()),
+  ...atomicMock,
+}));
 
 const SALT = 'a'.repeat(64); // 64 hex chars = 32 bytes
 const enoent = () => Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
@@ -215,6 +218,15 @@ describe('encryption-utils', () => {
       expect(atomicMock.writeFileAtomicSync).toHaveBeenCalled();
     });
 
+    it('does not replace a salt that is there and cannot be read', async () => {
+      fsMock.readFileSync.mockImplementation(() => {
+        throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      });
+      const mod = await freshModule();
+      expect(() => mod.encrypt('x')).toThrow('EIO');
+      expect(atomicMock.writeFileAtomicSync).not.toHaveBeenCalled();
+    });
+
     it('does not throw when the salt cannot be persisted', async () => {
       fsMock.readFileSync.mockImplementation(() => {
         throw enoent();
@@ -290,6 +302,32 @@ describe('encryption-utils', () => {
       // The machine id is not needed on this path.
       expect(machineIdMock.machineIdSync).not.toHaveBeenCalled();
     });
+
+    it.each(['.encryption-key', '.encryption-salt'])(
+      'waits for %s while another program has it open on Windows',
+      async (name) => {
+        const platform = vi
+          .spyOn(process, 'platform', 'get')
+          .mockReturnValue('win32');
+        keyFileOnDisk();
+        const onDisk = fsMock.readFileSync.getMockImplementation()!;
+        let busy = 2;
+        fsMock.readFileSync.mockImplementation((file: string) => {
+          if (file.endsWith(name) && busy-- > 0) {
+            throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+          }
+          return onDisk(file);
+        });
+        const mod = await freshModule();
+
+        expect(mod.encrypt('secret')).toMatch(/^v2:/);
+        expect(mod.decrypt(gcmWith(machineKey, 'an old one'))).toBe(
+          'an old one'
+        );
+        expect(atomicMock.writeFileAtomicSync).not.toHaveBeenCalled();
+        platform.mockRestore();
+      }
+    );
 
     it('reuses the wrapped key from disk', async () => {
       const key = keyFileOnDisk();

@@ -32,7 +32,7 @@ import path from 'path';
 import { app, safeStorage } from 'electron';
 import { machineIdSync } from 'node-machine-id';
 import log from '../../logger';
-import { writeFileAtomicSync } from '../../utils/atomic-write';
+import { whenFreeSync, writeFileAtomicSync } from '../../utils/atomic-write';
 
 const GCM_IV_LENGTH = 12;
 const CBC_IV_LENGTH = 16;
@@ -63,10 +63,14 @@ function getOrCreateSalt(): string {
   const saltPath = path.join(app.getPath('userData'), SALT_FILE);
 
   try {
-    const existing = fs.readFileSync(saltPath, 'utf-8').trim();
+    const existing = whenFreeSync(() =>
+      fs.readFileSync(saltPath, 'utf-8')
+    ).trim();
     if (existing.length >= 32) return existing;
-  } catch {
-    // File does not exist yet — create it below.
+  } catch (err) {
+    // One that is there and cannot be read is not replaced: the values written
+    // with it would be lost.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
   }
 
   const newSalt = crypto.randomBytes(32).toString('hex');
@@ -120,7 +124,7 @@ function loadOrCreateDataKey(): Buffer | null {
 
   let wrapped: string | null = null;
   try {
-    wrapped = fs.readFileSync(keyPath, 'utf-8').trim();
+    wrapped = whenFreeSync(() => fs.readFileSync(keyPath, 'utf-8')).trim();
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
       log.error(

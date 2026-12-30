@@ -164,6 +164,9 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- The settings of your plugins are no longer lost when another program, such as an
+  antivirus or a backup, has their file open while Shoal starts on Windows. Shoal
+  waits for it.
 - Uninstalling a plugin deletes its settings and what it stored, and stops one
   that is still starting, which went on running until Shoal was closed.
 - A plugin that is imported again while Shoal is open keeps the settings it had

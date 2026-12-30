@@ -21,7 +21,7 @@ import {
   usesCurrentScheme,
 } from '../security/encryption-utils';
 import { getErrorMessage } from '../../utils/error-utils';
-import { writeFileAtomic } from '../../utils/atomic-write';
+import { whenFree, writeFileAtomic } from '../../utils/atomic-write';
 import log from '../../logger';
 
 /** Sentinel marking a settings value as encrypted at rest. */
@@ -40,6 +40,13 @@ export class PluginRegistry {
   private saving: Promise<void> = Promise.resolve();
   /** Set when the saved configuration could not be used at start-up. */
   private configurationProblem: PluginConfigProblem | null = null;
+  /**
+   * Set while the saved configuration is on the disk and nobody has read it:
+   * it may be whole, with another program holding it, so no save replaces it.
+   */
+  private unread = false;
+  /** Licence keys that could not be decrypted, as they were saved. */
+  private unreadLicenseKeys = new Map<string, string>();
 
   constructor() {
     const userDataPath = app.getPath('userData');
@@ -70,16 +77,19 @@ export class PluginRegistry {
    */
   private async loadConfiguration(): Promise<void> {
     try {
-      const configData = await fs.readFile(this.configFilePath, 'utf-8');
+      const configData = await whenFree(() =>
+        fs.readFile(this.configFilePath, 'utf-8')
+      );
       const loadedConfig = JSON.parse(configData);
 
       // Decrypt sensitive data
       for (const pluginId in loadedConfig) {
         const config = loadedConfig[pluginId];
         if (config.licenseInfo?.licenseKey) {
-          config.licenseInfo.licenseKey = decrypt(
-            config.licenseInfo.licenseKey
-          );
+          const stored = config.licenseInfo.licenseKey;
+          const licenseKey = decrypt(stored);
+          if (licenseKey === '') this.unreadLicenseKeys.set(pluginId, stored);
+          config.licenseInfo.licenseKey = licenseKey;
         }
       }
 
@@ -95,9 +105,8 @@ export class PluginRegistry {
           '[PluginRegistry] Error loading configuration:',
           getErrorMessage(error)
         );
-        this.configurationProblem = {
-          keptAs: await this.keepUnreadableConfiguration(),
-        };
+        this.unread = true;
+        await this.keepUnreadableConfiguration();
       }
     }
   }
@@ -117,24 +126,27 @@ export class PluginRegistry {
    * plugins start with default settings either way, and the first save would
    * write over the file: aside, what it holds (licence keys, encrypted
    * settings) can still be recovered by hand.
-   *
-   * @returns the name it was kept under, or null when it could not be moved
    */
-  private async keepUnreadableConfiguration(): Promise<string | null> {
+  private async keepUnreadableConfiguration(): Promise<void> {
+    this.configurationProblem = { keptAs: null };
     const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
     const kept = `${this.configFilePath}.unreadable-${stamp}`;
     try {
-      await fs.rename(this.configFilePath, kept);
+      await whenFree(() => fs.rename(this.configFilePath, kept));
       log.error(
         `[PluginRegistry] Plugins start with default settings; the file that could not be read was kept as ${path.basename(kept)}`
       );
-      return path.basename(kept);
+      this.configurationProblem = { keptAs: path.basename(kept) };
+      this.unread = false;
     } catch (error: unknown) {
+      // Gone in the meantime: there is nothing to keep.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.unread = false;
+      }
       log.error(
         '[PluginRegistry] Could not keep the unreadable configuration aside:',
         getErrorMessage(error)
       );
-      return null;
     }
   }
 
@@ -164,7 +176,17 @@ export class PluginRegistry {
           config.licenseInfo.licenseKey = encrypt(
             config.licenseInfo.licenseKey
           );
+        } else if (config.licenseInfo?.licenseKey === '') {
+          // Left as it was, for a day when the key can be read again.
+          config.licenseInfo.licenseKey = this.unreadLicenseKeys.get(pluginId);
         }
+      }
+
+      if (this.unread) await this.keepUnreadableConfiguration();
+      if (this.unread) {
+        throw new Error(
+          'Another program has the file of plugin settings, and Shoal could not read it. Close that program and start Shoal again'
+        );
       }
 
       // Owner-only, like the encryption salt next to it: the file holds
