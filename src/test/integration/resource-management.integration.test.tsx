@@ -5,7 +5,7 @@ import { Layout } from '../../layouts/Layout';
 import { ClusterDetails } from '../../pages/ClusterDetails';
 import { Routes, Route } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
-import { mockDeployment } from '../fixtures/k8s-resources';
+import { mockDeployment, mockPod } from '../fixtures/k8s-resources';
 import { createMockPod } from '../helpers/resource-factories';
 
 let mockApi: ReturnType<typeof createMockElectronAPI>;
@@ -41,12 +41,14 @@ describe('Resource Management Integration', () => {
       const user = userEvent.setup();
 
       const pods = [
-        createMockPod({ metadata: { name: 'pod-1', namespace: 'default' } }),
+        createMockPod({
+          metadata: { ...mockPod.metadata, name: 'pod-1' },
+        }),
       ];
       const deployments = [
         {
           ...mockDeployment,
-          metadata: { name: 'deploy-1', namespace: 'default' },
+          metadata: { ...mockDeployment.metadata, name: 'deploy-1' },
         },
       ];
 

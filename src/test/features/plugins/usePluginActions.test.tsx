@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 import { ApiProvider } from '../../../services/api-context';
@@ -149,7 +149,7 @@ describe('usePluginActions', () => {
   }
 
   const answer = (method: keyof Api, result: object) =>
-    vi.mocked(api[method]).mockResolvedValue(result as never);
+    (api[method] as Mock).mockResolvedValue(result);
 
   describe.each(ACTIONS)(
     '$name',
