@@ -48,8 +48,8 @@ describe('usePluginActions', () => {
       );
     });
 
-    it('treats a missing cascade list as no cascade', async () => {
-      api.disablePlugin.mockResolvedValue({ success: true } as never);
+    it('says nothing of other plugins when none was disabled with it', async () => {
+      api.disablePlugin.mockResolvedValue({ success: true, data: [] });
       const actions = setup();
 
       await actions.disablePlugin('p1');

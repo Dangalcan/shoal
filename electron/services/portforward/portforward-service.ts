@@ -34,6 +34,8 @@ export type ForwardClosedCallback = (
 interface Session {
   info: PortForwardInfo;
   process: ChildProcess;
+  /** kubectl listens. Until then it is not in the list, but it is stopped. */
+  ready: boolean;
   onClosed?: ForwardClosedCallback;
 }
 
@@ -43,6 +45,51 @@ function assertPort(value: number, label: string): void {
   if (!Number.isInteger(value) || value < 1 || value > 65535) {
     throw new Error(`Invalid ${label}: "${value}" (must be 1-65535)`);
   }
+}
+
+/** What `args` ask for, once checked. */
+function forwardFrom(args: PortForwardArgs): PortForwardInfo {
+  const { contextName, namespace, resourceType, resourceName } = args;
+  const localPort = Number(args.localPort);
+  const remotePort = Number(args.remotePort);
+
+  assertContext(contextName);
+  assertNamespace(namespace);
+  assertResourceName(resourceName);
+  if (resourceType !== 'pod' && resourceType !== 'service') {
+    throw new Error(`Invalid resource type: "${String(resourceType)}"`);
+  }
+  assertPort(localPort, 'local port');
+  assertPort(remotePort, 'remote port');
+
+  return {
+    id: randomUUID(),
+    contextName,
+    namespace,
+    resourceType,
+    resourceName,
+    localPort,
+    remotePort,
+    startedAt: new Date().toISOString(),
+  };
+}
+
+function spawnForward(info: PortForwardInfo): ChildProcess {
+  return startFromPath(() =>
+    spawn(
+      'kubectl',
+      [
+        'port-forward',
+        `${info.resourceType}/${info.resourceName}`,
+        `${info.localPort}:${info.remotePort}`,
+        '-n',
+        info.namespace,
+        '--context',
+        info.contextName,
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+    )
+  );
 }
 
 export class PortForwardService {
@@ -57,79 +104,58 @@ export class PortForwardService {
     args: PortForwardArgs,
     onClosed?: ForwardClosedCallback
   ): Promise<PortForwardInfo> {
-    const { contextName, namespace, resourceType, resourceName } = args;
-    const localPort = Number(args.localPort);
-    const remotePort = Number(args.remotePort);
-
-    assertContext(contextName);
-    assertNamespace(namespace);
-    assertResourceName(resourceName);
-    if (resourceType !== 'pod' && resourceType !== 'service') {
-      throw new Error(`Invalid resource type: "${resourceType}"`);
-    }
-    assertPort(localPort, 'local port');
-    assertPort(remotePort, 'remote port');
-
-    for (const session of this.sessions.values()) {
-      if (session.info.localPort === localPort) {
+    const info = forwardFrom(args);
+    for (const { info: other } of this.sessions.values()) {
+      if (other.localPort === info.localPort) {
         throw new Error(
-          `Local port ${localPort} is already forwarded to ` +
-            `${session.info.resourceType}/${session.info.resourceName}`
+          `Local port ${info.localPort} is already forwarded to ` +
+            `${other.resourceType}/${other.resourceName}`
         );
       }
     }
 
-    const id = randomUUID();
-    const info: PortForwardInfo = {
-      id,
-      contextName,
-      namespace,
-      resourceType,
-      resourceName,
-      localPort,
-      remotePort,
-      startedAt: new Date().toISOString(),
+    // In the map from the start: closing Shoal while kubectl connects, which
+    // can take seconds, has to stop it too.
+    const session: Session = {
+      info,
+      process: spawnForward(info),
+      ready: false,
+      onClosed,
     };
-
-    const child = startFromPath(() =>
-      spawn(
-        'kubectl',
-        [
-          'port-forward',
-          `${resourceType}/${resourceName}`,
-          `${localPort}:${remotePort}`,
-          '-n',
-          namespace,
-          '--context',
-          contextName,
-        ],
-        { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
-      )
+    this.sessions.set(info.id, session);
+    try {
+      await this.untilReady(session);
+    } catch (error: unknown) {
+      this.sessions.delete(info.id);
+      throw error;
+    }
+    log.info(
+      `[PortForward] Started ${info.id}: ${info.resourceType}/${info.resourceName} ` +
+        `${info.localPort}:${info.remotePort} (ns=${info.namespace}, ctx=${info.contextName})`
     );
+    return info;
+  }
 
-    return new Promise<PortForwardInfo>((resolve, reject) => {
+  private untilReady(session: Session): Promise<void> {
+    const { info, process: child } = session;
+    return new Promise((resolve, reject) => {
       let stderrBuf = '';
-      let ready = false;
 
       const timeout = setTimeout(() => {
-        if (!ready) {
-          // Reject before kill: the exit handler's reject is a no-op once
-          // the promise is settled, regardless of event ordering.
-          reject(new Error('Timed out waiting for port-forward to start'));
-          child.kill();
-        }
+        // Reject before kill: the exit handler's reject is a no-op once
+        // the promise is settled, regardless of event ordering.
+        reject(new Error('Timed out waiting for port-forward to start'));
+        child.kill();
       }, READY_TIMEOUT_MS);
 
       child.stdout!.on('data', (data: Buffer) => {
-        if (!ready && data.toString('utf8').includes('Forwarding from')) {
-          ready = true;
+        if (
+          !session.ready &&
+          data.toString('utf8').includes('Forwarding from')
+        ) {
+          session.ready = true;
           clearTimeout(timeout);
-          this.sessions.set(id, { info, process: child, onClosed });
-          log.info(
-            `[PortForward] Started ${id}: ${resourceType}/${resourceName} ` +
-              `${localPort}:${remotePort} (ns=${namespace}, ctx=${contextName})`
-          );
-          resolve(info);
+          resolve();
         }
       });
 
@@ -139,24 +165,23 @@ export class PortForwardService {
 
       child.on('error', (err) => {
         clearTimeout(timeout);
-        if (!ready) reject(err);
+        // Nothing to do once it is ready: 'exit' says when it ends.
+        if (!session.ready) reject(err);
       });
 
       child.on('exit', (code) => {
         clearTimeout(timeout);
-        if (!ready) {
+        const said = readableLines(stderrBuf).join('\n');
+        if (!session.ready) {
           reject(
-            new Error(
-              readableLines(stderrBuf).join('\n') ||
-                `kubectl port-forward exited with code ${code}`
-            )
+            new Error(said || `kubectl port-forward exited with code ${code}`)
           );
           return;
         }
         // Died after being established (pod deleted, connection lost…)
-        if (this.sessions.delete(id)) {
-          log.info(`[PortForward] Session ${id} closed (code ${code})`);
-          onClosed?.(info, readableLines(stderrBuf).join('\n') || undefined);
+        if (this.sessions.delete(info.id)) {
+          log.info(`[PortForward] Session ${info.id} closed (code ${code})`);
+          session.onClosed?.(info, said || undefined);
         }
       });
     });
@@ -175,10 +200,12 @@ export class PortForwardService {
   }
 
   listForwards(): PortForwardInfo[] {
-    return [...this.sessions.values()].map((s) => s.info);
+    return [...this.sessions.values()]
+      .filter((session) => session.ready)
+      .map((session) => session.info);
   }
 
-  /** Kills every active forward (app quit). */
+  /** Kills every forward, those that are starting too (app quit). */
   stopAll(): void {
     for (const id of [...this.sessions.keys()]) {
       this.stopForward(id);

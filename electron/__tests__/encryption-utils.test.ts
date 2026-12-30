@@ -64,7 +64,6 @@ vi.mock('../logger', () => ({ default: logMock }));
 import {
   encrypt,
   decrypt,
-  isLegacyCBC,
   usesCurrentScheme,
 } from '../services/security/encryption-utils';
 
@@ -185,14 +184,6 @@ describe('encryption-utils', () => {
 
     it('is not the current scheme', () => {
       expect(usesCurrentScheme(cbcWith(machineKey, 'x'))).toBe(false);
-    });
-  });
-
-  describe('isLegacyCBC', () => {
-    it('is true for a two-part value, false otherwise', () => {
-      expect(isLegacyCBC('aa:bb')).toBe(true);
-      expect(isLegacyCBC('aa:bb:cc')).toBe(false);
-      expect(isLegacyCBC('nodivider')).toBe(false);
     });
   });
 

@@ -202,14 +202,6 @@ export function usePlugins(): PluginContextType {
 }
 
 /**
- * Hook to get enabled plugins only
- */
-export function useEnabledPlugins(): Plugin[] {
-  const { plugins } = usePlugins();
-  return plugins.filter((plugin) => plugin.state === 'enabled');
-}
-
-/**
  * Hook to get plugin extensions for a specific extension point
  */
 export function usePluginExtensions(extensionPoint: string) {
@@ -218,7 +210,14 @@ export function usePluginExtensions(extensionPoint: string) {
 
   // getPluginExtensions toasts its failures and resolves to [] on them.
   useEffect(() => {
-    void getPluginExtensions(extensionPoint).then(setExtensions);
+    // An answer that comes after a later question is out of date.
+    let current = true;
+    void getPluginExtensions(extensionPoint).then((answer) => {
+      if (current) setExtensions(answer);
+    });
+    return () => {
+      current = false;
+    };
   }, [extensionPoint, plugins, extensionsRevision]);
 
   return extensions;

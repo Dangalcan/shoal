@@ -62,43 +62,6 @@ export class PathService {
   }
 
   /**
-   * Get the path to the plugin-specific SQLite database
-   */
-  getPluginDatabasePath(pluginId: string): string {
-    return path.join(this.getPluginStorageDir(pluginId), 'storage.db');
-  }
-
-  /**
-   * Get the log directory for a plugin
-   */
-  getPluginLogDir(pluginId: string): string {
-    return path.join(app.getPath('userData'), 'logs', 'plugins', pluginId);
-  }
-
-  /**
-   * Get the cache directory for a plugin
-   */
-  getPluginCacheDir(pluginId: string): string {
-    return path.join(app.getPath('userData'), 'cache', 'plugins', pluginId);
-  }
-
-  /**
-   * Ensure a directory exists
-   */
-  async ensureDir(dirPath: string): Promise<void> {
-    try {
-      await fs.mkdir(dirPath, { recursive: true });
-    } catch (error: unknown) {
-      if (
-        !(error instanceof Error) ||
-        (error as NodeJS.ErrnoException).code !== 'EEXIST'
-      ) {
-        throw error;
-      }
-    }
-  }
-
-  /**
    * Resolve the full path to an installed plugin (bundled directory first).
    */
   async resolvePluginPath(pluginId: string): Promise<string | null> {

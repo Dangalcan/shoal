@@ -24,53 +24,6 @@ export function isSuccess<T>(
 }
 
 /**
- * Type guard to check if a Result is a failure.
- *
- * @param result - The Result to check
- * @returns true if the result is a failure
- *
- * @example
- * ```typescript
- * const result = await someOperation();
- * if (isFailure(result)) {
- *   // TypeScript knows result.error exists here
- *   console.error(result.error);
- * }
- * ```
- */
-export function isFailure<T>(
-  result: Result<T>
-): result is { success: false; error: string } {
-  return result.success === false;
-}
-
-/**
- * Unwraps a Result, returning the data if successful or throwing if failed.
- *
- * Use this when you want to convert a Result back to exception-based error handling.
- *
- * @param result - The Result to unwrap
- * @returns The data from a successful result
- * @throws Error with the error message if the result is a failure
- *
- * @example
- * ```typescript
- * try {
- *   const data = unwrap(await someOperation());
- *   console.log(data);
- * } catch (error) {
- *   console.error(error.message);
- * }
- * ```
- */
-export function unwrap<T>(result: Result<T>): T {
-  if (isSuccess(result)) {
-    return result.data;
-  }
-  throw new Error(result.error);
-}
-
-/**
  * Maps a successful Result to a new value using a transformation function.
  * If the Result is a failure, returns the failure unchanged.
  *
@@ -92,31 +45,6 @@ export function mapResult<T, U>(
 ): Result<U> {
   if (isSuccess(result)) {
     return { success: true, data: fn(result.data) };
-  }
-  return result;
-}
-
-/**
- * Chains multiple Result-returning operations together.
- * If any operation fails, the chain stops and returns the failure.
- *
- * @param result - The initial Result
- * @param fn - Function that takes the success value and returns a new Result
- * @returns The Result from the chained operation or the original error
- *
- * @example
- * ```typescript
- * const result = await fetchUser('123')
- *   .then(r => chainResult(r, user => fetchUserPosts(user.id)))
- *   .then(r => chainResult(r, posts => processPost(posts[0])));
- * ```
- */
-export function chainResult<T, U>(
-  result: Result<T>,
-  fn: (data: T) => Result<U>
-): Result<U> {
-  if (isSuccess(result)) {
-    return fn(result.data);
   }
   return result;
 }

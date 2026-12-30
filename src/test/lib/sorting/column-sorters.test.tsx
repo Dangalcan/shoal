@@ -510,9 +510,9 @@ const WORKLOAD_COLUMNS: typeof COLUMNS = [
   [
     'deployments',
     'ready',
-    status({ replicas: 3 }),
+    spec({ replicas: 3 }),
     '0 / 3',
-    status({ readyReplicas: 1, replicas: 3 }),
+    { ...spec({ replicas: 3 }), ...status({ readyReplicas: 1 }) },
     '1 / 3',
   ],
   [

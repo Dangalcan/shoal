@@ -83,53 +83,6 @@ describe('PathService', () => {
     expect(dir).toBe(path.join('/mock/user/data', 'plugin-storage', 'test-p'));
   });
 
-  it('should return plugin database path', () => {
-    const dbPath = pathService.getPluginDatabasePath('test-p');
-    expect(dbPath).toBe(
-      path.join('/mock/user/data', 'plugin-storage', 'test-p', 'storage.db')
-    );
-  });
-
-  it('should return plugin log directory', () => {
-    const dir = pathService.getPluginLogDir('test-p');
-    expect(dir).toBe(path.join('/mock/user/data', 'logs', 'plugins', 'test-p'));
-  });
-
-  it('should return plugin cache directory', () => {
-    const dir = pathService.getPluginCacheDir('test-p');
-    expect(dir).toBe(
-      path.join('/mock/user/data', 'cache', 'plugins', 'test-p')
-    );
-  });
-
-  describe('ensureDir', () => {
-    it('should create directory recursively', async () => {
-      vi.mocked(fs.mkdir).mockResolvedValue(undefined as any);
-      await pathService.ensureDir('/some/path');
-      expect(fs.mkdir).toHaveBeenCalledWith('/some/path', { recursive: true });
-    });
-
-    it('should ignore EEXIST error', async () => {
-      const error = new Error('EEXIST');
-      (error as any).code = 'EEXIST';
-      vi.mocked(fs.mkdir).mockRejectedValue(error);
-
-      await expect(
-        pathService.ensureDir('/some/path')
-      ).resolves.toBeUndefined();
-    });
-
-    it('should throw other errors', async () => {
-      const error = new Error('ENOENT');
-      (error as any).code = 'ENOENT';
-      vi.mocked(fs.mkdir).mockRejectedValue(error);
-
-      await expect(pathService.ensureDir('/some/path')).rejects.toThrow(
-        'ENOENT'
-      );
-    });
-  });
-
   describe('resolvePluginPath', () => {
     const userDir = path.join('/mock/user/data', 'plugins');
     const appDir = path.join('/mock/app/path', 'plugins');

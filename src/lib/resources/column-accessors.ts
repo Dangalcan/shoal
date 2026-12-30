@@ -182,10 +182,11 @@ export const dataCount = computed((r) =>
   }, 0)
 );
 
-/** A service port as its cell shows it (`80/TCP`). */
+/** A service port as its cell shows it (`80/TCP`, `80:30080/TCP`). */
 export const portText = (port: Record<string, unknown>): string => {
   const protocol = str(port.protocol);
-  return protocol ? `${String(port.port)}/${protocol}` : String(port.port);
+  const numbers = [port.port, port.nodePort].filter(Boolean).join(':');
+  return protocol ? `${numbers}/${protocol}` : numbers;
 };
 
 /** The IP, else the hostname, of a load balancer entry. */
@@ -196,6 +197,20 @@ export const loadBalancerAddresses = (r: K8sResource): string[] =>
   records(at(r, 'status', 'loadBalancer', 'ingress')).flatMap((entry) =>
     strings([loadBalancerAddress(entry)])
   );
+
+/** Where a Service is reached from outside, as kubectl says it. */
+export function serviceExternalIps(r: K8sResource): string[] {
+  const type = at(r, 'spec', 'type');
+  if (type === 'ExternalName') return strings([at(r, 'spec', 'externalName')]);
+  const addresses = [
+    ...loadBalancerAddresses(r),
+    ...strings(at(r, 'spec', 'externalIPs')),
+  ];
+  // A load balancer that nobody has given an address yet, or ever will.
+  return type === 'LoadBalancer' && addresses.length === 0
+    ? ['<pending>']
+    : addresses;
+}
 
 /** An Ingress listens on 80, and on 443 with TLS. */
 export function ingressPorts(r: K8sResource): string {
@@ -249,11 +264,14 @@ export const restarts: FieldColumn = {
   },
 };
 
-/** `2 / 3`: how many of the replicas are ready. */
+/**
+ * `2 / 3`: how many of the replicas are ready. The total is how many it should
+ * have: those it has are fewer while it cannot create them (a quota, say).
+ */
 export const readyOfReplicas: FieldColumn = {
   value: (r) => num(at(r, 'status', 'readyReplicas')) ?? 0,
   text: (r) =>
-    `${num(at(r, 'status', 'readyReplicas')) ?? 0} / ${num(at(r, 'status', 'replicas')) ?? 0}`,
+    `${num(at(r, 'status', 'readyReplicas')) ?? 0} / ${num(at(r, 'spec', 'replicas')) ?? 0}`,
 };
 
 export const webhookCount = countAt('webhooks');

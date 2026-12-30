@@ -290,25 +290,6 @@ describe('LicenseManager', () => {
     });
   });
 
-  describe('getLicenseInfo', () => {
-    it('should return license info from registry', () => {
-      const mockInfo = { isActive: true, licenseKey: 'abc' };
-      vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
-        plugin: { licenseInfo: mockInfo } as any,
-        config: { enabled: true },
-      });
-
-      const result = licenseManager.getLicenseInfo('plugin-1');
-      expect(result).toEqual(mockInfo);
-    });
-
-    it('should return undefined when plugin is not registered', () => {
-      vi.mocked(pluginRegistry.getPlugin).mockReturnValue(undefined);
-      const result = licenseManager.getLicenseInfo('unknown');
-      expect(result).toBeUndefined();
-    });
-  });
-
   describe('checkLicense grace period – lastVerifiedAt absent', () => {
     it('should use activatedAt as fallback when lastVerifiedAt is missing', () => {
       // 5 days ago → inside grace period (7 days) → valid

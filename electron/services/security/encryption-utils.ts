@@ -260,8 +260,3 @@ export function usesCurrentScheme(text: string): boolean {
   const keystoreValue = parts.length === 4 && parts[0] === KEYSTORE_FORMAT;
   return getDataKey() ? keystoreValue : parts.length === 3;
 }
-
-/** Returns true if the value is in the legacy CBC format and should be re-encrypted. */
-export function isLegacyCBC(text: string): boolean {
-  return text.split(':').length === 2;
-}

@@ -194,11 +194,6 @@ export class LogStreamService {
     return stopped;
   }
 
-  /** Number of running streams. */
-  get activeCount(): number {
-    return this.sessions.size;
-  }
-
   /** Kills every stream (app quit). */
   stopAll(): void {
     for (const streamId of [...this.sessions.keys()]) {

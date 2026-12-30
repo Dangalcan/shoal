@@ -8,7 +8,6 @@ import {
 import {
   PluginProvider,
   usePlugins,
-  useEnabledPlugins,
   usePluginExtensions,
 } from '../../../features/plugins/PluginProvider';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -1067,30 +1066,6 @@ describe('PluginProvider', () => {
   });
 
   describe('Hooks', () => {
-    it('useEnabledPlugins should filter enabled plugins', async () => {
-      mockApi.getPlugins.mockResolvedValue({
-        success: true,
-        data: [
-          { manifest: { id: 'p1' }, state: 'enabled' },
-          { manifest: { id: 'p2' }, state: 'disabled' },
-        ],
-      });
-
-      const HookTest = () => {
-        const enabled = useEnabledPlugins();
-        return <div data-testid="enabled-count">{enabled.length}</div>;
-      };
-
-      render(
-        <PluginProvider>
-          <HookTest />
-        </PluginProvider>
-      );
-      await waitFor(() =>
-        expect(screen.getByTestId('enabled-count').textContent).toBe('1')
-      );
-    });
-
     it('usePluginExtensions should fetch extensions', async () => {
       mockApi.getPluginExtensions.mockResolvedValue({
         success: true,

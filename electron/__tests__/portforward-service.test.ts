@@ -143,6 +143,37 @@ describe('PortForwardService', () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
+  it('stops one that is still starting when the app quits', async () => {
+    const child = new FakeChild();
+    vi.mocked(spawn).mockReturnValue(
+      child as unknown as ReturnType<typeof spawn>
+    );
+    const promise = service.startForward(validArgs);
+    expect(service.listForwards()).toEqual([]);
+
+    service.stopAll();
+    expect(child.kill).toHaveBeenCalledTimes(1);
+    child.emit('exit', null);
+    await expect(promise).rejects.toThrow('kubectl port-forward exited');
+  });
+
+  it('frees the local port of one that could not start', async () => {
+    const child = new FakeChild();
+    vi.mocked(spawn).mockReturnValue(
+      child as unknown as ReturnType<typeof spawn>
+    );
+    const promise = service.startForward(validArgs);
+    await expect(service.startForward(validArgs)).rejects.toThrow(
+      'Local port 8080 is already forwarded'
+    );
+    child.emit('exit', 1);
+    await expect(promise).rejects.toThrow();
+
+    await expect(startAndReady(service).promise).resolves.toMatchObject({
+      localPort: 8080,
+    });
+  });
+
   it('rejects a local port that is already forwarded', async () => {
     await startAndReady(service).promise;
 

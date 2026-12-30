@@ -182,6 +182,13 @@ All notable changes to Shoal are documented here. The format follows
   are restarted. Only scaling and deleting told of it.
 - `storage.clear()` of the plugin API no longer takes the plugin's items away
   from the sidebar.
+- **Ready** of Deployments, StatefulSets and ReplicationControllers counts the
+  replicas they should have, as kubectl. One of 4 replicas that could only
+  create 1 pod said `0 / 1` and now says `0 / 4`.
+- **External IP** of Services shows `<pending>` for a load balancer without an
+  address, the `externalIPs` and the name of an `ExternalName`. It said
+  `<none>`. **Ports** shows the port of the nodes too (`80:30080/TCP`).
+- A port forward that is still connecting when you close Shoal is stopped with it.
 
 ## [0.10.0] - 2026-12-24
 

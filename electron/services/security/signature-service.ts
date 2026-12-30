@@ -84,11 +84,6 @@ mTG4NWftfh6O1ZzUYCIoRqSP04p+X/t1PXuFh0IM7YCvOmzLq60UIX2ALjzymiRz
    * whose signature is missing or out of date (edited sources), with a
    * warning. Packaged builds ignore that flag.
    */
-  async verifyPlugin(pluginPath: string): Promise<boolean> {
-    return (await this.checkPlugin(pluginPath)).ok;
-  }
-
-  /** Same as verifyPlugin, plus why a plugin was refused. */
   async checkPlugin(pluginPath: string): Promise<SignatureCheck> {
     const problem = await this.findProblem(pluginPath);
     if (!problem) return { ok: true };

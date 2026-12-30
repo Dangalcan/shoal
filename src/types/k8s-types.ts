@@ -719,22 +719,3 @@ export interface GenericResource extends K8sResource<
   Record<string, unknown>,
   Record<string, unknown>
 > {}
-
-// Type union for all specific resource types
-export type AnyK8sResource =
-  | Pod
-  | Deployment
-  | Service
-  | StatefulSet
-  | DaemonSet
-  | ReplicaSet
-  | Job
-  | CronJob
-  | PersistentVolume
-  | PersistentVolumeClaim
-  | Node
-  | ConfigMap
-  | Secret
-  | Ingress
-  | HorizontalPodAutoscaler
-  | GenericResource;

@@ -85,7 +85,7 @@ describe('LogStreamService', () => {
       ],
       { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
     );
-    expect(service.activeCount).toBe(1);
+    expect(service['sessions'].size).toBe(1);
   });
 
   it('passes the container when one is chosen', () => {
@@ -175,7 +175,7 @@ describe('LogStreamService', () => {
     expect(onLines.mock.invocationCallOrder[0]).toBeLessThan(
       onEnded.mock.invocationCallOrder[0]!
     );
-    expect(service.activeCount).toBe(0);
+    expect(service['sessions'].size).toBe(0);
   });
 
   it("uses kubectl's stderr as the end reason", () => {
@@ -262,7 +262,7 @@ describe('LogStreamService', () => {
       reason: 'Could not start kubectl: spawn kubectl ENOENT',
       exitCode: null,
     });
-    expect(service.activeCount).toBe(0);
+    expect(service['sessions'].size).toBe(0);
   });
 
   it('stop kills kubectl quietly and drops pending lines', async () => {
@@ -289,7 +289,7 @@ describe('LogStreamService', () => {
     expect(a.child.kill).toHaveBeenCalled();
     expect(b.child.kill).toHaveBeenCalled();
     expect(c.child.kill).not.toHaveBeenCalled();
-    expect(service.activeCount).toBe(1);
+    expect(service['sessions'].size).toBe(1);
     expect(service.stopOwnedBy(1)).toBe(0);
   });
 
@@ -301,7 +301,7 @@ describe('LogStreamService', () => {
 
     expect(a.child.kill).toHaveBeenCalled();
     expect(b.child.kill).toHaveBeenCalled();
-    expect(service.activeCount).toBe(0);
+    expect(service['sessions'].size).toBe(0);
   });
 
   it('refuses more than MAX_ACTIVE_STREAMS at once', () => {

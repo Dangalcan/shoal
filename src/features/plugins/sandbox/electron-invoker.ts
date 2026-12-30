@@ -11,6 +11,7 @@
  */
 
 import type { ElectronAPI } from '../../../types.d';
+import type { RoutedMethod } from './protocol';
 
 interface ResultLike {
   success: boolean;
@@ -34,7 +35,9 @@ function unwrap(res: unknown): unknown {
 export function createElectronInvoker(
   electron: ElectronAPI
 ): (method: string, args: unknown[]) => Promise<unknown> {
-  const routes: Record<string, (args: unknown[]) => Promise<unknown>> = {
+  type Route = (args: unknown[]) => Promise<unknown>;
+  // Every method of the table and nothing else, or this does not compile.
+  const routed: Record<RoutedMethod, Route> = {
     'kubernetes.getResources': (a) => electron.getResources(a[0] as never),
     'kubernetes.getPods': (a) => electron.getPods(a[0] as string),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
@@ -63,6 +66,8 @@ export function createElectronInvoker(
       ),
     'ui.openExternal': (a) => electron.openExternal(a[0] as string),
   };
+
+  const routes: Record<string, Route> = routed;
 
   return async (method: string, args: unknown[]): Promise<unknown> => {
     const route = Object.prototype.hasOwnProperty.call(routes, method)

@@ -15,7 +15,6 @@ vi.mock('electron', () => ({
 
 vi.mock('../services/security/signature-service', () => ({
   signatureService: {
-    verifyPlugin: vi.fn().mockResolvedValue(true),
     checkPlugin: vi.fn().mockResolvedValue({ ok: true }),
   },
   describeSignatureProblem: (problem: string) => `refused: ${problem}`,

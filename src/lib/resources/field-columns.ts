@@ -38,6 +38,7 @@ import {
   dataCount,
   portText,
   loadBalancerAddresses,
+  serviceExternalIps,
   ingressPorts,
   volumeCapacity,
   accessModes,
@@ -176,7 +177,7 @@ const FIELD_COLUMNS: Partial<Record<ResourceType, ColumnMap>> = {
   services: {
     type: computed((r) => str(at(r, 'spec', 'type')) ?? 'ClusterIP'),
     'cluster-ip': mono(orNone(stringAt('spec', 'clusterIP'))),
-    'external-ip': mono(commaList(loadBalancerAddresses)),
+    'external-ip': mono(commaList(serviceExternalIps)),
     ports: commaList((r) => records(at(r, 'spec', 'ports')).map(portText)),
     selector: labelMapSelector,
   },
@@ -227,7 +228,7 @@ const FIELD_COLUMNS: Partial<Record<ResourceType, ColumnMap>> = {
     },
     minpods: numberAt('spec', 'minReplicas'),
     maxpods: numberAt('spec', 'maxReplicas'),
-    replicas: numberAt('status', 'currentReplicas'),
+    replicas: counterAt('status', 'currentReplicas'),
   },
   persistentvolume: {
     status: statusOf('persistentvolume'),

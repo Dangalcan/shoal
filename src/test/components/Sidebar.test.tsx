@@ -22,7 +22,6 @@ vi.mock('../../hooks', async () => {
 vi.mock('../../features/plugins/PluginProvider', () => ({
   PluginProvider: ({ children }: any) => children,
   usePlugins: vi.fn(() => ({ plugins: [] })),
-  useEnabledPlugins: vi.fn(() => []),
   usePluginExtensions: vi.fn(() => []),
 }));
 

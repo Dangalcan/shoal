@@ -235,10 +235,6 @@ export class LicenseManager {
       };
     }
   }
-
-  getLicenseInfo(pluginId: string): PluginLicenseInfo | undefined {
-    return pluginRegistry.getPlugin(pluginId)?.plugin.licenseInfo;
-  }
 }
 
 export const licenseManager = new LicenseManager();

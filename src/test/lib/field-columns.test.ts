@@ -135,8 +135,15 @@ const CASES: Case[] = [
     type: 'replicationcontroller',
     col: 'ready',
     name: 'ready of the replicas',
-    resource: res({ status: { readyReplicas: 1, replicas: 2 } }),
+    resource: res({ spec: { replicas: 2 }, status: { readyReplicas: 1 } }),
     text: '1 / 2',
+  },
+  {
+    type: 'deployments',
+    col: 'ready',
+    name: 'fewer pods than it should have, for a quota',
+    resource: res({ spec: { replicas: 4 }, status: { replicas: 1 } }),
+    text: '0 / 4',
   },
   {
     type: 'statefulsets',
@@ -149,7 +156,7 @@ const CASES: Case[] = [
     type: 'statefulsets',
     col: 'ready',
     name: 'a counter that is not a number',
-    resource: res({ status: { readyReplicas: 'two', replicas: 2 } }),
+    resource: res({ spec: { replicas: 2 }, status: { readyReplicas: 'two' } }),
     text: '0 / 2',
   },
   // Services and Ingresses
@@ -186,6 +193,40 @@ const CASES: Case[] = [
       },
     }),
     text: '10.0.0.1, example.com',
+  },
+  {
+    type: 'services',
+    col: 'external-ip',
+    name: 'a load balancer without an address yet',
+    resource: res({ spec: { type: 'LoadBalancer' }, status: {} }),
+    text: '<pending>',
+  },
+  {
+    type: 'services',
+    col: 'external-ip',
+    name: 'addresses of its own',
+    resource: res({
+      spec: { type: 'ClusterIP', externalIPs: ['10.9.0.7', '10.9.0.8'] },
+    }),
+    text: '10.9.0.7, 10.9.0.8',
+  },
+  {
+    type: 'services',
+    col: 'external-ip',
+    name: 'another name',
+    resource: res({
+      spec: { type: 'ExternalName', externalName: 'db.example.com' },
+    }),
+    text: 'db.example.com',
+  },
+  {
+    type: 'services',
+    col: 'ports',
+    name: 'with the port of the nodes',
+    resource: res({
+      spec: { ports: [{ port: 80, nodePort: 30080, protocol: 'TCP' }] },
+    }),
+    text: '80:30080/TCP',
   },
   {
     type: 'services',
