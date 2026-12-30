@@ -3,12 +3,12 @@
 
 .sidebar {
   width: 16rem;
-  background-color: rgb(15 23 42);
+  background-color: var(--sidebar-bg-darker);
   color: white;
   display: flex;
   flex-direction: column;
   height: 100vh;
-  border-right: 1px solid rgb(30 41 59);
+  border-right: 1px solid var(--sidebar-bg);
 
   &-header {
     padding: var(--spacing-lg);
@@ -56,10 +56,10 @@
     }
 
     &-inactive {
-      color: rgb(148 163 184);
+      color: var(--sidebar-text-muted);
 
       &:hover {
-        background-color: rgb(30 41 59);
+        background-color: var(--sidebar-bg);
         color: white;
       }
     }
@@ -67,7 +67,7 @@
 
   &-footer {
     padding: var(--spacing-md);
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid var(--sidebar-border);
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
@@ -76,23 +76,22 @@
 
   &-version {
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--sidebar-text-muted);
     text-align: center;
     margin-top: var(--spacing-sm);
-    opacity: 0.6;
   }
 
   &-divider {
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--text-muted);
+    color: var(--sidebar-text-muted);
     margin: var(--spacing-md) var(--spacing-md) var(--spacing-xs);
-    opacity: 0.5;
     font-weight: 600;
   }
 }
 
+/* On the sidebar, which is dark in both themes: only --sidebar-* tokens. */
 .theme-toggle {
   display: flex;
   align-items: center;
@@ -100,17 +99,17 @@
   width: 100%;
   padding: 0.625rem 0.75rem;
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--sidebar-border);
   border-radius: 0.5rem;
-  color: var(--text-secondary);
+  color: var(--sidebar-text-muted);
   font-size: var(--font-size-sm);
   font-weight: 500;
   cursor: pointer;
   @include smooth-transition(all, 150ms);
 
   &:hover {
-    background-color: var(--bg-secondary);
-    color: var(--text-primary);
+    background-color: var(--sidebar-bg);
+    color: var(--sidebar-text);
     border-color: var(--color-info);
   }
 }

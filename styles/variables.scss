@@ -29,7 +29,7 @@ $ease-bounce: cubic-bezier(
   --bg-tertiary: rgb(241 245 249);
   --text-primary: rgb(15 23 42);
   --text-secondary: rgb(71 85 105);
-  --text-muted: rgb(148 163 184);
+  --text-muted: rgb(92 107 129);
   --border-color: rgb(226 232 240);
 
   /* Semantic Colors */
@@ -118,16 +118,15 @@ $ease-bounce: cubic-bezier(
   --sidebar-border: rgb(51 65 85);
   --sidebar-text: rgb(241 245 249);
   --sidebar-text-muted: rgb(148 163 184);
+  --sidebar-accent: rgb(147 197 253);
 
   /* Plugin Design Tokens */
   --plugin-glass-bg: rgba(255, 255, 255, 0.7);
   --plugin-glass-border: rgba(226, 232, 240, 0.8);
   --plugin-glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
 
-  --plugin-gradient-enabled: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
-  --plugin-gradient-disabled: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
-  --plugin-gradient-error: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
-  --plugin-gradient-loading: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  /* Under white text (.btn--danger) */
+  --plugin-gradient-error: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
 }
 
 [data-theme='dark'] {
@@ -136,7 +135,7 @@ $ease-bounce: cubic-bezier(
   --bg-tertiary: rgb(15 23 42 / 0.5);
   --text-primary: rgb(241 245 249);
   --text-secondary: rgb(148 163 184);
-  --text-muted: rgb(100 116 139);
+  --text-muted: rgb(130 146 167);
   --border-color: rgb(51 65 85);
 
   /* Semantic Colors Dark Mode Overrides */

@@ -39,8 +39,12 @@
     font-weight: 400;
   }
 
+  &__trigger:hover:not(:disabled) &__label {
+    color: var(--sidebar-text);
+  }
+
   &__current {
-    color: var(--color-primary);
+    color: var(--sidebar-accent);
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -124,12 +128,12 @@
     }
 
     &--active {
-      background: rgba(37, 99, 235, 0.2);
-      color: var(--color-primary);
+      background: rgb(var(--color-primary-rgb) / 0.2);
+      color: var(--sidebar-accent);
       font-weight: 600;
 
       &:hover {
-        background: rgba(37, 99, 235, 0.3);
+        background: rgb(var(--color-primary-rgb) / 0.3);
       }
     }
 
