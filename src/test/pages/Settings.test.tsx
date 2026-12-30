@@ -222,6 +222,21 @@ describe('Settings Page', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows a default namespace that this cluster does not have', () => {
+    vi.mocked(useSettings).mockReturnValue({
+      ...mockSettingsValues,
+      defaultNamespace: 'team-a',
+    });
+    render(<Settings />, { api: mockApi });
+
+    const select = screen.getByLabelText('Default Namespace');
+    expect(select).toHaveValue('team-a');
+
+    // And it can be changed for all of them, which is why it is seen.
+    fireEvent.change(select, { target: { value: 'all' } });
+    expect(mockSettingsValues.setDefaultNamespace).toHaveBeenCalledWith('all');
+  });
+
   it('selects All Namespaces when no default namespace is stored', () => {
     vi.mocked(useSettings).mockReturnValue({
       ...mockSettingsValues,

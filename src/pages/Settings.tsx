@@ -99,8 +99,10 @@ export function Settings() {
                     {/* The real namespace called "default"; an empty value used to
                       stand for it but was read back as "all". */}
                     <option value="default">default</option>
-                    {namespaces
-                      .filter((ns) => ns !== 'all' && ns !== 'default')
+                    {/* The one in use may not be in this cluster. Without its
+                      option the field would say "All Namespaces". */}
+                    {[...new Set([defaultNamespace, ...namespaces])]
+                      .filter((ns) => !['', 'all', 'default'].includes(ns))
                       .map((ns) => (
                         <option key={ns} value={ns}>
                           {ns}
