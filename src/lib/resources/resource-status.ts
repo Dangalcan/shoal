@@ -23,7 +23,7 @@ import type { ResourceType } from './resource-definitions';
 const UNKNOWN = 'Unknown';
 const TERMINATING = 'Terminating';
 
-function isConditionTrue(
+export function isConditionTrue(
   conditions: PodCondition[] | undefined,
   type: string
 ): boolean {
@@ -41,7 +41,7 @@ function terminatedReason(
 }
 
 /** An init container that no longer holds initialization back. */
-function isInitContainerDone(
+export function isInitContainerDone(
   container: ContainerStatus,
   specs: Container[]
 ): boolean {

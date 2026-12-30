@@ -87,7 +87,8 @@ All notable changes to Shoal are documented here. The format follows
   stop, a start or a deletion end first, for 20 seconds at most.
 - The Restarts column of the Pods table shows how long ago the last restart
   was (`4 (50s ago)`), as `kubectl get pods` does. The full date is in the
-  tooltip.
+  tooltip. It counts the init containers while the pod starts, and the sidecars
+  always. Before, a pod stuck in an init container that failed said `0`.
 - The current context has the badge **Active context**, in blue, in Clusters and in
   the Dashboard. It was a green **Active**, which looked as if the cluster ran
   even when it was stopped. The Dashboard also says which clusters are stopped,
