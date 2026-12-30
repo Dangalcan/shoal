@@ -23,6 +23,7 @@ import {
   assertResourceName,
 } from '../../utils/k8s-validate';
 import { LineSplitter } from '../../utils/line-splitter';
+import { startFromPath } from '../../utils/start-from-path';
 import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
 
@@ -92,20 +93,22 @@ export class LogStreamService {
     }
 
     const streamId = randomUUID();
-    const child = spawn(
-      'kubectl',
-      [
-        'logs',
-        podName,
-        '--context',
-        contextName,
-        '-n',
-        namespace,
-        '--follow',
-        `--tail=${LOG_STREAM_TAIL_LINES}`,
-        ...(container ? ['-c', container] : []),
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+    const child = startFromPath(() =>
+      spawn(
+        'kubectl',
+        [
+          'logs',
+          podName,
+          '--context',
+          contextName,
+          '-n',
+          namespace,
+          '--follow',
+          `--tail=${LOG_STREAM_TAIL_LINES}`,
+          ...(container ? ['-c', container] : []),
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+      )
     );
 
     const session: Session = {

@@ -26,6 +26,23 @@ export interface ClusterOptions {
    * one, and not only on 127.0.0.1.
    */
   openToNetwork?: boolean;
+  /**
+   * The token of a configuration file (`ClusterConfigFile`), in place of all of
+   * the above.
+   */
+  configFile?: string;
+}
+
+/** A configuration file of kind or k3d that the user chose for a new cluster. */
+export interface ClusterConfigFile {
+  /** What stands for the file: the window never has its path. */
+  token: string;
+  /** The name of the file, without its folder. */
+  name: string;
+  controlPlanes: number;
+  workers: number;
+  /** What the user should know before a cluster is made with it. */
+  warnings: string[];
 }
 
 /** A node image that Docker has. */

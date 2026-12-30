@@ -9,12 +9,11 @@
 
 import { randomUUID } from 'crypto';
 import path from 'path';
-import { ipcMain, dialog } from 'electron';
+import { ipcMain } from 'electron';
 import { wrapIpcHandler, assertContext } from './ipc-utils';
+import { pickFiles } from './pick-files';
 import { migrationService } from '../services/migration/migration-service';
-import { pluginEventBus } from '../services/plugins/plugin-events';
 import { manifestDb } from '../database';
-import type { MigrationFilePicker } from '../services/migration/migration-source';
 import type {
   MigrationImportArgs,
   MigrationImportResult,
@@ -52,23 +51,6 @@ function rememberSelection(
     kept.delete(oldest);
   }
   return selection;
-}
-
-/** Opens the dialog of a picker; null when it was cancelled. */
-async function pickFiles(
-  picker: MigrationFilePicker
-): Promise<string[] | null> {
-  const win = pluginEventBus.getMainWindow();
-  if (!win) throw new Error('No window available');
-  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-    title: picker.title,
-    properties: picker.multiple
-      ? ['openFile', 'multiSelections']
-      : ['openFile'],
-    buttonLabel: picker.buttonLabel,
-    filters: [...picker.filters, { name: 'All Files', extensions: ['*'] }],
-  });
-  return canceled || filePaths.length === 0 ? null : filePaths;
 }
 
 /**

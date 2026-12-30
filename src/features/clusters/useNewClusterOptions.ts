@@ -4,8 +4,14 @@ import {
   repeatedPort,
 } from '../../../electron/shared/new-cluster';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import { handleError } from '../../lib/error-handler';
 import { useApi } from '../../services/api-context';
-import type { ClusterOptions, ClusterProvider, NodeImage } from '../../types.d';
+import type {
+  ClusterConfigFile,
+  ClusterOptions,
+  ClusterProvider,
+  NodeImage,
+} from '../../types.d';
 
 /** The version chosen, when it is one that the user types. */
 export const OTHER_VERSION = 'other';
@@ -38,6 +44,11 @@ export interface NewClusterOptions extends Fields {
   addPort: () => void;
   updatePort: (id: number, change: Partial<Omit<PortRow, 'id'>>) => void;
   removePort: (id: number) => void;
+  /** With one, the other fields are not used. */
+  configFile: ClusterConfigFile | null;
+  /** Asks for the file. The one there was stays if the user cancels. */
+  chooseConfigFile: () => Promise<void>;
+  removeConfigFile: () => void;
   /** What is asked for: nothing when no field was touched. */
   options: ClusterOptions;
 }
@@ -61,6 +72,12 @@ export function useNewClusterOptions(
   });
   const [rows, setRows] = useState<PortRow[]>([]);
   const nextId = useRef(0);
+  const [chosen, setChosen] = useState<{
+    provider: ClusterProvider;
+    file: ClusterConfigFile;
+  } | null>(null);
+  // A file of kind is not one of k3d.
+  const configFile = chosen?.provider === provider ? chosen.file : null;
 
   // An image of kind is no choice for k3d.
   const choice =
@@ -75,13 +92,24 @@ export function useNewClusterOptions(
     nodePort: Number(nodePort),
   }));
 
-  const options: ClusterOptions = {};
+  let options: ClusterOptions = {};
   if (version) options.version = version;
   if (fields.workers > 0) options.workers = fields.workers;
   if (ports.length > 0) {
     options.ports = ports;
     options.openToNetwork = fields.openToNetwork;
   }
+  if (configFile) options = { configFile: configFile.token };
+
+  const chooseConfigFile = async () => {
+    try {
+      const result = await api.chooseClusterConfigFile(provider);
+      if (!result.success) throw new Error(result.error);
+      if (result.data) setChosen({ provider, file: result.data });
+    } catch (error: unknown) {
+      handleError(error, 'This file cannot be used');
+    }
+  };
 
   return {
     ...fields,
@@ -89,11 +117,14 @@ export function useNewClusterOptions(
     images,
     ports: rows,
     versionIsWrong:
+      !configFile &&
       isTyped &&
       fields.typedVersion !== '' &&
       nodeImageOf(provider, version) === null,
     // The rows that are still empty are no port.
-    repeated: repeatedPort(ports.filter(({ hostPort }) => hostPort > 0)),
+    repeated: configFile
+      ? undefined
+      : repeatedPort(ports.filter(({ hostPort }) => hostPort > 0)),
     update: (change) => setFields((before) => ({ ...before, ...change })),
     addPort: () => {
       const row = { id: nextId.current++, hostPort: '', nodePort: '' };
@@ -105,6 +136,9 @@ export function useNewClusterOptions(
       ),
     removePort: (id) =>
       setRows((before) => before.filter((row) => row.id !== id)),
+    configFile,
+    chooseConfigFile,
+    removeConfigFile: () => setChosen(null),
     options,
   };
 }

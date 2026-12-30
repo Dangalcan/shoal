@@ -52,6 +52,7 @@ interface ClusterOptions {
   workers?: number; // besides the first node, 0 to 5
   ports?: { hostPort: number; nodePort: number }[]; // TCP
   openToNetwork?: boolean; // the ports listen on 0.0.0.0, and not on 127.0.0.1
+  configFile?: string; // the token of a file, in place of all the others
 }
 ```
 
@@ -67,6 +68,36 @@ Two things are looked at before the tool starts, and then nothing is created:
 
 - **The ports.** Each one must be free: `The port 8080 is already in use on this computer. Choose another one`, or `Windows keeps the port 9800 for itself. Choose another one`. Shoal connects to it, on `127.0.0.1` and on `::1`, where `localhost` can lead, and then listens on it for a moment. On Windows and macOS it always listens on `127.0.0.1`, because every address could make the firewall ask the user about Shoal. With a `DOCKER_HOST` on another computer nothing is tried, because the ports are of that computer.
 - **cgroup v2.** The kubelet of Kubernetes 1.35 and later does not start on cgroup v1: `Kubernetes 1.35 needs cgroup v2, and Docker uses cgroup v1 on this computer. Choose version 1.34 or older`. The default version of k3d is looked at too (`k3d version`). The one of kind is not known until kind runs: when it fails, the same sentence follows its reason. An image with no version in its tag is not looked at.
+
+With `configFile` the tool gets the file by stdin (`--config -`, which k3d has since 5.5) and starts in its folder, where the relative paths in it begin. The name is still `name`: it wins over the one in the file. The other options are not used. For k3d:
+
+- `--api-port 127.0.0.1:random` is there only when the file has no `kubeAPI`.
+- `--kubeconfig-update-default` is always there. Without a context in the kubeconfig, Shoal would not show the cluster.
+
+The ports of the file and the versions of its node images are looked at too, except a range of ports, one that is not TCP, one on an address of another computer and the port of a registry.
+
+With a file, the log does not have the steps of the tool nor its reason when it fails, because they can have what is in the file. `error` has the reason.
+
+### `chooseClusterConfigFile(provider)`
+
+Opens the native dialog for a configuration file of kind or k3d, reads the file and says what the user should know before using it. The renderer gets a token for `configFile` of `createCluster`, and never a path. Only the last file that was chosen has a token that works, as many times as needed.
+
+- **Parameters**:
+  - `provider`: `'kind' | 'k3d'`
+- **Returns**: `Promise<Result<ClusterConfigFile | null>>`, `null` when the user cancels
+- **Errors**: `It is a configuration file of k3d, and kind is chosen`, `It is not a YAML file: ...`, `The file is too large (max 1 MiB)`. What else is wrong with the file is for the tool to say, when it creates the cluster. `createCluster` reads the file again and refuses one that is not the same: `shop.yaml has changed since you chose it. Choose it again`.
+
+```typescript
+interface ClusterConfigFile {
+  token: string;
+  name: string; // "shop.yaml"
+  controlPlanes: number;
+  workers: number;
+  warnings: string[]; // sentences to show as they are
+}
+```
+
+The warnings are about what listens on an address that is not of this computer alone (ports, the Kubernetes API, the registry of k3d). Without an address in the file that is every one, except for the Kubernetes API of kind. The others are about the folders of this computer that the nodes or the registry get, and whether they can change them; the files that k3d copies to the nodes; the socket of Docker, or a folder that has it; `hostPidMode` of k3d; the variables of the environment that a file of k3d takes; the folders of k3d without their whole path, which the nodes do not get; and several control planes. They come from `electron/services/cluster/cluster-config-file.ts`. For k3d the file is read with the variables of the environment in their place, as k3d does.
 
 ### `getNodeImages(provider)`
 

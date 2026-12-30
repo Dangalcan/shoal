@@ -12,6 +12,7 @@
 import { execFile, spawn } from 'child_process';
 import { LineSplitter } from './line-splitter';
 import { killProcessTree } from './process-tree';
+import { pathOnlyEnv, startFromPath } from './start-from-path';
 import { OutputTooLargeError, readableLines } from './tool-output';
 
 /** External tools the app is allowed to invoke. */
@@ -88,32 +89,34 @@ export async function safeExec(
 
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER;
   return await new Promise((resolve, reject) => {
-    const child = execFile(
-      tool,
-      args,
-      {
-        maxBuffer,
-        timeout: options.timeout,
-        cwd: options.cwd,
-        env: options.env,
-        windowsHide: true,
-        // On Windows, kubectl/kind/etc. resolve via PATH; execFile handles
-        // .exe directly. shell stays OFF — that is the whole point.
-        shell: false,
-      },
-      (error, stdout, stderr) => {
-        if (!error) {
-          resolve({ stdout, stderr });
-          return;
+    const child = startFromPath(() =>
+      execFile(
+        tool,
+        args,
+        {
+          maxBuffer,
+          timeout: options.timeout,
+          cwd: options.cwd,
+          env: options.env && pathOnlyEnv(options.env),
+          windowsHide: true,
+          // On Windows, kubectl/kind/etc. resolve via PATH; execFile handles
+          // .exe directly. shell stays OFF — that is the whole point.
+          shell: false,
+        },
+        (error, stdout, stderr) => {
+          if (!error) {
+            resolve({ stdout, stderr });
+            return;
+          }
+          // The callback hands stderr over apart from the error.
+          const described = describeExecError(
+            tool,
+            Object.assign(error, { stderr }),
+            maxBuffer
+          );
+          reject(Object.assign(described, { stderr }));
         }
-        // The callback hands stderr over apart from the error.
-        const described = describeExecError(
-          tool,
-          Object.assign(error, { stderr }),
-          maxBuffer
-        );
-        reject(Object.assign(described, { stderr }));
-      }
+      )
     );
     if (options.input !== undefined) {
       // A tool that is missing or that exits early closes its input; the
@@ -136,6 +139,8 @@ export interface SafeSpawnOptions {
   env?: NodeJS.ProcessEnv;
   /** Text written to the tool's standard input, which is then closed. */
   input?: string;
+  /** Working directory of the tool. Defaults to the app's. */
+  cwd?: string;
 }
 
 /** A tool that is still running. */
@@ -159,15 +164,18 @@ export function safeSpawn(
   options: SafeSpawnOptions = {}
 ): RunningTool {
   assertAllowed(tool, args);
-  const child = spawn(tool, args, {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: options.env,
-    windowsHide: true,
-    shell: false,
-    // A process group of its own, for stop() to reach what the tool starts.
-    // On Windows it would only open a console window.
-    detached: process.platform !== 'win32',
-  });
+  const child = startFromPath(() =>
+    spawn(tool, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: options.cwd,
+      env: options.env && pathOnlyEnv(options.env),
+      windowsHide: true,
+      shell: false,
+      // A process group of its own, for stop() to reach what the tool starts.
+      // On Windows it would only open a console window.
+      detached: process.platform !== 'win32',
+    })
+  );
 
   // A tool that is missing or that exits early closes its input; `done` reports
   // that failure, not the broken pipe.

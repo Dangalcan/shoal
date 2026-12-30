@@ -7,8 +7,14 @@
  */
 
 import net from 'net';
+import os from 'os';
 import log from '../../logger';
-import type { NewCluster } from './cluster-create-command';
+
+/** A port of this computer, and the address where it listens. */
+export interface HostPort {
+  hostPort: number;
+  address: string;
+}
 
 const LOOPBACK = '127.0.0.1';
 
@@ -17,6 +23,16 @@ const LOOPBACK_V6 = '::1';
 
 /** Something answers in this computer within a second at most. */
 const ANSWER_TIMEOUT_MS = 1000;
+
+/** The addresses that take the port in all the others too. */
+const EVERY_ADDRESS = new Set(['0.0.0.0', '::']);
+
+/** A file can have the address of another one, where it was written. */
+const isOfThisComputer = (address: string): boolean =>
+  address.startsWith('127.') ||
+  Object.values(os.networkInterfaces())
+    .flat()
+    .some((own) => own?.address === address);
 
 /** Whether a program answers at the port already. */
 function answers(port: number, host: string): Promise<boolean> {
@@ -53,18 +69,18 @@ async function whyNotFree(
   port: number,
   address: string
 ): Promise<string | undefined> {
-  for (const host of [LOOPBACK, LOOPBACK_V6]) {
+  const isUsual = address === LOOPBACK || EVERY_ADDRESS.has(address);
+  if (!isUsual && !isOfThisComputer(address)) return undefined;
+  for (const host of isUsual ? [LOOPBACK, LOOPBACK_V6] : [address]) {
     if (await answers(port, host)) return 'EADDRINUSE';
   }
-  return listenError(port, process.platform === 'linux' ? address : LOOPBACK);
+  if (process.platform === 'linux') return listenError(port, address);
+  return isUsual ? listenError(port, LOOPBACK) : undefined;
 }
 
-/** @throws if a port of the cluster is taken, with its number. */
-export async function assertPortsFree({
-  ports,
-  address,
-}: NewCluster): Promise<void> {
-  for (const { hostPort } of ports) {
+/** @throws if one of the ports is taken, with its number. */
+export async function assertPortsFree(ports: HostPort[]): Promise<void> {
+  for (const { hostPort, address } of ports) {
     const code = await whyNotFree(hostPort, address);
     if (code === 'EADDRINUSE') {
       throw new Error(

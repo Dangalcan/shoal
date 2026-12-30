@@ -20,6 +20,7 @@
  * port that is taken, and a Kubernetes that this computer cannot run.
  */
 
+import path from 'path';
 import { setTimeout as delay } from 'timers/promises';
 import type { Result } from '../../types/plugin-types';
 import type {
@@ -46,6 +47,7 @@ import { assertIdle, clustersSettled, operate } from './cluster-operations';
 import { clusterToolError, deleteWithTool } from './cluster-tool';
 import { assertPortsFree } from './free-ports';
 import { cgroupProblem } from './node-images';
+import { chosenConfigFile } from './chosen-config-file';
 
 /**
  * Docker can still be making a container that was asked for just before the
@@ -77,11 +79,17 @@ interface Before {
   currentContext: string | null;
 }
 
-/** k3d writes its steps at the level `info`, and LOG_LEVEL could hide them. */
-function toolEnv(provider: ClusterProvider): NodeJS.ProcessEnv {
-  return provider === 'k3d'
-    ? { ...process.env, LOG_LEVEL: 'info' }
-    : process.env;
+function toolEnv({ provider, configFile }: NewCluster): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  // k3d writes its steps at the level `info`, and LOG_LEVEL could hide them.
+  if (provider === 'k3d') env.LOG_LEVEL = 'info';
+  if (configFile && env.KUBECONFIG) {
+    // It starts in the folder of the file, and a relative path is from here.
+    env.KUBECONFIG = env.KUBECONFIG.split(path.delimiter)
+      .map((file) => file && path.resolve(file))
+      .join(path.delimiter);
+  }
+  return env;
 }
 
 async function nameIsFree(
@@ -120,12 +128,28 @@ async function defaultOfK3d(): Promise<string> {
 
 /** Finds out now what the tool would find out with the nodes half made. */
 async function assertCanStart(cluster: NewCluster): Promise<void> {
+  const { provider, image, ports, address, configFile } = cluster;
   // The ports of a Docker on another computer are the ones over there.
-  if (!dockerIsRemote()) await assertPortsFree(cluster);
-  const image =
-    cluster.image ?? (cluster.provider === 'k3d' ? await defaultOfK3d() : '');
-  const problem = await cgroupProblem(image);
-  if (problem) throw new Error(problem);
+  if (!dockerIsRemote()) {
+    await assertPortsFree(
+      configFile?.ports ?? ports.map(({ hostPort }) => ({ hostPort, address }))
+    );
+  }
+  let images = configFile?.images ?? (image === null ? [] : [image]);
+  if (images.length === 0 && provider === 'k3d') {
+    images = [await defaultOfK3d()];
+  }
+  for (const nodeImage of images) {
+    const problem = await cgroupProblem(nodeImage);
+    if (problem) throw new Error(problem);
+  }
+}
+
+/** For the log. The file can have passwords, and its folder says who uses it. */
+function described({ configFile, ...cluster }: NewCluster): string {
+  return configFile
+    ? `${cluster.name} (${cluster.provider}) with a configuration file`
+    : JSON.stringify(cluster);
 }
 
 /**
@@ -159,8 +183,14 @@ async function deleteWhatWasMade({ cluster, progress }: Creation) {
   if (provider === 'k3d') {
     // k3d finds them through the containers, and there may have been none yet.
     await removeFromDocker('volume', `k3d-${name}-images`);
-    if (progress.network) await removeFromDocker('network', `k3d-${name}`);
+    await removeVolumes(progress);
+    if (progress.network) await removeFromDocker('network', progress.network);
   }
+}
+
+/** Only the ones that k3d said it made: the user can have others in the file. */
+async function removeVolumes({ volumes }: CreateProgress) {
+  for (const volume of volumes) await removeFromDocker('volume', volume);
 }
 
 /**
@@ -206,14 +236,22 @@ export class ClusterCreationService {
     options: ClusterOptions = {}
   ): Promise<Result<ClusterCreateOutcome>> {
     try {
-      const cluster = newCluster(name, provider, options);
+      const { configFile } = options;
+      const cluster = newCluster(
+        name,
+        provider,
+        options,
+        configFile === undefined
+          ? null
+          : await chosenConfigFile(provider, configFile)
+      );
       if (this.creation) {
         throw new Error(
           `The cluster "${this.creation.cluster.name}" is still being created`
         );
       }
       assertIdle(cluster);
-      log.info(`[ClusterManager] Creating cluster ${JSON.stringify(cluster)}`);
+      log.info(`[ClusterManager] Creating cluster ${described(cluster)}`);
       const creation: Creation = {
         cluster,
         progress: NO_PROGRESS,
@@ -232,7 +270,12 @@ export class ClusterCreationService {
       return { success: true, data: outcome };
     } catch (error: unknown) {
       const message = getErrorMessage(error);
-      log.error(`[ClusterManager] Failed to create ${name}: ${message}`);
+      // The reason of a tool can have what is in the file, or its folder.
+      const logged =
+        options.configFile === undefined
+          ? message
+          : 'the window has the reason, which can have parts of the configuration file';
+      log.error(`[ClusterManager] Failed to create ${name}: ${logged}`);
       return { success: false, error: message };
     }
   }
@@ -277,10 +320,10 @@ export class ClusterCreationService {
     ]);
     if (creation.cancelled) return 'cancelled';
 
-    const { args, input } = createCommand(cluster);
+    const { args, ...options } = createCommand(cluster);
     creation.tool = safeSpawn(provider, args, {
-      env: toolEnv(provider),
-      input,
+      ...options,
+      env: toolEnv(cluster),
       onLine: (line) => this.follow(creation, line),
     });
     let failure: unknown = null;
@@ -307,7 +350,8 @@ export class ClusterCreationService {
     creation.progress = nextProgress(creation.cluster.provider, before, line);
     const { step, downloading } = creation.progress;
     if (step !== before.step || downloading !== before.downloading) {
-      log.debug(`[ClusterManager] ${creation.cluster.name}: ${step}`);
+      const { name, configFile } = creation.cluster;
+      if (!configFile) log.debug(`[ClusterManager] ${name}: ${step}`);
       this.listener(this.current());
     }
     this.stopTool(creation);
@@ -325,7 +369,10 @@ export class ClusterCreationService {
   ): Promise<void> {
     const { cluster, progress } = creation;
     const { name, provider } = cluster;
-    if (!toolFinished && !progress.started) return;
+    if (!toolFinished && !progress.started) {
+      await removeVolumes(progress);
+      return;
+    }
     // A tool that ended well made the cluster: it refuses a name in use.
     if (!toolFinished && !nameWasFree) {
       throw new Error(

@@ -13,6 +13,17 @@ const PORTS = [
   { hostPort: 8443, nodePort: 30443 },
 ];
 
+const CONFIG_FILE = {
+  text: 'the file',
+  folder: '/work/shop',
+  controlPlanes: 1,
+  workers: 0,
+  images: [],
+  choosesApi: false,
+  ports: [],
+  warnings: [],
+};
+
 describe('newCluster', () => {
   it.each([
     ['a name kind refuses', { name: 'My_demo' }, 'Invalid cluster name'],
@@ -129,6 +140,32 @@ describe('createCommand', () => {
         ...['--port', '127.0.0.1:8080:30080@server:0'],
         ...['--port', '127.0.0.1:8443:30443@server:0'],
       ],
+    });
+  });
+
+  it('gives kind a file of the user as it is, in its folder', () => {
+    const { text, folder } = CONFIG_FILE;
+    expect(createCommand(newCluster('demo', 'kind', {}, CONFIG_FILE))).toEqual({
+      args: ['create', 'cluster', '--name', 'demo', '--config', '-'],
+      input: text,
+      cwd: folder,
+    });
+  });
+
+  it.each([
+    ['closes the API when the file says nothing of it', false],
+    ['leaves the API to a file that says it', true],
+  ])('gives k3d a file of the user, and %s', (_what, choosesApi) => {
+    vi.stubEnv('DOCKER_HOST', undefined);
+    const file = { ...CONFIG_FILE, choosesApi };
+    expect(createCommand(newCluster('demo', 'k3d', {}, file))).toEqual({
+      args: [
+        ...['cluster', 'create', 'demo'],
+        ...(choosesApi ? [] : ['--api-port', '127.0.0.1:random']),
+        ...['--kubeconfig-update-default', '--config', '-'],
+      ],
+      input: file.text,
+      cwd: file.folder,
     });
   });
 

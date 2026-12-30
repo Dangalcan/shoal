@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, Plus, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, FileText, Plus, X } from 'lucide-react';
 import {
   MAX_PORT,
   MAX_WORKERS,
@@ -8,7 +8,7 @@ import {
 } from '../../../electron/shared/new-cluster';
 import { Button } from '../../components/ui';
 import { useApi } from '../../services/api-context';
-import type { ClusterProvider } from '../../types.d';
+import type { ClusterConfigFile, ClusterProvider } from '../../types.d';
 import { OTHER_VERSION } from './useNewClusterOptions';
 import type { NewClusterOptions, PortRow } from './useNewClusterOptions';
 
@@ -286,7 +286,83 @@ function PortsField({ provider, form }: FieldsProps) {
   );
 }
 
-/** Version, workers and ports. Untouched, the cluster is the one of the tool. */
+const counted = (count: number, what: string) =>
+  `${count} ${what}${count === 1 ? '' : 's'}`;
+
+/** What the chosen file makes, and what the user should know of it. */
+function ConfigFileContents({
+  file,
+  onRemove,
+}: {
+  file: ClusterConfigFile;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="create-cluster-file">
+      <div className="create-cluster-file-name">
+        <FileText size={16} aria-hidden="true" />
+        <span>{file.name}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          title="Remove file"
+          icon={<X size={16} />}
+          onClick={onRemove}
+        />
+      </div>
+      <p>
+        {counted(file.controlPlanes, 'control plane')},{' '}
+        {counted(file.workers, 'worker')}
+      </p>
+      {file.warnings.length > 0 && (
+        <ul aria-label="Before you use this file">
+          {file.warnings.map((warning) => (
+            <li key={warning}>
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>{warning}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ConfigFileField({ provider, form }: FieldsProps) {
+  const { configFile } = form;
+  return (
+    <div role="group" aria-label="Configuration File">
+      <span className="form-group-label">Configuration File</span>
+      <FieldHint>
+        {configFile
+          ? 'It says the version, the nodes, the ports and the rest. The name of the cluster is the one above.'
+          : `For what is not here: a file of yours with the configuration of ${provider}. It takes the place of these fields.`}
+      </FieldHint>
+      {configFile && (
+        <ConfigFileContents
+          file={configFile}
+          onRemove={form.removeConfigFile}
+        />
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="create-cluster-add"
+        icon={<FileText size={14} />}
+        onClick={() => void form.chooseConfigFile()}
+      >
+        {configFile ? 'Choose Another File' : 'Choose File'}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Version, workers and ports, or a file that says all of it. Untouched, the
+ * cluster is the one of the tool.
+ */
 export function NewClusterOptionsFields({
   provider,
   form,
@@ -294,11 +370,16 @@ export function NewClusterOptionsFields({
 }: FieldsProps & { disabled: boolean }) {
   return (
     <fieldset className="create-cluster-options" disabled={disabled}>
-      <div className="create-cluster-columns">
-        <VersionField provider={provider} form={form} />
-        <WorkersField provider={provider} form={form} />
-      </div>
-      <PortsField provider={provider} form={form} />
+      {!form.configFile && (
+        <>
+          <div className="create-cluster-columns">
+            <VersionField provider={provider} form={form} />
+            <WorkersField provider={provider} form={form} />
+          </div>
+          <PortsField provider={provider} form={form} />
+        </>
+      )}
+      <ConfigFileField provider={provider} form={form} />
     </fieldset>
   );
 }

@@ -47,6 +47,16 @@ export const mockApi: ElectronAPI = {
           ]
         : [],
   }),
+  chooseClusterConfigFile: async (provider) => ({
+    success: true,
+    data: {
+      token: 'mock-config-file',
+      name: `${provider}.yaml`,
+      controlPlanes: 1,
+      workers: 2,
+      warnings: ['Other computers of your network can open port 8080.'],
+    },
+  }),
   getClusterCreation: async () => ({ success: true, data: null }),
   cancelClusterCreation: async () => ({ success: true, data: false }),
   onClusterCreationChanged: () => () => {},

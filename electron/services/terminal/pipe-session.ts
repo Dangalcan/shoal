@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import type { ChildProcess } from 'child_process';
+import { startFromPath } from '../../utils/start-from-path';
 import { StringDecoder } from 'string_decoder';
 import log from '../../logger';
 import { taskkillTree } from '../../utils/process-tree';
@@ -30,12 +31,16 @@ export function spawnPipeSession(
 ): TerminalSession {
   const { sessionId, file, args, cwd } = options;
 
-  const child = spawn(file, args, {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: process.env,
-    windowsHide: true,
-    cwd,
-  });
+  // Taken before: in the shell, the user expects what Windows does.
+  const env = { ...process.env };
+  const child = startFromPath(() =>
+    spawn(file, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env,
+      windowsHide: true,
+      cwd,
+    })
+  );
 
   // A multibyte character can straddle two chunks; a StringDecoder
   // keeps the partial bytes until the next chunk completes them.
@@ -139,15 +144,17 @@ function interruptChildren(child: ChildProcess): void {
     // process and silently does nothing, so kill by id; and the hidden
     // console host (conhost.exe) is a child too, and killing it takes
     // the shell down with it.
-    spawn(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | Where-Object { $_.Name -ne 'conhost.exe' } | ForEach-Object { taskkill /T /F /PID $_.ProcessId | Out-Null }`,
-      ],
-      { windowsHide: true, stdio: 'ignore' }
+    startFromPath(() =>
+      spawn(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | Where-Object { $_.Name -ne 'conhost.exe' } | ForEach-Object { taskkill /T /F /PID $_.ProcessId | Out-Null }`,
+        ],
+        { windowsHide: true, stdio: 'ignore' }
+      )
     );
   } else {
     // pkill is in procps on every desktop distro; if it is missing the

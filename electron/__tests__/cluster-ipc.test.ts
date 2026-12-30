@@ -37,6 +37,10 @@ vi.mock('../services/cluster/cluster-shutdown', () => ({
   settleClusters: vi.fn(),
 }));
 vi.mock('../services/cluster/node-images', () => ({ nodeImages: vi.fn() }));
+vi.mock('../services/cluster/chosen-config-file', () => ({
+  chooseConfigFile: vi.fn(),
+}));
+vi.mock('../ipc/pick-files', () => ({ pickFiles: vi.fn() }));
 vi.mock('../services/settings/app-settings', () => ({
   appSettings: { update: vi.fn() },
   assertKubeconfigPath: vi.fn(),
@@ -55,6 +59,8 @@ import { clustersBusy } from '../services/cluster/cluster-operations';
 import { clusterPowerService } from '../services/cluster/cluster-power-service';
 import { settleClusters } from '../services/cluster/cluster-shutdown';
 import { nodeImages } from '../services/cluster/node-images';
+import { chooseConfigFile } from '../services/cluster/chosen-config-file';
+import { pickFiles } from '../ipc/pick-files';
 import type { ClusterCreation } from '../types/cluster-types';
 
 type IpcHandler = (
@@ -239,6 +245,54 @@ describe('cluster IPC handlers', () => {
         getHandler('cluster-creation:node-images')(mockEvent, 'kind')
       ).resolves.toEqual({ success: true, data: images });
       expect(nodeImages).toHaveBeenCalledWith('kind');
+    });
+
+    describe('choosing a configuration file', () => {
+      const choose = (provider: string) =>
+        getHandler('cluster-creation:choose-config')(mockEvent, provider);
+
+      it('asks for it, and gives the window what it should know', async () => {
+        const file = {
+          token: 'token',
+          name: 'shop.yaml',
+          controlPlanes: 1,
+          workers: 0,
+          warnings: [],
+        };
+        vi.mocked(pickFiles).mockResolvedValue(['/work/shop.yaml']);
+        vi.mocked(chooseConfigFile).mockResolvedValue(file);
+        await expect(choose('kind')).resolves.toEqual({
+          success: true,
+          data: file,
+        });
+        expect(pickFiles).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'Choose a configuration file of kind',
+            multiple: false,
+          })
+        );
+        expect(chooseConfigFile).toHaveBeenCalledWith(
+          'kind',
+          '/work/shop.yaml'
+        );
+      });
+
+      it('gives nothing when the user cancels', async () => {
+        vi.mocked(pickFiles).mockResolvedValue(null);
+        await expect(choose('kind')).resolves.toEqual({
+          success: true,
+          data: null,
+        });
+        expect(chooseConfigFile).not.toHaveBeenCalled();
+      });
+
+      it('asks for none of a tool that does not exist', async () => {
+        await expect(choose('minikube')).resolves.toMatchObject({
+          success: false,
+          error: 'Invalid provider: "minikube"',
+        });
+        expect(pickFiles).not.toHaveBeenCalled();
+      });
     });
 
     it('sends each step to the last window that asked', async () => {

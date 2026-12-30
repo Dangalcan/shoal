@@ -75,7 +75,7 @@ Shoal makes it easy to spin up local development clusters.
 1. Open **"Clusters"** in the left sidebar and click **"Create Cluster"**.
 2. Select your preferred provider (**kind** or **k3d**). If its CLI is missing, or Docker is not running, a notice explains what to install or start.
 3. Give your cluster a name. Under the field is what the tool takes: kind has no capitals and up to 49 characters, k3d up to 32.
-4. Choose [the version, the workers and the ports](#choosing-the-version-the-workers-and-the-ports), or leave them as they are.
+4. Choose [the version, the workers and the ports](#choosing-the-version-the-workers-and-the-ports), or leave them as they are. For anything else, choose [a configuration file](#using-a-configuration-file).
 5. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
 
 When the cluster is created its nodes may need some seconds more to be ready, above all with workers. What you apply meanwhile waits until they are.
@@ -113,6 +113,27 @@ All three are optional. Untouched, you get the cluster that kind or k3d creates 
 Only your computer can open those ports. With **Let other computers use these ports**, anybody on a network your computer joins, a public Wi-Fi included, can open what answers on them, and Docker may let them through your firewall. If `DOCKER_HOST` names a Docker on another computer, all of them are ports of that computer, and Shoal cannot check whether they are free.
 
 **Kubernetes 1.35 and later need cgroup v2.** Where Docker uses cgroup v1, as on many Windows computers with WSL 2, they [do not start](https://kubernetes.io/docs/concepts/architecture/cgroups/), and Shoal tells you before it creates anything. With the default version of kind it can only tell you when kind fails, some minutes later. Choose 1.34 or older there. `docker info` says which one Docker uses, in the line `Cgroup Version`.
+
+### Using a Configuration File
+
+kind and k3d can do much more than the form has: several control planes, folders of your computer inside the nodes, another network, a mirror of a registry. Write it in a file of [kind](https://kind.sigs.k8s.io/docs/user/configuration/) or of [k3d](https://k3d.io/stable/usage/configfile/), select that provider in **Create Cluster** and click **Choose File**.
+
+- **The file says everything but the name.** The version, the workers and the ports of the form are hidden, and come back if you remove the file. The name of the cluster is the one you type, whatever the file says.
+- **Read what is under the name of the file.** Shoal says how many nodes it makes and what it gives away. This matters above all with a file that you did not write:
+  - _Other computers of your network can open..._ Both tools open a port to the whole network when the file has no address. To keep it to your computer, write `listenAddress: 127.0.0.1` in a file of kind, or `127.0.0.1:8080:30080` in one of k3d.
+  - _What runs in the cluster can read, change and delete what is in..._ The nodes get that folder of your computer. With `readOnly: true` in kind, or `:ro` at the end in k3d, they can only read it. The files that k3d copies to the nodes (`files`) are there too.
+  - _What runs in the cluster can use Docker..._ The nodes get the socket of Docker, or a folder that has it. Whoever controls Docker can do anything on your computer, and `readOnly` does not prevent it.
+  - _What runs in the cluster can see and stop the programs..._ The file of k3d has `hostPidMode: true`.
+  - _The file takes the value of these variables..._ A file of k3d can have variables of the environment (`${PORT}`), and what runs in the cluster may see their values. Be careful with the ones that are passwords or tokens.
+- **Relative paths** start in the folder of the file: the folders of kind, and the registry file of k3d. The folders of k3d need their whole path. With `./site` the nodes get an empty volume, and Shoal warns you.
+- **If you change the file**, choose it again. Shoal does not use one that is not the same as when it told you what it does.
+- **If something is wrong in it**, kind or k3d say what when you click **Create Cluster**. They delete what they had made, unless the file of k3d has `disableRollback: true`. If a port of the file is taken, or a version does not start on your computer, Shoal says it before.
+
+If `DOCKER_HOST` names a Docker on another computer, the ports and the folders are the ones of that computer.
+
+k3d must be 5.5 or newer. The variables in its file are the ones that Shoal has, which on macOS and Linux may not be the ones of your terminal. Shoal always adds the cluster to your kubeconfig, and keeps its Kubernetes API on `127.0.0.1` unless the file has a `kubeAPI`.
+
+You can cancel the creation and load images as with any other cluster. Shoal does not [stop and start](#stopping-and-starting-a-cluster) clusters with several control planes.
 
 ### Switching Contexts
 

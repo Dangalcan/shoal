@@ -1,3 +1,4 @@
+import path from 'path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   ClusterCreationService,
@@ -12,6 +13,7 @@ import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { safeExec, safeSpawn } from '../utils/safe-exec';
 import type { SafeSpawnOptions, ToolOutput } from '../utils/safe-exec';
+import { chosenConfigFile } from '../services/cluster/chosen-config-file';
 import { assertPortsFree } from '../services/cluster/free-ports';
 import type {
   ClusterCreation,
@@ -35,6 +37,9 @@ vi.mock('../utils/safe-exec', async (importOriginal) => ({
   safeSpawn: vi.fn(),
 }));
 vi.mock('../services/cluster/free-ports', () => ({ assertPortsFree: vi.fn() }));
+vi.mock('../services/cluster/chosen-config-file', () => ({
+  chosenConfigFile: vi.fn(),
+}));
 vi.mock('../services/kubernetes/kubernetes-service', () => ({
   kubernetesService: { getCurrentContext: vi.fn() },
 }));
@@ -102,6 +107,13 @@ describe('ClusterCreationService', () => {
   const actions = () =>
     commands().filter(
       (command) => ![...Object.values(LIST), 'k3d version'].includes(command)
+    );
+  /** All that went to the log, at any level. */
+  const logged = () =>
+    JSON.stringify(
+      [log.error, log.warn, log.info, log.debug].map(
+        (level) => vi.mocked(level).mock.calls
+      )
     );
   const failure = (message: string, stderr = '') =>
     Object.assign(new Error(message), { stderr });
@@ -240,9 +252,9 @@ describe('ClusterCreationService', () => {
         success: false,
         error: 'The port 8080 is already in use',
       });
-      expect(assertPortsFree).toHaveBeenCalledWith(
-        expect.objectContaining({ ports, address: '127.0.0.1' })
-      );
+      expect(assertPortsFree).toHaveBeenCalledWith([
+        { hostPort: 8080, address: '127.0.0.1' },
+      ]);
       expect(safeSpawn).not.toHaveBeenCalled();
       expect(service.current()).toBeNull();
       expect(clustersBusy()).toBe(false);
@@ -256,6 +268,109 @@ describe('ClusterCreationService', () => {
       expect(assertPortsFree).not.toHaveBeenCalled();
       tool.succeed();
       await result;
+    });
+
+    describe('with a configuration file', () => {
+      const FILE = {
+        text: 'password: secret',
+        folder: '/home/ana/shop',
+        controlPlanes: 1,
+        workers: 0,
+        images: ['kindest/node:v1.31.0', 'kindest/node:v1.35.0'],
+        choosesApi: true,
+        ports: [{ hostPort: 80, address: '0.0.0.0' }],
+        warnings: [],
+      };
+
+      beforeEach(() => {
+        vi.mocked(chosenConfigFile).mockResolvedValue(FILE);
+      });
+
+      it('gives it to the tool, and the log has nothing of it', async () => {
+        const { result, tool } = await start('kind', { configFile: 'token' });
+        expect(chosenConfigFile).toHaveBeenCalledWith('kind', 'token');
+        expect(assertPortsFree).toHaveBeenCalledWith(FILE.ports);
+        expect(safeSpawn).toHaveBeenCalledWith(
+          'kind',
+          ['create', 'cluster', '--name', 'demo', '--config', '-'],
+          expect.objectContaining({ input: FILE.text, cwd: FILE.folder })
+        );
+        tool.succeed();
+        await expect(result).resolves.toMatchObject({ data: 'created' });
+        expect(logged()).toContain('demo (kind) with a configuration file');
+        expect(logged()).not.toMatch(/secret|home/);
+      });
+
+      it('tells the reason of a failure to the window, and not to the log', async () => {
+        const { result, tool } = await start('k3d', { configFile: 'token' });
+        tool.write(K3D_PREP, 'INFO[0000] portmapping of /home/secret');
+        const reason = 'failed to open registry config file at /home/secret';
+        tool.fail(`k3d: FATA[0000] ${reason}`, `FATA[0000] ${reason}`);
+        await expect(result).resolves.toMatchObject({
+          success: false,
+          error: expect.stringContaining(reason),
+        });
+        expect(logged()).toContain('Failed to create demo');
+        expect(logged()).not.toMatch(/secret|home/);
+      });
+
+      it.each([
+        ['before the rest', []],
+        ['with the rest', [K3D_PREP]],
+      ])('deletes the volumes that k3d made %s', async (_when, more) => {
+        const { result, tool } = await start('k3d', { configFile: 'token' });
+        tool.write("INFO[0000] Created named volume 'k3d-cache'", ...more);
+        service.cancel();
+        await expect(result).resolves.toMatchObject({ data: 'cancelled' });
+        expect(actions()).toContain('docker volume rm k3d-cache');
+        expect(actions().includes(DELETE.k3d)).toBe(more.length > 0);
+      });
+
+      it('writes the context where Shoal reads it', async () => {
+        const files = ['kube.yaml', path.resolve('other.yaml'), ''];
+        vi.stubEnv('KUBECONFIG', files.join(path.delimiter));
+        const { result, tool } = await start('kind', { configFile: 'token' });
+        tool.succeed();
+        await result;
+        const { env } = vi.mocked(safeSpawn).mock.lastCall![2]!;
+        expect(env!.KUBECONFIG!.split(path.delimiter)).toEqual([
+          path.resolve('kube.yaml'),
+          path.resolve('other.yaml'),
+          '',
+        ]);
+      });
+
+      it('deletes the network of the file that k3d made', async () => {
+        const { result, tool } = await start('k3d', { configFile: 'token' });
+        tool.write(K3D_PREP, "INFO[0000] Created network 'shop'");
+        service.cancel();
+        await expect(result).resolves.toMatchObject({ data: 'cancelled' });
+        expect(actions()).toContain('docker network rm shop');
+        expect(actions()).not.toContain(REMOVE_NETWORK);
+      });
+
+      it('looks at the version of every node', async () => {
+        answers['docker info --format {{.CgroupVersion}}'] = '1\n';
+        await expect(
+          service.create('demo', 'kind', { configFile: 'token' })
+        ).resolves.toMatchObject({
+          error: expect.stringContaining('Kubernetes 1.35 needs cgroup v2'),
+        });
+        expect(safeSpawn).not.toHaveBeenCalled();
+      });
+
+      it('makes nothing when the file is not the one that was chosen', async () => {
+        vi.mocked(chosenConfigFile).mockRejectedValue(
+          new Error('shop.yaml has changed since you chose it')
+        );
+        await expect(
+          service.create('demo', 'kind', { configFile: 'token' })
+        ).resolves.toEqual({
+          success: false,
+          error: 'shop.yaml has changed since you chose it',
+        });
+        expect(safeSpawn).not.toHaveBeenCalled();
+      });
     });
 
     describe('where Docker has cgroup v1', () => {

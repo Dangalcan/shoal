@@ -19,9 +19,9 @@
  * go on.
  */
 
-import fs from 'fs/promises';
 import path from 'path';
 import { getErrorMessage } from '../../../utils/error-utils';
+import { readUserFile } from '../../../utils/read-user-file';
 import log from '../../../logger';
 import { convertNomadJobs } from './convert-nomad';
 import type { NomadJobInput } from './convert-nomad';
@@ -42,8 +42,6 @@ import type {
   MigrationSourceInput,
 } from '../migration-source';
 
-/** A job is hand-written configuration, like a compose file. */
-const MAX_JOB_FILE_SIZE = 1024 * 1024;
 const MAX_JOB_FILES = 50;
 /** A job seldom has more than a common file and one per environment. */
 const MAX_VARIABLE_FILES = 10;
@@ -53,20 +51,6 @@ const JSON_EXTENSION = '.json';
 
 /** How many failures an error message spells out. */
 const FAILURES_IN_MESSAGE = 3;
-
-async function readText(filePath: string): Promise<string> {
-  let stats;
-  try {
-    stats = await fs.stat(filePath);
-  } catch {
-    throw new Error('The file is not there any more');
-  }
-  if (!stats.isFile()) throw new Error('This is not a file');
-  if (stats.size > MAX_JOB_FILE_SIZE) {
-    throw new Error('The file is too large (max 1 MiB)');
-  }
-  return await fs.readFile(filePath, 'utf-8');
-}
 
 /**
  * The variable files, read and checked once for the whole conversion. One
@@ -85,7 +69,7 @@ async function readVariableFiles(filePaths: string[]): Promise<VariableFile[]> {
     try {
       files.push({
         fileName,
-        text: await readText(filePath),
+        text: await readUserFile(filePath),
         json: path.extname(filePath).toLowerCase() === JSON_EXTENSION,
       });
     } catch (error: unknown) {
@@ -107,7 +91,7 @@ async function readJobFile(
       'Not a job file: pick a .nomad.hcl, .hcl or .nomad file, or a job exported as .json'
     );
   }
-  const text = await readText(filePath);
+  const text = await readUserFile(filePath);
 
   if (extension === JSON_EXTENSION) {
     try {

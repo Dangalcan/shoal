@@ -41,8 +41,13 @@ export interface CreateProgress {
    * and with it neither kind nor kubectl can change the file again.
    */
   settling: boolean;
-  /** The network k3d made. It reuses one that was there, and says so. */
-  network: boolean;
+  /**
+   * The network k3d made. Empty until then, and when it uses one that was there,
+   * which it says in other words.
+   */
+  network: string;
+  /** The volumes of the user's file that k3d made, before anything else. */
+  volumes: string[];
   /** The node image, which kind names first. Empty until then, and with k3d. */
   image: string;
 }
@@ -52,7 +57,8 @@ export const NO_PROGRESS: CreateProgress = {
   downloading: false,
   started: false,
   settling: false,
-  network: false,
+  network: '',
+  volumes: [],
   image: '',
 };
 
@@ -63,6 +69,8 @@ const KIND_STEP_ENDED = /^[✓✗] /;
 const KIND_IMAGE_STEP = /^Ensuring node image(?: \((.+)\))?/;
 
 const K3D_INFO = /^INFO\[[^\]]*\]\s+(.+)$/;
+const K3D_NETWORK = /^Created network '(.+)'/;
+const K3D_VOLUME = /^Created named volume '(.+)'/;
 /** The first line after the check of the name. */
 const K3D_STARTED = 'Prep: Network';
 
@@ -86,6 +94,7 @@ function kindProgress(before: CreateProgress, line: string): CreateProgress {
 function k3dProgress(before: CreateProgress, line: string): CreateProgress {
   const step = K3D_INFO.exec(line)?.[1];
   if (!step) return before;
+  const volume = K3D_VOLUME.exec(step)?.[1];
   return {
     ...before,
     step,
@@ -96,7 +105,8 @@ function k3dProgress(before: CreateProgress, line: string): CreateProgress {
       (before.downloading && !step.startsWith('Starting cluster ')),
     started: before.started || step === K3D_STARTED,
     settling: before.settling || step.endsWith(' created successfully!'),
-    network: before.network || step.startsWith('Created network '),
+    network: K3D_NETWORK.exec(step)?.[1] ?? before.network,
+    volumes: volume ? [...before.volumes, volume] : before.volumes,
   };
 }
 
