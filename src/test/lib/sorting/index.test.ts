@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getSorterForColumn } from '../../../lib/sorting';
+import { sortByColumn } from '../../../lib/sorting';
 import type { K8sResource } from '../../../types/k8s-types';
 
 const makeResource = (name: string, extra: any = {}): K8sResource =>
@@ -18,169 +18,50 @@ const makeResource = (name: string, extra: any = {}): K8sResource =>
     ...extra,
   }) as unknown as K8sResource;
 
-describe('getSorterForColumn', () => {
-  it('name – sorts alphabetically', () => {
-    const sorter = getSorterForColumn('name', 'pods');
-    const a = makeResource('alpha');
-    const b = makeResource('zeta');
-    expect(sorter(a, b)).toBeLessThan(0);
-    expect(sorter(b, a)).toBeGreaterThan(0);
+describe('sortByColumn', () => {
+  it('leaves the list it gets alone', () => {
+    const items = [makeResource('b'), makeResource('a')];
+    const sorted = sortByColumn(items, 'name', 'pods');
+    expect(sorted.map((item) => item.metadata.name)).toEqual(['a', 'b']);
+    expect(items.map((item) => item.metadata.name)).toEqual(['b', 'a']);
   });
 
-  it('namespace – sorts by namespace', () => {
-    const sorter = getSorterForColumn('namespace', 'pods');
-    const a = makeResource('p1', {
-      metadata: {
-        name: 'p1',
-        uid: '1',
-        resourceVersion: '1',
-        namespace: 'aaa',
-      },
+  it('keeps the order of the rows that are equal, in both directions', () => {
+    const items = ['b', 'a', 'c'].map((name) => makeResource(name));
+    for (const direction of ['asc', 'desc'] as const) {
+      expect(sortByColumn(items, 'namespace', 'pods', direction)).toEqual(
+        items
+      );
+    }
+  });
+
+  it('reads the value of each row once', () => {
+    let reads = 0;
+    const items = Array.from({ length: 200 }, (_, i) => {
+      const item = makeResource(`pod-${(i * 37) % 200}`);
+      const { metadata } = item;
+      Object.defineProperty(item, 'metadata', {
+        get: () => {
+          reads += 1;
+          return metadata;
+        },
+      });
+      return item;
     });
-    const b = makeResource('p2', {
-      metadata: {
-        name: 'p2',
-        uid: '2',
-        resourceVersion: '1',
-        namespace: 'zzz',
-      },
-    });
-    expect(sorter(a, b)).toBeLessThan(0);
-  });
-
-  it('age – sorts by creation timestamp', () => {
-    const sorter = getSorterForColumn('age', 'pods');
-    const old = makeResource('old', {
-      metadata: {
-        name: 'old',
-        uid: '1',
-        resourceVersion: '1',
-        creationTimestamp: '2020-01-01T00:00:00Z',
-      },
-    });
-    const young = makeResource('young', {
-      metadata: {
-        name: 'young',
-        uid: '2',
-        resourceVersion: '1',
-        creationTimestamp: '2024-01-01T00:00:00Z',
-      },
-    });
-    expect(sorter(old, young)).toBeLessThan(0);
-  });
-
-  it('status – returns a sorter function', () => {
-    const sorter = getSorterForColumn('status', 'pods');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('restarts – returns a sorter function', () => {
-    const sorter = getSorterForColumn('restarts', 'pods');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('ip – returns a sorter function', () => {
-    const sorter = getSorterForColumn('ip', 'pods');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('node – returns a sorter function', () => {
-    const sorter = getSorterForColumn('node', 'pods');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('replicas – sorts by replicas', () => {
-    const sorter = getSorterForColumn('replicas', 'deployments');
-    const low = { ...makeResource('d1'), status: { replicas: 1 } } as any;
-    const high = { ...makeResource('d2'), status: { replicas: 5 } } as any;
-    expect(sorter(low, high)).toBeLessThan(0);
-  });
-
-  it('current – maps to replicas sorter', () => {
-    const sorter = getSorterForColumn('current', 'daemonsets');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('ready – returns a sorter function', () => {
-    const sorter = getSorterForColumn('ready', 'deployments');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('updated – returns a sorter function', () => {
-    const sorter = getSorterForColumn('updated', 'deployments');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('available – returns a sorter function', () => {
-    const sorter = getSorterForColumn('available', 'deployments');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('data – returns a sorter function', () => {
-    const sorter = getSorterForColumn('data', 'configmaps');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('roles – returns a sorter function', () => {
-    const sorter = getSorterForColumn('roles', 'nodes');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('version – returns a sorter function', () => {
-    const sorter = getSorterForColumn('version', 'nodes');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('os-image – returns a sorter function', () => {
-    const sorter = getSorterForColumn('os-image', 'nodes');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('kernel-version – returns a sorter function', () => {
-    const sorter = getSorterForColumn('kernel-version', 'nodes');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('container-runtime – returns a sorter function', () => {
-    const sorter = getSorterForColumn('container-runtime', 'nodes');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('internal-ip – returns a sorter function', () => {
-    const sorter = getSorterForColumn('internal-ip', 'nodes');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('external-ip – returns a sorter function', () => {
-    const sorter = getSorterForColumn('external-ip', 'nodes');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('containers – returns a sorter function', () => {
-    const sorter = getSorterForColumn('containers', 'pods');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('images – returns a sorter function', () => {
-    const sorter = getSorterForColumn('images', 'pods');
-    expect(typeof sorter).toBe('function');
-  });
-
-  it('selector – returns a sorter function', () => {
-    const sorter = getSorterForColumn('selector', 'services');
-    expect(typeof sorter).toBe('function');
+    sortByColumn(items, 'name', 'pods');
+    expect(reads).toBe(200);
   });
 
   describe('field columns', () => {
     /** Sorts resources ascending, as the table does, and lists their names. */
     const sortedNames = (
       columnId: string,
-      resourceType: Parameters<typeof getSorterForColumn>[1],
+      resourceType: Parameters<typeof sortByColumn>[2],
       items: K8sResource[]
     ) =>
-      [...items]
-        .sort(getSorterForColumn(columnId, resourceType))
-        .map((item) => item.metadata.name);
+      sortByColumn(items, columnId, resourceType).map(
+        (item) => item.metadata.name
+      );
 
     it('sorts a numeric field numerically, missing values last', () => {
       const names = sortedNames('value', 'priorityclass', [
@@ -242,7 +123,7 @@ describe('getSorterForColumn', () => {
       expect(names).toEqual(['small', 'big']);
     });
 
-    it('takes the field over a shared case with the same id', () => {
+    it('takes the column of the kind over one of another kind with its id', () => {
       // `available` means available replicas for workloads; an APIService
       // sorts by its Available condition instead.
       const names = sortedNames('available', 'apiservice', [

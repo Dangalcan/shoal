@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
-  MISSING_TEXT,
-  compareFieldValues,
   fieldColumnText,
-  formatFieldValue,
   getFieldColumn,
-  toFieldValue,
-  truncatedList,
   type FieldColumn,
 } from '../../lib/resources/field-columns';
+import {
+  MISSING_TEXT,
+  NONE_TEXT,
+  compareFieldValues,
+  formatFieldValue,
+  toFieldValue,
+  truncatedList,
+} from '../../lib/resources/field-values';
 import type { ResourceType } from '../../lib/resources/resource-types';
 import type { K8sResource } from '../../types/k8s-types';
 
@@ -50,6 +53,346 @@ const owner = (fields: Record<string, unknown>) =>
 const psa = (labels: Record<string, string>) => res({}, { labels });
 
 const CASES: Case[] = [
+  // Text of the columns shared by several kinds
+  {
+    type: 'pods',
+    col: 'ip',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'pods',
+    col: 'node',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'pods',
+    col: 'nominated-node',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'pods',
+    col: 'readiness-gates',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'pods',
+    col: 'containers',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'pods',
+    col: 'images',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'pods',
+    col: 'selector',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'pods',
+    col: 'readiness-gates',
+    name: 'two gates',
+    resource: res({
+      spec: {
+        readinessGates: [
+          { conditionType: 'www/ready' },
+          { conditionType: 'db/ready' },
+        ],
+      },
+    }),
+    text: 'www/ready, db/ready',
+  },
+  {
+    type: 'deployments',
+    col: 'selector',
+    name: 'an empty selector',
+    resource: res({ spec: { selector: {} } }),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'replicationcontroller',
+    col: 'selector',
+    name: 'a bare label map',
+    resource: res({ spec: { selector: { b: '2', a: '1' } } }),
+    text: 'a=1,b=2',
+  },
+  {
+    type: 'replicationcontroller',
+    col: 'ready',
+    name: 'ready of the replicas',
+    resource: res({ status: { readyReplicas: 1, replicas: 2 } }),
+    text: '1 / 2',
+  },
+  {
+    type: 'statefulsets',
+    col: 'ready',
+    name: 'no status yet',
+    resource: res(),
+    text: '0 / 0',
+  },
+  {
+    type: 'statefulsets',
+    col: 'ready',
+    name: 'a counter that is not a number',
+    resource: res({ status: { readyReplicas: 'two', replicas: 2 } }),
+    text: '0 / 2',
+  },
+  // Services and Ingresses
+  {
+    type: 'services',
+    col: 'cluster-ip',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'services',
+    col: 'external-ip',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'services',
+    col: 'ports',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'services',
+    col: 'external-ip',
+    name: 'an address and a host name',
+    resource: res({
+      status: {
+        loadBalancer: {
+          ingress: [{ ip: '10.0.0.1' }, { hostname: 'example.com' }],
+        },
+      },
+    }),
+    text: '10.0.0.1, example.com',
+  },
+  {
+    type: 'services',
+    col: 'ports',
+    name: 'with and without protocol',
+    resource: res({
+      spec: { ports: [{ port: 80, protocol: 'TCP' }, { port: 443 }] },
+    }),
+    text: '80/TCP, 443',
+  },
+  {
+    type: 'ingress',
+    col: 'class',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'ingress',
+    col: 'hosts',
+    name: 'several hosts',
+    resource: res({
+      spec: { rules: [{ host: 'a.com' }, {}, { host: 'b.com' }] },
+    }),
+    text: 'a.com, b.com',
+  },
+  {
+    type: 'ingress',
+    col: 'address',
+    name: 'no address yet',
+    resource: res(),
+    text: '<pending>',
+  },
+  {
+    type: 'ingress',
+    col: 'ports',
+    name: 'a default backend and TLS',
+    resource: res({ spec: { defaultBackend: {}, tls: [] } }),
+    text: '80, 443',
+  },
+  {
+    type: 'ingress',
+    col: 'ports',
+    name: 'TLS alone',
+    resource: res({ spec: { tls: [] } }),
+    text: '443',
+  },
+  // Volumes
+  {
+    type: 'persistentvolume',
+    col: 'capacity',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'persistentvolume',
+    col: 'access-modes',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'persistentvolume',
+    col: 'claim',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'persistentvolume',
+    col: 'storageclass',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'persistentvolumeclaim',
+    col: 'volume',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'persistentvolumeclaim',
+    col: 'selected-node',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'persistentvolumeclaim',
+    col: 'vac',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'storageclass',
+    col: 'provisioner',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'storageclass',
+    col: 'binding-mode',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'persistentvolumeclaim',
+    col: 'capacity',
+    name: 'the status over the request',
+    resource: res({
+      spec: { capacity: { storage: '5Gi' } },
+      status: { capacity: { storage: '10Gi' } },
+    }),
+    text: '10Gi',
+  },
+  {
+    type: 'persistentvolume',
+    col: 'capacity',
+    name: 'a quantity it cannot order',
+    resource: res({ spec: { capacity: { storage: '1e3Zi' } } }),
+    text: '1e3Zi',
+  },
+  {
+    type: 'persistentvolume',
+    col: 'access-modes',
+    name: 'two modes',
+    resource: res({ spec: { accessModes: ['ReadWriteOnce', 'ReadOnlyMany'] } }),
+    text: 'ReadWriteOnce, ReadOnlyMany',
+  },
+  // HorizontalPodAutoscalers, CronJobs, Jobs, Secrets, Nodes
+  {
+    type: 'hpa',
+    col: 'reference',
+    name: 'nothing set',
+    resource: res(),
+    text: MISSING_TEXT,
+  },
+  {
+    type: 'hpa',
+    col: 'targets',
+    name: 'no metrics',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'hpa',
+    col: 'replicas',
+    name: 'scaled to zero',
+    resource: res({ status: { currentReplicas: 0 } }),
+    text: '0',
+  },
+  {
+    type: 'cronjobs',
+    col: 'schedule',
+    name: 'nothing set',
+    resource: res(),
+    text: MISSING_TEXT,
+  },
+  {
+    type: 'cronjobs',
+    col: 'last-schedule',
+    name: 'nothing set',
+    resource: res(),
+    text: NONE_TEXT,
+  },
+  {
+    type: 'jobs',
+    col: 'duration',
+    name: 'not started',
+    resource: res(),
+    text: MISSING_TEXT,
+  },
+  {
+    type: 'secrets',
+    col: 'type',
+    name: 'nothing set',
+    resource: res(),
+    text: MISSING_TEXT,
+  },
+  {
+    type: 'nodes',
+    col: 'version',
+    name: 'a node that has not reported yet',
+    resource: res({ status: {} }),
+    text: MISSING_TEXT,
+  },
+  {
+    type: 'nodes',
+    col: 'roles',
+    name: 'two roles',
+    resource: res(
+      {},
+      {
+        labels: {
+          'node-role.kubernetes.io/control-plane': '',
+          'node-role.kubernetes.io/etcd': '',
+        },
+      }
+    ),
+    text: 'control-plane, etcd',
+  },
   // DaemonSets
   {
     type: 'daemonsets',
@@ -1015,14 +1358,14 @@ describe('field columns', () => {
       expect(valueOf('endpoints', 'endpoints', res())).toBeUndefined();
     });
 
-    it('are the ISO time for the last-seen column', () => {
+    it('are the moment for the last-seen column', () => {
       expect(
         valueOf(
           'events',
           'last-seen',
           res({ lastTimestamp: '2026-10-31T10:00:00Z' })
         )
-      ).toBe('2026-10-31T10:00:00Z');
+      ).toBe(Date.parse('2026-10-31T10:00:00Z'));
     });
 
     it('are int or string for disruption budgets', () => {
@@ -1066,13 +1409,76 @@ describe('field columns', () => {
     });
   });
 
-  describe('getFieldColumn', () => {
-    it('knows nothing about a kind without field columns', () => {
-      expect(getFieldColumn('pods', 'restarts')).toBeUndefined();
+  describe('times', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-10-01T08:05:30Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    it('knows nothing about other columns of a kind', () => {
-      expect(getFieldColumn('events', 'namespace')).toBeUndefined();
+    const title = (type: ResourceType, col: string, resource: K8sResource) =>
+      column(type, col).title?.(resource);
+    const date = (iso: string) => new Date(iso).toLocaleString();
+
+    it('shows the age, with the full date as its tooltip', () => {
+      expect(textOf('pods', 'age', res())).toBe('5m30s');
+      expect(title('pods', 'age', res())).toBe(date(CREATED));
+    });
+
+    it('shows - for an object without a readable creation date', () => {
+      for (const creationTimestamp of [undefined, 'yesterday']) {
+        const undated = res({}, { creationTimestamp });
+        expect(textOf('pods', 'age', undated)).toBe(MISSING_TEXT);
+        expect(title('pods', 'age', undated)).toBeUndefined();
+      }
+    });
+
+    it('measures a running Job up to now, and a finished one to its end', () => {
+      const status = { startTime: CREATED };
+      expect(textOf('jobs', 'duration', res({ status }))).toBe('5m30s');
+      expect(
+        textOf(
+          'jobs',
+          'duration',
+          res({ status: { ...status, completionTime: '2026-10-02T10:00:00Z' } })
+        )
+      ).toBe('26h');
+    });
+
+    it('shows the restarts with how long ago the last one was', () => {
+      const pod = (restartCount: number, finishedAt?: string) =>
+        res({
+          status: {
+            containerStatuses: [
+              {
+                name: 'app',
+                restartCount,
+                lastState: finishedAt ? { terminated: { finishedAt } } : {},
+              },
+            ],
+          },
+        });
+      const last = '2026-10-01T08:04:40Z';
+      expect(textOf('pods', 'restarts', pod(4, last))).toBe('4 (50s ago)');
+      expect(title('pods', 'restarts', pod(4, last))).toBe(date(last));
+      expect(textOf('pods', 'restarts', pod(2))).toBe('2');
+      expect(title('pods', 'restarts', pod(2))).toBeUndefined();
+      expect(textOf('pods', 'restarts', res())).toBe('0');
+      expect(valueOf('pods', 'restarts', pod(4, last))).toBe(4);
+    });
+  });
+
+  describe('getFieldColumn', () => {
+    it('knows nothing about the columns of another kind', () => {
+      expect(getFieldColumn('events', 'restarts')).toBeUndefined();
+    });
+
+    it('gives every kind the columns they share', () => {
+      expect(getFieldColumn('events', 'namespace')).toBe(
+        getFieldColumn('pods', 'namespace')
+      );
     });
 
     it('does not mistake inherited object keys for columns', () => {

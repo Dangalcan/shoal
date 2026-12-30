@@ -235,12 +235,12 @@ describe('renderCell', () => {
   });
 
   it('renders workload desired/current cells', () => {
-    renderCol('desired', { ...baseMeta, spec: { replicas: 3 } }, 'deployments');
+    renderCol('desired', { ...baseMeta, spec: { replicas: 3 } }, 'replicasets');
     expect(screen.getByText('3')).toBeInTheDocument();
     renderCol(
       'current',
       { ...baseMeta, status: { replicas: 2 } },
-      'deployments'
+      'replicasets'
     );
     expect(screen.getByText('2')).toBeInTheDocument();
   });
@@ -493,7 +493,7 @@ describe('renderCell', () => {
       expect(screen.getByText('-')).toBeInTheDocument();
       expect(screen.queryByText(/\[object/)).not.toBeInTheDocument();
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('No renderer for column "future"')
+        expect.stringContaining('Column "future" is not in')
       );
     });
 
@@ -518,17 +518,17 @@ describe('renderCell', () => {
       vi.restoreAllMocks();
     });
 
-    it('warns about a column without renderer in development', () => {
+    it('warns about a column without an entry in development', () => {
       vi.stubEnv('DEV', true);
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       renderCol('mystery', baseMeta, 'pods');
       expect(screen.getByText('-')).toBeInTheDocument();
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('No renderer for column "mystery"')
+        expect.stringContaining('Column "mystery" is not in')
       );
     });
 
-    it('stays silent about a column without renderer in production', () => {
+    it('stays silent about a column without an entry in production', () => {
       vi.stubEnv('DEV', false);
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       renderCol('mystery', baseMeta, 'pods');

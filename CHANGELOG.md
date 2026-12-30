@@ -111,6 +111,15 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- Sorting DaemonSets by **Current** orders them. It did nothing.
+- The **Data** column of ConfigMaps and Secrets counts the text keys and the binary
+  ones, as kubectl does. It left the binary ones out when there were both.
+- The **Selector** column shows the expressions of a selector
+  (`tier in (backend,web)`). It showed `matchExpressions=[object Object]`, or
+  left them out when there were labels too.
+- IP addresses, node names and versions sort by their numbers: `10.0.0.9` goes
+  before `10.0.0.10`, and `v1.9` before `v1.31`. In every column, the rows
+  without a value stay last in both directions.
 - The Last Schedule column of CronJobs shows how long ago the CronJob last ran,
   as `kubectl get cronjobs` does (`32s`, `5m30s`, `3d4h`), with the full local
   date as the tooltip. A CronJob that has not run shows `<none>` instead of
