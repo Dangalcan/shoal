@@ -545,7 +545,9 @@ describe('Manifests page actions', () => {
 
       await waitFor(() =>
         expect(mockToast.error).toHaveBeenCalledWith(
-          'Error applying manifest: no cluster'
+          'Error applying manifest',
+          // Its reasons are one per line, which a title does not keep.
+          { description: 'no cluster' }
         )
       );
       // The choice can be changed and tried again.

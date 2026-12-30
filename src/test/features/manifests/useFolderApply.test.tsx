@@ -200,9 +200,9 @@ describe('useFolderApply', () => {
 
     await act(() => result.current.confirm({ namespace: 'team-a' }));
 
-    expect(mockToast.error).toHaveBeenCalledWith(
-      'Error applying folder: Namespace "team-a" does not exist in kind-dev.'
-    );
+    expect(mockToast.error).toHaveBeenCalledWith('Error applying folder', {
+      description: 'Namespace "team-a" does not exist in kind-dev.',
+    });
     expect(result.current.target).toEqual(folder(7));
     expect(result.current.outcomes).toBeNull();
     expect(result.current.running).toBe(false);
