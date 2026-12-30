@@ -4,10 +4,10 @@ import { render, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockClusterState, mockToolStatus } from '../helpers/electron-helpers';
 import {
+  CALL_TIMEOUT,
   expectMultipleOccurrences,
   findByTextWithTimeout,
 } from '../helpers/dom-helpers';
-import { TEST_TIMEOUTS } from '../constants';
 
 import '../mocks/modal-mocks';
 
@@ -142,11 +142,7 @@ describe('Dashboard Page', () => {
     fireEvent.click(viewBtn);
 
     expect(
-      await screen.findByTestId(
-        'pod-modal',
-        {},
-        { timeout: TEST_TIMEOUTS.NETWORK_REQUEST }
-      )
+      await screen.findByTestId('pod-modal', {}, { timeout: CALL_TIMEOUT })
     ).toBeInTheDocument();
     expect(screen.getByText(/Pods in view-cluster/)).toBeInTheDocument();
 

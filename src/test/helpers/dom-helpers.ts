@@ -7,7 +7,9 @@
 
 import { screen } from '@testing-library/react';
 import { expect } from 'vitest';
-import { TEST_TIMEOUTS } from '../constants';
+
+/** For what arrives after a call to the main process: slow on a loaded machine. */
+export const CALL_TIMEOUT = 4000;
 
 /**
  * Find elements that appear multiple times and verify count
@@ -17,7 +19,7 @@ import { TEST_TIMEOUTS } from '../constants';
  *
  * @param text - Text to search for
  * @param minOccurrences - Minimum number of expected occurrences
- * @param timeout - Custom timeout (defaults to NETWORK_REQUEST)
+ * @param timeout - Custom timeout (defaults to CALL_TIMEOUT)
  * @returns Promise that resolves to array of elements
  *
  * @example
@@ -29,7 +31,7 @@ import { TEST_TIMEOUTS } from '../constants';
 export const expectMultipleOccurrences = async (
   text: string | RegExp,
   minOccurrences: number = 1,
-  timeout: number = TEST_TIMEOUTS.NETWORK_REQUEST
+  timeout: number = CALL_TIMEOUT
 ) => {
   const elements = await screen.findAllByText(text, {}, { timeout });
   expect(elements.length).toBeGreaterThanOrEqual(minOccurrences);
@@ -42,7 +44,7 @@ export const expectMultipleOccurrences = async (
  * Wrapper around screen.findByText with standard timeout.
  *
  * @param text - Text to search for
- * @param timeout - Custom timeout (defaults to NETWORK_REQUEST)
+ * @param timeout - Custom timeout (defaults to CALL_TIMEOUT)
  * @returns Promise that resolves to the element
  *
  * @example
@@ -52,7 +54,7 @@ export const expectMultipleOccurrences = async (
  */
 export const findByTextWithTimeout = async (
   text: string | RegExp,
-  timeout: number = TEST_TIMEOUTS.NETWORK_REQUEST
+  timeout: number = CALL_TIMEOUT
 ) => {
   return screen.findByText(text, {}, { timeout });
 };
