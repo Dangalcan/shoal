@@ -38,6 +38,13 @@ const CATEGORY_COLORS: Record<string, string> = {
   Themes: '#ec4899',
 };
 
+function categoryTint(color: string) {
+  return {
+    background: `color-mix(in srgb, ${color} 13%, transparent)`,
+    border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`,
+  };
+}
+
 const PERMISSION_LABELS: Record<
   PluginPermission,
   { label: string; description: string }
@@ -106,10 +113,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
   const pluginIcon = (
     <div
       className="plugin-detail-modal__icon"
-      style={{
-        background: `${categoryColor}22`,
-        border: `1px solid ${categoryColor}44`,
-      }}
+      style={categoryTint(categoryColor)}
     >
       {entry.icon ? (
         <img src={entry.icon} alt={entry.name} width={32} height={32} />
@@ -179,9 +183,8 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
           <div
             className="plugin-detail-modal__category-badge"
             style={{
-              background: `${categoryColor}22`,
+              ...categoryTint(categoryColor),
               color: categoryColor,
-              border: `1px solid ${categoryColor}44`,
             }}
           >
             {entry.category}
