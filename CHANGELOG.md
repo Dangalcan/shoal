@@ -78,6 +78,9 @@ All notable changes to Shoal are documented here. The format follows
 - A CronJob has a **Run Now** button, which creates a Job from it without waiting
   for its schedule. Shoal asks first and says the name of the Job. It works on a
   suspended CronJob too, which stays suspended.
+- The deletion of a pod can be **forced**, for one that stays in Terminating. The
+  dialog says what can go wrong: its containers may still run, and a StatefulSet
+  can have two copies of it at once.
 
 ### Changed
 

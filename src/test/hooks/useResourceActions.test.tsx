@@ -111,6 +111,23 @@ describe('useResourceActions', () => {
     });
   });
 
+  it('passes on that a deletion is forced', async () => {
+    const { result } = renderHook(() =>
+      useResourceActions('test-ctx', onActionComplete)
+    );
+
+    await act(() => result.current.handleDelete('web-0', 'shop', 'pods', true));
+    await vi.mocked(handleAsyncOperation).mock.calls[0]![0]();
+
+    expect(mockApi.deleteResource).toHaveBeenCalledWith({
+      contextName: 'test-ctx',
+      resourceType: 'pods',
+      resourceName: 'web-0',
+      namespace: 'shop',
+      force: true,
+    });
+  });
+
   it('should NOT call api when handleDelete is called without context', async () => {
     const { result } = renderHook(() =>
       useResourceActions(undefined, onActionComplete)

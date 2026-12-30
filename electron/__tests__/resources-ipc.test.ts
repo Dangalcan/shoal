@@ -437,7 +437,8 @@ describe('resource IPC handlers', () => {
       'pods',
       'web-1',
       'default',
-      'kind-dev'
+      'kind-dev',
+      false
     );
 
     const bad = await getHandler('delete-resource')(mockEvent, {
@@ -465,7 +466,29 @@ describe('resource IPC handlers', () => {
       'pods',
       'web-1',
       'all',
-      'kind-dev'
+      'kind-dev',
+      false
     );
+  });
+
+  it('delete-resource forces only when it is told so', async () => {
+    vi.mocked(kubernetesService.deleteResource).mockResolvedValue(
+      undefined as never
+    );
+    const pod = {
+      contextName: 'kind-dev',
+      resourceType: 'pods',
+      resourceName: 'web-1',
+      namespace: 'shop',
+    };
+    for (const [force, forced] of [
+      [true, true],
+      ['yes', false],
+    ]) {
+      await getHandler('delete-resource')(mockEvent, { ...pod, force });
+      expect(kubernetesService.deleteResource).toHaveBeenLastCalledWith(
+        ...['pods', 'web-1', 'shop', 'kind-dev', forced]
+      );
+    }
   });
 });

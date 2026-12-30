@@ -159,6 +159,7 @@ const electronApi = {
     resourceType: string;
     resourceName: string;
     namespace: string;
+    force?: boolean;
   }) => ipcRenderer.invoke('delete-resource', args),
   scaleResource: (args: {
     contextName: string;

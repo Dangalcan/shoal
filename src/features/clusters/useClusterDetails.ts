@@ -81,8 +81,13 @@ export function useClusterDetails(name: string | undefined) {
     handleRestart(item.metadata.name, item.metadata.namespace || '', activeTab);
   const runItem = (item: K8sResource) =>
     handleRun(item.metadata.name, item.metadata.namespace || '');
-  const deleteItem = (item: K8sResource) =>
-    handleDelete(item.metadata.name, item.metadata.namespace || '', activeTab);
+  const deleteItem = (item: K8sResource, force: boolean) =>
+    handleDelete(
+      item.metadata.name,
+      item.metadata.namespace || '',
+      activeTab,
+      force
+    );
   const scaleItem = (item: K8sResource, replicas: number) =>
     handleScale(
       item.metadata.name,

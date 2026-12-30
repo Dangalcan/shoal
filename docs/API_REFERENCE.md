@@ -334,9 +334,10 @@ Job, `<cronjob>-manual-<6 hexadecimal digits>`, cut to 63 characters.
 
 ### `deleteResource(args)`
 
-Deletes a specific resource.
+Deletes a specific resource. With `force: true`, which only a pod takes, it adds
+`--grace-period=0 --force`.
 
-- **Arguments**: Same as `getResourceYaml`
+- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`
 - **Returns**: `Promise<Result<void>>`
 
 ### `scaleResource(args)`
