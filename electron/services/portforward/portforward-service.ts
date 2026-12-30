@@ -59,6 +59,8 @@ function assertPort(value: number, label: string): void {
 
 export class PortForwardService {
   private sessions = new Map<string, Session>();
+  /** Until they listen, or fail to, which is up to READY_TIMEOUT_MS. */
+  private starting = new Set<ChildProcess>();
 
   /**
    * Starts a port-forward and resolves once kubectl reports the tunnel
@@ -119,6 +121,8 @@ export class PortForwardService {
       )
     );
 
+    this.starting.add(child);
+
     return new Promise<PortForwardInfo>((resolve, reject) => {
       let stderrBuf = '';
       let ready = false;
@@ -136,6 +140,7 @@ export class PortForwardService {
         if (!ready && data.toString('utf8').includes('Forwarding from')) {
           ready = true;
           clearTimeout(timeout);
+          this.starting.delete(child);
           this.sessions.set(id, { info, process: child, onClosed });
           log.info(
             `[PortForward] Started ${id}: ${resourceType}/${resourceName} ` +
@@ -151,11 +156,13 @@ export class PortForwardService {
 
       child.on('error', (err) => {
         clearTimeout(timeout);
+        this.starting.delete(child);
         if (!ready) reject(err);
       });
 
       child.on('exit', (code) => {
         clearTimeout(timeout);
+        this.starting.delete(child);
         if (!ready) {
           reject(
             new Error(
@@ -190,8 +197,9 @@ export class PortForwardService {
     return [...this.sessions.values()].map((s) => s.info);
   }
 
-  /** Kills every active forward (app quit). */
+  /** Kills every forward, the ones that are starting too (app quit). */
   stopAll(): void {
+    for (const child of this.starting) child.kill();
     for (const id of [...this.sessions.keys()]) {
       this.stopForward(id);
     }
