@@ -100,7 +100,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 ### Resource Management
 
 - 👁️ Browse the core resource kinds (Pods, Deployments, Services, ConfigMaps, Secrets, Ingresses, PVCs, RBAC, CRDs and more), with sortable columns and a per-tab column picker
-- 🔍 Search any table by name, and filter by namespace, with a default namespace in Settings
+- 🔍 Search any table by name or label (`app=web`), and filter by namespace, with a default namespace in Settings
 - 🔁 Auto-refresh with a configurable interval
 - 📝 Describe, YAML and recent logs for any resource
 - 📡 Live log streaming (Follow, like `kubectl logs -f`) with a container picker and auto-scroll that pauses while you read

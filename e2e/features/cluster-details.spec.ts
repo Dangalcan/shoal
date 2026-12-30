@@ -194,7 +194,9 @@ test('namespace selector switches to kube-system and back @filter-namespace', as
 
 test('the search box narrows the tables by name @search-by-name', async () => {
   const rows = window.locator('.table-row');
-  const search = window.getByRole('searchbox', { name: 'Search by name' });
+  const search = window.getByRole('searchbox', {
+    name: 'Search by name or label',
+  });
   const count = window.locator('.name-search__count');
   await tab('Pods').click();
   // Every kind cluster has pods of CoreDNS among others. A new one gets them a
@@ -234,6 +236,12 @@ test('the search box narrows the tables by name @search-by-name', async () => {
   await search.press('Escape');
   await expect(search).toHaveValue('');
   await expect(rows.filter({ hasText: 'coredns' }).first()).toBeVisible();
+
+  // CoreDNS keeps the label of the server it replaced, which its name lacks.
+  await search.fill('k8s-app=kube-dns');
+  await expect(rows.filter({ hasNotText: 'coredns' })).toHaveCount(0);
+  await expect(rows.first()).toBeVisible();
+  await search.fill('');
 });
 
 test('table sorts ascending and descending by Name column @sort-resources', async () => {

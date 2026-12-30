@@ -78,7 +78,8 @@ All notable changes to Shoal are documented here. The format follows
 - The tables of a cluster have a search box that leaves only the rows whose name
   contains what you type, and says how many they are (`3 of 40`). The text stays
   when you change the tab or the namespace. Events are searched by the object
-  they are about.
+  they are about. It takes labels too: `app=web`, or several with commas between
+  them.
 - A CronJob has a **Run Now** button, which creates a Job from it without waiting
   for its schedule. Shoal asks first and says the name of the Job. It works on a
   suspended CronJob too, which stays suspended.

@@ -533,7 +533,7 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
       metadata: { ...mockPods[0].metadata, name, uid: name },
     });
     const searchBox = () =>
-      screen.getByRole('searchbox', { name: 'Search by name' });
+      screen.getByRole('searchbox', { name: 'Search by name or label' });
 
     it('shows the rows that match and how many of them there are', async () => {
       mockApi.getResources = vi.fn().mockResolvedValue({
