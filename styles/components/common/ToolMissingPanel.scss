@@ -65,34 +65,3 @@
   cursor: pointer;
   text-decoration: underline;
 }
-
-.tool-missing__primary-btn,
-.tool-missing__secondary-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.tool-missing__primary-btn {
-  border: none;
-  background: var(--color-primary);
-  color: #fff;
-
-  &:hover {
-    background: var(--color-primary-hover);
-  }
-}
-
-.tool-missing__secondary-btn {
-  border: 1px solid var(--border-color);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-
-  &:hover {
-    background: var(--bg-primary);
-  }
-}

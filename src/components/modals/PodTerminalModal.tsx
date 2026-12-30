@@ -6,6 +6,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { BaseModal } from './BaseModal';
+import { Button } from '../ui';
 import { Terminal } from '../Terminal';
 import { useTerminalSession } from '../../features/terminal/useTerminalSession';
 
@@ -96,14 +97,15 @@ function PodTerminalDialog({
             ))}
           </select>
           {(error || sessionId) && (
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={onReconnect}
               title="Reconnect"
-              className="pod-terminal-modal__reconnect-btn"
             >
               <RefreshCw size={12} />
               Reconnect
-            </button>
+            </Button>
           )}
         </div>
 

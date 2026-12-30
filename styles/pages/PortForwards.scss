@@ -1,5 +1,4 @@
 /* PortForwards.scss */
-@use '../mixins' as *;
 
 .port-forwards-page {
   display: flex;
@@ -9,112 +8,13 @@
   color: var(--text-primary);
 }
 
-.port-forwards-page__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--border-color);
-  background: var(--bg-secondary);
-  flex-shrink: 0;
-}
-
-.port-forwards-page__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.port-forwards-page__title-text {
-  font-weight: 600;
-  font-size: var(--font-size-base);
-}
-
-.port-forwards-page__count-badge {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  background: var(--bg-tertiary);
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-
-.port-forwards-page__refresh-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-
-  &:hover {
-    background: var(--bg-primary);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-}
-
 .port-forwards-page__body {
   flex: 1;
   min-height: 0;
-  padding: 16px 20px;
+  padding: var(--spacing-lg) var(--spacing-xl);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-}
-
-.port-forwards-page__status,
-.port-forwards-page__error,
-.port-forwards-page__empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: var(--text-muted);
-}
-
-.port-forwards-page__status {
-  flex-direction: row;
-}
-
-.port-forwards-page__error {
-  color: var(--color-error);
-}
-
-.port-forwards-page__retry-btn {
-  padding: 8px 16px;
-  border-radius: 6px;
-  border: none;
-  background: var(--color-primary);
-  color: #fff;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--color-primary-hover);
-  }
-}
-
-.port-forwards-page__empty-icon {
-  opacity: 0.4;
-}
-
-.port-forwards-page__empty-title {
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.port-forwards-page__empty-subtitle {
-  margin: 0;
-  font-size: var(--font-size-sm);
 }
 
 .port-forwards-page__table {
@@ -133,7 +33,17 @@
   td {
     padding: 10px 12px;
     border-bottom: 1px solid var(--border-color);
+
+    /* A long name takes more lines, and not the room of the buttons */
+    &:nth-child(-n + 3) {
+      overflow-wrap: anywhere;
+    }
   }
+}
+
+/* Red also before the hover, unlike .btn--danger-hover alone */
+.port-forwards-page__stop {
+  color: var(--badge-error-text);
 }
 
 .port-forwards-page__row:hover {
@@ -148,33 +58,6 @@
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-}
-
-.port-forwards-page__action-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: var(--font-size-xs);
-
-  &:hover {
-    background: var(--bg-primary);
-  }
-
-  &--stop {
-    color: var(--color-error);
-
-    &:hover {
-      background: var(--color-error);
-      color: #fff;
-      border-color: var(--color-error);
-    }
-  }
 }
 
 /* ── Port forward modal ─────────────────────────────────────────────── */
@@ -240,42 +123,5 @@
   code {
     font-family: var(--font-mono, monospace);
     color: var(--text-primary);
-  }
-}
-
-.port-forward-modal__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.port-forward-modal__cancel-btn {
-  padding: 8px 16px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--bg-primary);
-  }
-}
-
-.port-forward-modal__start-btn {
-  padding: 8px 16px;
-  border-radius: 6px;
-  border: none;
-  background: var(--color-primary);
-  color: #fff;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--color-primary-hover);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
   }
 }
