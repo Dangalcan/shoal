@@ -480,6 +480,18 @@ const statefulSet = (name: string, image: string) =>
 const copiesOfImages = () =>
   fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('shoal-image-'));
 
+/** What the log of Shoal says of the images: what a node answered, too. */
+async function imageLog(app: ElectronApplication): Promise<string> {
+  const userData = await app.evaluate(({ app: electron }) =>
+    electron.getPath('userData')
+  );
+  return fs
+    .readFileSync(path.join(userData, 'logs', 'main.log'), 'utf-8')
+    .split('\n')
+    .filter((line) => line.includes('[ImageLoad]'))
+    .join('\n');
+}
+
 /** Runs `work` with Clusters open, on a cluster made for it. */
 async function withCluster(
   provider: Provider,
@@ -532,15 +544,22 @@ async function loadImage(provider: Provider): Promise<void> {
     provider,
     name,
     image,
-    async ({ window, kubeconfig, load }) => {
-      const isLoaded = () =>
-        expect(
-          toast(
-            window,
-            'success',
-            `Image "${image}" loaded into "${provider}-${name}".`
-          )
-        ).toBeVisible({ timeout: 120_000 });
+    async ({ app, window, kubeconfig, load }) => {
+      const isLoaded = async () => {
+        const failed = toast(window, 'error', 'Failed to load the image');
+        const loaded = toast(
+          window,
+          'success',
+          `Image "${image}" loaded into "${provider}-${name}".`
+        );
+        await expect(loaded.or(failed)).toBeVisible({ timeout: 120_000 });
+        // The notification goes away, and with it the reason.
+        if (await failed.isVisible()) {
+          throw new Error(
+            `${await failed.innerText()}\n${await imageLog(app)}`
+          );
+        }
+      };
       /** What the pod of each workload says. */
       const versions = () =>
         ['deployment/web', 'statefulset/db'].map((workload) =>
