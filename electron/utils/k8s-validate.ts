@@ -17,8 +17,11 @@ const CONTEXT_NAME_RE = /^[a-zA-Z0-9._\-@/:]+$/;
 const RESOURCE_TYPE_RE = /^[a-zA-Z0-9./]+$/;
 /** Kubernetes namespaces: RFC 1123 DNS label, or the literal "all" */
 const NAMESPACE_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$|^all$/;
-/** Kubernetes resource/pod names: alphanumeric + .-_ */
-const RESOURCE_NAME_RE = /^[a-zA-Z0-9._-]+$/;
+/**
+ * Kubernetes resource/pod names: alphanumeric + .-_ and, for roles and their
+ * bindings, : and @ (`system:node`, `admin-jane@example.com`)
+ */
+const RESOURCE_NAME_RE = /^[a-zA-Z0-9._\-:@]+$/;
 /** Cluster names for kind/k3d: RFC 1123-ish */
 const CLUSTER_NAME_RE = /^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$/;
 
