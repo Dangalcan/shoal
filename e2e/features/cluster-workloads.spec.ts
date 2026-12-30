@@ -927,7 +927,7 @@ test('a suspended CronJob runs when asked and stays suspended @run-cronjob', asy
   const job = /e2e-cron-manual-[0-9a-f]{6}/.exec(await done.innerText())![0];
 
   await openTab('Jobs');
-  await expect(row(job)).toContainText('1/1', { timeout: 60_000 });
+  await expect(row(job)).toContainText('Complete', { timeout: 60_000 });
   expect(kubectl('logs', `job/${job}`).stdout.trim()).toBe('e2e-cron-ran');
   expect(
     kubectl('get', 'cronjob', CRONJOB, '-o', 'jsonpath={.spec.suspend}').stdout
