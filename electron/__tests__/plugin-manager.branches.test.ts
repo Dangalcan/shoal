@@ -422,9 +422,59 @@ describe('PluginManager branches', () => {
       expect(mocks.registry.enablePlugin).toHaveBeenCalledWith('p1');
       expect(main.plugin.state).toBe('enabled');
     });
+
+    it('enables a dependency that is off first, and reports it', async () => {
+      const main = makeEntry('p1', { dependencies: { dep: '^1.0.0' } });
+      const dep = makeEntry('dep', { enabled: false });
+      seedRegistry(main, dep);
+      mocks.registry.enablePlugin.mockImplementation(async (id: string) => {
+        if (id === 'dep') dep.config.enabled = true;
+      });
+
+      await expect(manager.enablePlugin('p1')).resolves.toEqual(['dep']);
+
+      expect(dep.plugin.state).toBe('enabled');
+      expect(main.plugin.state).toBe('enabled');
+      expect(
+        mocks.eventBus.emitPluginActivated.mock.calls.map(([id]) => id)
+      ).toEqual(['dep', 'p1']);
+    });
+  });
+
+  it('writes nothing for a plugin it does not know', async () => {
+    seedRegistry(makeEntry('p1'));
+
+    await expect(manager.enablePlugin('nope')).rejects.toThrow(
+      'Plugin nope not found'
+    );
+    await expect(manager.disablePlugin('nope')).rejects.toThrow(
+      'Plugin nope not found'
+    );
+
+    expect(mocks.registry.enablePlugin).not.toHaveBeenCalled();
+    expect(mocks.registry.disablePlugin).not.toHaveBeenCalled();
   });
 
   describe('disablePlugin', () => {
+    it('disables what depends on it first, and reports all of it', async () => {
+      const chain = ['p1', 'child', 'grandchild'].map((id) => makeEntry(id));
+      seedRegistry(...chain);
+      mocks.depResolver.getDependents.mockImplementation((id: string) => {
+        const next =
+          chain[chain.findIndex((e) => e.plugin.manifest.id === id) + 1];
+        return next ? [next.plugin] : [];
+      });
+
+      await expect(manager.disablePlugin('p1')).resolves.toEqual([
+        'child',
+        'grandchild',
+      ]);
+
+      expect(mocks.registry.disablePlugin.mock.calls.map(([id]) => id)).toEqual(
+        ['grandchild', 'child', 'p1']
+      );
+    });
+
     it('only writes the registry when the plugin entry is gone', async () => {
       // hasPlugin still answers true, but there is nothing to deactivate.
       mocks.registry.hasPlugin.mockReturnValue(true);
