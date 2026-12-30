@@ -207,6 +207,7 @@ describe('ResourceRow', () => {
             onDescribe={vi.fn()}
             onYaml={vi.fn()}
             onDelete={vi.fn()}
+            onPluginAction={vi.fn()}
           />
         </tbody>
       </table>
