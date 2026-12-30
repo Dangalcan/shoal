@@ -44,15 +44,19 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
 
   // Fetch current context on mount and after cluster list changes
   useEffect(() => {
+    let superseded = false;
     const fetchCurrentContext = async () => {
       const result = await api.getCurrentContext();
-      if (result.success) {
-        setCurrentContext(result.data);
-      }
+      // No current context is an answer too: the one before may be gone, or be
+      // of another kubeconfig.
+      if (!superseded) setCurrentContext(result.success ? result.data : '');
     };
     fetchCurrentContext().catch((err) =>
       handleError(err, 'Failed to read the current context')
     );
+    return () => {
+      superseded = true;
+    };
   }, [api, clusters]);
 
   const deleteCluster = useCallback(
