@@ -56,3 +56,58 @@ export function readableLines(output: string): string[] {
     ? readable
     : lines.slice(0, 1).map((line) => line.replace(DEBUG_HEADER, ''));
 }
+
+/** What the server says of a request, however the command ends. */
+const WARNING = /^Warning: /;
+/** One per object that fails, and `kubectl apply -f` goes on after each. */
+const SERVER_ERROR = /^Error from server\b/;
+/** The next line is the patch, which for a Secret is what it keeps. */
+const REFUSED_PATCH = /error when applying patch:$/;
+/** `for: "a.yaml": error when patching "a.yaml": <the reason>` */
+const PATCH_REASON = /^for: ".*": error when patching ".*?": /;
+/** `The Service "x" is invalid:`, and a line for each field below it. */
+const INVALID_FIELD = /^\* /;
+/** What a message can hold. */
+const MAX_FAILURES = 3;
+
+/** The first of `failures`, and how many more there are. */
+const summary = (failures: string[]): string[] => {
+  const more = failures.length - MAX_FAILURES;
+  return [
+    ...failures.slice(0, MAX_FAILURES),
+    ...(more > 0 ? [`and ${more} more`] : []),
+  ];
+};
+
+/**
+ * Why a command failed, from its standard error: the first line that says it,
+ * with the fields it is about, or a line for each object that the cluster
+ * refused. Undefined if it printed nothing.
+ */
+export function failureIn(stderr: string): string | undefined {
+  const lines = readableLines(stderr);
+  const said = lines.filter((line) => !WARNING.test(line));
+  if (said.length === 0) return lines[0];
+
+  const failures: string[] = [];
+  said.forEach((line, at) => {
+    if (!SERVER_ERROR.test(line)) return;
+    if (!REFUSED_PATCH.test(line)) {
+      failures.push(line);
+      return;
+    }
+    const reason = said.slice(at).find((next) => PATCH_REASON.test(next));
+    failures.push(
+      reason
+        ? line.replace(REFUSED_PATCH, reason.replace(PATCH_REASON, ''))
+        : line
+    );
+  });
+  if (failures.length > 0) return summary(failures).join('\n');
+
+  const [first, ...rest] = said;
+  const fields = rest.filter((line) => INVALID_FIELD.test(line));
+  return first.endsWith(':') && fields.length > 0
+    ? [first, ...summary(fields)].join('\n')
+    : first;
+}

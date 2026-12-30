@@ -14,7 +14,7 @@ import { closeSync, openSync } from 'fs';
 import { LineSplitter } from './line-splitter';
 import { killProcessTree } from './process-tree';
 import { pathOnlyEnv, startFromPath } from './start-from-path';
-import { OutputTooLargeError, readableLines } from './tool-output';
+import { OutputTooLargeError, failureIn } from './tool-output';
 
 /** External tools the app is allowed to invoke. */
 export const ALLOWED_TOOLS = new Set([
@@ -229,9 +229,8 @@ export function safeSpawn(
  * Turns execFile's error into one a user can read in a toast: a missing
  * binary says so instead of "spawn kubectl ENOENT", a tool stopped for
  * printing more than `maxBuffer` says that instead of "stdout maxBuffer
- * length exceeded", and a failed command keeps the tool's own message (the
- * first line of stderr that is not debugging output) instead of the full
- * command line followed by the whole stderr.
+ * length exceeded", and a failed command keeps the tool's own message (see
+ * `failureIn`) instead of the full command line followed by the whole stderr.
  */
 export function describeExecError(
   tool: string,
@@ -255,7 +254,7 @@ export function describeExecError(
     return new Error(`${tool} did not answer in time`);
   }
   const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
-  const [message] = readableLines(stderr);
+  const message = failureIn(stderr);
   if (message) return new Error(`${tool}: ${message}`);
   return err instanceof Error ? err : new Error(String(err));
 }
