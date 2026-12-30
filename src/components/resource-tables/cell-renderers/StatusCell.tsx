@@ -28,7 +28,7 @@ export const StatusCell: React.FC<StatusCellProps> = ({
   const status = getResourceStatus(resource, resourceType);
 
   return (
-    <td className="table-cell" style={style}>
+    <td className="table-cell" style={style} title={status}>
       <StatusBadge
         label={status}
         variant={getStatusVariant(status, resourceType)}

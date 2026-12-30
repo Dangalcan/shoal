@@ -19,6 +19,8 @@ describe('StatusCell', () => {
       </table>
     );
     expect(screen.getByText('Running')).toBeInTheDocument();
+    // A long one is cut on screen.
+    expect(screen.getByRole('cell')).toHaveAttribute('title', 'Running');
   });
 
   it('renders Node status', () => {
