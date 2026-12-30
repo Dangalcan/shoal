@@ -15,40 +15,28 @@ export function ManifestsHeader({
   onNewManifest,
 }: ManifestsHeaderProps) {
   return (
-    <div className="page-header">
-      <div className="header-title-container">
-        <FileCode size={32} className="header-icon" />
-        <div className="header-text">
+    <div className="manifests-header">
+      <div className="manifests-header__title">
+        <FileCode size={32} className="manifests-header__icon" />
+        <div>
           <h1>Manifest Manager</h1>
           <p>Develop, store, and deploy Kubernetes YAMLs with ease.</p>
         </div>
       </div>
-      <div className="header-actions">
-        <button
-          className="btn btn--secondary btn--md upload-btn"
-          onClick={onNewFolder}
-        >
+      <div className="manifests-header__actions">
+        <button className="btn btn--secondary btn--md" onClick={onNewFolder}>
           <FolderPlus size={18} />
           <span>New Folder</span>
         </button>
-        <button
-          className="btn btn--secondary btn--md upload-btn"
-          onClick={onUpload}
-        >
+        <button className="btn btn--secondary btn--md" onClick={onUpload}>
           <Upload size={18} />
           <span>Upload YAML</span>
         </button>
-        <button
-          className="btn btn--secondary btn--md upload-btn"
-          onClick={onExamples}
-        >
+        <button className="btn btn--secondary btn--md" onClick={onExamples}>
           <BookOpen size={18} />
           <span>Examples</span>
         </button>
-        <button
-          className="btn btn--primary btn--md add-btn"
-          onClick={onNewManifest}
-        >
+        <button className="btn btn--primary btn--md" onClick={onNewManifest}>
           <Plus size={18} />
           <span>New Manifest</span>
         </button>
