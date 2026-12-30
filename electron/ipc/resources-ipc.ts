@@ -26,11 +26,26 @@ import {
   DEFAULT_LOG_TAIL_LINES,
 } from './ipc-utils';
 
-/** Namespace args for single-resource commands ('all'/empty → none). */
-function optionalNamespaceArgs(namespace?: string): string[] {
-  if (!namespace || namespace === 'all') return [];
+/**
+ * The namespace of one object, or none for an object of the whole cluster.
+ * Everywhere else in Shoal "all" stands for every namespace, and the commands
+ * leave it out: kubectl would then act on the object of the same name in the
+ * default namespace.
+ */
+function assertObjectNamespace(namespace?: string): void {
+  if (!namespace) return;
+  if (namespace === 'all') {
+    throw new Error(
+      'Shoal cannot act on an object of a namespace called "all". Use kubectl for it'
+    );
+  }
   assertNamespace(namespace);
-  return ['-n', namespace];
+}
+
+/** Namespace args for single-resource commands (empty → none). */
+function optionalNamespaceArgs(namespace?: string): string[] {
+  assertObjectNamespace(namespace);
+  return namespace ? ['-n', namespace] : [];
 }
 
 /** The longest name whose pods can still carry it in a label. */
@@ -266,7 +281,7 @@ export function registerResourcesIpcHandlers(): void {
         assertContext(contextName);
         assertResourceType(resourceType);
         assertResourceName(resourceName);
-        if (namespace && namespace !== 'all') assertNamespace(namespace);
+        assertObjectNamespace(namespace);
         if (!Number.isInteger(replicas) || replicas < 0) {
           throw new Error(`Invalid replica count: "${replicas}"`);
         }
@@ -292,7 +307,7 @@ export function registerResourcesIpcHandlers(): void {
         assertContext(contextName);
         assertResourceType(resourceType);
         assertResourceName(resourceName);
-        if (namespace && namespace !== 'all') assertNamespace(namespace);
+        assertObjectNamespace(namespace);
         return await kubernetesService.deleteResource(
           resourceType,
           resourceName,
