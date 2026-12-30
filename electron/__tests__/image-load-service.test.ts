@@ -5,6 +5,7 @@ import { app } from 'electron';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clustersBusy, operate } from '../services/cluster/cluster-operations';
 import { ImageLoadService } from '../services/cluster/image-load-service';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { describeExecError, safeExec, safeSpawn } from '../utils/safe-exec';
 import type { SafeSpawnOptions, ToolOutput } from '../utils/safe-exec';
 import type { ImageLoad } from '../types/cluster-types';
@@ -233,6 +234,21 @@ describe('ImageLoadService', () => {
       await expect(loading).resolves.toBe('loaded');
     }
   );
+
+  it('has the workloads read again once it is loaded', async () => {
+    const list = (...names: string[]) =>
+      resourceReadCache.getOrFetch(
+        'kind-dev|deployments|all',
+        async () => names
+      );
+    await list();
+    const loading = loadApi();
+    (await nextTool(1)).succeed();
+    (await nextTool(2)).succeed();
+    await loading;
+    // Made with kubectl a moment ago: it was not in the list.
+    await expect(list('api')).resolves.toEqual(['api']);
+  });
 
   describe('believes the nodes, and not the tool', () => {
     /** Loads, with kind ending as `end` says. */

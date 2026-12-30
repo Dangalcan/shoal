@@ -33,6 +33,7 @@ import { getErrorMessage } from '../../utils/error-utils';
 import { assertClusterName, assertContext } from '../../utils/k8s-validate';
 import { safeExec, safeSpawn } from '../../utils/safe-exec';
 import type { RunningTool } from '../../utils/safe-exec';
+import { resourceReadCache } from '../kubernetes/resource-read-cache';
 import { DOCKER_TIMEOUT_MS, readNodes } from './cluster-nodes';
 import { assertIdle, operate } from './cluster-operations';
 import {
@@ -378,6 +379,9 @@ export class ImageLoadService {
         this.update(running, { step: 'copying' });
         await this.copy(running, cluster, nodes, image, file);
       });
+      // The window looks now for what uses the image. A list of some seconds
+      // ago may not have a workload that was made outside Shoal.
+      resourceReadCache.clear();
       return 'loaded';
     } catch (error: unknown) {
       if (running.load.cancelling) return 'cancelled';
