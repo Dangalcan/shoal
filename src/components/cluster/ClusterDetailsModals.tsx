@@ -93,6 +93,8 @@ export function ClusterDetailsModals({
         <DeleteResourceModal
           resourceType={activeTab}
           resourceName={itemName}
+          namespace={itemNamespace}
+          clusterName={name}
           onClose={modals.closeAll}
           onDelete={(force) => onDeleteItem(item, force)}
         />
