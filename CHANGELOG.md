@@ -64,6 +64,9 @@ All notable changes to Shoal are documented here. The format follows
   to load, when the current cluster is a kind or k3d cluster that runs. Before, it
   only gave the commands. The one for k3d has `--mode direct` now: without it, k3d
   can say that it imported the image when it did not.
+- **Settings → About & Support → Automatic updates** turns off the check for a new
+  version that Shoal makes on every start. Shoal then makes no request of its own
+  until you choose **Check for updates**.
 - **Settings → About & Support** has a **Star on GitHub** button that opens the
   repository in your browser.
 - [Compatibility](docs/COMPATIBILITY.md) lists what works on Kubernetes 1.35 and

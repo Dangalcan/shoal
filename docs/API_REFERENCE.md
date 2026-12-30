@@ -686,6 +686,15 @@ Triggers a manual update check. Development builds do not check: they answer
   unpackaged build; `error` an updater failure (an `error`
   status is emitted as well).
 
+### `getAutomaticUpdates()` / `setAutomaticUpdates(enabled)`
+
+Whether Shoal checks for updates on every start: on by default, and kept in
+`app-settings.json`. The answer is `null` in a build that never updates itself
+(portable, `.deb`, macOS), so Settings has nothing to show there. A change
+counts from the next start on, and `checkForAppUpdates` works either way.
+
+- **Returns**: `Promise<Result<boolean | null>>` and `Promise<Result<void>>`
+
 ### `getUpdateStatus()`
 
 The last `UpdateStatus` the main process emitted, or `null` before the first

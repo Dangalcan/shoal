@@ -145,6 +145,36 @@ test('the last release finds this version, downloads it and installs it when it 
   expect(installedVersion()).toBe(tag.slice(1));
 });
 
+test('with automatic updates off, a start asks for nothing until somebody does @updates-off', async () => {
+  test.setTimeout(120_000);
+  const settings = async () => {
+    await start();
+    await window.getByRole('link', { name: 'Settings' }).click();
+    return window.getByLabel('Automatic updates');
+  };
+  let automatic = await settings();
+  await automatic.uncheck();
+  await app!.close();
+  const before = server.requests();
+
+  automatic = await settings();
+  await expect(automatic).not.toBeChecked();
+  // The check of a start goes out before the window can be used, and the
+  // server is on this machine: some seconds are plenty for it to come.
+  await window.waitForTimeout(5_000);
+  expect(server.requests()).toBe(before);
+
+  // The same server does hear about the check that the user asks for.
+  await window.getByRole('button', { name: 'Check for updates' }).click();
+  await expect(toast('You are on the latest version')).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(server.requests()).toBeGreaterThan(before);
+
+  await automatic.check();
+  await app!.close();
+});
+
 test('this version finds a later one from Settings and restarts into it @auto-update', async () => {
   test.setTimeout(240_000);
   const [current, next] = tags;

@@ -144,7 +144,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 
 ### App Updates
 
-- ⬆️ In-app auto-update via `electron-updater` and GitHub Releases (Windows installer and AppImage; not the macOS build until it is signed)
+- ⬆️ In-app auto-update via `electron-updater` and GitHub Releases, which you can turn off (Windows installer and AppImage; not the macOS build until it is signed)
 
 ### Application Logs
 
@@ -284,7 +284,7 @@ shoal/
 │   │   ├── marketplace/   # Marketplace HTTP client (hidden during the beta)
 │   │   ├── migration/     # Migrations to Kubernetes, one converter per source (Docker Compose via kompose, Nomad jobs)
 │   │   ├── portforward/   # kubectl port-forward tunnel manager
-│   │   ├── settings/      # app-settings.json (kubeconfig path)
+│   │   ├── settings/      # app-settings.json (kubeconfig path, window, automatic updates)
 │   │   ├── terminal/      # Local & pod-exec shell sessions
 │   │   ├── tools/         # kubectl, kind, k3d, Docker, Podman, kompose detection
 │   │   ├── update/        # electron-updater integration

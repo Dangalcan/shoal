@@ -170,6 +170,9 @@ const electronApi = {
     ipcRenderer.invoke('app-logs:read', cursor),
   exportAppLogs: () => ipcRenderer.invoke('app-logs:export'),
   clearAppLogs: () => ipcRenderer.invoke('app-logs:clear'),
+  getAutomaticUpdates: () => ipcRenderer.invoke('get-automatic-updates'),
+  setAutomaticUpdates: (enabled: boolean) =>
+    ipcRenderer.invoke('set-automatic-updates', enabled),
   getVerboseLogging: () => ipcRenderer.invoke('app-logs:get-verbose'),
   setVerboseLogging: (enabled: boolean) =>
     ipcRenderer.invoke('app-logs:set-verbose', enabled),

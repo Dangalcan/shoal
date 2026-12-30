@@ -2,8 +2,9 @@
  * App Settings
  *
  * Small JSON store in userData for settings the main process must apply
- * before any IPC call runs. Today: the kubeconfig path, which every kubectl
- * child process reads from process.env.KUBECONFIG.
+ * before any IPC call runs: the kubeconfig path, which every kubectl child
+ * process reads from process.env.KUBECONFIG, the place of the window, and
+ * whether to look for updates on start.
  */
 
 import fs from 'fs/promises';
@@ -20,6 +21,8 @@ export interface AppSettings {
   /** Main window bounds in its normal state; restored while still on a display. */
   windowBounds?: Rectangle;
   windowMaximized?: boolean;
+  /** False when the user turned the check of every start off. */
+  automaticUpdates?: boolean;
 }
 
 export class AppSettingsStore {

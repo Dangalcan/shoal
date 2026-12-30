@@ -290,6 +290,9 @@ export interface ElectronAPI {
   exportAppLogs: () => Promise<Result<string | null>>;
   clearAppLogs: () => Promise<Result<boolean>>;
   /** Debug entries in the log. Off at every start. */
+  /** Null when this build never updates itself. */
+  getAutomaticUpdates: () => Promise<Result<boolean | null>>;
+  setAutomaticUpdates: (enabled: boolean) => Promise<Result<void>>;
   getVerboseLogging: () => Promise<Result<boolean>>;
   setVerboseLogging: (enabled: boolean) => Promise<Result<boolean>>;
   /** Writes an error shown in a toast to the log (lib/error-toast.ts). */
