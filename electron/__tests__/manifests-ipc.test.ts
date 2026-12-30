@@ -317,7 +317,7 @@ describe('manifests-ipc folder handlers', () => {
     });
 
     it('surfaces database errors as failures', async () => {
-      vi.mocked(manifestDb.moveFolder).mockImplementation(() => {
+      vi.mocked(manifestDb.moveFolder).mockImplementationOnce(() => {
         throw new Error('Cannot move a folder into its own descendant');
       });
 
@@ -330,9 +330,6 @@ describe('manifests-ipc folder handlers', () => {
     it.each([null, undefined])(
       'moves a folder to the root with a %s parent',
       async (parentId) => {
-        // clearAllMocks keeps the throwing implementation of the test above.
-        vi.mocked(manifestDb.moveFolder).mockImplementation(() => undefined);
-
         const result = await getHandler('move-manifest-folder')(
           mockEvent,
           4,
