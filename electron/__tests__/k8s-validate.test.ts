@@ -15,6 +15,21 @@ describe('k8s-validate', () => {
         assertContext('arn:aws:eks:us-east-1:123:cluster/x')
       ).not.toThrow();
     });
+    it.each([
+      'default/c100-e.us-east.containers.cloud.ibm.com:31234/IAM#jane@example.com',
+      'jane+dev=x,y@demo.eu-west-1.eksctl.io',
+      'My Cluster (old)',
+      'Producción [EU]',
+      '集群',
+    ])('accepts what a kubeconfig can have: %s', (name) => {
+      expect(() => assertContext(name)).not.toThrow();
+    });
+    it.each(['a|b', 'a$(b)', 'a>b', 'a"b', "a'b", 'a\\b', 'a\nb', 'a\u0000b'])(
+      'still rejects %j',
+      (name) => {
+        expect(() => assertContext(name)).toThrow('Invalid context name');
+      }
+    );
     it('rejects injection payloads', () => {
       expect(() => assertContext('ctx; rm -rf /')).toThrow();
       expect(() => assertContext('ctx `whoami`')).toThrow();

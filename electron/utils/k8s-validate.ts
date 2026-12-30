@@ -11,8 +11,13 @@
  * keep error messages sane.
  */
 
-/** Kubernetes context names: alphanumeric + .-_@/: */
-const CONTEXT_NAME_RE = /^[a-zA-Z0-9._\-@/:]+$/;
+/**
+ * Context names. The kubeconfig takes any text: the tools of the clouds write
+ * `arn:aws:eks:…:cluster/x`, `ns/host:6443/IAM#jane@example.com` (OpenShift in
+ * IBM Cloud) and `jane+dev=x@y` (users of AWS), and people write `Producción
+ * (EU)`. What a shell would act on stays out, although there is no shell.
+ */
+const CONTEXT_NAME_RE = /^[\p{L}\p{M}\p{N}._\-@/:#+=,~%()[\] ]+$/u;
 /** Kubernetes resource types: alphanumeric + ./ */
 const RESOURCE_TYPE_RE = /^[a-zA-Z0-9./]+$/;
 /** Kubernetes namespaces: RFC 1123 DNS label, or the literal "all" */
