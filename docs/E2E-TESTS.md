@@ -154,6 +154,9 @@ npm run test:e2e:interactive
 npm run test:e2e:report
 ```
 
+`SHOAL_E2E_NO_CLUSTER=1` leaves out the specs that create a kind cluster: for a
+computer without Docker, or to be done in a few minutes.
+
 Against a packaged app instead of the dev build (Git Bash; build it first with
 `npx electron-builder --win --dir --publish never`):
 
@@ -173,21 +176,20 @@ and a real Nomad job file before it is merged.
 
 On Linux CI the AppImage runs under `xvfb-run -a`, through its own FUSE mount
 as users start it (the runners have no libfuse2, and it must not need it), and
-runs every spec. The Windows smoke job lists the specs it runs (`build.yml`) and leaves
-out `cluster-lifecycle`, `cluster-details` and `cluster-workloads`: the
-runner cannot run Linux containers for kind. A new spec that needs no
-cluster must be added to that list. It installs `kubectl` (setup-kubectl) for the first-run
+runs every spec. The Windows smoke job sets `SHOAL_E2E_NO_CLUSTER`, which
+leaves out the specs that create a kind cluster (`NEEDS_A_CLUSTER` in
+`playwright.config.ts`): the runner cannot run Linux containers. Every other
+spec runs there, a new one too. It installs `kubectl` (setup-kubectl) for the first-run
 spec. The Linux smoke job installs kompose and nomad, so the migration spec
 converts a real compose file and a real Nomad job file there; the Windows one
 covers the "kompose not found" and "nomad not found" cases, and Nomad jobs
 exported as JSON, which need nothing installed.
 
 The macOS smoke jobs (`macos.yml`, on `master`, on tags, and on the pull
-requests that change what goes into the package) run the Windows
-list against the app copied out of each `.dmg`: Apple silicon on
+requests that change what goes into the package) run the same specs as Windows
+against the app copied out of each `.dmg`: Apple silicon on
 `macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
-Docker either, so the kind specs stay out there as well. A new spec that needs
-no cluster goes into both lists.
+Docker either.
 
 ### Compatibility
 
@@ -884,5 +886,5 @@ Other pitfalls the suite ran into:
 2. End the title of each test with the features it proves: `test('a pod opens a shell @pod-shell', …)`. They are in `compatibility/features.json`, and CI fails on a test without one ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 3. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
 4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
-5. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run needs no list: pull requests run every spec on that build.
+5. A spec that creates a kind cluster goes into `NEEDS_A_CLUSTER` in `playwright.config.ts`: Windows and macOS run every spec but those. One that only a development build can run skips itself when `SHOAL_E2E_EXECUTABLE` is set (see `marketplace.spec.ts`).
 6. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.
