@@ -153,7 +153,10 @@ test('with automatic updates off, a start asks for nothing until somebody does @
     return window.getByLabel('Automatic updates');
   };
   let automatic = await settings();
-  await automatic.uncheck();
+  // It changes once Shoal has saved it, so not with uncheck(), which looks at
+  // the box right after the click.
+  await automatic.click();
+  await expect(automatic).not.toBeChecked();
   await app!.close();
   const before = server.requests();
 
@@ -171,7 +174,8 @@ test('with automatic updates off, a start asks for nothing until somebody does @
   });
   expect(server.requests()).toBeGreaterThan(before);
 
-  await automatic.check();
+  await automatic.click();
+  await expect(automatic).toBeChecked();
   await app!.close();
 });
 

@@ -201,7 +201,9 @@ test('automatic updates can be turned off @updates-off', async () => {
     'this build has no automatic updates'
   );
   await expect(automatic).toBeChecked();
-  await automatic.uncheck();
+  // It changes once Shoal has saved it, so not with uncheck(), which looks at
+  // the box right after the click.
+  await automatic.click();
   await expect(automatic).not.toBeChecked();
   expect(
     JSON.parse(
