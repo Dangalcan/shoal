@@ -85,9 +85,11 @@
     display: flex;
     align-items: center;
     gap: 1.25rem;
+    min-width: 0;
   }
 
   &-icon {
+    flex: none;
     padding: var(--spacing-md);
     background-color: var(--color-info-bg);
     color: var(--color-info);
@@ -100,16 +102,21 @@
   }
 
   &-info {
+    min-width: 0;
     cursor: pointer;
   }
 
+  /* A long name takes the lines it needs, with the badges under it */
   &-name-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacing-sm);
+    gap: var(--spacing-xs) var(--spacing-sm);
   }
 
   &-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-weight: 700;
     color: var(--text-primary);
     font-size: var(--font-size-lg);
@@ -129,6 +136,7 @@
   }
 
   &-actions {
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);

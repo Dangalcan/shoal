@@ -197,6 +197,11 @@
     gap: 0.75rem;
     cursor: pointer;
     flex: 1;
+    min-width: 0;
+
+    svg {
+      flex: none;
+    }
   }
 
   &-icon-active {
@@ -208,6 +213,8 @@
   }
 
   &-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-weight: 600;
     font-size: 0.9375rem;
     color: var(--text-primary);
@@ -219,6 +226,7 @@
   }
 
   &-actions {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 0.75rem;
