@@ -120,7 +120,10 @@ All notable changes to Shoal are documented here. The format follows
   them. They got the focus and stayed invisible.
 - A column of the resource tables can be made narrower than its longest text,
   which is then cut and complete in its tooltip. One long name used to push the
-  other columns out of the window.
+  other columns out of the window. **Name** is wider from the start, so that the
+  pods of a deployment can be told apart. Of the widths saved by 0.10.0, only the
+  ones wider than the new default count: there, to make a column narrow did
+  nothing that you could see.
 - The name of a context is whole in the context switcher and in the dialogs that
   act on one, such as **Apply Manifest**. A long one was cut, and the names that
   EKS and GKE give differ only at the end: two of them looked the same, and the

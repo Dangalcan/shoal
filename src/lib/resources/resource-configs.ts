@@ -22,7 +22,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Box,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 320 },
       { id: 'status', label: 'Status', minWidth: 180 },
       { id: 'restarts', label: 'Restarts', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -44,7 +44,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Activity,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'ready', label: 'Ready', minWidth: 100 },
       { id: 'updated', label: 'Up-To-Date', minWidth: 140 },
       { id: 'available', label: 'Available', minWidth: 130 },
@@ -63,7 +63,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Layers,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'desired', label: 'Desired', minWidth: 110 },
       { id: 'current', label: 'Current', minWidth: 120 },
       { id: 'ready', label: 'Ready', minWidth: 100 },
@@ -89,7 +89,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Box,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'desired', label: 'Desired', minWidth: 110 },
       { id: 'current', label: 'Current', minWidth: 120 },
       { id: 'ready', label: 'Ready', minWidth: 100 },
@@ -120,7 +120,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Activity,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'address-type', label: 'Address Type', minWidth: 150 },
       { id: 'ports', label: 'Ports', minWidth: 150 },
       { id: 'endpoints', label: 'Endpoints', minWidth: 200 },
@@ -144,7 +144,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Clock,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'status', label: 'Status', minWidth: 140 },
       { id: 'completions', label: 'Completions', minWidth: 150 },
       { id: 'duration', label: 'Duration', minWidth: 120 },
@@ -170,7 +170,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Clock,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'schedule', label: 'Schedule', minWidth: 150 },
       { id: 'suspend', label: 'Suspend', minWidth: 120 },
       { id: 'active', label: 'Active', minWidth: 100 },
@@ -198,7 +198,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Shield,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'type', label: 'Type', minWidth: 100 },
       { id: 'cluster-ip', label: 'Cluster IP', minWidth: 150 },
       { id: 'external-ip', label: 'External IP', minWidth: 150 },
@@ -224,7 +224,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: List,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'ready', label: 'Ready', minWidth: 100 },
       { id: 'age', label: 'Age', minWidth: 100 },
       { id: 'containers', label: 'Containers', minWidth: 150 },
@@ -240,7 +240,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Gauge,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'reference', label: 'Reference', minWidth: 200 },
       { id: 'targets', label: 'Targets', minWidth: 150 },
       { id: 'minpods', label: 'MinPods', minWidth: 120 },
@@ -266,7 +266,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Storage',
     icon: Database,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 320 },
       { id: 'capacity', label: 'Capacity', minWidth: 120 },
       { id: 'access-modes', label: 'Access Modes', minWidth: 160 },
       { id: 'reclaim-policy', label: 'Reclaim Policy', minWidth: 170 },
@@ -296,7 +296,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Database,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'status', label: 'Status', minWidth: 140 },
       { id: 'volume', label: 'Volume', minWidth: 150 },
       { id: 'capacity', label: 'Capacity', minWidth: 120 },
@@ -329,7 +329,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Globe,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'class', label: 'Class', minWidth: 120 },
       { id: 'hosts', label: 'Hosts', minWidth: 200 },
       { id: 'address', label: 'Address', minWidth: 150 },
@@ -353,7 +353,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Networking',
     icon: Globe,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'controller', label: 'Controller', minWidth: 200 },
       { id: 'parameters', label: 'Parameters', minWidth: 150 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -368,7 +368,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Shield,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'pod-selector', label: 'Pod Selector', minWidth: 200 },
       { id: 'policy-types', label: 'Policy Types', minWidth: 150 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -383,7 +383,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Lock,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'type', label: 'Type', minWidth: 150 },
       { id: 'data', label: 'Data', minWidth: 90 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -398,7 +398,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Lock,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'secrets', label: 'Secrets', minWidth: 110 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -411,7 +411,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Storage',
     icon: Database,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'provisioner', label: 'Provisioner', minWidth: 200 },
       { id: 'reclaim-policy', label: 'Reclaim Policy', minWidth: 170 },
       { id: 'binding-mode', label: 'VolumeBindingMode', minWidth: 210 },
@@ -435,7 +435,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Database,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'ready-to-use', label: 'ReadyToUse', minWidth: 140 },
       { id: 'source', label: 'Source', minWidth: 200 },
       { id: 'snapshot-class', label: 'SnapshotClass', minWidth: 170 },
@@ -459,7 +459,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Storage',
     icon: Database,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'driver', label: 'Driver', minWidth: 200 },
       { id: 'deletion-policy', label: 'DeletionPolicy', minWidth: 170 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -474,7 +474,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Shield,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'min-available', label: 'Min Available', minWidth: 160 },
       { id: 'max-unavailable', label: 'Max Unavailable', minWidth: 180 },
       {
@@ -501,7 +501,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Activity,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
     defaultVisibleColumns: ['namespace', 'name', 'age'],
@@ -514,7 +514,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Activity,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
     defaultVisibleColumns: ['namespace', 'name', 'age'],
@@ -526,7 +526,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Gauge,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'value', label: 'Value', minWidth: 100 },
       { id: 'global-default', label: 'Global Default', minWidth: 170 },
       { id: 'preemption-policy', label: 'Preemption Policy', minWidth: 190 },
@@ -547,7 +547,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Activity,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'handler', label: 'Handler', minWidth: 150 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -561,7 +561,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Clock,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'holder', label: 'Holder', minWidth: 200 },
       { id: 'duration', label: 'Duration', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -587,7 +587,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Lock,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 250 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'webhooks', label: 'Webhooks', minWidth: 130 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -600,7 +600,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Lock,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 250 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'webhooks', label: 'Webhooks', minWidth: 130 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -613,7 +613,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Cluster',
     icon: Globe,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 250 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'service', label: 'Service', minWidth: 200 },
       { id: 'available', label: 'Available', minWidth: 130 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -628,7 +628,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Layers,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'desired', label: 'Desired', minWidth: 110 },
       { id: 'current', label: 'Current', minWidth: 120 },
       { id: 'ready', label: 'Ready', minWidth: 100 },
@@ -651,7 +651,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Activity,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'endpoints', label: 'Endpoints', minWidth: 300 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -688,7 +688,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Clock,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'controller', label: 'Controller', minWidth: 200 },
       { id: 'revision', label: 'Revision', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -708,7 +708,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Lock,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'requestor', label: 'Requestor', minWidth: 200 },
       { id: 'condition', label: 'Condition', minWidth: 150 },
       { id: 'signer-name', label: 'SignerName', minWidth: 200 },
@@ -729,7 +729,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Globe,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'priority-level', label: 'PriorityLevel', minWidth: 160 },
       { id: 'strategy', label: 'Strategy', minWidth: 150 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -743,7 +743,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Gauge,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'type', label: 'Type', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -757,7 +757,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Shield,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
     defaultVisibleColumns: ['namespace', 'name', 'age'],
@@ -769,7 +769,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Access Control',
     icon: Shield,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
     defaultVisibleColumns: ['name', 'age'],
@@ -782,7 +782,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: Lock,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'binding-role', label: 'Role', minWidth: 200 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -795,7 +795,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Access Control',
     icon: Lock,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'binding-role', label: 'Role', minWidth: 200 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -809,7 +809,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     icon: FileText,
     columns: [
       { id: 'namespace', label: 'Namespace', minWidth: 130 },
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'data', label: 'Data', minWidth: 90 },
       { id: 'age', label: 'Age', minWidth: 100 },
     ],
@@ -822,7 +822,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Cluster',
     icon: Server,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'status', label: 'Status', minWidth: 140 },
       { id: 'roles', label: 'Roles', minWidth: 120 },
       { id: 'age', label: 'Age', minWidth: 100 },
@@ -842,7 +842,7 @@ export const RESOURCE_CONFIGS: ResourceConfig[] = [
     category: 'Advanced',
     icon: Shield,
     columns: [
-      { id: 'name', label: 'Name', minWidth: 200 },
+      { id: 'name', label: 'Name', minWidth: 280 },
       { id: 'enforce', label: 'Enforce', minWidth: 120 },
       { id: 'audit', label: 'Audit', minWidth: 120 },
       { id: 'warn', label: 'Warn', minWidth: 120 },

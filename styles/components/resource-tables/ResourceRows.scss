@@ -54,7 +54,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-xs);
-  padding: 0 var(--spacing-md);
+  padding: 0 var(--spacing-md) 0 var(--spacing-sm);
   background-color: var(--row-active-bg);
   opacity: 0;
   /* A finger on the last column does not press a button that is not seen */
