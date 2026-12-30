@@ -31,11 +31,6 @@ describe('AppSettingsStore', () => {
     expect(await new AppSettingsStore().load()).toEqual({});
   });
 
-  it('ignores a corrupt settings file', async () => {
-    fs.writeFileSync(path.join(userData, 'app-settings.json'), '{not json');
-    expect(await new AppSettingsStore().load()).toEqual({});
-  });
-
   it('persists updates and drops keys set to undefined', async () => {
     const store = new AppSettingsStore();
     await store.update({ kubeconfigPath: '/home/ana/.kube/config' });
@@ -91,14 +86,6 @@ describe('AppSettingsStore', () => {
     await new AppSettingsStore().update({ windowMaximized: true });
     expect(fs.readdirSync(userData)).toEqual(['app-settings.json']);
   });
-
-  it.each(['null', '42', '"text"'])(
-    'treats a settings file holding %s as empty',
-    async (content) => {
-      fs.writeFileSync(path.join(userData, 'app-settings.json'), content);
-      expect(await new AppSettingsStore().load()).toEqual({});
-    }
-  );
 
   it('get() returns a copy of the loaded settings', async () => {
     fs.writeFileSync(

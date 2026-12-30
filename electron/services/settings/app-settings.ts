@@ -14,6 +14,7 @@ import type { Rectangle } from 'electron';
 import log from '../../logger';
 import { writeFileAtomicSync } from '../../utils/atomic-write';
 import { getErrorMessage } from '../../utils/error-utils';
+import { keepAside } from '../../utils/keep-aside';
 
 export interface AppSettings {
   /** Value for KUBECONFIG (one path, or several joined by path.delimiter). */
@@ -25,30 +26,69 @@ export interface AppSettings {
   automaticUpdates?: boolean;
 }
 
+/** The settings file could not be used, and the defaults are in its place. */
+export interface AppSettingsProblem {
+  /** The name it was kept under, or null when it could not be moved. */
+  keptAs: string | null;
+}
+
+function parseSettings(text: string): AppSettings {
+  const parsed: unknown = JSON.parse(text);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('it does not hold settings');
+  }
+  return parsed;
+}
+
 export class AppSettingsStore {
   private settings: AppSettings = {};
+  private problem: AppSettingsProblem | null = null;
 
   private get filePath(): string {
     return path.join(app.getPath('userData'), 'app-settings.json');
   }
 
-  /** Loads the file; a missing or unreadable file means default settings. */
+  /**
+   * Loads the file. Without one the settings are the defaults. With one that
+   * cannot be read they are too, except that Shoal does not look for updates:
+   * the user may have turned that off, and then nothing goes to the network.
+   */
   async load(): Promise<AppSettings> {
+    this.problem = null;
     try {
-      const raw = await fs.readFile(this.filePath, 'utf-8');
-      const parsed: unknown = JSON.parse(raw);
-      this.settings =
-        parsed && typeof parsed === 'object' ? (parsed as AppSettings) : {};
+      this.settings = parseSettings(await fs.readFile(this.filePath, 'utf-8'));
     } catch (error: unknown) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        log.warn(
-          '[AppSettings] Ignoring unreadable settings file:',
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.settings = {};
+      } else {
+        log.error(
+          '[AppSettings] The settings file could not be read:',
           getErrorMessage(error)
         );
+        this.settings = { automaticUpdates: false };
+        this.problem = { keptAs: await this.keepUnreadableFile() };
       }
-      this.settings = {};
     }
     return { ...this.settings };
+  }
+
+  private async keepUnreadableFile(): Promise<string | null> {
+    try {
+      return await keepAside(this.filePath);
+    } catch (error: unknown) {
+      log.error(
+        '[AppSettings] The unreadable settings file could not be kept:',
+        getErrorMessage(error)
+      );
+      return null;
+    }
+  }
+
+  /** What went wrong when Shoal started, to tell the user once. */
+  takeProblem(): AppSettingsProblem | null {
+    const problem = this.problem;
+    this.problem = null;
+    return problem;
   }
 
   get(): AppSettings {
@@ -93,6 +133,28 @@ export async function assertKubeconfigPath(value: string): Promise<void> {
       throw new Error(`Kubeconfig file not found: ${entry}`);
     }
   }
+}
+
+/**
+ * The kubeconfig chosen in Settings, when none of its files is there any more.
+ * kubectl takes that for a kubeconfig without clusters.
+ */
+export async function missingKubeconfig(
+  settings: AppSettings
+): Promise<string | null> {
+  const entries = (settings.kubeconfigPath ?? '')
+    .split(path.delimiter)
+    .filter(Boolean);
+  if (entries.length === 0) return null;
+  const found = await Promise.all(
+    entries.map((entry) =>
+      fs.access(entry).then(
+        () => true,
+        () => false
+      )
+    )
+  );
+  return found.includes(true) ? null : entries.join(', ');
 }
 
 /** Applies the saved kubeconfig path to this process (startup). */
