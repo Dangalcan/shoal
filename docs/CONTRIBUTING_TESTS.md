@@ -253,7 +253,7 @@ The test config relaxes only `noUncheckedIndexedAccess` (tests index
 
 - **Use `screen.getByRole`**: It's the most robust way to query elements.
 - **Mock the entire `Result<T>` pattern**: Ensure your mocks return `{ success: true, data: ... }`.
-- **Reset mocks**: Use `beforeEach(() => vi.clearAllMocks())` or `resetAllMocks()` from `utils/mocks.ts`.
+- **Know what is reset**: `src/test/setup.ts` unmounts everything and runs `vi.clearAllMocks()` after each test. That forgets the calls, not what a mock was told to return: set that again in a `beforeEach`.
 
 ### ❌ DON'T
 
