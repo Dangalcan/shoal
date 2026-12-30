@@ -17,6 +17,19 @@ vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
+// SQLite waits five seconds for a file that is in use: here, a moment.
+vi.mock('better-sqlite3', async (importOriginal) => {
+  const { default: Real } = await importOriginal<{
+    default: typeof import('better-sqlite3');
+  }>();
+  class Impatient extends Real {
+    constructor(file: string) {
+      super(file, { timeout: 50 });
+    }
+  }
+  return { default: Impatient };
+});
+
 /** The library of an app that has just started. */
 async function openLibrary() {
   vi.resetModules();

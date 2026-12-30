@@ -6,26 +6,22 @@
 import { describe, it, expect, vi } from 'vitest';
 import { safeExec, stderrOf } from '../utils/safe-exec';
 
-const script = vi.hoisted(() => ({ code: '' }));
-
 vi.mock('child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('child_process')>();
   const execFile = (
     _tool: string,
-    _args: string[],
+    [code = '']: string[],
     options: object,
     callback: (error: Error | null, stdout: string, stderr: string) => void
-  ) =>
-    actual.execFile(process.execPath, ['-e', script.code], options, callback);
+  ) => actual.execFile(process.execPath, ['-e', code], options, callback);
   return { ...actual, execFile, default: { ...actual, execFile } };
 });
 
 /** What a tool that runs `code` fails with. */
 const failure = async (code: string, tool = 'kubectl', timeout?: number) => {
-  script.code = code;
-  const error: unknown = await safeExec(tool, ['get', 'pods'], {
-    timeout,
-  }).catch((caught: unknown) => caught);
+  const error: unknown = await safeExec(tool, [code], { timeout }).catch(
+    (caught: unknown) => caught
+  );
   return error as Error;
 };
 
@@ -39,7 +35,8 @@ const waiting = (...lines: string[]) =>
 /** Long enough for Node to start on a busy machine. */
 const TIMEOUT_MS = 3_000;
 
-describe('a kubectl that needs the user', () => {
+// At the same time: most of them wait for the time to be over.
+describe.concurrent('a kubectl that needs the user', () => {
   it('does not wait for a user name that nobody can type', async () => {
     const error = await failure(`
       process.stdout.write('Please enter Username: ');

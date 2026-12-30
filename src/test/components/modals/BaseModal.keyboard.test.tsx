@@ -71,20 +71,13 @@ describe('BaseModal with the keyboard', () => {
   });
 
   it('does not take the focus from where the user has put it meanwhile', async () => {
-    const { rerender } = render(
-      <BaseModal isOpen onClose={vi.fn()} title="A">
-        a
-      </BaseModal>
-    );
-    const field = document.body.appendChild(document.createElement('input'));
-    field.focus();
-    rerender(
-      <BaseModal isOpen={false} onClose={vi.fn()} title="A">
-        a
-      </BaseModal>
-    );
-    expect(field).toHaveFocus();
-    field.remove();
+    render(<Page />);
+    await open();
+    screen.getByRole('button', { name: 'Behind' }).focus();
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Behind' })).toHaveFocus();
   });
 
   it('goes round the dialog with Tab, and never behind it', async () => {
