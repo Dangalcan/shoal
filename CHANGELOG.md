@@ -121,6 +121,10 @@ All notable changes to Shoal are documented here. The format follows
 - A column of the resource tables can be made narrower than its longest text,
   which is then cut and complete in its tooltip. One long name used to push the
   other columns out of the window.
+- The name of a context is whole in the context switcher and in the dialogs that
+  act on one, such as **Apply Manifest**. A long one was cut, and the names that
+  EKS and GKE give differ only at the end: two of them looked the same, and the
+  dialog did not say to which cluster the manifest was going.
 - Grey text, badges, some buttons and the links of the sidebar have enough
   contrast to read in all the app, in light and in dark. Most of it was between 2.4
   and 3.3, and the accessibility guidelines (WCAG AA) ask for 4.5.
@@ -133,7 +137,7 @@ All notable changes to Shoal are documented here. The format follows
   have their colours.
 - In a narrow window, the buttons of the Manifests page go to a second line, and
   the lines of the Port Forwards table reach its end. In a wide one, the
-  background of Clusters, Create Cluster, Plugins and Settings fills the page.
+  background of Clusters, Create Cluster and Settings fills the page.
 - The Last Schedule column of CronJobs shows how long ago the CronJob last ran,
   as `kubectl get cronjobs` does (`32s`, `5m30s`, `3d4h`), with the full local
   date as the tooltip. A CronJob that has not run shows `<none>` instead of

@@ -48,14 +48,17 @@
   border: 1px solid var(--border-color);
 }
 
-/* A long title or subtitle is cut, never the buttons beside them. The subtitle
-   gives way first. */
+/* The subtitle goes beside the title, or under it when it does not fit there: it
+   can say which cluster the dialog acts on, so it is never cut. A long title is,
+   and not the buttons beside it. */
 .base-modal-title-group {
   min-width: 0;
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--spacing-sm);
+  gap: 0 1.1rem;
+  /* Hides the dot of a subtitle that starts a line */
+  overflow: hidden;
 }
 
 .base-modal-title {
@@ -75,13 +78,13 @@
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
   margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  position: relative;
+  overflow-wrap: anywhere;
 
   &::before {
     content: '·';
-    margin-right: 0.4rem;
+    position: absolute;
+    left: -0.6rem;
     opacity: 0.5;
   }
 }
