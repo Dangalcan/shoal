@@ -110,11 +110,11 @@ test('what Kubernetes calls system:node can be described, read and deleted @desc
 
   await role.hover();
   await role.getByRole('button', { name: /^Delete/ }).click();
-  const question = window.getByRole('dialog', { name: 'Delete clusterroles' });
+  const question = window.getByRole('dialog', { name: 'Delete clusterrole' });
   await expect(question).toContainText(
-    `clusterroles/system:node from "${PROD}"?`
+    `clusterrole/system:node from "${PROD}"?`
   );
-  await question.getByRole('button', { name: 'Delete clusterroles' }).click();
+  await question.getByRole('button', { name: 'Delete clusterrole' }).click();
   await expect(role).toHaveCount(0, { timeout: 15_000 });
   await expect(row('admin')).toBeVisible();
 });
