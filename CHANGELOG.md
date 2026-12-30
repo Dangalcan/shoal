@@ -164,7 +164,8 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
-- Uninstalling a plugin deletes its settings and what it stored.
+- Uninstalling a plugin deletes its settings and what it stored, and stops one
+  that is still starting, which went on running until Shoal was closed.
 - A plugin that is imported again while Shoal is open keeps the settings it had
   a moment ago. It went back to the ones it had when Shoal started.
 - Disabling a plugin whose folder is gone stops it. It went on running and
@@ -183,6 +184,7 @@ All notable changes to Shoal are documented here. The format follows
 - **External IP** of Services shows `<pending>` for a load balancer without an
   address, the `externalIPs` and the name of an `ExternalName`. It said
   `<none>`. **Ports** shows the port of the nodes too (`80:30080/TCP`).
+- **Address** of Ingresses shows all the addresses, and not only the first.
 - A port forward that is still connecting when you close Shoal is stopped with it.
 - Tables with thousands of rows no longer stop the window. With 6,500 pods it
   took 24 seconds to show them and 13 to sort them, and stopped again at every

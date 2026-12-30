@@ -38,7 +38,7 @@ import {
   dataCount,
   portText,
   loadBalancerAddresses,
-  serviceExternalIps,
+  serviceExternalIp,
   ingressPorts,
   volumeCapacity,
   accessModes,
@@ -177,7 +177,7 @@ const FIELD_COLUMNS: Partial<Record<ResourceType, ColumnMap>> = {
   services: {
     type: computed((r) => str(at(r, 'spec', 'type')) ?? 'ClusterIP'),
     'cluster-ip': mono(orNone(stringAt('spec', 'clusterIP'))),
-    'external-ip': mono(commaList(serviceExternalIps)),
+    'external-ip': serviceExternalIp,
     ports: commaList((r) => records(at(r, 'spec', 'ports')).map(portText)),
     selector: labelMapSelector,
   },
@@ -199,7 +199,7 @@ const FIELD_COLUMNS: Partial<Record<ResourceType, ColumnMap>> = {
         ) ?? '*'
     ),
     address: {
-      value: (r) => loadBalancerAddresses(r)[0],
+      value: (r) => joined(loadBalancerAddresses(r), ', '),
       missing: '<pending>',
       mono: true,
     },

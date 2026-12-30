@@ -52,6 +52,25 @@ describe('sortByColumn', () => {
     expect(reads).toBe(200);
   });
 
+  it('keeps the load balancers without an address last', () => {
+    const service = (name: string, ingress?: object[]) =>
+      makeResource(name, {
+        spec: { type: 'LoadBalancer' },
+        status: { loadBalancer: { ingress } },
+      });
+    const items = [
+      service('waiting'),
+      service('ten', [{ ip: '10.0.0.10' }]),
+      service('nine', [{ ip: '10.0.0.9' }]),
+    ];
+    const order = (direction: 'asc' | 'desc') =>
+      sortByColumn(items, 'external-ip', 'services', direction).map(
+        (item) => item.metadata.name
+      );
+    expect(order('asc')).toEqual(['nine', 'ten', 'waiting']);
+    expect(order('desc')).toEqual(['ten', 'nine', 'waiting']);
+  });
+
   describe('field columns', () => {
     /** Sorts resources ascending, as the table does, and lists their names. */
     const sortedNames = (

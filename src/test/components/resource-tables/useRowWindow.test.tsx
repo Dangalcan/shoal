@@ -44,7 +44,9 @@ const table = (rowCount: number) => (
   >
     {(index) => (
       <tr key={index} aria-rowindex={index + 2} data-testid="row">
-        <td>{index}</td>
+        <td>
+          <button>{index}</button>
+        </td>
       </tr>
     )}
   </ResourceTable>
@@ -130,6 +132,33 @@ describe('a table with many rows', () => {
     expect(screen.getByRole('table')).toHaveAttribute('aria-rowcount', '5001');
     const [first] = screen.getAllByTestId('row');
     expect(first).toHaveAttribute('aria-rowindex', String(drawn()[0]! + 2));
+  });
+
+  it('keeps the keyboard when the row that had it goes', () => {
+    render(table(5000));
+    const button = screen.getByRole('button', { name: '3' });
+    button.focus();
+    scrollTo(10 * ROW);
+    expect(button).toHaveFocus();
+    scrollTo(100 * ROW);
+    expect(button).not.toBeInTheDocument();
+    const rows = document.querySelector('tbody');
+    expect(rows).toHaveFocus();
+    scrollTo(1000 * ROW);
+    expect(rows).toHaveFocus();
+  });
+
+  it('takes no focus that the rows did not have', () => {
+    render(table(5000));
+    const button = screen.getByRole('button', { name: '3' });
+    scrollTo(100 * ROW);
+    expect(document.body).toHaveFocus();
+    scrollTo(0);
+    button.focus();
+    screen.getByRole('button', { name: '3' }).focus();
+    (document.activeElement as HTMLElement).blur();
+    scrollTo(100 * ROW);
+    expect(document.body).toHaveFocus();
   });
 
   // Seen in the app at 125 %, with rows of 60, 60.4 and 60.8 pixels: React

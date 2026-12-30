@@ -433,6 +433,11 @@ describe('renderCell', () => {
       ).toHaveTextContent('True');
     });
 
+    it('has its whole text as the title, for a column that cuts it', () => {
+      const cell = fieldText('message', 'events', { message: 'Back-off' });
+      expect(cell).toHaveAttribute('title', 'Back-off');
+    });
+
     it('cuts a long endpoint list like kubectl', () => {
       const cell = fieldText('endpoints', 'endpoints', {
         subsets: [
@@ -444,6 +449,10 @@ describe('renderCell', () => {
       });
       expect(cell).toHaveTextContent(
         '10.0.0.1:80,10.0.0.2:80,10.0.0.1:443 + 1 more...'
+      );
+      expect(cell).toHaveAttribute(
+        'title',
+        '10.0.0.1:80, 10.0.0.2:80, 10.0.0.1:443, 10.0.0.2:443'
       );
     });
 

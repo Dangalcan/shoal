@@ -30,7 +30,7 @@ export interface FieldColumn {
   readonly text?: (resource: K8sResource) => string | undefined;
   /** The text of a missing value, `-` if not given. */
   readonly missing?: string;
-  /** The tooltip of the cell. */
+  /** The tooltip of the cell, when it says more than its text. */
   readonly title?: (resource: K8sResource) => string | undefined;
   /** Shown in the monospaced font (addresses and references). */
   readonly mono?: boolean;
@@ -110,6 +110,7 @@ export const listColumn = (
     const all = items(r);
     return all.length > 0 ? truncatedList(all) : undefined;
   },
+  title: (r) => joined(items(r), ', '),
 });
 
 /** Any value computed from the resource. */

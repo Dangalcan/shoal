@@ -21,6 +21,7 @@ import {
   computed,
   orNone,
   commaList,
+  mono,
   timeOf,
 } from './column-builders';
 import {
@@ -198,19 +199,23 @@ export const loadBalancerAddresses = (r: K8sResource): string[] =>
     strings([loadBalancerAddress(entry)])
   );
 
+const isLoadBalancer = (r: K8sResource) =>
+  at(r, 'spec', 'type') === 'LoadBalancer';
+
 /** Where a Service is reached from outside, as kubectl says it. */
-export function serviceExternalIps(r: K8sResource): string[] {
-  const type = at(r, 'spec', 'type');
-  if (type === 'ExternalName') return strings([at(r, 'spec', 'externalName')]);
-  const addresses = [
-    ...loadBalancerAddresses(r),
-    ...strings(at(r, 'spec', 'externalIPs')),
-  ];
-  // A load balancer that nobody has given an address yet, or ever will.
-  return type === 'LoadBalancer' && addresses.length === 0
-    ? ['<pending>']
-    : addresses;
-}
+const serviceExternalIps = commaList((r) =>
+  at(r, 'spec', 'type') === 'ExternalName'
+    ? strings([at(r, 'spec', 'externalName')])
+    : [...loadBalancerAddresses(r), ...strings(at(r, 'spec', 'externalIPs'))]
+);
+export const serviceExternalIp: FieldColumn = {
+  ...mono(serviceExternalIps),
+  // A load balancer that nobody has given an address yet, or ever will: it is
+  // ordered with the ones that have none.
+  text: (r) =>
+    str(serviceExternalIps.value(r)) ??
+    (isLoadBalancer(r) ? '<pending>' : undefined),
+};
 
 /** An Ingress listens on 80, and on 443 with TLS. */
 export function ingressPorts(r: K8sResource): string {

@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { useRowWindow } from './useRowWindow';
@@ -65,6 +65,32 @@ const Gap = ({ height }: { height: number }) =>
     <tr aria-hidden="true" style={{ height: `${height}px` }} />
   ) : null;
 
+/**
+ * Keeps the keyboard in the rows when the one that has it goes: it is no longer
+ * near the screen, or a refresh took it elsewhere. The focus would fall on the
+ * page, where Page Down scrolls nothing.
+ */
+function useFocusOfRows() {
+  // Set while something in the rows has the focus. React tells of no blur for
+  // what it takes away itself.
+  const rows = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) {
+      rows.current?.focus({ preventScroll: true });
+    }
+  });
+  return {
+    tabIndex: -1,
+    style: { outline: 'none' },
+    onFocus: (e: React.FocusEvent<HTMLElement>) => {
+      rows.current = e.currentTarget;
+    },
+    onBlur: () => {
+      rows.current = null;
+    },
+  };
+}
+
 export const ResourceTable: React.FC<ResourceTableProps> = ({
   columns,
   visibleColumns,
@@ -78,6 +104,7 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
   children,
 }) => {
   const { start, end, before, after, setBody } = useRowWindow(rowCount);
+  const focusOfRows = useFocusOfRows();
 
   // The resize handle sits inside the header cell with its own aria-label,
   // which the cell's name-from-content would swallow ("Name Resize Name
@@ -161,7 +188,7 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
               })}
             </tr>
           </thead>
-          <tbody className="table-body" ref={setBody}>
+          <tbody className="table-body" ref={setBody} {...focusOfRows}>
             <Gap height={before} />
             {Array.from({ length: end - start }, (_, i) => children(start + i))}
             <Gap height={after} />

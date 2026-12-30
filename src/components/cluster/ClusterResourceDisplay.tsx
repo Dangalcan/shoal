@@ -10,6 +10,10 @@ import {
 import { K8sResource } from '../../types/k8s-types';
 import { SortConfig } from '../../lib/sorting/types';
 import type { NameSearchState } from '../../features/clusters/useNameSearch';
+import {
+  usePluginModal,
+  type PluginModalController,
+} from '../../features/plugins/sandbox/usePluginModal';
 
 interface ClusterResourceDisplayProps {
   loading: boolean;
@@ -100,7 +104,21 @@ function NoMatches({
   );
 }
 
-export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
+export function ClusterResourceDisplay(props: ClusterResourceDisplayProps) {
+  const { openModal, modalNode } = usePluginModal();
+  return (
+    <>
+      <Resources {...props} onPluginAction={openModal} />
+      {modalNode}
+    </>
+  );
+}
+
+interface ResourcesProps extends ClusterResourceDisplayProps {
+  onPluginAction: PluginModalController['openModal'];
+}
+
+const Resources: React.FC<ResourcesProps> = ({
   loading,
   error,
   updatedAt,

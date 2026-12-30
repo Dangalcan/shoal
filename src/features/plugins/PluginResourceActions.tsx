@@ -3,8 +3,11 @@
  *
  * Renders the row-action buttons that enabled plugins contribute to a resource
  * table (declared in the manifest as `extensions.resourceActions`). Clicking a
- * button opens the plugin's action component in a sandboxed modal frame, with
+ * button asks for the plugin's action component in a sandboxed modal frame, with
  * the selected resource passed as props — no plugin code runs in the host.
+ *
+ * The modal belongs to whoever has the table, not to the row: a row goes when
+ * it is no longer near the screen, and the modal would go with it.
  */
 
 import { useMemo } from 'react';
@@ -36,7 +39,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { usePlugins } from './PluginProvider';
-import { usePluginModal } from './sandbox/usePluginModal';
+import type { PluginModalController } from './sandbox/usePluginModal';
 import type {
   Plugin,
   ResourceActionWidget,
@@ -111,16 +114,15 @@ function ActionIcon({ name }: { name?: string }) {
 interface PluginResourceActionsProps {
   resource: K8sResource;
   resourceType: string;
+  onOpen: PluginModalController['openModal'];
 }
 
 export function PluginResourceActions({
   resource,
   resourceType,
+  onOpen,
 }: PluginResourceActionsProps) {
   const actions = usePluginResourceActions(resourceType);
-  const { openModal, modalNode } = usePluginModal();
-
-  if (actions.length === 0) return null;
 
   return (
     <>
@@ -130,12 +132,11 @@ export function PluginResourceActions({
           className="action-button action-button-plugin"
           aria-label={`${action.label} ${resource.metadata.name} (${plugin.manifest.name})`}
           title={`${action.label} (${plugin.manifest.name})`}
-          onClick={() => openModal(plugin.manifest.id, action.id, { resource })}
+          onClick={() => onOpen(plugin.manifest.id, action.id, { resource })}
         >
           <ActionIcon name={action.icon} />
         </button>
       ))}
-      {modalNode}
     </>
   );
 }

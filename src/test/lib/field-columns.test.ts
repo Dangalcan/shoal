@@ -262,6 +262,17 @@ const CASES: Case[] = [
   },
   {
     type: 'ingress',
+    col: 'address',
+    name: 'several addresses',
+    resource: res({
+      status: {
+        loadBalancer: { ingress: [{ ip: '10.0.0.1' }, { ip: '10.0.0.2' }] },
+      },
+    }),
+    text: '10.0.0.1, 10.0.0.2',
+  },
+  {
+    type: 'ingress',
     col: 'ports',
     name: 'a default backend and TLS',
     resource: res({ spec: { defaultBackend: {}, tls: [] } }),

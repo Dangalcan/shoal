@@ -51,12 +51,14 @@ export const renderCell = ({
   }
   const column = getFieldColumn(resourceType, colId);
   if (!column) return renderGenericCell({ colId, resource, style });
+  const text = fieldColumnText(column, resource);
   return (
     <TextCell
       key={colId}
-      content={fieldColumnText(column, resource)}
+      content={text}
       variant={column.mono ? 'mono' : 'default'}
-      title={column.title?.(resource)}
+      // The column can be narrower than the text
+      title={column.title?.(resource) ?? text}
       style={style}
     />
   );
