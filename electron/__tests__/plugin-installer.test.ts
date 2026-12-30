@@ -263,9 +263,13 @@ describe('installFromCatalog', () => {
   });
 
   it('keeps inside its own folder whatever version the catalog gives', async () => {
+    const check = vi.spyOn(signatureService, 'checkPlugin');
     serve(archive(NEW_FILES));
     await installFromCatalog(entry({ version: '1.0.0/../../../escaped' }));
-    expect(fs.readdirSync(root).sort()).not.toContain('escaped');
+    // Asked while it works: afterwards nothing is left, wherever it was.
+    const [used] = check.mock.calls[0]!;
+    expect(path.relative(incoming, used)).not.toMatch(/^\.\./);
     expect(installedFiles()).toEqual(NEW_FILES);
+    check.mockRestore();
   });
 });
