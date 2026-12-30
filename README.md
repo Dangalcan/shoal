@@ -105,6 +105,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 - 📝 Describe, YAML and recent logs for any resource
 - 📡 Live log streaming (Follow, like `kubectl logs -f`) with a container picker and auto-scroll that pauses while you read
 - 🔄 Rollout restart for Deployments, DaemonSets, StatefulSets
+- ⏯️ Run a CronJob now, without waiting for its schedule
 - ⚖️ Scale Deployments and StatefulSets to any replica count
 - 🗑️ Delete any resource directly from the UI
 

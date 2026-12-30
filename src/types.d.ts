@@ -267,6 +267,12 @@ export interface ElectronAPI {
     resourceName: string;
     namespace: string;
   }) => Promise<Result<void>>;
+  /** Runs a CronJob now, whatever its schedule says. Gives the name of the Job. */
+  runCronJob: (args: {
+    contextName: string;
+    resourceName: string;
+    namespace: string;
+  }) => Promise<Result<string>>;
   deleteResource: (args: {
     contextName: string;
     resourceType: string;

@@ -106,7 +106,8 @@
   &-yaml:hover {
     color: rgb(147 51 234);
   }
-  &-restart:hover {
+  &-restart:hover,
+  &-run:hover {
     color: var(--color-success);
   }
   &-logs:hover {

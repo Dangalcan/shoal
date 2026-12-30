@@ -35,6 +35,7 @@ interface ClusterResourceDisplayProps {
   onExec: (item: K8sResource) => void;
   onForward: (item: K8sResource) => void;
   onScale: (item: K8sResource) => void;
+  onRun: (item: K8sResource) => void;
   onDelete: (item: K8sResource) => void;
   onRetry: () => void;
   selectedNamespace: string;
@@ -121,6 +122,7 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
   onExec,
   onForward,
   onScale,
+  onRun,
   onDelete,
   onRetry,
   selectedNamespace,
@@ -179,6 +181,7 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
                 onExec={onExec}
                 onForward={onForward}
                 onScale={onScale}
+                onRun={onRun}
                 onDelete={onDelete}
               />
             ))}

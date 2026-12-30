@@ -76,6 +76,9 @@ All notable changes to Shoal are documented here. The format follows
   contains what you type, and says how many they are (`3 of 40`). The text stays
   when you change the tab or the namespace. Events are searched by the object
   they are about.
+- A CronJob has a **Run Now** button, which creates a Job from it without waiting
+  for its schedule. Shoal asks first and says the name of the Job. It works on a
+  suspended CronJob too, which stays suspended.
 
 ### Changed
 
@@ -93,6 +96,7 @@ All notable changes to Shoal are documented here. The format follows
   the Dashboard. It was a green **Active**, which looked as if the cluster ran
   even when it was stopped. The Dashboard also says which clusters are stopped,
   and no longer calls the other ones **Available**.
+- The terminal keeps the last 10,000 lines above the screen. It kept 1,000.
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.

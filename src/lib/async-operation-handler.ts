@@ -10,8 +10,8 @@ export interface AsyncOperationOptions<T = unknown> {
    * an operation that takes minutes and whose progress the page shows.
    */
   loadingMessage?: string;
-  /** Message to show in success toast */
-  successMessage: string;
+  /** Message to show in success toast; a function when it needs the result. */
+  successMessage: string | ((data: T) => string);
   /** More about it, under the message. */
   successDescription?: string;
   /** Title for error toast */
@@ -73,7 +73,12 @@ export async function handleAsyncOperation<T = void>(
         toast.info(cancelled, { id: toastId });
         return result;
       }
-      toast.success(options.successMessage, {
+      const { successMessage } = options;
+      const message =
+        typeof successMessage === 'function'
+          ? successMessage(result.data)
+          : successMessage;
+      toast.success(message, {
         id: toastId,
         description: options.successDescription,
       });

@@ -87,6 +87,11 @@ const renderTerminal = (
 };
 
 describe('Terminal', () => {
+  it('keeps 10,000 lines above the screen', () => {
+    renderTerminal('local');
+    expect(lastXtermOptions.scrollback).toBe(10_000);
+  });
+
   it('attaches only once it is listening', () => {
     renderTerminal('local');
     expect(api.terminalAttach).toHaveBeenCalledWith('s1');

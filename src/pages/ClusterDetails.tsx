@@ -87,6 +87,7 @@ export function ClusterDetails() {
             onExec={modals.openExec}
             onForward={modals.openForward}
             onScale={modals.openScale}
+            onRun={modals.openRun}
             onDelete={modals.openDelete}
             onRetry={view.fetchData}
             selectedNamespace={view.selectedNamespace}
@@ -99,6 +100,7 @@ export function ClusterDetails() {
           modals={modals}
           onDeleteItem={view.deleteItem}
           onScaleItem={view.scaleItem}
+          onRunItem={view.runItem}
           clusterDeletion={view.clusterDeletion}
         />
       </div>

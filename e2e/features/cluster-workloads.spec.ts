@@ -17,8 +17,8 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  * YAML, saved back to the library, scaled, restarted and deleted; its pods
  * are listed from the cluster list, opened in a shell, followed in the log
  * viewer and reached through a port-forward; a port-forward to CoreDNS
- * answers real HTTP requests until it is stopped; the cluster is finally
- * deleted from its own details page.
+ * answers real HTTP requests until it is stopped; a CronJob is run by hand;
+ * the cluster is finally deleted from its own details page.
  *
  * Prerequisites: kubectl and kind on the PATH and a container runtime for
  * kind (the Linux CI smoke job; not the Windows one). The app runs on a
@@ -46,6 +46,8 @@ const PLACED_CONFIG = 'e2e-placed-config';
 const FOLDER = `e2e-folder-${RUN_ID}`;
 const FOLDER_NAMESPACE = 'e2e-folder';
 const FOLDER_CONFIG = 'e2e-folder-config';
+/** Suspended, so nothing but the test runs it. */
+const CRONJOB = 'e2e-cron';
 /** What the shell container's web server answers on port 8080. */
 const POD_PAGE = 'e2e-pod-ok';
 
@@ -120,6 +122,18 @@ async function openTab(name: string): Promise<void> {
   await expect(
     window.locator('.tab-button-active', { hasText: label })
   ).toBeVisible();
+}
+
+/** Shows the tab of a kind that is hidden until somebody asks for it. */
+async function showTab(name: string): Promise<void> {
+  await window.locator('button[title="Display Settings"]').click();
+  // Its category can be collapsed; filtering shows the item.
+  await window.locator('.settings-search-input').fill(name);
+  await window
+    .locator('.settings-dropdown .settings-item-button')
+    .filter({ hasText: new RegExp(`^${name}$`) })
+    .click();
+  await window.locator('button[title="Close Settings"]').click();
 }
 
 function row(text: string) {
@@ -862,14 +876,7 @@ test('the PodSecurityAdmission tab shows the levels set on each namespace @pod-s
   expect(label.status, label.stderr).toBe(0);
 
   await openClusterDetails();
-  await window.locator('button[title="Display Settings"]').click();
-  // Its category (Advanced) starts collapsed; filtering shows the item.
-  await window.locator('.settings-search-input').fill('PodSecurity');
-  await window
-    .locator('.settings-dropdown .settings-item-button')
-    .filter({ hasText: /^PodSecurityAdmission$/ })
-    .click();
-  await window.locator('button[title="Close Settings"]').click();
+  await showTab('PodSecurityAdmission');
   await openTab('PodSecurityAdmission');
 
   const namespace = window.locator('.table-row').filter({
@@ -888,6 +895,47 @@ test('the PodSecurityAdmission tab shows the levels set on each namespace @pod-s
   );
   await describe.locator('.close-footer-button').click();
   await expect(describe).not.toBeVisible();
+});
+
+test('a suspended CronJob runs when asked and stays suspended @run-cronjob', async () => {
+  test.setTimeout(120_000);
+  const created = kubectl(
+    ...['create', 'cronjob', CRONJOB, '--schedule=0 0 1 1 *'],
+    '--image=registry.k8s.io/e2e-test-images/busybox:1.36.1-1',
+    ...['--', 'echo', 'e2e-cron-ran']
+  );
+  expect(created.status, created.stderr).toBe(0);
+  const suspended = kubectl(
+    ...['patch', 'cronjob', CRONJOB, '-p', '{"spec":{"suspend":true}}']
+  );
+  expect(suspended.status, suspended.stderr).toBe(0);
+
+  await openClusterDetails();
+  await showTab('CronJobs');
+  await showTab('Jobs');
+  await openTab('CronJobs');
+  const cronJob = row(CRONJOB);
+  await expect(cronJob).toBeVisible({ timeout: 30_000 });
+  await cronJob.hover();
+  await cronJob.locator('.action-button-run').click();
+  await expect(window.locator('.confirm-modal-body')).toContainText(
+    'The CronJob is suspended, and stays so.'
+  );
+  await window.getByRole('button', { name: 'Run now', exact: true }).click();
+  const done = toast(`Created the Job ${CRONJOB}-manual-`);
+  await expect(done).toBeVisible({ timeout: 30_000 });
+  const job = /e2e-cron-manual-[0-9a-f]{6}/.exec(await done.innerText())![0];
+
+  await openTab('Jobs');
+  await expect(row(job)).toContainText('Complete', { timeout: 60_000 });
+  expect(kubectl('logs', `job/${job}`).stdout.trim()).toBe('e2e-cron-ran');
+  expect(
+    kubectl('get', 'cronjob', CRONJOB, '-o', 'jsonpath={.spec.suspend}').stdout
+  ).toBe('true');
+
+  // The Job belongs to the CronJob, so it goes with it.
+  expect(kubectl('delete', 'cronjob', CRONJOB).status).toBe(0);
+  await expect(row(job)).toHaveCount(0, { timeout: 60_000 });
 });
 
 test('deleting the Deployment removes it from the cluster @delete-resource', async () => {

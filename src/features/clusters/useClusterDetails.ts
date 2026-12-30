@@ -33,10 +33,8 @@ export function useClusterDetails(name: string | undefined) {
   );
   const nameSearch = useNameSearch(name, activeTab, items);
   const { matches } = nameSearch;
-  const { handleRestart, handleDelete, handleScale } = useResourceActions(
-    name,
-    fetchData
-  );
+  const { handleRestart, handleRun, handleDelete, handleScale } =
+    useResourceActions(name, fetchData);
   const modals = useModalState();
   const activeConfig = RESOURCE_CONFIGS.find((c) => c.id === activeTab);
   const table = useTableState(activeConfig?.defaultVisibleColumns || []);
@@ -81,6 +79,8 @@ export function useClusterDetails(name: string | undefined) {
   // Row actions take the row; the resource kind is the active tab's.
   const restartItem = (item: K8sResource) =>
     handleRestart(item.metadata.name, item.metadata.namespace || '', activeTab);
+  const runItem = (item: K8sResource) =>
+    handleRun(item.metadata.name, item.metadata.namespace || '');
   const deleteItem = (item: K8sResource) =>
     handleDelete(item.metadata.name, item.metadata.namespace || '', activeTab);
   const scaleItem = (item: K8sResource, replicas: number) =>
@@ -111,6 +111,7 @@ export function useClusterDetails(name: string | undefined) {
     modals,
     displaySettings,
     restartItem,
+    runItem,
     deleteItem,
     scaleItem,
     clusterDeletion,

@@ -31,6 +31,7 @@ function renderModals(
     openExec: vi.fn(),
     openForward: vi.fn(),
     openScale: vi.fn(),
+    openRun: vi.fn(),
     closeAll: vi.fn(),
   };
   const clusterDeletion: ClusterDeletion = {
@@ -42,6 +43,7 @@ function renderModals(
   };
   const onDeleteItem = vi.fn();
   const onScaleItem = vi.fn();
+  const onRunItem = vi.fn();
   render(
     <ClusterDetailsModals
       name="kind-dev"
@@ -49,13 +51,43 @@ function renderModals(
       modals={modals}
       onDeleteItem={onDeleteItem}
       onScaleItem={onScaleItem}
+      onRunItem={onRunItem}
       clusterDeletion={clusterDeletion}
     />
   );
-  return { modals, onDeleteItem, onScaleItem };
+  return { modals, onDeleteItem, onScaleItem, onRunItem };
 }
 
 describe('ClusterDetailsModals', () => {
+  it.each([
+    [false, 'Its schedule does not change.'],
+    [true, 'The CronJob is suspended, and stays so.'],
+  ])('asks before it runs a CronJob (suspended: %s)', (suspend, says) => {
+    const backup = {
+      metadata: { name: 'backup', namespace: 'shop' },
+      spec: { suspend },
+    } as unknown as K8sResource;
+    const { modals, onRunItem } = renderModals('run', backup);
+    expect(
+      screen.getByText(
+        `This creates a Job from backup, which starts at once. ${says}`
+      )
+    ).toBeInTheDocument();
+    expect(onRunItem).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+
+    expect(onRunItem).toHaveBeenCalledExactlyOnceWith(backup);
+    expect(modals.closeAll).toHaveBeenCalled();
+  });
+
+  it('only closes the run dialog when no row is selected', () => {
+    const { modals, onRunItem } = renderModals('run', null);
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(onRunItem).not.toHaveBeenCalled();
+    expect(modals.closeAll).toHaveBeenCalled();
+  });
+
   it('scales the selected row to the chosen count', () => {
     const { modals, onScaleItem } = renderModals('scale', deployment);
     const input = screen.getByLabelText('Replica count');

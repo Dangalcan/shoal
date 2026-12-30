@@ -161,6 +161,10 @@ export const mockApi: ElectronAPI = {
     console.log('[MockAPI] rolloutRestart:', args);
     return { success: true, data: undefined };
   },
+  runCronJob: async (args) => {
+    console.log('[MockAPI] runCronJob:', args);
+    return { success: true, data: `${args.resourceName}-manual-000000` };
+  },
   deleteResource: async (args) => {
     console.log('[MockAPI] deleteResource:', args);
     return { success: true, data: undefined };
