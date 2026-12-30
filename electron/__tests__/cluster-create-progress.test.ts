@@ -87,6 +87,17 @@ describe('nextProgress with kind', () => {
     expect(downloading[0].step).toContain('Ensuring node image');
   });
 
+  it('knows the image from then on', () => {
+    const images = follow('kind', KIND).map(({ image }) => image);
+    expect(images[0]).toBe('');
+    expect(new Set(images.slice(1))).toEqual(new Set(['kindest/node:v1.30.0']));
+    // It would work without it.
+    expect(last('kind', [' • Ensuring node image  ...'])).toMatchObject({
+      downloading: true,
+      image: '',
+    });
+  });
+
   it('is settling from the end of a step to the start of the next', () => {
     const states = follow('kind', KIND);
     for (const [index, line] of KIND.entries()) {

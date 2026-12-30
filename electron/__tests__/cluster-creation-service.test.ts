@@ -12,7 +12,12 @@ import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { safeExec, safeSpawn } from '../utils/safe-exec';
 import type { SafeSpawnOptions, ToolOutput } from '../utils/safe-exec';
-import type { ClusterCreation, ClusterProvider } from '../types/cluster-types';
+import { assertPortsFree } from '../services/cluster/free-ports';
+import type {
+  ClusterCreation,
+  ClusterOptions,
+  ClusterProvider,
+} from '../types/cluster-types';
 import log from '../logger';
 
 vi.mock('../logger', () => ({
@@ -29,6 +34,7 @@ vi.mock('../utils/safe-exec', async (importOriginal) => ({
   safeExec: vi.fn(),
   safeSpawn: vi.fn(),
 }));
+vi.mock('../services/cluster/free-ports', () => ({ assertPortsFree: vi.fn() }));
 vi.mock('../services/kubernetes/kubernetes-service', () => ({
   kubernetesService: { getCurrentContext: vi.fn() },
 }));
@@ -92,16 +98,21 @@ describe('ClusterCreationService', () => {
     vi
       .mocked(safeExec)
       .mock.calls.map(([tool, args]) => [tool, ...args].join(' '));
-  /** What ran apart from the list of the clusters. */
+  /** What ran apart from the questions: the clusters there are, a version. */
   const actions = () =>
-    commands().filter((command) => !Object.values(LIST).includes(command));
+    commands().filter(
+      (command) => ![...Object.values(LIST), 'k3d version'].includes(command)
+    );
   const failure = (message: string, stderr = '') =>
     Object.assign(new Error(message), { stderr });
 
   /** Creates "demo" as far as the tool running. */
-  async function start(provider: ClusterProvider = 'kind') {
+  async function start(
+    provider: ClusterProvider = 'kind',
+    options?: ClusterOptions
+  ) {
     const before = tools.length;
-    const result = service.create('demo', provider);
+    const result = service.create('demo', provider, options);
     await vi.waitFor(() => expect(tools).toHaveLength(before + 1));
     return { result, tool: tools[before] };
   }
@@ -202,6 +213,137 @@ describe('ClusterCreationService', () => {
       expect(args.includes('--api-port')).toBe(local);
       tool.succeed();
       await result;
+    });
+
+    it('gives the tool the options, and its input', async () => {
+      const { result, tool } = await start('kind', {
+        version: '1.31.0',
+        workers: 1,
+      });
+      expect(safeSpawn).toHaveBeenCalledWith(
+        'kind',
+        expect.arrayContaining(['--image', 'kindest/node:v1.31.0', '-']),
+        expect.objectContaining({
+          input: expect.stringContaining('"role":"worker"'),
+        })
+      );
+      tool.succeed();
+      await expect(result).resolves.toMatchObject({ data: 'created' });
+    });
+
+    it('starts no tool when a port is taken', async () => {
+      vi.mocked(assertPortsFree).mockRejectedValueOnce(
+        new Error('The port 8080 is already in use')
+      );
+      const ports = [{ hostPort: 8080, nodePort: 30080 }];
+      await expect(service.create('demo', 'kind', { ports })).resolves.toEqual({
+        success: false,
+        error: 'The port 8080 is already in use',
+      });
+      expect(assertPortsFree).toHaveBeenCalledWith(
+        expect.objectContaining({ ports, address: '127.0.0.1' })
+      );
+      expect(safeSpawn).not.toHaveBeenCalled();
+      expect(service.current()).toBeNull();
+      expect(clustersBusy()).toBe(false);
+    });
+
+    it('does not look here for the ports of a Docker on another computer', async () => {
+      vi.stubEnv('DOCKER_HOST', 'tcp://192.0.2.7:2376');
+      const { result, tool } = await start('kind', {
+        ports: [{ hostPort: 8080, nodePort: 30080 }],
+      });
+      expect(assertPortsFree).not.toHaveBeenCalled();
+      tool.succeed();
+      await result;
+    });
+
+    describe('where Docker has cgroup v1', () => {
+      const CGROUP = 'docker info --format {{.CgroupVersion}}';
+      const NOT_HERE =
+        'Kubernetes 1.35 needs cgroup v2, and Docker uses cgroup v1 on this computer. Choose version 1.34 or older';
+      const KUBELET =
+        'ERROR: failed to create cluster: failed to init node: The kubelet is not healthy\n';
+      const KIND_135 = [
+        ' • Ensuring node image (kindest/node:v1.35.0) 🖼  ...',
+        ' ✓ Ensuring node image (kindest/node:v1.35.0) 🖼',
+        KIND_NODES,
+      ];
+
+      beforeEach(() => {
+        answers[CGROUP] = '1\n';
+      });
+
+      it('refuses a version that would not start', async () => {
+        await expect(
+          service.create('demo', 'kind', { version: '1.35.0' })
+        ).resolves.toEqual({ success: false, error: NOT_HERE });
+        expect(safeSpawn).not.toHaveBeenCalled();
+      });
+
+      it('gives that reason when it was the version of kind', async () => {
+        const { result, tool } = await start();
+        tool.write(...KIND_135);
+        tool.fail(`kind: ${KUBELET.trim()}`, KUBELET);
+        await expect(result).resolves.toEqual({
+          success: false,
+          error: `kind: failed to create cluster: failed to init node: The kubelet is not healthy. ${NOT_HERE}`,
+        });
+      });
+
+      it('refuses the version of k3d, which says it before', async () => {
+        answers['k3d version'] =
+          'k3d version v5.9.0\nk3s version v1.35.12-k3s1 (default)\n';
+        await expect(service.create('demo', 'k3d')).resolves.toEqual({
+          success: false,
+          error: NOT_HERE,
+        });
+        expect(safeSpawn).not.toHaveBeenCalled();
+        // One that was chosen is what counts.
+        const { result, tool } = await start('k3d', { version: '1.33.4' });
+        tool.succeed();
+        await expect(result).resolves.toMatchObject({ data: 'created' });
+      });
+
+      it.each([
+        ['cannot say it', failure('k3d is gone')],
+        ['says something else', 'k3d version v6'],
+      ])('goes on when k3d %s', async (_what, answer) => {
+        answers['k3d version'] = answer;
+        const { result, tool } = await start('k3d');
+        tool.succeed();
+        await expect(result).resolves.toMatchObject({ data: 'created' });
+      });
+
+      it('has no other reason than the one of the tool', async () => {
+        // It failed before it made anything.
+        const early = await start();
+        early.tool.write(...KIND_135.slice(0, 1));
+        early.tool.fail('kind: no such image');
+        await expect(early.result).resolves.toMatchObject({
+          error: 'kind: no such image',
+        });
+
+        // Another version.
+        const older = await start();
+        older.tool.write(KIND_IMAGE, KIND_NODES);
+        older.tool.fail('kind: a port is taken');
+        await expect(older.result).resolves.toMatchObject({
+          error: 'kind: a port is taken',
+        });
+      });
+    });
+
+    it('is cancelled, and not refused, when both come together', async () => {
+      vi.mocked(assertPortsFree).mockImplementationOnce(async () => {
+        service.cancel();
+        throw new Error('The port 8080 is already in use');
+      });
+      await expect(service.create('demo', 'kind')).resolves.toEqual({
+        success: true,
+        data: 'cancelled',
+      });
+      expect(safeSpawn).not.toHaveBeenCalled();
     });
 
     it('goes on when nobody can say whether the name is free', async () => {

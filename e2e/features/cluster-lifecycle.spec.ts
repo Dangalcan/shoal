@@ -8,7 +8,11 @@ import os from 'os';
 import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
-import { requiredVersion, serverVersion } from '../fixtures/kubernetes-version';
+import {
+  requiredImage,
+  requiredVersion,
+  serverVersion,
+} from '../fixtures/kubernetes-version';
 import type { Provider } from '../fixtures/kubernetes-version';
 import { toolInstalled } from '../fixtures/tool-stubs';
 
@@ -40,7 +44,8 @@ function toast(window: Page, type: 'success' | 'error' | 'info', text: string) {
 async function submitCluster(
   window: Page,
   provider: Provider,
-  name: string
+  name: string,
+  fillOptions: () => Promise<unknown> = async () => {}
 ): Promise<void> {
   await window.getByRole('link', { name: 'Clusters' }).click();
   await expect(window.locator('.clusters-title')).toBeVisible();
@@ -51,6 +56,7 @@ async function submitCluster(
   await expect(
     window.locator('.provider-button-selected', { hasText: provider })
   ).toBeVisible();
+  await fillOptions();
   await window.getByRole('button', { name: 'Create Cluster' }).click();
 }
 
@@ -221,6 +227,7 @@ test('create and delete a k3d cluster @k3d-cluster', async () => {
 async function stopHalfway(
   provider: Provider,
   name: string,
+  workers: number,
   stop: (app: ElectronApplication, window: Page) => Promise<void>
 ): Promise<void> {
   test.setTimeout(300_000);
@@ -229,7 +236,9 @@ async function stopHalfway(
   try {
     app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
     const window = await mainWindow(app);
-    await submitCluster(window, provider, name);
+    await submitCluster(window, provider, name, () =>
+      window.getByLabel('Workers').selectOption(String(workers))
+    );
     await nodeStarts(window, provider);
     expect(containersOf(name)).not.toBe('');
 
@@ -247,7 +256,7 @@ async function stopHalfway(
 
 async function cancelHalfway(provider: Provider): Promise<void> {
   const name = `e2e-cancel-${provider}`;
-  await stopHalfway(provider, name, async (_app, window) => {
+  await stopHalfway(provider, name, 1, async (_app, window) => {
     // It goes on without the page, which finds it again on the way back.
     await window.getByRole('link', { name: 'Clusters' }).click();
     await window.getByRole('button', { name: 'Create Cluster' }).click();
@@ -278,7 +287,7 @@ test('cancel a k3d cluster halfway @create-progress', async () => {
 });
 
 test('close Shoal while a cluster is created @create-progress', () =>
-  stopHalfway('kind', 'e2e-close', (app) => app.close()));
+  stopHalfway('kind', 'e2e-close', 0, (app) => app.close()));
 
 /** Creates a cluster outside the app, with the kubeconfig of the test. */
 function createWithTool(provider: Provider, name: string, kubeconfig: string) {
@@ -480,6 +489,15 @@ const statefulSet = (name: string, image: string) =>
 const copiesOfImages = () =>
   fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('shoal-image-'));
 
+/** Chooses the image in the dialog of the card, and starts to load it. */
+async function loadIntoCluster(window: Page, context: string, image: string) {
+  await window.getByTitle(`Load image into ${context}`).click();
+  const dialog = window.getByRole('dialog', { name: 'Load Image' });
+  await dialog.getByPlaceholder('Search images').fill(image);
+  await dialog.getByRole('radio', { name: image }).check();
+  await dialog.getByRole('button', { name: 'Load Image' }).click();
+}
+
 /** Runs `work` with Clusters open, on a cluster made for it. */
 async function withCluster(
   provider: Provider,
@@ -489,7 +507,6 @@ async function withCluster(
     app: ElectronApplication;
     window: Page;
     kubeconfig: string;
-    /** Chooses the image in the dialog of the card, and starts to load it. */
     load: () => Promise<void>;
   }) => Promise<void>
 ): Promise<void> {
@@ -500,13 +517,7 @@ async function withCluster(
     app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
     const window = await mainWindow(app);
     await window.getByRole('link', { name: 'Clusters' }).click();
-    const load = async () => {
-      await window.getByTitle(`Load image into ${provider}-${name}`).click();
-      const dialog = window.getByRole('dialog', { name: 'Load Image' });
-      await dialog.getByPlaceholder('Search images').fill(image);
-      await dialog.getByRole('radio', { name: image }).check();
-      await dialog.getByRole('button', { name: 'Load Image' }).click();
-    };
+    const load = () => loadIntoCluster(window, `${provider}-${name}`, image);
     await work({ app, window, kubeconfig: kubeconfig.file, load });
     expect(copiesOfImages()).toEqual([]);
   } finally {
@@ -633,28 +644,184 @@ test('cancel an image halfway, and close Shoal halfway @load-image', async () =>
   });
 });
 
+/** A node image that this computer has: the one of the run, or any. */
+function nodeImageHere(provider: Provider): string {
+  const required = requiredImage(provider);
+  if (required) {
+    docker('pull', '--quiet', required);
+    // Docker finds one with a digest only without its tag.
+    return required.replace(/:[^:@/]+@/, '@');
+  }
+  const repository = provider === 'kind' ? 'kindest/node' : 'rancher/k3s';
+  const image = docker(
+    ...['image', 'ls', '--all', '--format', '{{.Repository}} {{.ID}}']
+  )
+    .split('\n')
+    .find((line) => line.startsWith(`${repository} `));
+  expect(image, `Docker has no ${repository}: create a cluster`).toBeTruthy();
+  return image!.split(' ')[1];
+}
+
+/** The version in a node image, as its tag says it. */
+const versionIn = (provider: Provider, image: string) =>
+  provider === 'kind'
+    ? docker('run', '--rm', '--entrypoint', 'cat', image, '/kind/version')
+    : /v\d\S+/
+        .exec(docker('run', '--rm', image, '--version'))![0]
+        .replace('+', '-');
+
+/** A port that nothing uses on this computer. */
+async function freePort(): Promise<number> {
+  const server = net.createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as net.AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+/** What answers at a port of this computer, or null. */
+const answerAt = (port: number) =>
+  fetch(`http://127.0.0.1:${port}`, { signal: AbortSignal.timeout(5000) })
+    .then((response) => response.text())
+    .catch(() => null);
+
 /**
- * The tool starts, and the image it needs does not exist: the message has to be
- * the reason, and not the progress before it or what k3d writes about undoing
- * the work. Only where the tools take their image from the environment
- * (e2e/fixtures/node-image).
+ * A cluster with the version, the workers and the port that were chosen. What
+ * runs in it answers on this computer, also after a stop and a start.
  */
-async function failHalfway(
-  provider: Provider,
-  variable: string,
-  image: string
-): Promise<void> {
-  test.skip(!requiredVersion(provider), 'needs e2e/fixtures/node-image');
+async function createWithOptions(provider: Provider): Promise<void> {
+  test.setTimeout(540_000);
+  const name = `e2e-options-${provider}`;
+  const context = `${provider}-${name}`;
+  const here = nodeImageHere(provider);
+  const version = versionIn(provider, here);
+  // A name that neither the tool nor a registry knows: it was the choice.
+  const nodeImage = `shoal-e2e/${provider === 'kind' ? 'kindest/node' : 'rancher/k3s'}:${version}`;
+  const image = `shoal-e2e-options:${provider}`;
+  const port = await freePort();
+  const kubeconfig = writeKubeconfig(name, EMPTY_KUBECONFIG);
+  let app: ElectronApplication | undefined;
+  try {
+    docker('tag', here, nodeImage);
+    buildImage(image, 'works');
+    app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
+    const window = await mainWindow(app);
+
+    // ── 1. The port is taken: it says which, and nothing is made ─────────
+    await whileTaken(port, async () => {
+      await submitCluster(window, provider, name, async () => {
+        await window.getByLabel('Kubernetes Version').selectOption(nodeImage);
+        await window.getByLabel('Workers').selectOption('1');
+        await window.getByRole('button', { name: 'Add Port' }).click();
+        await window.getByLabel('Port of this computer').fill(String(port));
+        await window.getByLabel('Port of the cluster').fill('30080');
+      });
+      await expect(
+        toast(window, 'error', 'Cluster creation failed')
+      ).toContainText(`The port ${port} is already in use on this computer`);
+      expect(containersOf(name)).toBe('');
+    });
+
+    // ── 2. It is free: the same form creates the cluster ─────────────────
+    await window.getByRole('button', { name: 'Create Cluster' }).click();
+    await nodeStarts(window, provider);
+    await expect(
+      toast(window, 'success', `Cluster "${name}" created.`)
+    ).toBeVisible({ timeout: 240_000 });
+    expect(serverVersion(kubeconfig.file, provider)).toBe(
+      version.replace('-k3s', '+k3s')
+    );
+    // A worker can come after the end of the tool.
+    await expect
+      .poll(
+        () =>
+          kubectl(kubeconfig.file, 'get', 'nodes', '-o', 'name').split('\n'),
+        { timeout: 60_000 }
+      )
+      .toHaveLength(2);
+    const containers = docker(
+      ...['ps', '--filter', `name=${name}`],
+      ...['--format', '{{.Image}} {{.Ports}}']
+    );
+    expect(containers.split(nodeImage)).toHaveLength(3);
+    // Only this computer reaches the port.
+    expect(containers).toContain(`127.0.0.1:${port}->30080/tcp`);
+    expect(containers).not.toMatch(/0\.0\.0\.0:|\[?::\]?:/);
+
+    // ── 3. An image that is loaded runs on it, and answers at the port ───
+    // The Deployment is there before, waiting for its image: made after it, it
+    // may or may not be in time for Shoal to ask about it.
+    kubectl(
+      kubeconfig.file,
+      ...['create', 'deployment', 'web', `--image=${image}`, '--'],
+      ...['sh', '-c'],
+      'mkdir /www && echo "$VERSION" > /www/index.html && httpd -f -p 80 -h /www'
+    );
+    kubectl(
+      kubeconfig.file,
+      ...['create', 'service', 'nodeport', 'web'],
+      ...['--tcp=80:80', '--node-port=30080']
+    );
+    await loadIntoCluster(window, context, image);
+    await expect(
+      toast(window, 'success', `Image "${image}" loaded into "${context}".`)
+    ).toBeVisible({ timeout: 120_000 });
+    const restart = window.getByRole('dialog', { name: 'Restart Workloads?' });
+    await expect(restart.getByRole('listitem')).toHaveText([
+      'Deployment default/web',
+    ]);
+    await restart.getByRole('button', { name: 'Restart 1' }).click();
+    const answers = () =>
+      expect.poll(() => answerAt(port), { timeout: 180_000 }).toBe('works\n');
+    await answers();
+
+    // ── 4. Stopped and started, it answers again ─────────────────────────
+    const card = window.locator('.cluster-card', { hasText: name });
+    await card.locator('.stop-cluster-button').click();
+    await window.getByRole('button', { name: 'Stop Cluster' }).click();
+    await expect(
+      toast(window, 'success', `Cluster "${context}" stopped.`)
+    ).toBeVisible({ timeout: 120_000 });
+    expect(await answerAt(port)).toBeNull();
+    await card.locator('.start-cluster-button').click();
+    await expect(
+      toast(window, 'success', `Cluster "${context}" started.`)
+    ).toBeVisible({ timeout: 240_000 });
+    await answers();
+  } finally {
+    await app?.close();
+    removeCluster(provider, name, kubeconfig.file);
+    // Only the names: the node image keeps the one it had.
+    spawnSync('docker', ['image', 'rm', nodeImage, image]);
+    fs.rmSync(kubeconfig.dir, { recursive: true, force: true });
+  }
+}
+
+test('choose the version, the workers and the ports of a kind cluster @cluster-options', () =>
+  createWithOptions('kind'));
+
+test('choose the version, the workers and the ports of a k3d cluster @cluster-options', async () => {
+  test.skip(k3dMissing(), NO_K3D);
+  await createWithOptions('k3d');
+});
+
+/**
+ * The tool starts, and the version that was typed does not exist: the message
+ * has to be the reason, and not the progress before it or what k3d writes about
+ * undoing the work.
+ */
+async function failHalfway(provider: Provider, image: string): Promise<void> {
   test.setTimeout(180_000);
   const name = 'e2e-no-image';
   const kubeconfig = writeKubeconfig(`no-image-${provider}`, EMPTY_KUBECONFIG);
   let app: ElectronApplication | undefined;
   try {
-    app = await launchApp({
-      env: { KUBECONFIG: kubeconfig.file, [variable]: image },
-    });
+    app = await launchApp({ env: { KUBECONFIG: kubeconfig.file } });
     const window = await mainWindow(app);
-    await submitCluster(window, provider, name);
+    await submitCluster(window, provider, name, async () => {
+      await window.getByLabel('Kubernetes Version').selectOption('other');
+      await window.getByLabel('Version or image').fill('1.0.99');
+    });
 
     const error = toast(window, 'error', 'Cluster creation failed');
     await expect(error).toContainText(`manifest for ${image} not found`, {
@@ -679,11 +846,13 @@ async function failHalfway(
   }
 }
 
-test('say why kind failed halfway @create-cluster', () =>
-  failHalfway('kind', 'SHOAL_E2E_NODE_IMAGE', 'kindest/node:v9.9.9'));
+test('say why kind failed halfway @create-cluster @cluster-options', () =>
+  failHalfway('kind', 'kindest/node:v1.0.99'));
 
-test('say why k3d failed halfway @k3d-cluster', () =>
-  failHalfway('k3d', 'SHOAL_E2E_K3S_IMAGE', 'rancher/k3s:v9.9.9-k3s1'));
+test('say why k3d failed halfway @k3d-cluster @cluster-options', async () => {
+  test.skip(k3dMissing(), NO_K3D);
+  await failHalfway('k3d', 'rancher/k3s:v1.0.99-k3s1');
+});
 
 /**
  * With Docker out of reach k3d deletes nothing and still exits with code 0:

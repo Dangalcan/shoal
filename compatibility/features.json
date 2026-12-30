@@ -31,6 +31,12 @@
       "since": "0.11.0"
     },
     {
+      "id": "cluster-options",
+      "area": "Clusters",
+      "name": "Choose the Kubernetes version, the workers and the ports of a kind or k3d cluster",
+      "since": "0.11.0"
+    },
+    {
       "id": "stop-start-cluster",
       "area": "Clusters",
       "name": "Stop a kind or k3d cluster and start it again",

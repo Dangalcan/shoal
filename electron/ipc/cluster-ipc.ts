@@ -30,6 +30,7 @@ import { clusterManagementService } from '../services/cluster/cluster-management
 import { clustersBusy } from '../services/cluster/cluster-operations';
 import { clusterPowerService } from '../services/cluster/cluster-power-service';
 import { settleClusters } from '../services/cluster/cluster-shutdown';
+import { nodeImages } from '../services/cluster/node-images';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { wrapIpcHandler, assertContext, sendToMainFrame } from './ipc-utils';
 import { isMarketplaceEnabled } from '../utils/env-utils';
@@ -67,10 +68,20 @@ function registerClusterCreationHandlers(): void {
 
   ipcMain.handle(
     'create-cluster',
-    wrapIpcHandler('create-cluster', async (event, { name, provider }) => {
-      watcher = event.sender;
-      return await clusterCreationService.create(name, provider);
-    })
+    wrapIpcHandler(
+      'create-cluster',
+      async (event, { name, provider, ...options }) => {
+        watcher = event.sender;
+        return await clusterCreationService.create(name, provider, options);
+      }
+    )
+  );
+
+  ipcMain.handle(
+    'cluster-creation:node-images',
+    wrapIpcHandler('cluster-creation:node-images', async (_event, provider) =>
+      nodeImages(provider)
+    )
   );
 
   ipcMain.handle(

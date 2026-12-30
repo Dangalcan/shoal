@@ -3,7 +3,11 @@ import { useMainState } from '../../hooks/useMainState';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
 import { handleError } from '../../lib/error-handler';
 import { useApi } from '../../services/api-context';
-import type { ClusterCreation } from '../../types.d';
+import type {
+  ClusterCreation,
+  ClusterOptions,
+  ClusterProvider,
+} from '../../types.d';
 import { useClusterContext } from './ClusterContext';
 
 export interface UseClusterCreationResult {
@@ -15,7 +19,11 @@ export interface UseClusterCreationResult {
   /** A cluster is being created. Only one is, at a time. */
   busy: boolean;
   /** Creates a cluster and says how it went. True when it is there. */
-  create: (name: string, provider: string) => Promise<boolean>;
+  create: (
+    name: string,
+    provider: ClusterProvider,
+    options: ClusterOptions
+  ) => Promise<boolean>;
   /** Stops the creation and deletes what it had made. */
   cancel: () => Promise<void>;
 }
@@ -31,14 +39,20 @@ export function useClusterCreation(): UseClusterCreationResult {
   );
   const [submitting, setSubmitting] = useState(false);
 
-  const create = async (name: string, provider: string) => {
+  const create: UseClusterCreationResult['create'] = async (
+    name,
+    provider,
+    options
+  ) => {
     setSubmitting(true);
     // No loading toast: the page shows more, and for minutes the toast would
     // cover the button of the Clusters page that leads back here.
     const result = await handleAsyncOperation(
-      () => api.createCluster(name, provider),
+      () => api.createCluster(name, provider, options),
       {
         successMessage: `Cluster "${name}" created.`,
+        successDescription:
+          'Its nodes can take some seconds more to be ready. Until then, its pods wait.',
         cancelledMessage: (outcome) =>
           outcome === 'cancelled'
             ? `The creation of cluster "${name}" was cancelled.`

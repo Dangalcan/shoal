@@ -74,14 +74,45 @@ Shoal makes it easy to spin up local development clusters.
 
 1. Open **"Clusters"** in the left sidebar and click **"Create Cluster"**.
 2. Select your preferred provider (**kind** or **k3d**). If its CLI is missing, or Docker is not running, a notice explains what to install or start.
-3. Give your cluster a name.
-4. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
+3. Give your cluster a name. Under the field is what the tool takes: kind has no capitals and up to 49 characters, k3d up to 32.
+4. Choose [the version, the workers and the ports](#choosing-the-version-the-workers-and-the-ports), or leave them as they are.
+5. Click **"Create Cluster"**. The page shows the step kind or k3d is at, in their words. When they are downloading an image it says so: the first cluster can take several minutes, and neither tool says how much is left. You can go to another page meanwhile; the creation goes on, and Create Cluster shows it when you come back. If kind or k3d cannot create the cluster, the error message gives the reason they wrote (a port already in use, an image that cannot be downloaded).
+
+When the cluster is created its nodes may need some seconds more to be ready, above all with workers. What you apply meanwhile waits until they are.
 
 Shoal creates one cluster at a time. The Kubernetes API of the new cluster listens on `127.0.0.1`, so other computers on your network cannot reach it.
 
 **Cancelling**: **Cancel** stops the creation and deletes what it had made so far, which takes a few seconds. The images that were downloaded stay, for the next time. If there was already a cluster with that name, it is not touched. Closing Shoal while a cluster is being created cancels it too, and Shoal takes up to 20 seconds to close.
 
 If Shoal could not finish (the computer lost power, or the process was killed), some containers of the half-made cluster may stay in Docker, and the cluster is not in the list. Delete them with `kind delete cluster --name <name>` or `k3d cluster delete <name>`.
+
+### Choosing the Version, the Workers and the Ports
+
+All three are optional. Untouched, you get the cluster that kind or k3d creates by itself: its version of Kubernetes, one node and no ports.
+
+- **Kubernetes Version**: the default of the tool, a version whose image is already on your computer, or **Another version...**, where you type a whole version, such as `1.33.4`, or the name of an image with its tag, for instance from a registry of yours. The image that kind downloads for its default version is not in the list, because Docker keeps it without a version. A version that is not on your computer is downloaded, which for kind is about 1 GB. **See the versions there are** opens the list in your browser. A kind much older or newer than the version may not be able to create it; the [releases of kind](https://github.com/kubernetes-sigs/kind/releases) say which images each one was made for.
+- **Workers**: nodes besides the first one, up to 5, to try what depends on several nodes. With workers, the first node of kind runs no pods of yours; the one of k3d does. Each worker takes about 200 MB of memory before it runs anything.
+- **Ports**: each one takes a port of your computer to a port of the cluster, so that you can open what runs in it without a port forward. The port of the cluster is the `nodePort` of a Service of type `NodePort`, which is between 30000 and 32767:
+
+  ```yaml
+  apiVersion: v1
+  kind: Service
+  metadata:
+    name: web
+  spec:
+    type: NodePort
+    selector:
+      app: web
+    ports:
+      - port: 80
+        nodePort: 30080
+  ```
+
+  With `8080` → `30080`, the pods with `app: web` answer at `http://localhost:8080`. Choose the ports now: kind cannot add one to a cluster that is already made. If one is taken, Shoal says which one and creates nothing.
+
+Only your computer can open those ports. With **Let other computers use these ports**, anybody on a network your computer joins, a public Wi-Fi included, can open what answers on them, and Docker may let them through your firewall. If `DOCKER_HOST` names a Docker on another computer, all of them are ports of that computer, and Shoal cannot check whether they are free.
+
+**Kubernetes 1.35 and later need cgroup v2.** Where Docker uses cgroup v1, as on many Windows computers with WSL 2, they [do not start](https://kubernetes.io/docs/concepts/architecture/cgroups/), and Shoal tells you before it creates anything. With the default version of kind it can only tell you when kind fails, some minutes later. Choose 1.34 or older there. `docker info` says which one Docker uses, in the line `Cgroup Version`.
 
 ### Switching Contexts
 
