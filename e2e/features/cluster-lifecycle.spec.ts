@@ -529,6 +529,17 @@ async function expectLoaded(
   }
 }
 
+/** Restarts the workloads that Shoal finds for the image it has loaded. */
+async function restartUsers(window: Page, workloads: string[]): Promise<void> {
+  const dialog = window.getByRole('dialog', { name: 'Restart Workloads?' });
+  await expect(dialog.getByRole('listitem')).toHaveText(workloads, {
+    timeout: 30_000,
+  });
+  await dialog
+    .getByRole('button', { name: `Restart ${workloads.length}` })
+    .click();
+}
+
 /** Runs `work` with Clusters open, on a cluster made for it. */
 async function withCluster(
   provider: Provider,
@@ -583,11 +594,17 @@ async function loadImage(provider: Provider): Promise<void> {
           kubectl(kubeconfig, 'exec', workload, '--', 'printenv', 'VERSION')
         );
 
-      // ── 1. Load it, and run a pod that has nowhere else to get it from ──
+      // ── 1. Load it, and run pods that have nowhere else to get it from ──
+      // The Deployment is there before, waiting for its image: made after it,
+      // it may or may not be in time for Shoal to ask about it.
+      kubectl(kubeconfig, 'create', 'deployment', 'web', `--image=${image}`);
       await load();
       await isLoaded();
+      await restartUsers(window, ['Deployment default/web']);
+      await expect(
+        toast(window, 'success', 'Restarted 1 workload.')
+      ).toBeVisible({ timeout: 30_000 });
       await expect(window.getByRole('dialog')).toHaveCount(0);
-      kubectl(kubeconfig, 'create', 'deployment', 'web', `--image=${image}`);
       const manifest = path.join(path.dirname(kubeconfig), 'db.json');
       fs.writeFileSync(manifest, statefulSet('db', image));
       kubectl(kubeconfig, 'apply', '--filename', manifest);
@@ -600,17 +617,13 @@ async function loadImage(provider: Provider): Promise<void> {
       });
       await load();
       await isLoaded();
-      const restart = window.getByRole('dialog', {
-        name: 'Restart Workloads?',
-      });
-      await expect(restart.getByRole('listitem')).toHaveText([
-        'Deployment default/web',
-        'StatefulSet default/db',
-      ]);
       expect(versions()).toEqual(['one', 'one']);
 
       // ── 3. Until they are restarted ─────────────────────────────────────
-      await restart.getByRole('button', { name: 'Restart 2' }).click();
+      await restartUsers(window, [
+        'Deployment default/web',
+        'StatefulSet default/db',
+      ]);
       await expect(
         toast(window, 'success', 'Restarted 2 workloads.')
       ).toBeVisible({ timeout: 30_000 });
@@ -774,8 +787,7 @@ async function createWithOptions(provider: Provider): Promise<void> {
     expect(containers).not.toMatch(/0\.0\.0\.0:|\[?::\]?:/);
 
     // ── 3. An image that is loaded runs on it, and answers at the port ───
-    // The Deployment is there before, waiting for its image: made after it, it
-    // may or may not be in time for Shoal to ask about it.
+    // The Deployment is there before its image here too.
     kubectl(
       kubeconfig.file,
       ...['create', 'deployment', 'web', `--image=${image}`, '--'],
@@ -789,11 +801,7 @@ async function createWithOptions(provider: Provider): Promise<void> {
     );
     await loadIntoCluster(window, context, image);
     await expectLoaded(app, window, context, image);
-    const restart = window.getByRole('dialog', { name: 'Restart Workloads?' });
-    await expect(restart.getByRole('listitem')).toHaveText([
-      'Deployment default/web',
-    ]);
-    await restart.getByRole('button', { name: 'Restart 1' }).click();
+    await restartUsers(window, ['Deployment default/web']);
     const answers = () =>
       expect.poll(() => answerAt(port), { timeout: 180_000 }).toBe('works\n');
     await answers();

@@ -366,9 +366,10 @@ stops the cluster, and closes when no container runs.
 
 Two tests build an image, load it from the card of the cluster and run a pod with
 it, which has nowhere else to get it from, one with kind and one with k3d
-(skipped where k3d is not installed). They build another image with the same name
-and load it: Shoal lists the Deployment and the StatefulSet, their pods have the
-old image until **Restart** and the new one after it. Another test loads a 300 MB
+(skipped where k3d is not installed). The Deployment is there before its image, so
+Shoal always offers to restart it. They build another image with the same name and
+load it: Shoal lists the Deployment and the StatefulSet, their pods have the old
+image until **Restart** and the new one after it. Another test loads a 300 MB
 image, cancels it while it is copied into the node of kind and closes Shoal while
 it is saved. The node does not have the image and the temporary copy is deleted
 both times.
