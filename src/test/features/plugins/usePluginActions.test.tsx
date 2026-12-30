@@ -7,8 +7,131 @@ import { mockToast } from '../../mocks/toast-mock';
 import { usePluginActions } from '../../../features/plugins/usePluginActions';
 import { makePlugin } from './plugin-fixtures';
 
+type Actions = ReturnType<typeof usePluginActions>;
+type Api = ReturnType<typeof createMockElectronAPI>;
+
+const SCAFFOLD = {
+  id: 'new-plugin',
+  name: 'New Plugin',
+  author: 'Shoal Team',
+  description: 'Does one thing.',
+};
+
+/** The actions that make one call and say whether it went well. */
+const ACTIONS: {
+  name: keyof Actions;
+  run: (actions: Actions) => Promise<unknown>;
+  method: keyof Api;
+  args: unknown[];
+  /** What the main process answers with, when the action needs it. */
+  data?: unknown;
+  /** What the user reads when the main process gives no reason. */
+  fallback: string;
+  /** Whether the plugin list may have changed. */
+  refreshes: boolean;
+}[] = [
+  {
+    name: 'enablePlugin',
+    run: (actions) => actions.enablePlugin('p1'),
+    method: 'enablePlugin',
+    args: ['p1'],
+    fallback: 'Failed to enable plugin',
+    refreshes: true,
+  },
+  {
+    name: 'disablePlugin',
+    run: (actions) => actions.disablePlugin('p1'),
+    method: 'disablePlugin',
+    args: ['p1'],
+    fallback: 'Failed to disable plugin',
+    refreshes: true,
+  },
+  {
+    name: 'executePluginAction',
+    run: (actions) => actions.executePluginAction('p1', 'sync', { all: true }),
+    method: 'executePluginAction',
+    args: ['p1', 'sync', { all: true }],
+    fallback: 'Failed to execute plugin action',
+    refreshes: false,
+  },
+  {
+    name: 'activateLicense',
+    run: (actions) => actions.activateLicense('p1', 'some-key'),
+    method: 'activatePluginLicense',
+    args: ['p1', 'some-key'],
+    fallback: 'Failed to activate license',
+    refreshes: true,
+  },
+  {
+    name: 'startTrial',
+    run: (actions) => actions.startTrial('p1'),
+    method: 'startPluginTrial',
+    args: ['p1'],
+    fallback: 'Failed to start trial',
+    refreshes: true,
+  },
+  {
+    name: 'deactivateLicense',
+    run: (actions) => actions.deactivateLicense('p1'),
+    method: 'deactivatePluginLicense',
+    args: ['p1'],
+    fallback: 'Failed to deactivate license',
+    refreshes: true,
+  },
+  {
+    name: 'installPlugin',
+    run: (actions) => actions.installPlugin('p1'),
+    method: 'installPlugin',
+    args: ['p1'],
+    fallback: 'Failed to install plugin',
+    refreshes: true,
+  },
+  {
+    // A disabled plugin: an enabled one is restarted too (see below).
+    name: 'saveSettings',
+    run: (actions) => actions.saveSettings('p1', { theme: 'dark' }),
+    method: 'setPluginSettings',
+    args: ['p1', { theme: 'dark' }],
+    fallback: 'Failed to save settings',
+    refreshes: false,
+  },
+  {
+    name: 'generatePlugin',
+    run: (actions) => actions.generatePlugin(SCAFFOLD),
+    method: 'generatePlugin',
+    args: [SCAFFOLD],
+    fallback: 'Failed to generate plugin',
+    refreshes: true,
+  },
+  {
+    name: 'reloadPlugin',
+    run: (actions) => actions.reloadPlugin('p1'),
+    method: 'reloadPlugin',
+    args: ['p1'],
+    fallback: 'Failed to reload plugin',
+    refreshes: true,
+  },
+  {
+    name: 'uninstallPlugin',
+    run: (actions) => actions.uninstallPlugin('p1'),
+    method: 'uninstallPlugin',
+    args: ['p1'],
+    fallback: 'Failed to uninstall plugin',
+    refreshes: true,
+  },
+  {
+    name: 'importLocalPlugin',
+    run: (actions) => actions.importLocalPlugin(),
+    method: 'importLocalPlugin',
+    args: [],
+    data: 'p1',
+    fallback: 'Failed to import plugin',
+    refreshes: true,
+  },
+];
+
 describe('usePluginActions', () => {
-  let api: ReturnType<typeof createMockElectronAPI>;
+  let api: Api;
   let refreshPlugins: ReturnType<typeof vi.fn<() => Promise<void>>>;
 
   beforeEach(() => {
@@ -25,97 +148,194 @@ describe('usePluginActions', () => {
     }).result.current;
   }
 
-  describe('disablePlugin', () => {
-    it('rejects with a default message when the failure carries none', async () => {
-      api.disablePlugin.mockResolvedValue({ success: false } as never);
-      const actions = setup();
+  const answer = (method: keyof Api, result: object) =>
+    vi.mocked(api[method]).mockResolvedValue(result as never);
 
-      await expect(actions.disablePlugin('p1')).rejects.toThrow(
-        'Failed to disable plugin'
+  describe.each(ACTIONS)(
+    '$name',
+    ({ run, method, args, data, fallback, refreshes }) => {
+      it(`asks the main process and ${refreshes ? 'reads the list again' : 'leaves the list alone'}`, async () => {
+        answer(method, { success: true, data });
+
+        await run(setup());
+
+        expect(api[method]).toHaveBeenCalledExactlyOnceWith(...args);
+        expect(refreshPlugins).toHaveBeenCalledTimes(refreshes ? 1 : 0);
+      });
+
+      it('rejects with the reason of the main process', async () => {
+        answer(method, { success: false, error: 'plugin is busy' });
+
+        await expect(run(setup())).rejects.toThrow('plugin is busy');
+        expect(refreshPlugins).not.toHaveBeenCalled();
+      });
+
+      it('rejects with its own message when there is no reason', async () => {
+        answer(method, { success: false });
+
+        await expect(run(setup())).rejects.toThrow(fallback);
+        expect(refreshPlugins).not.toHaveBeenCalled();
+      });
+    }
+  );
+
+  // One action of each of the two ways to catch: the rest share the first.
+  it.each([
+    ['startTrial', 'startPluginTrial', 'Failed to start trial'],
+    ['importLocalPlugin', 'importLocalPlugin', 'Failed to import plugin'],
+  ] as const)(
+    '%s rejects with an Error whatever the call throws',
+    async (action, method, fallback) => {
+      vi.mocked(api[method]).mockRejectedValueOnce(new Error('ipc closed'));
+      await expect(setup()[action]('p1')).rejects.toThrow('ipc closed');
+
+      vi.mocked(api[method]).mockRejectedValueOnce('ipc closed');
+      await expect(setup()[action]('p1')).rejects.toThrow(fallback);
+    }
+  );
+
+  describe('the plugins that change with the one asked for', () => {
+    it('names those enabled with it, and falls back to the id', async () => {
+      answer('enablePlugin', { success: true, data: ['p1', 'ghost'] });
+
+      await setup().enablePlugin('top');
+
+      expect(mockToast.info).toHaveBeenCalledExactlyOnceWith(
+        'Also enabled: Plugin One, ghost',
+        { description: 'These plugins are required dependencies.' }
       );
-      expect(refreshPlugins).not.toHaveBeenCalled();
     });
 
-    it('rejects with the error the main process returned', async () => {
-      api.disablePlugin.mockResolvedValue({
-        success: false,
-        error: 'plugin is busy',
-      } as never);
-      const actions = setup();
+    it('names those disabled with it, and falls back to the id', async () => {
+      answer('disablePlugin', { success: true, data: ['p1', 'ghost'] });
 
-      await expect(actions.disablePlugin('p1')).rejects.toThrow(
-        'plugin is busy'
-      );
-    });
+      await setup().disablePlugin('base');
 
-    it('treats a missing cascade list as no cascade', async () => {
-      api.disablePlugin.mockResolvedValue({ success: true } as never);
-      const actions = setup();
-
-      await actions.disablePlugin('p1');
-
-      expect(api.disablePlugin).toHaveBeenCalledWith('p1');
-      expect(refreshPlugins).toHaveBeenCalledTimes(1);
-      expect(mockToast.warning).not.toHaveBeenCalled();
-    });
-
-    it('names the cascaded plugins it knows and falls back to the id', async () => {
-      api.disablePlugin.mockResolvedValue({
-        success: true,
-        data: ['p1', 'ghost'],
-      } as never);
-      const actions = setup([makePlugin()]);
-
-      await actions.disablePlugin('base');
-
-      expect(mockToast.warning).toHaveBeenCalledWith(
+      expect(mockToast.warning).toHaveBeenCalledExactlyOnceWith(
         'Also disabled: Plugin One, ghost',
         { description: 'These plugins depended on the one you disabled.' }
       );
     });
+
+    it('says nothing when there are none', async () => {
+      answer('enablePlugin', { success: true });
+      answer('disablePlugin', { success: true });
+      const actions = setup();
+
+      await actions.enablePlugin('p1');
+      await actions.disablePlugin('p1');
+
+      expect(mockToast.info).not.toHaveBeenCalled();
+      expect(mockToast.warning).not.toHaveBeenCalled();
+    });
   });
 
-  describe('getPluginExtensions', () => {
+  describe('saveSettings on a running plugin', () => {
+    const running = [makePlugin({ state: 'enabled' })];
+
+    it('restarts it after saving, so its code reads the new settings', async () => {
+      answer('setPluginSettings', { success: true });
+      answer('reloadPlugin', { success: true });
+
+      await setup(running).saveSettings('p1', { theme: 'dark' });
+
+      expect(api.reloadPlugin).toHaveBeenCalledExactlyOnceWith('p1');
+      expect(api.reloadPlugin).toHaveBeenCalledAfter(api.setPluginSettings);
+    });
+
+    it('does not restart it when the settings were not saved', async () => {
+      answer('setPluginSettings', { success: false, error: 'disk full' });
+
+      await expect(setup(running).saveSettings('p1', {})).rejects.toThrow(
+        'disk full'
+      );
+      expect(api.reloadPlugin).not.toHaveBeenCalled();
+    });
+
+    it('does not start a disabled one', async () => {
+      answer('setPluginSettings', { success: true });
+
+      await setup().saveSettings('p1', {});
+
+      expect(api.reloadPlugin).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('importLocalPlugin', () => {
+    it('gives the id of the imported plugin', async () => {
+      answer('importLocalPlugin', { success: true, data: 'imported' });
+
+      await expect(setup().importLocalPlugin()).resolves.toBe('imported');
+    });
+
+    it('gives null, and reads nothing again, when the picker was cancelled', async () => {
+      answer('importLocalPlugin', { success: true, data: null });
+
+      await expect(setup().importLocalPlugin()).resolves.toBeNull();
+      expect(refreshPlugins).not.toHaveBeenCalled();
+    });
+  });
+
+  // Reading never rejects: the caller shows an empty list and a toast says why.
+  describe.each([
+    {
+      name: 'getPluginExtensions',
+      run: (actions: Actions) => actions.getPluginExtensions('dashboard'),
+      method: 'getPluginExtensions',
+      arg: 'dashboard',
+      data: [{ id: 'widget' }],
+      empty: [],
+      message: 'Failed to load plugin extensions',
+    },
+    {
+      name: 'getSettings',
+      run: (actions: Actions) => actions.getSettings('p1'),
+      method: 'getPluginSettings',
+      arg: 'p1',
+      data: { theme: 'dark' },
+      empty: {},
+      message: 'Failed to load plugin settings',
+    },
+  ] as const)('$name', ({ run, method, arg, data, empty, message }) => {
+    it('gives what the main process answers', async () => {
+      answer(method, { success: true, data });
+
+      await expect(run(setup())).resolves.toEqual(data);
+      expect(api[method]).toHaveBeenCalledExactlyOnceWith(arg);
+    });
+
+    it.each([
+      ['fails', { success: false }],
+      ['has nothing', { success: true, data: null }],
+    ])('gives an empty value when the answer %s', async (_label, result) => {
+      answer(method, result);
+
+      await expect(run(setup())).resolves.toEqual(empty);
+    });
+
     it.each([
       ['an Error', new Error('ipc closed'), 'ipc closed'],
       ['a non-Error', 'ipc closed', undefined],
     ])(
-      'toasts and returns no extensions when the call throws %s',
+      'toasts and gives an empty value when the call throws %s',
       async (_label, thrown, description) => {
-        api.getPluginExtensions.mockRejectedValue(thrown);
-        const actions = setup();
+        vi.mocked(api[method]).mockRejectedValue(thrown);
 
-        await expect(actions.getPluginExtensions('dashboard')).resolves.toEqual(
-          []
-        );
-        expect(mockToast.error).toHaveBeenCalledWith(
-          'Failed to load plugin extensions',
-          { description }
-        );
-      }
-    );
-  });
-
-  describe('getSettings', () => {
-    it.each([
-      ['an Error', new Error('store locked'), 'store locked'],
-      ['a non-Error', 'store locked', undefined],
-    ])(
-      'toasts and returns empty settings when the call throws %s',
-      async (_label, thrown, description) => {
-        api.getPluginSettings.mockRejectedValue(thrown);
-        const actions = setup();
-
-        await expect(actions.getSettings('p1')).resolves.toEqual({});
-        expect(mockToast.error).toHaveBeenCalledWith(
-          'Failed to load plugin settings',
-          { description }
-        );
+        await expect(run(setup())).resolves.toEqual(empty);
+        expect(mockToast.error).toHaveBeenCalledWith(message, { description });
       }
     );
   });
 
   describe('checkForUpdates', () => {
+    it('reads the list again, which carries the updates', async () => {
+      answer('checkForPluginUpdates', { success: true });
+
+      await setup().checkForUpdates();
+
+      expect(refreshPlugins).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
       ['an Error', new Error('offline'), 'offline'],
       ['a non-Error', 'offline', undefined],
