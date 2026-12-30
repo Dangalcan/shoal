@@ -22,6 +22,13 @@ describe('withoutTerminalCodes', () => {
     expect(withoutTerminalCodes(written)).toBe(read);
   });
 
+  // A program that writes half a title must not hide the lines after it.
+  it('drops nothing of the next lines when a title does not end', () => {
+    expect(
+      withoutTerminalCodes(`one\n${ESC}]0;title\ntwo\nthree${BEL}four`)
+    ).toBe(`one\n0;title\ntwo\nthree${BEL}four`);
+  });
+
   it.each(['[32m] is a text', 'a\tb [error] [0m', ''])('keeps "%s"', (text) => {
     expect(withoutTerminalCodes(text)).toBe(text);
   });
