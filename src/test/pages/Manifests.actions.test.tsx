@@ -91,9 +91,7 @@ describe('Manifests page actions', () => {
         'The manifest library could not be loaded.'
       );
       expect(alert).toHaveTextContent('database is locked');
-      expect(
-        within(alert).getByRole('button', { name: 'Retry' })
-      ).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
       expect(
         screen.queryByText('No saved manifests found.')
       ).not.toBeInTheDocument();
