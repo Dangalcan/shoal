@@ -28,6 +28,18 @@ function unwrap(res: unknown): unknown {
 }
 
 /**
+ * The object that a plugin names. It may say "all" for one that belongs to the
+ * whole cluster, as it does for the lists, and the bridge takes no namespace
+ * for those.
+ */
+function objectOf([named]: unknown[]): never {
+  const { namespace } = (named ?? {}) as { namespace?: unknown };
+  return (
+    namespace === 'all' ? { ...(named as object), namespace: '' } : named
+  ) as never;
+}
+
+/**
  * Build the `invoke(method, args)` function the host bridge calls for a plugin.
  * Only allowlisted methods reach here; anything unrouted throws.
  */
@@ -38,13 +50,12 @@ export function createElectronInvoker(
     'kubernetes.getResources': (a) => electron.getResources(a[0] as never),
     'kubernetes.getPods': (a) => electron.getPods(a[0] as string),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
-    'kubernetes.getLogs': (a) => electron.getLogs(a[0] as never),
+    'kubernetes.getLogs': (a) => electron.getLogs(objectOf(a)),
     'kubernetes.getPodMetrics': (a) => electron.getPodMetrics(a[0] as never),
     'kubernetes.describeResource': (a) =>
-      electron.describeResource(a[0] as never),
-    'kubernetes.getResourceYaml': (a) =>
-      electron.getResourceYaml(a[0] as never),
-    'kubernetes.deleteResource': (a) => electron.deleteResource(a[0] as never),
+      electron.describeResource(objectOf(a)),
+    'kubernetes.getResourceYaml': (a) => electron.getResourceYaml(objectOf(a)),
+    'kubernetes.deleteResource': (a) => electron.deleteResource(objectOf(a)),
     'kubernetes.getCurrentContext': () => electron.getCurrentContext(),
     'kubernetes.getClusters': () => electron.getClusters(),
     'manifests.apply': (a) => electron.applyManifest(a[0] as number),
