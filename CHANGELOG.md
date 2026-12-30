@@ -54,8 +54,9 @@ All notable changes to Shoal are documented here. The format follows
   has on this computer, so that its pods can use it without a registry. It works
   with images you built and with images you pulled, also where
   `kind load docker-image` and `k3d image import` fail with
-  `content digest ... not found`. Shoal asks the nodes whether they have the
-  image, because k3d can say that it was imported when it was not. You can
+  `content digest ... not found`. For k3d, Shoal copies the image into the nodes
+  itself, because `k3d image import` fails now and then, or says that it was
+  imported when it was not. It always asks the nodes whether they have it. You can
   cancel it, and closing Shoal cancels it too: the temporary copy of the image is
   deleted. When it ends, Shoal lists the Deployments, StatefulSets and DaemonSets
   that use the image and offers to restart them, because their pods keep the old
