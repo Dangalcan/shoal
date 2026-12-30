@@ -57,6 +57,8 @@ export async function launchApp(
   }
 
   return electron.launch({
+    // Without it Playwright adds --no-sandbox on Linux.
+    chromiumSandbox: true,
     args: [`--user-data-dir=${userDataDir}`, ...extraArgs, REPO_ROOT],
     env,
   });

@@ -73,7 +73,9 @@ Contains shared test setup. Always launch the app through `launch.ts`:
   another one: `upgrade.spec.ts` and the last release). Every launch gets a fresh temporary user data
   directory unless one is passed, so each test starts from a clean first run
   (bundled example plugins enabled, empty databases). On Linux the packaged app
-  gets `--no-sandbox` (Ubuntu 24.04 blocks Chromium's sandbox in CI). `args`
+  gets `--no-sandbox` (Ubuntu 24.04 blocks Chromium's sandbox in CI). The dev
+  build keeps the sandbox, which on Ubuntu 24.04 needs the `sysctl` at the end of
+  `.github/actions/e2e-setup/action.yml`. `args`
   adds command-line switches (`network.spec.ts` passes `--log-net-log`).
 - **`mainWindow(app)`** returns the main window once the app shell
   (`aside.sidebar`) is visible. Do not stop at `domcontentloaded`: the window

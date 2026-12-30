@@ -221,6 +221,13 @@ test('a packaged build does not start an unsigned plugin saved as enabled @plugi
 test('every escape attempt from the plugin frame is blocked @plugin-sandbox', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
+  // A frame that gets out must still have Chromium's own sandbox to break.
+  expect(
+    await app.evaluate(({ app: shoal }) =>
+      shoal.commandLine.hasSwitch('no-sandbox')
+    )
+  ).toBe(false);
+
   await enablePlugin(PLUGIN_NAME);
 
   // Open the plugin page (HashRouter) and wait for the probes to finish.
