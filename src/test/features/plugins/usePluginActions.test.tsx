@@ -35,6 +35,7 @@ const ACTIONS: {
     run: (actions) => actions.enablePlugin('p1'),
     method: 'enablePlugin',
     args: ['p1'],
+    data: [],
     fallback: 'Failed to enable plugin',
     refreshes: true,
   },
@@ -43,6 +44,7 @@ const ACTIONS: {
     run: (actions) => actions.disablePlugin('p1'),
     method: 'disablePlugin',
     args: ['p1'],
+    data: [],
     fallback: 'Failed to disable plugin',
     refreshes: true,
   },
@@ -218,8 +220,8 @@ describe('usePluginActions', () => {
     });
 
     it('says nothing when there are none', async () => {
-      answer('enablePlugin', { success: true });
-      answer('disablePlugin', { success: true });
+      answer('enablePlugin', { success: true, data: [] });
+      answer('disablePlugin', { success: true, data: [] });
       const actions = setup();
 
       await actions.enablePlugin('p1');

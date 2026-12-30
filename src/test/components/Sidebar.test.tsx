@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, mockToast } from '../utils';
 import { Sidebar } from '../../components/Sidebar';
 import { useTheme } from '../../hooks';
@@ -27,6 +27,13 @@ vi.mock('../../features/plugins/PluginProvider', () => ({
 }));
 
 describe('Sidebar', () => {
+  beforeEach(() => {
+    // Back to the values above, whatever the test before gave them.
+    for (const hook of [useTheme, usePlugins, usePluginExtensions]) {
+      vi.mocked<(...args: never[]) => unknown>(hook).mockReset();
+    }
+  });
+
   it('should render application title', () => {
     render(<Sidebar />);
     expect(screen.getByText('Shoal')).toBeInTheDocument();
