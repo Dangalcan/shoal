@@ -36,6 +36,11 @@ test.beforeEach(async () => {
   await window.getByRole('button', { name: 'New Manifest' }).click();
   await editor().getByLabel('Name').fill('settings');
   await editor().getByLabel('YAML Configuration').fill('kind: ConfigMap');
+  // The backdrop slides into its place, and a click near the edge is of the
+  // sidebar until it gets there: this waits for it, and does not click.
+  await window
+    .locator('.base-modal-overlay')
+    .click({ trial: true, position: { x: 5, y: 5 } });
 });
 
 test('selecting text and letting go outside keeps the editor open @edit-manifests', async () => {
