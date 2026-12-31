@@ -277,9 +277,23 @@ describe('the addresses of an Ingress', () => {
 
       expect(isOpen()).toBe(false);
       expect(first).toHaveFocus();
-      // Whatever else Escape closes stays
+      // Whatever else Escape closes stays, until it is pressed again
       expect(outside).not.toHaveBeenCalled();
+      fireEvent.keyDown(first!, { key: 'Escape' });
+      expect(outside).toHaveBeenCalledOnce();
       document.body.removeEventListener('keydown', outside);
+    });
+
+    it('keeps the list that the mouse has just left', () => {
+      const cell = renderAddresses('10.0.0.1', '10.0.0.2');
+      mouseTo(cell, 110, 20);
+      wait(200);
+
+      fireEvent.mouseLeave(cell.closest('tr')!);
+      focus(linksIn(cell)[0]!);
+      wait(1_000);
+
+      expect(isOpen()).toBe(true);
     });
 
     it('keeps the list when the mouse goes by, but not after a click', () => {
