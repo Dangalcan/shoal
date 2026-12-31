@@ -8,3 +8,12 @@
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
+
+/* 4.5 of contrast or more: the ones of sonner have from 3.1 to 4.4. A
+   notification is light in the dark theme too. */
+[data-sonner-toast] {
+  --success-text: hsl(140 100% 25%);
+  --info-text: hsl(210 92% 42%);
+  --warning-text: hsl(31 92% 35%);
+  --error-text: hsl(360 100% 43%);
+}
