@@ -29,7 +29,7 @@ describe('useInstallPlugin', () => {
     });
 
     expect(installPlugin).toHaveBeenCalledWith('plugin-id');
-    expect(mockToast.loading).toHaveBeenCalledWith('Installing Plugin...');
+    expect(mockToast.loading).toHaveBeenCalledWith('Preparing Plugin...');
     expect(mockToast.success).toHaveBeenCalledWith(
       'Plugin installed successfully!',
       expect.objectContaining({ id: expect.anything() })

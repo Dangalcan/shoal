@@ -59,7 +59,7 @@ export function InstallPlanModal({
       onClose={() => onAnswer(false)}
       onConfirm={() => onAnswer(true)}
       title={`${verb} ${asked.name} and what it needs?`}
-      message={`${asked.name} does not work without other plugins, so all of these are installed:`}
+      message={`${asked.name} does not work without other plugins. All of these will be installed:`}
       confirmLabel={`${verb} ${plan.plugins.length} plugins`}
       variant="info"
     >

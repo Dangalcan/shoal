@@ -14,7 +14,8 @@ export function useInstallPlugin(pluginId: string, pluginName: string) {
   const handleInstall = async () => {
     if ((isInstalled && !hasUpdate) || installing) return;
     setInstalling(true);
-    const toastId = toast.loading(`Installing ${pluginName}...`);
+    // Not "Installing": there can still be a question to answer.
+    const toastId = toast.loading(`Preparing ${pluginName}...`);
     try {
       if (await installPlugin(pluginId)) {
         toast.success(`${pluginName} installed successfully!`, {

@@ -3,8 +3,9 @@
 @use '../../mixins' as *;
 
 .install-plan {
-  /* The buttons of the dialog stay in sight, however many there are. */
-  max-height: 45vh;
+  /* The buttons of the dialog stay in sight, however many there are: it takes
+     90vh at most, and 20rem of them are for what is not the list. */
+  max-height: clamp(8rem, 90vh - 20rem, 45vh);
   overflow-y: auto;
   margin: var(--spacing-md) 0 0;
   padding: 0;

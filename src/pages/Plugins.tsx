@@ -158,7 +158,7 @@ export default function Plugins() {
           data: await installPlugin(plugin.manifest.id),
         }),
         {
-          loadingMessage: `Updating ${plugin.manifest.name}...`,
+          loadingMessage: `Preparing the update of ${plugin.manifest.name}...`,
           successMessage: 'Plugin updated successfully.',
           errorTitle: 'Failed to update plugin',
           cancelledMessage: (updated) =>
