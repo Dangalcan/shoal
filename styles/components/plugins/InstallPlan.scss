@@ -1,0 +1,44 @@
+/* InstallPlan.scss: the plugins that one of the marketplace brings with it, in
+   the question before installing them */
+@use '../../mixins' as *;
+
+.install-plan {
+  /* The buttons of the dialog stay in sight, however many there are. */
+  max-height: 45vh;
+  overflow-y: auto;
+  margin: var(--spacing-md) 0 0;
+  padding: 0;
+  list-style: none;
+  @include scrollbar();
+
+  &__plugin {
+    padding: var(--spacing-md) var(--spacing-sm);
+    border-top: 1px solid var(--border-color);
+    overflow-wrap: anywhere;
+  }
+
+  &__name {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  &__version,
+  &__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  &__permissions {
+    margin: var(--spacing-xs) 0 0;
+    padding-left: var(--spacing-lg);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+
+    strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+  }
+}

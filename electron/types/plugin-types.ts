@@ -245,13 +245,33 @@ export interface PluginConfigProblem {
   keptAs: string | null;
 }
 
-/** A plugin of the marketplace that was installed or updated. */
+/** A plugin that an install brings, for the user to accept it. */
+export interface PlannedPlugin {
+  id: string;
+  name: string;
+  version: string;
+  /** The version it replaces, when it is installed. */
+  installedVersion?: string;
+  permissions: string[];
+  /** The names of the plugins that need it. */
+  neededBy: string[];
+}
+
+/** What installing a plugin of the marketplace brings with it. */
+export interface PluginInstallPlan {
+  /** For `installPlugin` or `cancelPluginInstall`. */
+  id: string;
+  /** The last one is the one that was asked for. */
+  plugins: PlannedPlugin[];
+}
+
+/** Plugins of the marketplace that were installed or updated. */
 export interface PluginInstallation {
   /**
-   * The folder of the version it replaced, when it could not be deleted. Shoal
-   * tries again each time it starts.
+   * The folders of the versions that were replaced and could not be deleted.
+   * Shoal tries again each time it starts.
    */
-  previousVersionAt: string | null;
+  previousVersionsAt: string[];
 }
 
 /** A running plugin added or changed a sidebar item, page or resource action. */

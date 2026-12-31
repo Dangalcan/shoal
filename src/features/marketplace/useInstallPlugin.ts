@@ -16,8 +16,13 @@ export function useInstallPlugin(pluginId: string, pluginName: string) {
     setInstalling(true);
     const toastId = toast.loading(`Installing ${pluginName}...`);
     try {
-      await installPlugin(pluginId);
-      toast.success(`${pluginName} installed successfully!`, { id: toastId });
+      if (await installPlugin(pluginId)) {
+        toast.success(`${pluginName} installed successfully!`, {
+          id: toastId,
+        });
+      } else {
+        toast.info(`${pluginName} was not installed.`, { id: toastId });
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Installation failed';
       errorToast(msg, { id: toastId });

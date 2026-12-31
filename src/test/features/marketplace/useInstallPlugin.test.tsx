@@ -19,7 +19,7 @@ describe('useInstallPlugin', () => {
   });
 
   it('installs an available plugin and reports success', async () => {
-    installPlugin.mockResolvedValue(undefined);
+    installPlugin.mockResolvedValue(true);
     const { result } = renderHook(() =>
       useInstallPlugin('plugin-id', 'Plugin')
     );
@@ -34,6 +34,24 @@ describe('useInstallPlugin', () => {
       'Plugin installed successfully!',
       expect.objectContaining({ id: expect.anything() })
     );
+    expect(result.current.installing).toBe(false);
+  });
+
+  it('says that nothing was installed when the user does not want what it needs', async () => {
+    installPlugin.mockResolvedValue(false);
+    const { result } = renderHook(() =>
+      useInstallPlugin('plugin-id', 'Plugin')
+    );
+
+    await act(async () => {
+      await result.current.handleInstall();
+    });
+
+    expect(mockToast.info).toHaveBeenCalledWith(
+      'Plugin was not installed.',
+      expect.objectContaining({ id: expect.anything() })
+    );
+    expect(mockToast.success).not.toHaveBeenCalled();
     expect(result.current.installing).toBe(false);
   });
 

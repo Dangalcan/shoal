@@ -255,10 +255,11 @@ plugin guide.
 
 ### Marketplace Client (`electron/services/marketplace/`)
 
-| File                     | Description                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `marketplace-service.ts` | HTTP client of the marketplace backend: the plugin catalog, its details and which installed plugins have a newer version.                                                                                                                                                                                                                            |
-| `plugin-installer.ts`    | Installs or updates a plugin of the catalog. The download, its checksum and its signature are checked in `<userData>/plugins-incoming/`; only then is the running plugin stopped and its folder replaced, and a failure puts the old one back. An old version that cannot be deleted is told to the user, and Shoal deletes it when it starts again. |
+| File                     | Description                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketplace-service.ts` | HTTP client of the marketplace backend: the plugin catalog, its details and which installed plugins have a newer version. Keeps the installs that wait for the answer of the user.                                                                                                                                                                                              |
+| `install-plan.ts`        | Works out what has to be installed for a plugin to work: itself and the plugins it needs that are missing or in a version that does not serve, from the signed manifest of each one and not from the catalog. Refuses cycles and an update that would break another plugin.                                                                                                     |
+| `plugin-installer.ts`    | Installs or updates a plugin of the catalog, in two steps. The download, its checksum and its signature are checked in `<userData>/plugins-incoming/`; once the user accepts, the running plugin is stopped and its folder replaced, and a failure puts the old one back. An old version that cannot be deleted is told to the user, and Shoal deletes it when it starts again. |
 
 ### TypeScript Types (`electron/types/`)
 
@@ -268,11 +269,11 @@ plugin guide.
 
 ### Frontend (`src/features/plugins/`, `src/pages/`)
 
-| File                                      | Description                                                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `src/features/plugins/PluginProvider.tsx` | React context provider; fetches plugins from main process and exposes hooks.                      |
-| `src/pages/Plugins.tsx`                   | Plugin management page (installed plugins, enable/disable, license activation, trial, uninstall). |
-| `src/pages/PluginPage.tsx`                | Dynamic route that renders a plugin's custom UI via the `plugin-file://` protocol.                |
+| File                                      | Description                                                                                                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/plugins/PluginProvider.tsx` | React context provider; fetches plugins from main process and exposes hooks. Asks about the plugins that an install brings (`InstallPlanModal.tsx`). |
+| `src/pages/Plugins.tsx`                   | Plugin management page (installed plugins, enable/disable, license activation, trial, uninstall).                                                    |
+| `src/pages/PluginPage.tsx`                | Dynamic route that renders a plugin's custom UI via the `plugin-file://` protocol.                                                                   |
 
 ### IPC Bridge (`electron/preload.ts`)
 
@@ -382,21 +383,21 @@ The marketplace is hidden during the beta (`MARKETPLACE_ENABLED`). It talks to a
 
 ### Phase 5 Feature Status
 
-| Feature                                                   | Status                                                               |
-| --------------------------------------------------------- | -------------------------------------------------------------------- |
-| Hot reloading (`reloadPlugin` IPC)                        | ✅ Implemented                                                       |
-| Dependency resolution (activation order, cascade disable) | ✅ Implemented                                                       |
-| Plugin scaffolding (`generatePlugin` IPC)                 | ✅ Implemented                                                       |
-| Import unpacked plugin (`importLocalPlugin` IPC)          | ✅ Implemented                                                       |
-| `watchResources` API                                      | ✅ (kubectl --watch, returns unsubscribe fn)                         |
-| Plugin modals (sandboxed)                                 | ✅ Implemented (`ui.showModal` → overlay frame)                      |
-| Resource-table actions (sandboxed)                        | ✅ Implemented (manifest `resourceActions`)                          |
-| Plugin storage in SQLite (one `plugin_kv` table)          | ✅ Implemented (key-value, JSON values)                              |
-| Cross-plugin events (`events.broadcast` / `onBroadcast`)  | ✅ Implemented                                                       |
-| Separate read, write, Helm and Secret permissions         | ✅ Implemented (`kubernetes`, `kubernetes:write`, `helm`, `secrets`) |
-| Network/filesystem permissions                            | ❌ Future                                                            |
-| Advanced sandboxing (worker_threads / isolated-vm)        | ❌ Future                                                            |
-| Remote plugins (npm / URL)                                | ❌ Future                                                            |
+| Feature                                                                                 | Status                                                               |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Hot reloading (`reloadPlugin` IPC)                                                      | ✅ Implemented                                                       |
+| Dependency resolution (activation order, cascade disable, install from the marketplace) | ✅ Implemented                                                       |
+| Plugin scaffolding (`generatePlugin` IPC)                                               | ✅ Implemented                                                       |
+| Import unpacked plugin (`importLocalPlugin` IPC)                                        | ✅ Implemented                                                       |
+| `watchResources` API                                                                    | ✅ (kubectl --watch, returns unsubscribe fn)                         |
+| Plugin modals (sandboxed)                                                               | ✅ Implemented (`ui.showModal` → overlay frame)                      |
+| Resource-table actions (sandboxed)                                                      | ✅ Implemented (manifest `resourceActions`)                          |
+| Plugin storage in SQLite (one `plugin_kv` table)                                        | ✅ Implemented (key-value, JSON values)                              |
+| Cross-plugin events (`events.broadcast` / `onBroadcast`)                                | ✅ Implemented                                                       |
+| Separate read, write, Helm and Secret permissions                                       | ✅ Implemented (`kubernetes`, `kubernetes:write`, `helm`, `secrets`) |
+| Network/filesystem permissions                                                          | ❌ Future                                                            |
+| Advanced sandboxing (worker_threads / isolated-vm)                                      | ❌ Future                                                            |
+| Remote plugins (npm / URL)                                                              | ❌ Future                                                            |
 
 ---
 
