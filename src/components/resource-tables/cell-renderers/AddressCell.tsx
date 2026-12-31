@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useApi } from '../../../services/api-context';
 import type { IngressAddress } from '../../../lib/resources/ingress-addresses';
 
@@ -24,7 +30,7 @@ interface AddressCellProps {
 export function AddressCell({ name, addresses, style }: AddressCellProps) {
   const cell = useRef<HTMLTableCellElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const isOpen = useRef(false);
+  const [isOpen, setIsOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -33,9 +39,7 @@ export function AddressCell({ name, addresses, style }: AddressCellProps) {
 
   const toggle = (open: boolean) => {
     clearTimeout(timer.current);
-    if (isOpen.current === open) return;
-    isOpen.current = open;
-    list.current?.togglePopover(open);
+    setIsOpen(open);
   };
   const toggleIn = (delay: number, open: boolean) => {
     clearTimeout(timer.current);
@@ -63,7 +67,7 @@ export function AddressCell({ name, addresses, style }: AddressCellProps) {
         if (!event.currentTarget.contains(event.relatedTarget)) toggle(false);
       }}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !isOpen.current) return;
+        if (event.key !== 'Escape' || !isOpen) return;
         event.stopPropagation();
         // Not left on a link that is not seen any more
         if (list.current?.contains(document.activeElement)) {
@@ -83,23 +87,46 @@ export function AddressCell({ name, addresses, style }: AddressCellProps) {
           />
         </span>
       ))}
-      <ul
-        ref={list}
-        popover="manual"
-        className="address-cell-list"
-        aria-label={`Addresses of ${name}`}
-      >
-        {addresses.map((item, index) => (
-          <li key={item.address}>
-            <AddressLink
-              {...item}
-              title={item.url}
-              tabIndex={index === firstLink ? -1 : 0}
-            />
-          </li>
-        ))}
-      </ul>
+      {isOpen && (
+        <AddressList
+          ref={list}
+          name={name}
+          addresses={addresses}
+          firstLink={firstLink}
+        />
+      )}
     </td>
+  );
+}
+
+interface AddressListProps extends Pick<
+  AddressCellProps,
+  'name' | 'addresses'
+> {
+  ref: React.RefObject<HTMLUListElement | null>;
+  /** The one that the Tab key has already been to, in the cell. */
+  firstLink: number;
+}
+
+function AddressList({ ref, name, addresses, firstLink }: AddressListProps) {
+  useLayoutEffect(() => ref.current?.showPopover(), [ref]);
+  return (
+    <ul
+      ref={ref}
+      popover="manual"
+      className="address-cell-list"
+      aria-label={`Addresses of ${name}`}
+    >
+      {addresses.map((item, index) => (
+        <li key={item.address}>
+          <AddressLink
+            {...item}
+            title={item.url}
+            tabIndex={index === firstLink ? -1 : 0}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
 

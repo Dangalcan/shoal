@@ -74,15 +74,14 @@ beforeEach(() => {
   vi.useFakeTimers();
   api = createMockElectronAPI() as Mocked<Window['electron']>;
   // jsdom hides a popover, but cannot show it.
-  HTMLElement.prototype.togglePopover = function (open) {
-    this.style.display = open ? 'block' : '';
-    return open === true;
+  HTMLElement.prototype.showPopover = function () {
+    this.style.display = 'block';
   };
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  Reflect.deleteProperty(HTMLElement.prototype, 'togglePopover');
+  Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
 });
 
 describe('the addresses of an Ingress', () => {
