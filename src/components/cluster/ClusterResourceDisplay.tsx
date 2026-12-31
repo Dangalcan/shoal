@@ -1,7 +1,6 @@
 import React from 'react';
 import { Box, SearchX } from 'lucide-react';
-import { LoadError } from '../common/LoadError';
-import { Button, EmptyState, LoadingState } from '../ui';
+import { Button, EmptyState, ErrorState, LoadingState } from '../ui';
 import { ResourceTable } from '../resource-tables/ResourceTable';
 import { ResourceRow } from '../resource-tables/ResourceRows';
 import { StaleDataNotice } from './StaleDataNotice';
@@ -75,10 +74,10 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
   // how old it is, so an unreachable cluster never flips between states.
   if (error && items.length === 0) {
     return (
-      <LoadError
-        className="error-state"
+      <ErrorState
+        className="page-error error-state"
         title="Error Loading Resources"
-        error={error}
+        message={error}
         retrying={loading}
         onRetry={onRetry}
         retryLabel="Try Again"

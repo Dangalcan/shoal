@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { PackagePlus, RefreshCw } from 'lucide-react';
-import { Notice } from '../../components/common/Notice';
 import { ProgressNotice } from '../../components/common/ProgressNotice';
 import { BaseModal } from '../../components/modals/BaseModal';
-import { Button, SearchInput, Spinner } from '../../components/ui';
+import { Button, Notice, SearchInput, Spinner } from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useApi } from '../../services/api-context';
 import type { ImageLoad, LocalImage } from '../../types.d';

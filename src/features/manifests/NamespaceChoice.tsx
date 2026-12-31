@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { CheckboxRow } from '../../components/common/CheckboxRow';
+import { Checkbox } from '../../components/ui';
 import { cn } from '../../lib/utils';
 import { useApi } from '../../services/api-context';
 import type { ManifestApplyOptions } from '../../types.d';
@@ -153,13 +153,9 @@ function NamespaceField({
       >
         {active ? noteAbout(name, problem, list) : ''}
       </p>
-      <CheckboxRow
-        checked={create}
-        disabled={!active}
-        onChange={onCreateChange}
-      >
+      <Checkbox checked={create} disabled={!active} onChange={onCreateChange}>
         Create the namespace if it does not exist
-      </CheckboxRow>
+      </Checkbox>
     </div>
   );
 }

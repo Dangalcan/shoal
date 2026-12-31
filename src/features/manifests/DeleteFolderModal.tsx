@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { CheckboxRow } from '../../components/common/CheckboxRow';
 import { BaseModal } from '../../components/modals/BaseModal';
+import { Checkbox } from '../../components/ui';
 import type { FolderDeleteMode, ManifestFolder } from '../../types.d';
 
 /**
@@ -53,10 +53,10 @@ export function DeleteFolderModal({
           Are you sure you want to delete the folder{' '}
           <strong>{folder.name}</strong>?
         </p>
-        <CheckboxRow checked={deleteContents} onChange={setDeleteContents}>
+        <Checkbox checked={deleteContents} onChange={setDeleteContents}>
           Also delete everything inside (manifests and subfolders). Otherwise
           the contents move up one level.
-        </CheckboxRow>
+        </Checkbox>
         {deleteContents && (
           <p className="base-modal-warning">
             This permanently deletes all manifests in this folder and its

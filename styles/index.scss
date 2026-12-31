@@ -15,6 +15,7 @@
 @use 'components/ui/Tabs';
 @use 'components/ui/Field';
 @use 'components/ui/States';
+@use 'components/ui/Notice';
 @use 'components/ui/Table';
 @use 'components/ui/Misc';
 
@@ -22,10 +23,8 @@
 @use 'components/Sidebar';
 @use 'components/ContextSwitcher';
 @use 'components/ExampleTemplatesModal';
-@use 'components/common/CheckboxRow';
 @use 'components/common/ErrorBoundary';
-@use 'components/common/LoadError';
-@use 'components/common/Notice';
+@use 'components/common/PageError';
 @use 'components/common/ToolMissingPanel';
 @use 'components/cluster/DetailsHeader';
 @use 'components/cluster/NameSearch';

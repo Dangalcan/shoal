@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckboxRow } from '../common/CheckboxRow';
+import { Checkbox } from '../ui';
 import { ConfirmModal } from './ConfirmModal';
 import type { ResourceType } from '../../lib/resources/resource-definitions';
 
@@ -38,14 +38,14 @@ export function DeleteResourceModal({
     >
       {resourceType === 'pods' && (
         <>
-          <CheckboxRow
+          <Checkbox
             className="confirm-modal-option"
             checked={force}
             onChange={setForce}
           >
             Force it, without waiting for the pod to stop. For a pod that stays
             in Terminating.
-          </CheckboxRow>
+          </Checkbox>
           {force && (
             <p className="base-modal-warning">
               Its containers may go on running on their node. If the pod is of a

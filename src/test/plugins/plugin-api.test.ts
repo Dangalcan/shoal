@@ -150,7 +150,7 @@ function declared(file: string, name: string): ts.Type {
 
 /** The CSS variables of docs/PLUGINS_GUIDE.md. Their values can change. */
 const VARIABLES =
-  /^\s*(--(?:bg-(?:primary|secondary|tertiary)|card-bg|text-(?:primary|secondary|muted)|border-color|color-(?:primary|success|warning|error|info|purple)(?:-bg)?|color-primary-subtle|series-\d|font-(?:sans|mono|size-\w+)|spacing-\w+|border-radius-\w+|card-shadow|shadow-\w+)):/gm;
+  /^\s*(--(?:bg-(?:primary|secondary|tertiary)|card-bg|text-(?:primary|secondary|muted)|border-color|color-(?:primary|success|warning|error|info|purple)(?:-bg)?|color-primary-subtle|series-\d|font-(?:sans|mono|size-\w+)|spacing-\w+|border-radius-\w+|card-shadow|shadow-\w+|plugin-gradient-\w+)):/gm;
 const variables = new Set(
   [
     ...fs
@@ -190,8 +190,10 @@ describe('what plugins may use', () => {
       'k8sPlugin.kubernetes.getPods(contextName: string): Promise<unknown>',
       'K8sUI.Button takes HTML attributes',
       'K8sUI.Td.align?: "center" | "left" | "right"',
+      'K8sUI.Checkbox.onChange(checked: boolean): void',
       'CSS --color-error-bg',
       'CSS --series-8',
+      'CSS --plugin-gradient-enabled',
       'window.electron.getPods',
       'pluginUIRegistry.registerPage',
     ]) {

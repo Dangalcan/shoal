@@ -1,5 +1,5 @@
 import { FileUp } from 'lucide-react';
-import { LoadError } from '../../components/common/LoadError';
+import { ErrorState } from '../../components/ui';
 import { ManifestCard } from './ManifestCard';
 import { FolderCard } from './FolderCard';
 import { activateOnKey } from '../../lib/a11y';
@@ -92,9 +92,10 @@ export function ManifestsGrid({
         {error && isEmpty ? (
           // Cards already on screen stay (the toast reported the failure);
           // the error stays up while the retry runs instead of a spinner.
-          <LoadError
+          <ErrorState
+            className="page-error"
             title="The manifest library could not be loaded."
-            error={error}
+            message={error}
             retrying={loading}
             onRetry={onRetry}
           />

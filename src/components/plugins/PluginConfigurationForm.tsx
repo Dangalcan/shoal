@@ -6,7 +6,7 @@
  */
 
 import React, { useId, useState } from 'react';
-import { CheckboxRow } from '../common/CheckboxRow';
+import { Checkbox } from '../ui';
 import type {
   PluginConfigurationSchema,
   PluginConfigProperty,
@@ -199,12 +199,12 @@ export function PluginConfigurationForm({
 
       case 'boolean':
         return (
-          <CheckboxRow
+          <Checkbox
             checked={(value as boolean) ?? false}
             onChange={(checked) => handleChange(key, checked, property)}
           >
             {property.label}
-          </CheckboxRow>
+          </Checkbox>
         );
 
       case 'select':

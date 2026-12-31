@@ -7,8 +7,7 @@
 
 import { useState, useMemo } from 'react';
 import { SearchX } from 'lucide-react';
-import { LoadError } from '../../components/common/LoadError';
-import { EmptyState, LoadingState } from '../../components/ui';
+import { EmptyState, ErrorState, LoadingState } from '../../components/ui';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useItemModal } from '../../hooks/useItemModal';
@@ -135,10 +134,10 @@ export function MarketplaceList() {
               label="Loading marketplace..."
             />
           ) : error ? (
-            <LoadError
-              className="error-state"
+            <ErrorState
+              className="page-error error-state"
               title="The marketplace could not be loaded"
-              error={error}
+              message={error}
               onRetry={fetchPlugins}
               retryLabel="Try Again"
             />

@@ -16,6 +16,7 @@ export * from './Stat';
 export * from './Tabs';
 export * from './Field';
 export * from './States';
+export * from './Notice';
 export * from './Table';
 export * from './Chip';
 export * from './ModalLayout';

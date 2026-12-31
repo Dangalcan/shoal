@@ -96,12 +96,18 @@ describe.each<Theme>(['light', 'dark'])('contrast in the %s theme', (theme) => {
     }
   });
 
-  it('white can be read on the buttons', () => {
-    const stops = valueOf('--plugin-gradient-error', theme).match(
-      /#[\da-f]{6}/gi
-    );
-    expect(stops).toHaveLength(2);
-    for (const back of [valueOf('--color-primary', theme), ...stops!]) {
+  it.each([
+    '--color-primary',
+    '--plugin-gradient-enabled',
+    '--plugin-gradient-disabled',
+    '--plugin-gradient-error',
+    '--plugin-gradient-loading',
+  ])('white can be read on %s', (token) => {
+    const value = valueOf(token, theme);
+    // The lightest of a gradient is one of its two ends.
+    const ends = value.match(/#[\da-f]{6}/gi) ?? [value];
+    expect(ends).toHaveLength(value.includes('gradient') ? 2 : 1);
+    for (const back of ends) {
       expect(
         contrast([255, 255, 255], paint(back, [255, 255, 255]))
       ).toBeGreaterThanOrEqual(AA);

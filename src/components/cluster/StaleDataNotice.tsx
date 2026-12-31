@@ -1,4 +1,4 @@
-import { Notice } from '../common/Notice';
+import { Notice } from '../ui';
 
 interface StaleDataNoticeProps {
   /** What the list holds, as the tab names it: "pods", "deployments"... */
@@ -41,18 +41,23 @@ export function StaleDataNotice({
       className="stale-notice"
       role="status"
       title={`Could not refresh ${what}`}
-      action={{
-        label: retrying ? 'Retrying…' : 'Try again',
-        onClick: onRetry,
-        disabled: retrying,
-      }}
+      action={
+        <button
+          type="button"
+          className="btn btn--warning"
+          onClick={onRetry}
+          disabled={retrying}
+        >
+          {retrying ? 'Retrying…' : 'Try again'}
+        </button>
+      }
     >
       <p>
         {updatedAt === null
           ? 'The list below is the last one the cluster answered with.'
           : `The list below was read at ${formatReadAt(updatedAt)} and may be out of date.`}
       </p>
-      <p className="notice__error" title={error}>
+      <p className="stale-notice__error" title={error}>
         {error}
       </p>
     </Notice>

@@ -1,0 +1,10 @@
+/* PageError.scss: the place of an ErrorState that fills in for a page or a
+   list. The kit gives it its look. */
+
+.page-error {
+  /* The whole row where it is in a grid */
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 42rem;
+  margin: var(--spacing-xl) auto;
+}

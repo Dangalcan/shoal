@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Terminal as TerminalIcon, Plus, ChevronDown } from 'lucide-react';
-import { LoadError } from '../components/common/LoadError';
 import { Terminal } from '../components/Terminal';
-import { Badge, Button, LoadingState, PageHeader } from '../components/ui';
+import {
+  Badge,
+  Button,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+} from '../components/ui';
 import type { LocalShellInfo } from '../types';
 import { handleError } from '../lib/error-handler';
 import { useApi } from '../services/api-context';
@@ -99,9 +104,10 @@ export function TerminalPage() {
       <div className="terminal-page__body">
         {loading && <LoadingState label="Starting terminal..." />}
         {error && !loading && (
-          <LoadError
+          <ErrorState
+            className="page-error"
             title="The terminal could not be started"
-            error={error}
+            message={error}
             onRetry={handleNewTerminal}
           />
         )}

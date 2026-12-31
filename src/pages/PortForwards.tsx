@@ -1,9 +1,9 @@
 import { ArrowRightLeft, ExternalLink, RefreshCw, Square } from 'lucide-react';
-import { LoadError } from '../components/common/LoadError';
 import {
   Badge,
   Button,
   EmptyState,
+  ErrorState,
   LoadingState,
   PageHeader,
 } from '../components/ui';
@@ -57,9 +57,10 @@ export function PortForwards() {
         )}
 
         {error && !loading && (
-          <LoadError
+          <ErrorState
+            className="page-error"
             title="The port forwards could not be loaded"
-            error={error}
+            message={error}
             onRetry={refetch}
           />
         )}

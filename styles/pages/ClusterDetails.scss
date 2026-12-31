@@ -101,4 +101,16 @@
 /* Stale data: the table stays on screen while its refresh keeps failing. */
 .stale-notice {
   margin-bottom: var(--spacing-md);
+
+  /* What kubectl said. It can run to many lines: its `title` has them all. */
+  &__error {
+    margin-top: var(--spacing-xs);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
 }

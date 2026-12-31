@@ -1,4 +1,4 @@
-import { Notice } from '../../components/common/Notice';
+import { Notice } from '../../components/ui';
 import type { PluginConfigProblem } from '../../../electron/types/plugin-types';
 
 interface PluginConfigNoticeProps {
@@ -21,7 +21,11 @@ export function PluginConfigNotice({
       className="plugins-notice"
       role="alert"
       title="Plugin settings could not be read"
-      action={{ label: 'Dismiss', onClick: onDismiss }}
+      action={
+        <button type="button" className="btn btn--warning" onClick={onDismiss}>
+          Dismiss
+        </button>
+      }
     >
       <p>
         The file that holds them could not be used when Shoal started, so every

@@ -1,5 +1,5 @@
-/* The loading and error states of the dialogs. A page has LoadError, and the
-   EmptyState and LoadingState of the kit. */
+/* The loading and error states of the dialogs. A page has the ErrorState,
+   the EmptyState and the LoadingState of the kit. */
 @use '../../mixins' as *;
 
 .state-container {

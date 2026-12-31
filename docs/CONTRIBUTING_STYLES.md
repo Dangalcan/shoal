@@ -15,7 +15,7 @@ The `styles/` directory is organized by functionality:
 - `index.scss`: The main entry point that `@use`s all other styles.
 - `variables.scss`: Design tokens (CSS variables) and Sass variables.
 - `mixins.scss`: Shared Sass mixins (e.g., `scrollbar`, `smooth-transition`), and the native page patterns (`page-title`, `stat-label`, `stat-value`, `icon-tile`, `tab-pill*`, `control-field`, `table-cell`, `empty-dashed`, `page-column`) that the app's pages and the K8sUI kit share. Change a value there and both follow, so plugin pages keep matching the app.
-- `components/`: Component-specific styles (e.g., `ui/Button.scss`). `components/common/` has the ones of the components of `src/components/common/`.
+- `components/`: Component-specific styles (e.g., `ui/Button.scss`). `components/common/` has the ones of the components of `src/components/common/`, and `PageError.scss`.
 - `pages/`: Page-specific layout and styling.
 
 ### 2. Tailwind CSS
@@ -55,15 +55,15 @@ to look different does it from a class of its own (`.my-page .btn`).
 
 Before you write the styles of something, look for the component that has it:
 
-| For                                                          | Use                                               |
-| ------------------------------------------------------------ | ------------------------------------------------- |
-| The title and the buttons of a page                          | `PageHeader` of the kit, with `compact` for a bar |
-| Nothing to show, or something that loads                     | `EmptyState`, `LoadingState` of the kit           |
-| Something that could not be loaded, with a retry             | `LoadError` (`src/components/common/`)            |
-| A warning over what is on the page, with or without a button | `Notice` (`src/components/common/`)               |
-| A checkbox with its text                                     | `CheckboxRow` (`src/components/common/`)          |
-| An icon that turns                                           | `Loader2` of Lucide with `animate-spin`           |
-| The column of a page, with the background up to the edges    | `@include page-column($width)`                    |
+| For                                                          | Use                                                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| The title and the buttons of a page                          | `PageHeader` of the kit, with `compact` for a bar                                           |
+| Nothing to show, or something that loads                     | `EmptyState`, `LoadingState` of the kit                                                     |
+| Something that could not be loaded, with a retry             | `ErrorState` of the kit, with the class `page-error` where it fills in for a page or a list |
+| A warning over what is on the page, with or without a button | `Notice` of the kit                                                                         |
+| A checkbox with its text                                     | `Checkbox` of the kit                                                                       |
+| An icon that turns                                           | `Loader2` of Lucide with `animate-spin`                                                     |
+| The column of a page, with the background up to the edges    | `@include page-column($width)`                                                              |
 
 ---
 
