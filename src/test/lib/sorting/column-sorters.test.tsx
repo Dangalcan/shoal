@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { sortByColumn } from '../../../lib/sorting';
 import { getFieldColumn } from '../../../lib/resources/field-columns';
 import { RESOURCE_CONFIGS } from '../../../lib/resources/resource-configs';
+import { ApiProvider } from '../../../services/api-context';
+import { createMockElectronAPI } from '../../utils/mocks';
 import { renderCell } from '../../../components/resource-tables/cell-renderers/renderCell';
 import type { ResourceType } from '../../../lib/resources/resource-definitions';
 import type { K8sResource } from '../../../types/k8s-types';
@@ -35,6 +38,11 @@ function expectOrder(
   expect(sortByColumn([high, low], colId, resourceType)).toEqual([low, high]);
 }
 
+/** The cells with links open them through the API. */
+const WithApi = ({ children }: { children: ReactNode }) => (
+  <ApiProvider api={createMockElectronAPI()}>{children}</ApiProvider>
+);
+
 /** What the table shows for a column of a resource. */
 function cellText(
   resourceType: ResourceType,
@@ -48,7 +56,8 @@ function cellText(
           {renderCell({ colId, resource, resourceType, style: {} })}
         </tr>
       </tbody>
-    </table>
+    </table>,
+    { wrapper: WithApi }
   );
   const text = screen.getByTestId('row').textContent ?? '';
   unmount();

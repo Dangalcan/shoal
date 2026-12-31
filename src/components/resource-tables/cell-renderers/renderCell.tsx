@@ -2,8 +2,9 @@
  * Draws one cell of a resource table.
  *
  * What a column shows is in `lib/resources/field-columns.ts`, which also says
- * how it sorts. Only the namespace and the status have a component of their
- * own here; a new column needs an entry there and nothing in this file.
+ * how it sorts. Only the namespace, the status and the addresses of an Ingress
+ * have a component of their own here; a new column needs an entry there and
+ * nothing in this file.
  */
 
 import React from 'react';
@@ -18,8 +19,10 @@ import {
   toFieldValue,
   type FieldValue,
 } from '../../../lib/resources/field-values';
+import { ingressAddresses } from '../../../lib/resources/ingress-addresses';
 import { isRecord } from '../../../lib/type-guards';
 import { TextCell } from '../ResourceCells';
+import { AddressCell } from './AddressCell';
 import { NamespaceCell } from './NamespaceCell';
 import { StatusCell } from './StatusCell';
 
@@ -48,6 +51,20 @@ export const renderCell = ({
         style={style}
       />
     );
+  }
+  if (resourceType === 'ingress' && colId === 'address') {
+    const addresses = ingressAddresses(resource);
+    // Without one to open, it is a text like any other
+    if (addresses.some(({ url }) => url !== undefined)) {
+      return (
+        <AddressCell
+          key={colId}
+          name={resource.metadata.name}
+          addresses={addresses}
+          style={style}
+        />
+      );
+    }
   }
   const column = getFieldColumn(resourceType, colId);
   if (!column) return renderGenericCell({ colId, resource, style });

@@ -191,7 +191,10 @@ All notable changes to Shoal are documented here. The format follows
 - **External IP** of Services shows `<pending>` for a load balancer without an
   address, the `externalIPs` and the name of an `ExternalName`. It said
   `<none>`. **Ports** shows the port of the nodes too (`80:30080/TCP`).
-- **Address** of Ingresses shows all the addresses, and not only the first.
+- **Address** of Ingresses shows all the addresses, and not only the first. Each
+  one opens in your browser, by `https` when the Ingress has TLS for it. With
+  several, the mouse or the Tab key over the cell brings up the list of all of
+  them.
 - A port forward that is still connecting when you close Shoal is stopped with it.
 - Tables with thousands of rows no longer stop the window. With 6,500 pods it
   took 24 seconds to show them and 13 to sort them, and stopped again at every
