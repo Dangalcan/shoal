@@ -200,6 +200,8 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- A context with `%2F` in its name opens its own page. It opened the one of the
+  context with a `/` in that place.
 - When a helm command fails, the tables show at once what it had changed. They
   could show what was there before for five seconds.
 - Describe, YAML and Delete work on objects with a colon or an at sign in their
