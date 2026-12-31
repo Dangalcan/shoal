@@ -131,6 +131,8 @@ All notable changes to Shoal are documented here. The format follows
 - Grey text, badges, some buttons and the links of the sidebar have enough
   contrast to read in all the app, in light and in dark. Most of it was between 2.4
   and 3.3, and the accessibility guidelines (WCAG AA) ask for 4.5.
+- In Migrate, the notification of a failed conversion goes away when another one
+  starts. It stayed beside the files of the new one, as if it were about them.
 - With the setting of the system that reduces motion, dialogs, cards and pages
   appear without moving.
 - The icon that turns while a plugin is installed, activated or removed is round

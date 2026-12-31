@@ -30,6 +30,7 @@ vi.mock('sonner', () => ({
     warning: vi.fn(),
     info: vi.fn(),
     loading: vi.fn(() => 'toast-1'),
+    dismiss: vi.fn(),
   },
 }));
 
@@ -387,6 +388,21 @@ describe('useMigration', () => {
         ],
         ['Conversion failed', expect.objectContaining({ id: 'toast-1' })],
       ]);
+    });
+
+    it('takes away what the conversion before said, and nothing else', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      vi.mocked(toast.loading).mockReturnValueOnce('first');
+      await act(() => result.current.selectAndConvert());
+      vi.mocked(toast.dismiss).mockClear();
+
+      vi.mocked(toast.loading).mockReturnValueOnce('second');
+      await act(() => result.current.selectAndConvert());
+
+      expect(vi.mocked(toast.dismiss).mock.calls).toEqual([['first']]);
+      expect(vi.mocked(toast.dismiss).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(toast.loading).mock.invocationCallOrder[1]
+      );
     });
 
     it('forgets what was typed with a new pick and on a start over', async () => {
