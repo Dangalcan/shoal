@@ -22,7 +22,7 @@ import type { FakeCluster } from '../fixtures/fake-cluster';
 
 test.describe.configure({ mode: 'serial' });
 
-const SHOP = 'e2e-shop';
+const [SHOP, OTHER] = ['e2e-shop', 'e2e-other'];
 
 let cluster: FakeCluster;
 let app: ElectronApplication;
@@ -53,7 +53,7 @@ test.beforeAll(async () => {
   ];
   kubeconfig = writeKubeconfig(
     'contexts',
-    unreachableKubeconfig(SHOP, {
+    unreachableKubeconfig([SHOP, OTHER], {
       server: cluster.server,
       currentContext: false,
       namespace: 'team-a',
@@ -87,4 +87,33 @@ test('a cluster opens in the namespace of the kubeconfig, unless Settings has on
   await open(SHOP);
   await expect(rows()).toHaveCount(3, { timeout: 30_000 });
   await expect(selector()).toHaveValue('all');
+});
+
+test('a manifest written with no active context is asked for one when it is applied @manifest-context', async () => {
+  await window.getByRole('link', { name: 'Manifests' }).click();
+  await window.getByRole('button', { name: 'New Manifest' }).click();
+  await window.locator('#manifest-name').fill('settings');
+  await window.locator('#manifest-content').fill('kind: ConfigMap');
+  await window.getByRole('button', { name: 'Save Manifest' }).click();
+  const card = window.locator('.manifest-card', { hasText: 'settings' });
+  await expect(card).toContainText('Context: asked when applied');
+
+  await card.hover();
+  await card.locator('button[title="Apply to Cluster"]').click();
+  const dialog = window.getByRole('dialog', { name: 'Apply Manifest' });
+  const apply = dialog.getByRole('button', { name: 'Apply' });
+  await expect(apply).toBeDisabled();
+
+  await dialog.getByLabel('Context to apply to').selectOption(OTHER);
+  await expect(dialog).toContainText(`settings → ${OTHER}`);
+  await expect(apply).toBeEnabled();
+  // It is not a whole object, so kubectl refuses it: it was asked to apply it.
+  await apply.click();
+  await expect(
+    window.locator('[data-sonner-toast]', {
+      hasText: 'Error applying manifest',
+    })
+  ).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(card).toContainText('Context: asked when applied');
 });

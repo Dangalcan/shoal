@@ -37,6 +37,8 @@ function useClusterNamespaces(context: string): NamespaceList {
   const api = useApi();
   const [list, setList] = useState<NamespaceList>(null);
   useEffect(() => {
+    // None is chosen yet.
+    if (!context) return;
     let current = true;
     api.getNamespaces(context).then(
       (result) => {

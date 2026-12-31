@@ -458,7 +458,7 @@ Sets `KUBECONFIG` for every kubectl call and saves it to `app-settings.json` in 
 
 ## Manifests
 
-Manifests are YAML/JSON Kubernetes resource definitions stored locally in SQLite, each with the cluster context it belongs to. They can be applied to that context directly from the UI.
+Manifests are YAML/JSON Kubernetes resource definitions stored locally in SQLite, each with the cluster context it belongs to, which is empty when it has none. They can be applied to that context directly from the UI.
 
 ### `getManifests(clusterContext?)`
 
@@ -483,13 +483,14 @@ Deletes a saved manifest by ID.
 
 ### `applyManifest(id, options?)`
 
-Applies a saved manifest with `kubectl apply --context <cluster_context>`, the context stored with the manifest (not necessarily the currently active one).
+Applies a saved manifest with `kubectl apply --context <cluster_context>`, the context stored with the manifest (not necessarily the currently active one). A manifest without one is refused unless `contextName` says where it goes.
 
 - **Parameters**:
   - `id`: `number`
   - `options` (optional):
     - `namespace`: `string`. Where the objects that name no namespace go (`kubectl apply -n`); not `'all'`. Without it the manifest is applied as written. A manifest with objects that name another namespace is refused before kubectl runs.
     - `createNamespace`: `boolean`. Creates `namespace` first when the cluster does not have it.
+    - `contextName`: `string`. The context to apply to, in place of the one of the manifest. What is stored does not change.
 - **Returns**: `Promise<Result<{ stdout: string; stderr: string }>>`
 
 ### `applyManifestFolder(folderId, options?)`
@@ -498,7 +499,7 @@ Applies every manifest directly inside a folder (not the ones of its subfolders)
 
 - **Parameters**:
   - `folderId`: `number`
-  - `options` (optional): as for `applyManifest`. With a `namespace`, nothing is applied when a manifest of the folder names another one, or when the namespace is not there and `createNamespace` is not set.
+  - `options` (optional): as for `applyManifest`. Manifests without a context go to the one of the others. With a `namespace`, nothing is applied when a manifest of the folder names another one, or when the namespace is not there and `createNamespace` is not set.
 - **Returns**: `Promise<Result<ManifestFolderApplyResult>>`: `{ context, outcomes }`, with one `{ id, name, applied, output }` per manifest in the order they were applied; `output` is what kubectl answered, or why the manifest was not applied. The call fails as a whole only when nothing could be tried: no such folder, no manifests in it, manifests of more than one context, or a refusal of the namespace.
 
 ### Manifest Folders
@@ -1203,7 +1204,7 @@ interface Plugin {
 interface Manifest {
   id: number;
   name: string;
-  cluster_context: string;
+  cluster_context: string; // '' when it has none
   content: string;
   folder_id: number | null;
   created_at: string; // ISO datetime, set by SQLite

@@ -247,7 +247,9 @@ Click the **edit** icon next to any saved manifest to open it in the editor. Mak
 
 ### Applying a Manifest
 
-Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment. When none is active, a manifest that you edit keeps its own, and a new one is stored under `default`.
+A manifest belongs to a cluster context, shown on its card as **Context:**. Creating or uploading one stores it under the context the sidebar shows at that moment, and editing it later does not change that. When none is active, a new manifest is stored without a context.
+
+The dialog asks for the context when the manifest has none, and when its own is no longer in the kubeconfig. The answer is for that time: the manifest stays as it was, and Shoal asks again the next time.
 
 Click the **play** icon (▶) next to a manifest. A dialog names the manifest and **its context** and asks where it goes:
 
@@ -266,7 +268,7 @@ The dialog lists the manifests and asks the same question as for one manifest: *
 - Each manifest gets its own result. One that kubectl refuses does not stop the ones after it; the dialog ends with the list of manifests, what kubectl answered for each and how many could not be applied. Fix those and apply the folder again: applying what is already there changes nothing.
 - With a namespace chosen, nothing is applied at all when one of the manifests names another namespace, or when the namespace does not exist and you did not ask for it to be created.
 
-A folder is applied to one cluster. If its manifests belong to different contexts, Shoal says so and applies nothing: apply them one by one, or keep the manifests of each cluster in a folder of their own.
+A folder is applied to one cluster. Manifests without a context go with the others, and if none has one, the dialog asks for it. If its manifests belong to different contexts, Shoal says so and applies nothing: apply them one by one, or keep the manifests of each cluster in a folder of their own.
 
 ### Deleting a Manifest
 

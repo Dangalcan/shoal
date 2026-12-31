@@ -241,6 +241,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "manifest-context",
+      "area": "Manifests",
+      "name": "Choose the context of a manifest that has none",
+      "since": "0.11.0"
+    },
+    {
       "id": "apply-folder",
       "area": "Manifests",
       "name": "Apply a whole folder",
