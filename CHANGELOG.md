@@ -112,6 +112,9 @@ All notable changes to Shoal are documented here. The format follows
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
+- The Readiness Gates column of the Pods table shows how many are met (`1/2`), as
+  `kubectl get pods -o wide` does. Their names, and which ones are met, are in the
+  tooltip.
 - The buttons of a row of the resource tables show at the end of the row, over
   the last columns, and stay in sight when the table scrolls to the side. They
   were beside the name and took its room, also while they were hidden.

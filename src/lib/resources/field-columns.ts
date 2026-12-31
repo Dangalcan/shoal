@@ -46,6 +46,7 @@ import {
   storageClassName,
   jobDuration,
   restarts,
+  readinessGates,
   readyOfReplicas,
   webhookCount,
 } from './column-accessors';
@@ -110,11 +111,7 @@ const FIELD_COLUMNS: Partial<Record<ResourceType, ColumnMap>> = {
     ip: mono(orNone(stringAt('status', 'podIP'))),
     node: orNone(stringAt('spec', 'nodeName')),
     'nominated-node': orNone(stringAt('status', 'nominatedNodeName')),
-    'readiness-gates': commaList((r) =>
-      records(at(r, 'spec', 'readinessGates')).flatMap((gate) =>
-        strings([gate.conditionType])
-      )
-    ),
+    'readiness-gates': readinessGates,
   },
   deployments: {
     ready: readyOfReplicas,
