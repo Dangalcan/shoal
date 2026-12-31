@@ -154,6 +154,27 @@ describe('resource-monitor plugin', () => {
       );
     });
 
+    it('names the five pods that restarted most, and counts the rest', async () => {
+      const restarts = [3, 40, 5, 6, 7, 8, 9];
+      const { context } = fakeContext({
+        resources: {
+          pods: restarts.map((count, i) =>
+            pod(`web-${i}`, { restarts: [count] })
+          ),
+        },
+      });
+      await plugin.activate(context);
+
+      await vi.advanceTimersByTimeAsync(TICK);
+
+      expect(context.ui.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'High restart count detected: web-1 (apps): +40, web-6 (apps): +9, web-5 (apps): +8, web-4 (apps): +7, web-3 (apps): +6 and 2 more',
+        'warning'
+      );
+      // The log has them all.
+      expect(context.logger.warn).toHaveBeenCalledTimes(7);
+    });
+
     it('only logs when notifications are turned off', async () => {
       const { context, fire } = fakeContext({
         stored: { settings: { notifyOnAlert: false } },

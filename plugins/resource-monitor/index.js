@@ -67,6 +67,20 @@ function buildRestartMap(pods) {
   return map;
 }
 
+/** How many pods one notification names. The rest are counted. */
+const NAMED_PODS = 5;
+
+/** "web-1 (shop): +9, api-2 (shop): +4 and 7 more", the worst ones first. */
+function restartSummary(alertedPods) {
+  const named = [...alertedPods]
+    .sort((a, b) => b.delta - a.delta)
+    .slice(0, NAMED_PODS)
+    .map(({ podName, ns, delta }) => `${podName} (${ns}): +${delta}`)
+    .join(', ');
+  const more = alertedPods.length - NAMED_PODS;
+  return more > 0 ? `${named} and ${more} more` : named;
+}
+
 module.exports = {
   activate: async (context) => {
     // Guard against interval stacking if activate is called without a prior deactivate
@@ -172,11 +186,8 @@ module.exports = {
         }
 
         if (alertedPods.length > 0 && notifyOnAlert) {
-          const summary = alertedPods
-            .map(({ podName, ns, delta }) => `${podName} (${ns}): +${delta}`)
-            .join(', ');
           context.ui.showNotification(
-            `High restart count detected: ${summary}`,
+            `High restart count detected: ${restartSummary(alertedPods)}`,
             'warning'
           );
         }
