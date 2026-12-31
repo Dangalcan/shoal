@@ -23,24 +23,9 @@ import {
   assertResourceType,
   assertResourceName,
   assertNamespace,
+  assertObjectNamespace,
   DEFAULT_LOG_TAIL_LINES,
 } from './ipc-utils';
-
-/**
- * The namespace of one object, or none for an object of the whole cluster.
- * Everywhere else in Shoal "all" stands for every namespace, and the commands
- * leave it out: kubectl would then act on the object of the same name in the
- * default namespace.
- */
-function assertObjectNamespace(namespace?: string): void {
-  if (!namespace) return;
-  if (namespace === 'all') {
-    throw new Error(
-      'Shoal cannot act on an object of a namespace called "all". Use kubectl for it'
-    );
-  }
-  assertNamespace(namespace);
-}
 
 /** Namespace args for single-resource commands (empty → none). */
 function optionalNamespaceArgs(namespace?: string): string[] {

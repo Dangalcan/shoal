@@ -18,6 +18,7 @@ export {
   assertContext,
   assertResourceType,
   assertNamespace,
+  assertObjectNamespace,
   assertResourceName,
 } from '../utils/k8s-validate';
 

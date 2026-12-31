@@ -16,6 +16,7 @@ import {
   assertResourceType,
   assertResourceName,
   assertNamespace,
+  assertObjectNamespace,
 } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
@@ -73,6 +74,12 @@ function namespaceArgs(namespace: string): string[] {
   if (namespace === 'all') return ['-A'];
   assertNamespace(namespace);
   return ['-n', namespace];
+}
+
+/** Builds the namespace args of a command on one object, which can have none. */
+function objectNamespaceArgs(namespace: string | undefined): string[] {
+  assertObjectNamespace(namespace);
+  return namespace ? ['-n', namespace] : [];
 }
 
 /** Workloads whose replica count can be changed with `kubectl scale`. */
@@ -292,15 +299,13 @@ export class KubernetesService {
       if (force && type !== 'pods') {
         throw new Error('Only the deletion of a pod can be forced');
       }
-      const nsArgs =
-        namespace === 'all' || !namespace ? [] : namespaceArgs(namespace);
       await safeExec('kubectl', [
         'delete',
         type,
         name,
         ...(force ? ['--grace-period=0', '--force'] : []),
         ...contextArgs(contextName),
-        ...nsArgs,
+        ...objectNamespaceArgs(namespace),
       ]);
 
       resourceReadCache.clear();
@@ -341,14 +346,12 @@ export class KubernetesService {
           `Invalid replica count: must be an integer between 0 and ${MAX_REPLICAS}`
         );
       }
-      const nsArgs =
-        namespace === 'all' || !namespace ? [] : namespaceArgs(namespace);
       await safeExec('kubectl', [
         'scale',
         `${type}/${name}`,
         `--replicas=${replicas}`,
         ...contextArgs(contextName),
-        ...nsArgs,
+        ...objectNamespaceArgs(namespace),
       ]);
 
       resourceReadCache.clear();
@@ -442,6 +445,7 @@ export class KubernetesService {
   ): Promise<string> {
     try {
       assertResourceName(pod);
+      assertObjectNamespace(namespace);
       assertNamespace(namespace);
       const commandParts = command.trim().split(/\s+/).filter(Boolean);
       if (commandParts.length === 0) {

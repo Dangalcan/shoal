@@ -51,6 +51,22 @@ export function assertNamespace(v: string): void {
   if (!v || !NAMESPACE_RE.test(v)) throw new Error(`Invalid namespace: "${v}"`);
 }
 
+/**
+ * The namespace of one object, or none for an object of the whole cluster.
+ * Everywhere else in Shoal "all" stands for every namespace, and a command that
+ * leaves it out makes kubectl act on the object of the same name in the default
+ * namespace.
+ */
+export function assertObjectNamespace(v?: string): void {
+  if (!v) return;
+  if (v === 'all') {
+    throw new Error(
+      'Shoal cannot act on an object of a namespace called "all". Use kubectl for it, or give no namespace for an object that has none, such as a Node'
+    );
+  }
+  assertNamespace(v);
+}
+
 export function assertResourceName(v: string): void {
   if (!v || !RESOURCE_NAME_RE.test(v))
     throw new Error(`Invalid resource name: "${v}"`);

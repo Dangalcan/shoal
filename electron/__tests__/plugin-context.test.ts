@@ -366,7 +366,7 @@ describe('Plugin Context', () => {
     it('deleteResource should handle namespace', async () => {
       mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
 
-      await context.kubernetes.deleteResource('pods', 'p1', 'all');
+      await context.kubernetes.deleteResource('nodes', 'n1', '');
       await context.kubernetes.deleteResource('pods', 'p1', 'default');
       expect(mockSafeExec).toHaveBeenCalledTimes(2);
     });

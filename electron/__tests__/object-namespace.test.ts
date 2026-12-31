@@ -23,6 +23,7 @@ vi.mock('../logger', () => ({
 vi.mock('../utils/safe-exec', () => ({ safeExec: vi.fn() }));
 
 import { registerResourcesIpcHandlers } from '../ipc/resources-ipc';
+import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { safeExec } from '../utils/safe-exec';
 
 const send = (channel: string, args: object): Promise<Answer> =>
@@ -36,11 +37,15 @@ const object = {
   replicas: 2,
 };
 
-describe('what is done to one object', () => {
+const REFUSED =
+  'Shoal cannot act on an object of a namespace called "all". Use kubectl for it, or give no namespace for an object that has none, such as a Node';
+
+beforeEach(() => {
+  vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+});
+
+describe('what the window and the pages of plugins do to one object', () => {
   beforeAll(() => registerResourcesIpcHandlers());
-  beforeEach(() => {
-    vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
-  });
 
   describe.each([
     'delete-resource',
@@ -61,11 +66,41 @@ describe('what is done to one object', () => {
     it('does nothing in a namespace called "all"', async () => {
       await expect(
         send(channel, { ...object, namespace: 'all' })
-      ).resolves.toMatchObject({
-        success: false,
-        error: expect.stringContaining('a namespace called "all"'),
-      });
+      ).resolves.toMatchObject({ success: false, error: REFUSED });
       expect(safeExec).not.toHaveBeenCalled();
     });
+
+    it('takes an object without a namespace', async () => {
+      const { success } = await send(channel, { ...object, namespace: '' });
+      expect(success).toBe(true);
+      expect(vi.mocked(safeExec).mock.calls[0][1]).not.toContain('-n');
+    });
+  });
+});
+
+/** The main process of a plugin calls these without the IPC of the window. */
+describe('what the main process of a plugin does to one object', () => {
+  it.each([
+    ['deletes', () => kubernetesService.deleteResource('pods', 'web', 'all')],
+    [
+      'scales',
+      () => kubernetesService.scaleResource('deployments', 'web', 'all', 2),
+    ],
+    [
+      'runs a command in',
+      () => kubernetesService.executeCommand('web', 'all', 'ls'),
+    ],
+  ])('%s nothing in a namespace called "all"', async (_what, act) => {
+    await expect(act()).rejects.toThrow(REFUSED);
+    expect(safeExec).not.toHaveBeenCalled();
+  });
+
+  it('still lists the objects of every namespace with "all"', async () => {
+    vi.mocked(safeExec).mockResolvedValue({
+      stdout: '{"items":[]}',
+      stderr: '',
+    });
+    await kubernetesService.getResources('pods', 'all');
+    expect(vi.mocked(safeExec).mock.calls[0][1]).toContain('-A');
   });
 });

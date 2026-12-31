@@ -341,11 +341,11 @@ describe('KubernetesService', () => {
       expect(lastArgs()).not.toContain('-n');
     });
 
-    it('should omit namespace flag when namespace is "all"', async () => {
-      execResolves('deleted');
-
-      await service.deleteResource('pods', 'p1', 'all');
-      expect(lastArgs()).not.toContain('-n');
+    it('should refuse a namespace called "all"', async () => {
+      await expect(service.deleteResource('pods', 'p1', 'all')).rejects.toThrow(
+        'give no namespace for an object that has none'
+      );
+      expect(mockSafeExec).not.toHaveBeenCalled();
     });
 
     it('should include context flag in deleteResource', async () => {
@@ -605,13 +605,13 @@ describe('scaleResource without a namespace', () => {
     resourceReadCache.clear();
   });
 
-  it.each(['', 'all'])('omits the namespace flag for %j', async (namespace) => {
+  it('omits the namespace flag', async () => {
     execResolves('');
 
     await new KubernetesService().scaleResource(
       'replicasets',
       'web-123',
-      namespace,
+      '',
       2
     );
 

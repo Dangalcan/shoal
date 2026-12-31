@@ -529,6 +529,12 @@ Each method needs the permission in the last column and throws `Permission denie
 | `getPodMetrics(namespace)`             | CPU/memory per pod via metrics server (`[]` when unavailable)       | `Promise<PodMetrics[]>`   | `kubernetes`       |
 | `watchResources(type, cb)`             | Watch resources (`kubectl get --watch`); returns the unsubscribe fn | `() => void`              | `kubernetes`       |
 
+`'all'` stands for every namespace in the lists: `getResources` and
+`getPodMetrics`. `deleteResource` and `executeCommand` act on one object and
+refuse it, as Shoal does, because a namespace can be called `all`. For an object
+that has no namespace, such as a Node, give an empty string:
+`deleteResource('nodes', 'worker-1', '')`.
+
 Every other method talks to the kubeconfig's current context. Without one
 kubectl tries `localhost:8080`, so `getResources` fails as if a cluster were
 down. Code that reads the cluster on a timer asks `getCurrentContext()` first
@@ -601,6 +607,7 @@ permissions:
 
 - `kubernetes.{getResources, getPods, getNamespaces, getLogs, getPodMetrics, describeResource, getResourceYaml, getCurrentContext, getClusters}` — `kubernetes` permission; `getResources` and `getResourceYaml` return Secrets without their data unless `secrets` is declared
 - `kubernetes.deleteResource`, `manifests.{apply, save}` — `kubernetes:write` permission
+- `getLogs`, `describeResource`, `getResourceYaml` and `deleteResource` name one object: they refuse the namespace `'all'`, which is for the lists, and take no namespace, or an empty one, for an object that has none, such as a Node
 - `helm.{install, upgrade, rollback, uninstall, repoAdd, repoList}` — `helm` permission
 - `settings.{get, set}` — own settings only; the host injects the plugin id
 - `ui.{openExternal, showNotification, showModal}` — `ui` permission

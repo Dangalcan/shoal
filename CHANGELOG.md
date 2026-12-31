@@ -213,7 +213,10 @@ All notable changes to Shoal are documented here. The format follows
   running.
 - What you do to an object of a namespace called `all` is refused. Shoal left the
   namespace out, and kubectl acted on the object of the same name in the default
-  namespace. Nothing changes for plugins.
+  namespace. It is the same for plugins now: they get an error when they read,
+  delete or run a command in one object with the namespace `all`. For an object
+  that has no namespace, such as a Node, they give none. The lists still take
+  `all`.
 
 ### Security
 
