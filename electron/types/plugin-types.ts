@@ -325,9 +325,15 @@ export interface KubernetesAPI {
       memoryMi: number;
     }>
   >;
+  /**
+   * Calls back with each object of the type there is, and with each one that
+   * changes. In `namespace`, or in every one with `'all'`; without it, in the
+   * namespace of the kubeconfig's context. The answer stops it.
+   */
   watchResources: (
     type: string,
-    callback: (event: unknown) => void
+    callback: (event: unknown) => void,
+    namespace?: string
   ) => () => void;
 }
 

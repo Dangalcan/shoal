@@ -18,6 +18,7 @@ import {
   assertResourceName,
   assertNamespace,
   assertObjectNamespace,
+  namespaceArgs,
 } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
@@ -73,13 +74,6 @@ function contextArgs(contextName?: string): string[] {
   if (!contextName) return [];
   assertContext(contextName);
   return ['--context', contextName];
-}
-
-/** Builds the namespace args, validating unless it's the "all" sentinel. */
-function namespaceArgs(namespace: string): string[] {
-  if (namespace === 'all') return ['-A'];
-  assertNamespace(namespace);
-  return ['-n', namespace];
 }
 
 /** Builds the namespace args of a command on one object, which can have none. */

@@ -171,9 +171,13 @@ module.exports = {
     );
 
     // Watch resources; returns an unsubscribe function — call it in deactivate
-    const stop = context.kubernetes.watchResources('pods', (event) => {
-      /* ... */
-    });
+    const stop = context.kubernetes.watchResources(
+      'pods',
+      (pod) => {
+        /* ... */
+      },
+      'all' // every namespace
+    );
   },
 
   /**
@@ -529,7 +533,14 @@ Each method needs the permission in the last column and throws `Permission denie
 | `deleteResource(type, name, ns)`       | Delete resource                                                     | `Promise<void>`           | `kubernetes:write` |
 | `executeCommand(pod, namespace, cmd)`  | Run a command in a pod                                              | `Promise<string>`         | `kubernetes:write` |
 | `getPodMetrics(namespace)`             | CPU/memory per pod via metrics server (`[]` when unavailable)       | `Promise<PodMetrics[]>`   | `kubernetes`       |
-| `watchResources(type, cb)`             | Watch resources (`kubectl get --watch`); returns the unsubscribe fn | `() => void`              | `kubernetes`       |
+| `watchResources(type, cb, namespace?)` | Watch resources (`kubectl get --watch`); returns the unsubscribe fn | `() => void`              | `kubernetes`       |
+
+`watchResources` calls `cb` with an object as it is now: first every one there
+is, then each one that changes. With `namespace` it watches that one, and with
+`'all'` every one. Without it, it watches only the namespace that the
+kubeconfig gives the context, which is `default` when it gives none. Shoal 0.10
+and older take no `namespace` and always do that: a plugin that needs it says
+`"engines": { "shoal": ">=0.11.0" }` in its manifest.
 
 `'all'` stands for every namespace in the lists: `getResources` and
 `getPodMetrics`. `deleteResource` and `executeCommand` act on one object and
