@@ -3,7 +3,15 @@
  * Installing from the catalog, on a real disk and with real archives. Only the
  * network and the plugin manager are stand-ins.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
@@ -301,6 +309,53 @@ describe('installing from the catalog', () => {
 
       expectTidy();
       expect(installedFiles()).toEqual(OLD_FILES);
+    });
+  });
+
+  describe('when another program has a file of the plugin', () => {
+    const held = Object.assign(new Error('EPERM: not permitted, rename'), {
+      code: 'EPERM',
+    });
+    /** Its rename fails as often as `failures` says, by what it moves. */
+    function holdWhile(isHeld: (from: string) => boolean, failures: number) {
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+      const { rename } = fs.promises;
+      let left = failures;
+      return vi
+        .spyOn(fs.promises, 'rename')
+        .mockImplementation(async (from, to) => {
+          if (isHeld(String(from)) && left-- > 0) throw held;
+          return rename(from, to);
+        });
+    }
+    beforeEach(() => {
+      installOld();
+      serve(archive(NEW_FILES));
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([
+      ['the version that is installed', 'plugins' + path.sep + 'p1'],
+      ['the new version', path.sep + 'new'],
+    ])('waits for it to let go of %s', async (_, folder) => {
+      const rename = holdWhile((from) => from.endsWith(folder), 2);
+
+      await install(entry());
+
+      expect(rename).toHaveBeenCalledTimes(4);
+      expect(installedFiles()).toEqual(NEW_FILES);
+      expectTidy();
+    });
+
+    it('says so when it does not, and leaves the plugin as it was', async () => {
+      holdWhile((from) => from.endsWith(path.sep + 'new'), Infinity);
+
+      await expect(install(entry())).rejects.toThrow(
+        'Another program is using the files of Plugin 1. Close it and try again'
+      );
+
+      expect(installedFiles()).toEqual(OLD_FILES);
+      expectTidy();
     });
   });
 

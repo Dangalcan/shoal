@@ -19,6 +19,7 @@ import type {
   PluginManifest,
 } from '../../types/plugin-types';
 import { extractZipSafe, verifyFileChecksum } from '../../utils/fs-utils';
+import { isHeldByAProgram, whenFree } from '../../utils/atomic-write';
 import { getErrorMessage } from '../../utils/error-utils';
 import { isProduction } from '../../utils/env-utils';
 import { pluginManager } from '../plugins/plugin-manager';
@@ -127,10 +128,13 @@ async function bring(
   }
 }
 
-/** Moves a folder. False when there is none. */
+/**
+ * Moves a folder. False when there is none. On Windows it cannot be moved
+ * while a program has a file of it, such as an antivirus with a new one.
+ */
 async function moveIfThere(from: string, to: string): Promise<boolean> {
   try {
-    await fs.rename(from, to);
+    await whenFree(() => fs.rename(from, to));
     return true;
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
@@ -159,9 +163,9 @@ async function swap(
   await fs.mkdir(path.dirname(installed), { recursive: true });
   const replaced = await moveIfThere(installed, previous);
   try {
-    await fs.rename(incoming, installed);
+    await whenFree(() => fs.rename(incoming, installed));
   } catch (error: unknown) {
-    if (replaced) await fs.rename(previous, installed);
+    if (replaced) await whenFree(() => fs.rename(previous, installed));
     throw error;
   }
   if (!replaced) return false;
@@ -287,6 +291,13 @@ export async function installStaged({
       );
     });
     return left ? previous : null;
+  } catch (error: unknown) {
+    if (!isHeldByAProgram(error)) throw error;
+    log.warn(`[PluginInstaller] ${manifest.id}:`, getErrorMessage(error));
+    throw new Error(
+      `Another program is using the files of ${manifest.name}. Close it and try again`,
+      { cause: error }
+    );
   } finally {
     await discardStaged({ workDir });
   }
