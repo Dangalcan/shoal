@@ -269,6 +269,8 @@ All notable changes to Shoal are documented here. The format follows
   antivirus or a backup, has their file open while Shoal starts on Windows. Shoal
   waits for it. If it takes long, the plugins start with their defaults, Shoal
   says so, and the file is kept.
+- A negative number can be typed in the settings of a plugin. The minus sign was
+  deleted as soon as you wrote it, and `-3` became `3`.
 - Uninstalling a plugin deletes its settings and what it stored, and stops one
   that is still starting, which went on running until Shoal was closed.
 - The question before uninstalling a plugin says that its settings, its license if
