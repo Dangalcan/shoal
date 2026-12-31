@@ -18,6 +18,8 @@
   width: 95%;
   max-width: 900px;
   max-height: 90vh;
+  /* The notifications keep clear of its buttons (Notifications.scss) */
+  anchor-name: --dialog;
   display: flex;
   flex-direction: column;
   overflow: hidden;

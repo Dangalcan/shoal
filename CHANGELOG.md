@@ -115,6 +115,9 @@ All notable changes to Shoal are documented here. The format follows
 - The buttons of a row of the resource tables show at the end of the row, over
   the last columns, and stay in sight when the table scrolls to the side. They
   were beside the name and took its room, also while they were hidden.
+- The notifications open at the bottom right. At the top right they covered the
+  buttons of the page and the search box of the tables for some seconds. They
+  keep clear of the last buttons of a page, and of those of an open dialog.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
 
