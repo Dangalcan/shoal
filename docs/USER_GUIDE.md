@@ -200,7 +200,7 @@ Navigate to **"Clusters"** in the sidebar to see a list of your connected cluste
 Hover a row, or reach it with Tab, to reveal its action buttons at the end of the row:
 
 - **Describe** and **YAML**: Inspect the resource as `kubectl describe` and `kubectl get -o yaml` show it.
-- **Logs**: Show the last 200 lines of a pod's log, with a filter box, a container picker for pods with several containers (sidecars and init containers), auto-refresh and a copy button. The colours that a program writes in its log are left out. Turn on **Follow** to stream new lines as the pod writes them (like `kubectl logs -f`):
+- **Logs**: Show the last 200 lines of a pod's log, with a filter box, a container picker for pods with several containers (sidecars and init containers), auto-refresh and a copy button. Each line has the colour of its level, and a letter beside it: red and `E` for errors, amber and `W` for warnings, blue and `I` for information, grey and `D` for debugging. Shoal reads the level where programs usually write it (JSON, `level=error`, `[ERROR]`, `ERROR` after the date, `E1231` of Kubernetes), so a line that only mentions an error stays as it is, and so does one that does not say its level. The colours that a program writes in its log are left out. Turn on **Follow** to stream new lines as the pod writes them (like `kubectl logs -f`):
   - The view scrolls with new lines while it is at the bottom. Scroll up to read and auto-scroll pauses; **Jump to latest** resumes it.
   - The viewer keeps the last 5,000 lines; older ones are dropped and the footer says so.
   - When the stream stops on its own (the container stopped, the pod was deleted, kubectl failed), a banner shows kubectl's reason and a **Reconnect** button.

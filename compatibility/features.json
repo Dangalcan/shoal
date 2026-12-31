@@ -193,6 +193,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "log-levels",
+      "area": "Pods",
+      "name": "Show each line of a log in the colour of its level",
+      "since": "0.11.0"
+    },
+    {
       "id": "pod-shell",
       "area": "Pods",
       "name": "Open a shell in a pod",

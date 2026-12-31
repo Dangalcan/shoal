@@ -300,7 +300,7 @@ describe('appendLogLines', () => {
 
     expect(buffer).toEqual({
       lines: ['a', 'b', 'c'],
-      truncated: false,
+      dropped: 0,
       source: 'stream',
     });
   });
@@ -314,15 +314,16 @@ describe('appendLogLines', () => {
     expect(buffer.lines).toHaveLength(MAX_BUFFERED_LINES);
     expect(buffer.lines[0]).toBe('1');
     expect(buffer.lines.at(-1)).toBe('new');
-    expect(buffer.truncated).toBe(true);
+    expect(buffer.dropped).toBe(1);
   });
 
-  it('remembers an earlier truncation', () => {
-    const buffer = appendLogLines(
-      { lines: ['x'], truncated: true, source: 'stream' },
-      ['y']
-    );
+  it('adds to the lines that were dropped before', () => {
+    const lines = Array.from({ length: MAX_BUFFERED_LINES }, () => 'x');
+    const buffer = appendLogLines({ lines, dropped: 7, source: 'stream' }, [
+      'y',
+      'z',
+    ]);
 
-    expect(buffer.truncated).toBe(true);
+    expect(buffer.dropped).toBe(9);
   });
 });

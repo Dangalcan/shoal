@@ -1,6 +1,27 @@
 /* _mixins.scss */
 @use 'variables' as *;
 
+/* The text and the background of each level of a log, in Shoal's own log and in
+   those of the pods. All of them are readable (4.5 or more) in both themes. */
+$log-levels: (
+  'error': (
+    var(--badge-error-text),
+    var(--color-error-bg),
+  ),
+  'warn': (
+    var(--badge-warning-text),
+    var(--color-warning-bg),
+  ),
+  'info': (
+    var(--color-info),
+    transparent,
+  ),
+  'debug': (
+    var(--text-secondary),
+    transparent,
+  ),
+);
+
 @mixin table-head-base($border-width: 2px, $letter-spacing: 0.05em) {
   background-color: var(--bg-secondary);
   border-bottom: $border-width solid var(--border-color);

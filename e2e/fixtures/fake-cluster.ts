@@ -7,7 +7,8 @@ import type { AddressInfo } from 'net';
  * it has thousands of objects. Those are hard to have in a real cluster, and
  * this one needs no Docker, so the specs run on Windows and macOS too.
  *
- * It lists, reads and deletes, for the kinds below, and accepts anything:
+ * It lists, reads and deletes, for the kinds below, gives the log of a pod, and
+ * accepts anything:
  * whether Kubernetes takes a manifest is for the specs with a real cluster.
  */
 
@@ -45,6 +46,10 @@ export interface FakeCluster {
   access: 'all' | 'expired' | { onlyNamespace: string };
   /** The deletions that arrived, as paths. */
   deletions: string[];
+  /** The log of each pod, by its name. */
+  logs: Record<string, string[]>;
+  /** Adds lines to a log, for whoever follows it too. */
+  writeLog(pod: string, lines: string[]): void;
   close(): void;
 }
 
@@ -163,14 +168,33 @@ function answer(
   return { code: 200, body: object };
 }
 
+/** The pod whose log is asked for: `/api/v1/namespaces/shop/pods/web/log`. */
+const podOfLog = (pathname: string): string | undefined =>
+  /^\/api\/v1\/namespaces\/[^/]+\/pods\/([^/]+)\/log$/.exec(pathname)?.[1];
+
+const asText = (lines: string[]): string =>
+  lines.map((line) => `${line}\n`).join('');
+
 /** Starts one on this computer, without objects. */
 export async function startFakeCluster(): Promise<FakeCluster> {
+  const followers = new Map<http.ServerResponse, string>();
   const server = http.createServer((request, response) => {
-    const { code, body } = answer(
-      cluster,
-      request.method ?? 'GET',
-      new URL(request.url ?? '/', 'http://localhost')
-    );
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const pod = podOfLog(url.pathname);
+    if (pod !== undefined) {
+      const tail = Number(url.searchParams.get('tailLines') ?? Infinity);
+      response.writeHead(200, { 'content-type': 'text/plain' });
+      response.write(asText((cluster.logs[pod] ?? []).slice(-tail)));
+      if (url.searchParams.get('follow') !== 'true') {
+        response.end();
+        return;
+      }
+      response.flushHeaders();
+      followers.set(response, pod);
+      response.on('close', () => followers.delete(response));
+      return;
+    }
+    const { code, body } = answer(cluster, request.method ?? 'GET', url);
     response.writeHead(code, { 'content-type': 'application/json' });
     response.end(JSON.stringify(body));
   });
@@ -182,6 +206,13 @@ export async function startFakeCluster(): Promise<FakeCluster> {
     objects: { namespaces: [], pods: [], events: [], clusterroles: [] },
     access: 'all',
     deletions: [],
+    logs: {},
+    writeLog: (pod, lines) => {
+      (cluster.logs[pod] ??= []).push(...lines);
+      for (const [response, followed] of followers) {
+        if (followed === pod) response.write(asText(lines));
+      }
+    },
     close: () => {
       server.closeAllConnections();
       server.close();

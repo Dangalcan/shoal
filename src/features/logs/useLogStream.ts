@@ -12,27 +12,25 @@ export type LogStreamState =
 
 export interface LogBuffer {
   lines: string[];
-  /** True once older lines were dropped to stay under MAX_BUFFERED_LINES. */
-  truncated: boolean;
+  /** How many older lines were dropped to stay under MAX_BUFFERED_LINES. */
+  dropped: number;
   /** A get-logs snapshot, or what a (possibly stopped) stream sent. */
   source: 'snapshot' | 'stream';
 }
 
 export const EMPTY_LOG_BUFFER: LogBuffer = {
   lines: [],
-  truncated: false,
+  dropped: 0,
   source: 'snapshot',
 };
 
 /** Appends streamed lines, keeping only the newest MAX_BUFFERED_LINES. */
 export function appendLogLines(buffer: LogBuffer, lines: string[]): LogBuffer {
   const all = buffer.lines.concat(lines.map(withoutTerminalCodes));
-  if (all.length <= MAX_BUFFERED_LINES) {
-    return { lines: all, truncated: buffer.truncated, source: 'stream' };
-  }
+  const excess = Math.max(0, all.length - MAX_BUFFERED_LINES);
   return {
-    lines: all.slice(-MAX_BUFFERED_LINES),
-    truncated: true,
+    lines: excess > 0 ? all.slice(excess) : all,
+    dropped: buffer.dropped + excess,
     source: 'stream',
   };
 }
