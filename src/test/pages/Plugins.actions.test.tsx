@@ -229,13 +229,13 @@ describe('Plugins page actions', () => {
     await renderPage([
       watcher,
       needs('charts', 'watcher', 'alerts'),
-      needs('alerts', 'charts'),
+      { ...needs('alerts', 'charts'), licenseInfo: { isActive: true } },
       helm,
     ]);
 
     fireEvent.click(within(card('Watcher')).getByTitle('Uninstall Plugin'));
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      'removed in the same way: The charts, The alerts.'
+      'deleted in the same way: The charts, The alerts (and its license).'
     );
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
@@ -245,9 +245,54 @@ describe('Plugins page actions', () => {
       within(card('Helm Manager')).getByTitle('Uninstall Plugin')
     );
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      /stored data\.(?! The)/
+      /starts from nothing\.(?! The)/
     );
   });
+
+  it.each([
+    [
+      'with a license',
+      { isActive: true, licenseKey: 'KEY-1' },
+      'Its settings, its license and everything it has stored are deleted',
+    ],
+    [
+      'with a license that cannot be read',
+      { isActive: false, licenseKey: '' },
+      'Its settings, its license and everything it has stored are deleted',
+    ],
+    [
+      'whose license was deactivated',
+      { isActive: false, licenseKey: undefined },
+      'Its settings and everything it has stored are deleted',
+    ],
+    [
+      // The key is saved, and goes too.
+      'with a license that has expired',
+      { isActive: false, licenseKey: 'KEY-1' },
+      'Its settings, its license and everything it has stored are deleted',
+    ],
+    [
+      'without one',
+      undefined,
+      'Its settings and everything it has stored are deleted',
+    ],
+  ])(
+    'says what is deleted before uninstalling a plugin %s',
+    async (_name, licenseInfo, deleted) => {
+      await renderPage([{ ...watcher, licenseInfo }]);
+
+      fireEvent.click(within(card('Watcher')).getByTitle('Uninstall Plugin'));
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText(deleted)).toHaveProperty(
+        'tagName',
+        'STRONG'
+      );
+      expect(dialog).toHaveTextContent(
+        `Uninstall Watcher? ${deleted} with its files. If you install it again, it starts from nothing.`
+      );
+    }
+  );
 
   it('closes the uninstall confirmation without uninstalling', async () => {
     await renderPage();

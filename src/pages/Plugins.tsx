@@ -35,12 +35,36 @@ function dependentsOf(pluginId: string, plugins: Plugin[]): Plugin[] {
   return plugins.filter((plugin) => ids.has(plugin.manifest.id));
 }
 
-function uninstallQuestion({ manifest }: Plugin, plugins: Plugin[]): string {
-  const question = `Are you sure you want to uninstall ${manifest.name}? This removes the plugin, its files and its stored data.`;
-  const others = dependentsOf(manifest.id, plugins);
-  return others.length === 0
-    ? question
-    : `${question} The plugins that need it are removed in the same way: ${others.map((other) => other.manifest.name).join(', ')}.`;
+/** Also one that expired, and a key that could not be read (it is empty). */
+const hasLicense = ({ licenseInfo }: Plugin) =>
+  licenseInfo?.isActive === true || licenseInfo?.licenseKey !== undefined;
+
+/** What uninstalling a plugin deletes, said before it is done. */
+function UninstallQuestion({
+  plugin,
+  plugins,
+}: {
+  plugin: Plugin;
+  plugins: Plugin[];
+}) {
+  const others = dependentsOf(plugin.manifest.id, plugins).map((other) =>
+    hasLicense(other)
+      ? `${other.manifest.name} (and its license)`
+      : other.manifest.name
+  );
+  return (
+    <>
+      Uninstall {plugin.manifest.name}?{' '}
+      <strong>
+        {hasLicense(plugin)
+          ? 'Its settings, its license and everything it has stored are deleted'
+          : 'Its settings and everything it has stored are deleted'}
+      </strong>{' '}
+      with its files. If you install it again, it starts from nothing.
+      {others.length > 0 &&
+        ` The plugins that need it are deleted in the same way: ${others.join(', ')}.`}
+    </>
+  );
 }
 
 export default function Plugins() {
@@ -310,9 +334,9 @@ export default function Plugins() {
         onConfirm={confirmUninstall}
         title="Uninstall Plugin"
         message={
-          uninstallModal.item
-            ? uninstallQuestion(uninstallModal.item, plugins)
-            : ''
+          uninstallModal.item && (
+            <UninstallQuestion plugin={uninstallModal.item} plugins={plugins} />
+          )
         }
         confirmLabel="Uninstall"
         variant="danger"

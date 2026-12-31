@@ -34,6 +34,11 @@
   color: var(--text-secondary);
   font-size: 0.9375rem;
   line-height: 1.6;
+
+  strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
 }
 
 .confirm-modal-option {

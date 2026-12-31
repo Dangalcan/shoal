@@ -406,6 +406,8 @@ If Shoal cannot read its plugin settings file when it starts (a save cut short b
 
 Installed builds of the beta only run plugins signed with the Shoal key, which means the two bundled ones. **Load Unpacked Plugin** checks the signature before copying anything and refuses an unsigned plugin. A plugin folder that fails the check some other way shows **Error** with the reason and cannot be enabled, only uninstalled. So does a plugin made for a newer Shoal: its card says which version it needs (for example `This plugin needs Shoal >=0.10.0`), and updating Shoal lets it load. To develop a plugin, run Shoal from source (`npm run dev`), which loads unsigned plugins; see the [Plugin Developer Guide](PLUGINS_GUIDE.md).
 
+Uninstalling a plugin deletes its files, its settings, its license if it has one and everything it has stored, and does the same with the plugins that need it. If you install it again, it starts from nothing.
+
 > **Planned for 1.0:** the plugin marketplace (browse, install and update plugins from inside the app), signing for third-party plugins, paid plugins, trials and licenses. During the beta the Marketplace tab is hidden.
 
 ---

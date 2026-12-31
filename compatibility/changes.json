@@ -1,4 +1,9 @@
 {
-  "tests": [],
+  "tests": [
+    {
+      "was": "plugins.spec.ts › an imported plugin is uninstalled with its files",
+      "why": "The question before uninstalling names what is deleted: the settings, the license and what the plugin has stored."
+    }
+  ],
   "pluginApi": []
 }
