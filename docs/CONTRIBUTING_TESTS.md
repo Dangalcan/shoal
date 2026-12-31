@@ -156,7 +156,9 @@ The default mock already resolves `terminalCreate`, `onTerminalOutput` and
 
 End-to-End tests run the **compiled app** (`dist/` and `dist-electron/`), or a
 packaged executable when `SHOAL_E2E_EXECUTABLE` is set (see
-[E2E-TESTS.md](E2E-TESTS.md)).
+[E2E-TESTS.md](E2E-TESTS.md)). `kubectl` is the only tool they must have: each
+run ends with what it checked, what it left out and how to install what is
+missing.
 
 ### 1. Test Location
 

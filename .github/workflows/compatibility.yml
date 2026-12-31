@@ -136,7 +136,6 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
         run: >-
           xvfb-run -a npx playwright test ${{ matrix.specs }}
-          --reporter=list,html,json
 
       - name: Upload the results
         if: ${{ !cancelled() }}
@@ -201,7 +200,7 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
         run: >-
           xvfb-run -a npx playwright test
-          e2e/features/auto-update.spec.ts --reporter=list,html,json
+          e2e/features/auto-update.spec.ts
 
       - name: Upload the results
         if: ${{ !cancelled() }}

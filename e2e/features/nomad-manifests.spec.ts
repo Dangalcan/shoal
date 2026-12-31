@@ -3,7 +3,8 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { requiredVersion, serverVersion } from '../fixtures/kubernetes-version';
+import { serverVersion } from '../fixtures/kubernetes-version';
+import { NO_CLUSTER } from '../fixtures/needs';
 
 /**
  * The manifests the Nomad converter is expected to give
@@ -16,9 +17,8 @@ import { requiredVersion, serverVersion } from '../fixtures/kubernetes-version';
  * warning gives the user: a task that runs no container image has none, and
  * a schedule with a seconds field is not one a CronJob takes.
  *
- * Needs kind and a container engine; skipped without them (the Windows and
- * macOS jobs), but never in a run that asks for a Kubernetes version: there a
- * cluster that does not start is a failure. The app is not started.
+ * Needs kind and a container engine; skipped without them. The app is not
+ * started.
  */
 
 const FIXTURES = path.join(
@@ -41,7 +41,6 @@ const JOBS = fs
 
 let dir: string;
 let kubeconfig: string;
-let available = false;
 
 function run(tool: string, args: string[], timeout = 60_000) {
   return spawnSync(tool, args, {
@@ -52,27 +51,24 @@ function run(tool: string, args: string[], timeout = 60_000) {
 }
 
 test.describe.configure({ mode: 'serial' });
+test.skip(Boolean(NO_CLUSTER), NO_CLUSTER);
 
 test.beforeAll(() => {
   test.setTimeout(300_000);
   // A kubeconfig of its own: the one of this machine is not touched.
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-nomad-'));
   kubeconfig = path.join(dir, 'kubeconfig');
-  const optional = requiredVersion() === null;
-  if (optional && run('kind', ['version']).status !== 0) return;
   const created = run(
     'kind',
     ['create', 'cluster', '--name', CLUSTER, '--wait', '120s'],
     240_000
   );
-  available = created.status === 0;
-  if (optional && !available) return;
   expect(created.status, created.stderr).toBe(0);
   serverVersion(kubeconfig);
 });
 
 test.afterAll(() => {
-  if (available) run('kind', ['delete', 'cluster', '--name', CLUSTER]);
+  run('kind', ['delete', 'cluster', '--name', CLUSTER]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -84,8 +80,6 @@ test('there are expected manifests to try @migrate-nomad', () => {
 for (const job of JOBS) {
   const refusal = REFUSED[job];
   test(`Kubernetes ${refusal ? 'refuses' : 'takes'} the manifests of ${job} @migrate-nomad`, () => {
-    test.skip(!available, 'needs kind and a running container engine');
-
     const result = run('kubectl', [
       'apply',
       '--dry-run=server',
