@@ -215,6 +215,39 @@ describe('Plugins page actions', () => {
     expect(api.disablePlugin).not.toHaveBeenCalled();
   });
 
+  it('names the plugins that go with the one that is uninstalled', async () => {
+    const needs = (id: string, ...ids: string[]) =>
+      makePlugin({
+        manifest: {
+          id,
+          name: `The ${id}`,
+          dependencies: Object.fromEntries(ids.map((dep) => [dep, '^1.0.0'])),
+        },
+      });
+    // The last one needs the first through the second, and they need each other.
+    await renderPage([
+      watcher,
+      needs('charts', 'watcher', 'alerts'),
+      needs('alerts', 'charts'),
+      helm,
+    ]);
+
+    fireEvent.click(within(card('Watcher')).getByTitle('Uninstall Plugin'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'removed in the same way: The charts, The alerts.'
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    );
+
+    fireEvent.click(
+      within(card('Helm Manager')).getByTitle('Uninstall Plugin')
+    );
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /stored data\.(?! The)/
+    );
+  });
+
   it('closes the uninstall confirmation without uninstalling', async () => {
     await renderPage();
 

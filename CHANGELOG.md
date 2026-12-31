@@ -169,6 +169,8 @@ All notable changes to Shoal are documented here. The format follows
   waits for it.
 - Uninstalling a plugin deletes its settings and what it stored, and stops one
   that is still starting, which went on running until Shoal was closed.
+- The question before uninstalling a plugin names the ones that need it, which are
+  uninstalled with it.
 - A plugin that is imported again while Shoal is open keeps the settings it had
   a moment ago. It went back to the ones it had when Shoal started.
 - Disabling a plugin whose folder is gone stops it. It went on running and
