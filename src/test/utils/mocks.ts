@@ -151,9 +151,10 @@ export function createMockElectronAPI(
     getMarketplacePlugins: vi
       .fn()
       .mockResolvedValue({ success: true, data: [] }),
-    installPlugin: vi
-      .fn()
-      .mockResolvedValue({ success: true, data: undefined }),
+    installPlugin: vi.fn().mockResolvedValue({
+      success: true,
+      data: { previousVersionAt: null },
+    }),
     createCheckout: vi.fn().mockResolvedValue({
       success: true,
       data: { sessionId: 'cs_mock', url: 'https://example.com/pay' },

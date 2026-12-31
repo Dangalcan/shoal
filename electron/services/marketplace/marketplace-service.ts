@@ -9,7 +9,10 @@ import path from 'path';
 import fs from 'fs/promises';
 import { app } from 'electron';
 import semver from 'semver';
-import type { MarketplaceEntry } from '../../types/plugin-types';
+import type {
+  MarketplaceEntry,
+  PluginInstallation,
+} from '../../types/plugin-types';
 import type { Result } from '../../types/result';
 import { getErrorMessage } from '../../utils/error-utils';
 import { isMarketplaceEnabled, isProduction } from '../../utils/env-utils';
@@ -235,7 +238,7 @@ export class MarketplaceService {
   /**
    * Install/Update a plugin from the marketplace.
    */
-  async installPlugin(pluginId: string): Promise<Result<void>> {
+  async installPlugin(pluginId: string): Promise<Result<PluginInstallation>> {
     try {
       // Guard against path traversal: pluginId becomes a directory name.
       assertValidPluginId(pluginId);
@@ -262,8 +265,7 @@ export class MarketplaceService {
         `[MarketplaceService] Installing ${plugin.name} v${plugin.version}...`
       );
 
-      await installFromCatalog(plugin);
-      return { success: true, data: undefined };
+      return { success: true, data: await installFromCatalog(plugin) };
     } catch (error: unknown) {
       log.error('[MarketplaceService] Installation failed:', error);
       return {

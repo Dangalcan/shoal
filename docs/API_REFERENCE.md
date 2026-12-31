@@ -654,10 +654,13 @@ Fetches the list of plugins available in the marketplace.
 
 ### `installPlugin(pluginId)`
 
-Downloads and installs a plugin from the marketplace.
+Downloads and installs a plugin from the marketplace, or a newer version of
+one that is installed.
 
 - **Parameters**: `pluginId`: `string`
-- **Returns**: `Promise<Result<void>>`
+- **Returns**: `Promise<Result<PluginInstallation>>`. `previousVersionAt` is the
+  folder of the version it replaced when that could not be deleted, and `null`
+  otherwise. Shoal tries again each time it starts.
 
 ### `createCheckout(pluginId)`
 

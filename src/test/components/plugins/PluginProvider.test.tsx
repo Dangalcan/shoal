@@ -285,7 +285,10 @@ describe('PluginProvider', () => {
   });
 
   it('should install a plugin', async () => {
-    mockApi.installPlugin.mockResolvedValue({ success: true });
+    mockApi.installPlugin.mockResolvedValue({
+      success: true,
+      data: { previousVersionAt: null },
+    });
 
     render(
       <PluginProvider>

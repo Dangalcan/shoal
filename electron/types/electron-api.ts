@@ -48,6 +48,7 @@ import type {
   Plugin,
   PluginConfigProblem,
   PluginExtensionsChange,
+  PluginInstallation,
   PluginModalData,
   PluginNotificationData,
   PluginScaffoldOptions,
@@ -232,7 +233,7 @@ export interface ElectronAPI {
   startPluginTrial: (pluginId: string) => Promise<Result<void>>;
   deactivatePluginLicense: (pluginId: string) => Promise<Result<void>>;
   getMarketplacePlugins: () => Promise<Result<MarketplaceEntry[]>>;
-  installPlugin: (pluginId: string) => Promise<Result<void>>;
+  installPlugin: (pluginId: string) => Promise<Result<PluginInstallation>>;
   createCheckout: (
     pluginId: string
   ) => Promise<Result<{ sessionId: string; url: string }>>;

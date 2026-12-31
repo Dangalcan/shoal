@@ -255,10 +255,10 @@ plugin guide.
 
 ### Marketplace Client (`electron/services/marketplace/`)
 
-| File                     | Description                                                                                                                                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `marketplace-service.ts` | HTTP client of the marketplace backend: the plugin catalog, its details and which installed plugins have a newer version.                                                                                                                      |
-| `plugin-installer.ts`    | Installs or updates a plugin of the catalog. The download, its checksum and its signature are checked in `<userData>/plugins-incoming/`; only then is the running plugin stopped and its folder replaced, and a failure puts the old one back. |
+| File                     | Description                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketplace-service.ts` | HTTP client of the marketplace backend: the plugin catalog, its details and which installed plugins have a newer version.                                                                                                                                                                                                                            |
+| `plugin-installer.ts`    | Installs or updates a plugin of the catalog. The download, its checksum and its signature are checked in `<userData>/plugins-incoming/`; only then is the running plugin stopped and its folder replaced, and a failure puts the old one back. An old version that cannot be deleted is told to the user, and Shoal deletes it when it starts again. |
 
 ### TypeScript Types (`electron/types/`)
 

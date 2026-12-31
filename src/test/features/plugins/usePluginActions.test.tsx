@@ -75,6 +75,48 @@ describe('usePluginActions', () => {
     });
   });
 
+  describe('installPlugin', () => {
+    it('says where the previous version is when it could not be deleted', async () => {
+      const previousVersionAt = 'C:\\data\\plugins-incoming\\p1-1\\old';
+      api.installPlugin.mockResolvedValue({
+        success: true,
+        data: { previousVersionAt },
+      });
+
+      await setup().installPlugin('p1');
+
+      expect(refreshPlugins).toHaveBeenCalledTimes(1);
+      expect(mockToast.warning).toHaveBeenCalledExactlyOnceWith(
+        'The previous version is still on the disk',
+        {
+          description: expect.stringContaining(previousVersionAt),
+          duration: 20_000,
+        }
+      );
+    });
+
+    it('says nothing of it otherwise', async () => {
+      api.installPlugin.mockResolvedValue({
+        success: true,
+        data: { previousVersionAt: null },
+      });
+
+      await setup().installPlugin('p1');
+
+      expect(mockToast.warning).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the reason', 'Checksum mismatch', 'Checksum mismatch'],
+      ['a default message', undefined, 'Failed to install plugin'],
+    ])('rejects with %s', async (_label, error, message) => {
+      api.installPlugin.mockResolvedValue({ success: false, error } as never);
+
+      await expect(setup().installPlugin('p1')).rejects.toThrow(message);
+      expect(refreshPlugins).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getPluginExtensions', () => {
     it.each([
       ['an Error', new Error('ipc closed'), 'ipc closed'],

@@ -245,6 +245,15 @@ export interface PluginConfigProblem {
   keptAs: string | null;
 }
 
+/** A plugin of the marketplace that was installed or updated. */
+export interface PluginInstallation {
+  /**
+   * The folder of the version it replaced, when it could not be deleted. Shoal
+   * tries again each time it starts.
+   */
+  previousVersionAt: string | null;
+}
+
 /** A running plugin added or changed a sidebar item, page or resource action. */
 export interface PluginExtensionsChange {
   pluginId: string;

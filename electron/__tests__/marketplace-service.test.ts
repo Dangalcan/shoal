@@ -239,10 +239,12 @@ describe('MarketplaceService', () => {
     it('hands the entry of the catalog to the installer', async () => {
       const entry = { id: 'p1', version: '1.0.0', downloadUrl: 'local://p1' };
       vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify([entry]));
+      const installation = { previousVersionAt: '/plugins-incoming/p1/old' };
+      vi.mocked(installFromCatalog).mockResolvedValueOnce(installation);
 
       expect(await service.installPlugin('p1')).toEqual({
         success: true,
-        data: undefined,
+        data: installation,
       });
       expect(installFromCatalog).toHaveBeenCalledWith(entry);
     });

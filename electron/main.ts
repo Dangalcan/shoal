@@ -11,6 +11,7 @@ import path from 'path';
 import { pluginManager } from './services/plugins/plugin-manager';
 import { pluginHostManager } from './services/plugins/host/plugin-host-manager';
 import { pluginEventBus } from './services/plugins/plugin-events';
+import { deleteReplacedVersions } from './services/marketplace/plugin-installer';
 import { manifestDb } from './database';
 import { getErrorMessage } from './utils/error-utils';
 import { registerClusterIpcHandlers } from './ipc/cluster-ipc';
@@ -384,7 +385,10 @@ async function startApp(): Promise<void> {
     return;
   }
 
-  // 6. Initialize the plugin system in the background; the renderer follows
+  // 6. What an update of a plugin could not delete. Nothing waits for it.
+  void deleteReplacedVersions();
+
+  // 7. Initialize the plugin system in the background; the renderer follows
   // each plugin's state through plugin-state-changed events.
   log.info('[Main] Initializing plugin system...');
   pluginManager

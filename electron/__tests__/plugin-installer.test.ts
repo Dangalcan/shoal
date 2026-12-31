@@ -35,7 +35,10 @@ vi.mock('../utils/env-utils', async (importOriginal) => ({
   isProduction: vi.fn(() => false),
 }));
 
-import { installFromCatalog } from '../services/marketplace/plugin-installer';
+import {
+  deleteReplacedVersions,
+  installFromCatalog,
+} from '../services/marketplace/plugin-installer';
 import { pluginManager } from '../services/plugins/plugin-manager';
 import { signatureService } from '../services/security/signature-service';
 import { isProduction } from '../utils/env-utils';
@@ -138,7 +141,9 @@ describe('installFromCatalog', () => {
   it('leaves no file of the old version when it updates', async () => {
     installOld();
     serve(archive(NEW_FILES));
-    await installFromCatalog(entry());
+    expect(await installFromCatalog(entry())).toEqual({
+      previousVersionAt: null,
+    });
     expect(installedFiles()).toEqual(NEW_FILES);
     expectTidy();
   });
@@ -242,16 +247,79 @@ describe('installFromCatalog', () => {
     });
   });
 
-  it('is done when only the old version could not be deleted', async () => {
-    installOld();
-    serve(archive(NEW_FILES));
-    const rm = vi
-      .spyOn(fs.promises, 'rm')
-      .mockRejectedValueOnce(new Error('EBUSY'));
-    await installFromCatalog(entry());
-    expect(rm.mock.calls[0]![0]).toMatch(/old$/);
-    expect(installedFiles()).toEqual(NEW_FILES);
-    rm.mockRestore();
+  describe('when the old version cannot be deleted', () => {
+    /** Updates while something holds the old version, and says where it is. */
+    async function updateWhileBusy() {
+      installOld();
+      serve(archive(NEW_FILES));
+      const rm = vi
+        .spyOn(fs.promises, 'rm')
+        .mockRejectedValueOnce(new Error('EBUSY'));
+      const { previousVersionAt } = await installFromCatalog(entry());
+      expect(rm.mock.calls[0]![0]).toBe(previousVersionAt);
+      rm.mockRestore();
+      return previousVersionAt!;
+    }
+    const filesIn = (folder: string) => fs.readdirSync(folder).sort();
+
+    it('installs the new one and says where the old one is', async () => {
+      const left = await updateWhileBusy();
+
+      expect(installedFiles()).toEqual(NEW_FILES);
+      expect(filesIn(left)).toEqual(Object.keys(OLD_FILES).sort());
+      // Nothing else of the install stays.
+      expect(filesIn(path.dirname(left))).toEqual(['old', 'replaced']);
+    });
+
+    it('deletes it when Shoal starts again', async () => {
+      await updateWhileBusy();
+
+      await deleteReplacedVersions();
+
+      expectTidy();
+      expect(installedFiles()).toEqual(NEW_FILES);
+    });
+
+    it('goes on trying while it is busy', async () => {
+      const left = await updateWhileBusy();
+      const rm = vi
+        .spyOn(fs.promises, 'rm')
+        .mockRejectedValueOnce(new Error('EBUSY'));
+
+      await deleteReplacedVersions();
+      expect(fs.existsSync(left)).toBe(true);
+      rm.mockRestore();
+
+      await deleteReplacedVersions();
+      expectTidy();
+    });
+  });
+
+  it('does not delete at the start the only copy there is of a plugin', async () => {
+    // Shoal ended between the two moves: the new version is not in place.
+    const only = path.join(incoming, 'p1-1', 'old');
+    fs.mkdirSync(only, { recursive: true });
+    fs.writeFileSync(path.join(only, 'plugin.json'), '{}');
+
+    await deleteReplacedVersions();
+
+    expect(fs.existsSync(path.join(only, 'plugin.json'))).toBe(true);
+  });
+
+  it('does not follow a link at the start', async () => {
+    const elsewhere = path.join(root, 'elsewhere');
+    fs.mkdirSync(path.join(elsewhere, 'old'), { recursive: true });
+    fs.writeFileSync(path.join(elsewhere, 'replaced'), '');
+    fs.mkdirSync(incoming, { recursive: true });
+    fs.symlinkSync(elsewhere, path.join(incoming, 'p1-1'), 'junction');
+
+    await deleteReplacedVersions();
+
+    expect(fs.existsSync(path.join(elsewhere, 'old'))).toBe(true);
+  });
+
+  it('has nothing to delete at the start when nothing was ever installed', async () => {
+    await expect(deleteReplacedVersions()).resolves.toBeUndefined();
   });
 
   it('checks the signature of what was downloaded, before it is in place', async () => {
