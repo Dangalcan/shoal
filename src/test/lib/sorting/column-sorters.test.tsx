@@ -59,7 +59,10 @@ function cellText(
     </table>,
     { wrapper: WithApi }
   );
-  const text = screen.getByTestId('row').textContent ?? '';
+  const row = screen.getByTestId('row').cloneNode(true) as HTMLElement;
+  // Not what comes up with the mouse
+  row.querySelectorAll('[popover]').forEach((element) => element.remove());
+  const text = row.textContent ?? '';
   unmount();
   return text;
 }

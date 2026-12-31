@@ -38,13 +38,18 @@ function renderAddresses(...addresses: string[]) {
               resourceType: 'ingress',
               style: {},
             })}
+            <td>
+              <button>Delete web</button>
+            </td>
           </tr>
         </tbody>
       </table>
       <button>After</button>
     </ApiProvider>
   );
-  return screen.getByRole('cell');
+  const [cell] = screen.getAllByRole('cell');
+  cell!.getBoundingClientRect = () => new DOMRect(100, 10, 150, 50);
+  return cell!;
 }
 
 const list = () => screen.getByRole('list', { name: 'Addresses of web' });
@@ -57,6 +62,12 @@ const wait = (ms: number) => {
 const focus = (element: HTMLElement) => {
   act(() => element.focus());
 };
+/** Takes the mouse to an element, at a place of the window. */
+const mouseTo = (element: HTMLElement, clientX = 0, clientY = 0) => {
+  fireEvent.mouseOver(element, { clientX, clientY });
+  fireEvent.mouseMove(element, { clientX, clientY });
+};
+const rowButton = () => screen.getByRole('button', { name: 'Delete web' });
 const linksIn = (element: HTMLElement) => within(element).getAllByRole('link');
 
 beforeEach(() => {
@@ -102,8 +113,8 @@ describe('the addresses of an Ingress', () => {
   it('needs no list for one address', () => {
     const cell = renderAddresses('10.0.0.1');
 
-    fireEvent.mouseEnter(cell);
-    fireEvent.focus(within(cell).getByRole('link'));
+    mouseTo(cell, 110, 20);
+    focus(within(cell).getByRole('link'));
     wait(1_000);
 
     expect(screen.queryByRole('list')).toBeNull();
@@ -137,19 +148,20 @@ describe('the addresses of an Ingress', () => {
     it('brings up the list, which stays while the mouse is in it', () => {
       const cell = renderAddresses('10.0.0.1', '10.0.0.2');
 
-      fireEvent.mouseEnter(cell);
+      mouseTo(cell, 110, 20);
       expect(isOpen()).toBe(false);
       wait(200);
       expect(isOpen()).toBe(true);
 
       // Out for a moment, on the way to the list
-      fireEvent.mouseLeave(cell);
+      mouseTo(rowButton(), 90, 20);
       wait(100);
-      fireEvent.mouseEnter(cell);
+      mouseTo(linksIn(list())[1]!, 110, 90);
       wait(1_000);
       expect(isOpen()).toBe(true);
 
-      fireEvent.mouseLeave(cell);
+      // Out of the window, from over the cell
+      fireEvent.mouseLeave(cell.closest('tr')!, { clientX: 110, clientY: 20 });
       wait(300);
       expect(isOpen()).toBe(false);
     });
@@ -157,9 +169,55 @@ describe('the addresses of an Ingress', () => {
     it('brings up nothing when it only crosses the table', () => {
       const cell = renderAddresses('10.0.0.1', '10.0.0.2');
 
-      fireEvent.mouseEnter(cell);
+      mouseTo(cell, 110, 20);
       wait(100);
-      fireEvent.mouseLeave(cell);
+      mouseTo(rowButton(), 260, 20);
+      wait(1_000);
+
+      expect(isOpen()).toBe(false);
+    });
+
+    it.each([[['10.0.0.1']], [['10.0.0.1', '10.0.0.2']]])(
+      'brings up the list from a button of the row that is over the cell: %j',
+      (addresses) => {
+        renderAddresses(...addresses);
+
+        mouseTo(rowButton(), 240, 20);
+        wait(200);
+        expect(linksIn(list())).toHaveLength(addresses.length);
+
+        mouseTo(linksIn(list())[0]!, 110, 90);
+        wait(1_000);
+        expect(isOpen()).toBe(true);
+
+        // The next button is out of the cell
+        mouseTo(rowButton(), 251, 20);
+        wait(300);
+        expect(isOpen()).toBe(false);
+      }
+    );
+
+    it.each([
+      ['left of', 99, 20],
+      ['right of', 250, 20],
+      ['over', 110, 9],
+      ['under', 110, 60],
+    ])('brings up nothing from what is %s the cell', (_, x, y) => {
+      renderAddresses('10.0.0.1', '10.0.0.2');
+
+      mouseTo(rowButton(), x, y);
+      wait(1_000);
+
+      expect(isOpen()).toBe(false);
+    });
+
+    it('does not bring back a list that was closed with Escape', () => {
+      const cell = renderAddresses('10.0.0.1', '10.0.0.2');
+      mouseTo(cell, 110, 20);
+      wait(200);
+
+      fireEvent.keyDown(linksIn(cell)[0]!, { key: 'Escape' });
+      mouseTo(cell, 112, 20);
       wait(1_000);
 
       expect(isOpen()).toBe(false);
@@ -230,14 +288,16 @@ describe('the addresses of an Ingress', () => {
       focus(linksIn(cell)[0]!);
 
       focusVisible(true);
-      fireEvent.mouseLeave(cell);
+      mouseTo(cell, 110, 20);
+      fireEvent.mouseLeave(cell.closest('tr')!);
       wait(1_000);
       expect(isOpen()).toBe(true);
 
       // The focus that a click leaves is not a visible one
       vi.restoreAllMocks();
       focusVisible(false);
-      fireEvent.mouseLeave(cell);
+      mouseTo(cell, 110, 20);
+      fireEvent.mouseLeave(cell.closest('tr')!);
       wait(1_000);
       expect(isOpen()).toBe(false);
     });

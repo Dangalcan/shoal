@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useApi } from '../../../services/api-context';
 import type { IngressAddress } from '../../../lib/resources/ingress-addresses';
 
@@ -16,7 +16,7 @@ interface AddressCellProps {
 /**
  * The addresses of an Ingress, which open in the browser. A column is narrow
  * for several, so the mouse or the keyboard over the cell brings up the list of
- * all of them.
+ * all of them. It comes up for one too when the buttons of the row are over it.
  *
  * The list is inside the cell, for the mouse and the Tab key to go from one to
  * the other, and in the top layer (`popover`), where the cell does not cut it.
@@ -28,12 +28,14 @@ export function AddressCell({ name, addresses, style }: AddressCellProps) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const firstLink = addresses.findIndex(({ url }) => url !== undefined);
+  const several = addresses.length > 1;
+
   const toggle = (open: boolean) => {
     clearTimeout(timer.current);
-    // One address is all in the cell
-    if (!list.current || isOpen.current === open) return;
+    if (isOpen.current === open) return;
     isOpen.current = open;
-    list.current.togglePopover(open);
+    list.current?.togglePopover(open);
   };
   const toggleIn = (delay: number, open: boolean) => {
     clearTimeout(timer.current);
@@ -43,20 +45,20 @@ export function AddressCell({ name, addresses, style }: AddressCellProps) {
   const hasKeyboardFocus = () =>
     cell.current?.querySelector(':focus-visible') != null;
 
-  const firstLink = addresses.findIndex(({ url }) => url !== undefined);
-  const several = addresses.length > 1;
+  useMouseOver(cell, list, several, (over) => {
+    if (over) toggleIn(OPEN_DELAY_MS, true);
+    else if (hasKeyboardFocus()) clearTimeout(timer.current);
+    else toggleIn(CLOSE_DELAY_MS, false);
+  });
 
   return (
     <td
       ref={cell}
       className="table-cell table-cell-text-mono address-cell"
       style={style}
-      onMouseEnter={() => toggleIn(OPEN_DELAY_MS, true)}
-      onMouseLeave={() => {
-        if (hasKeyboardFocus()) clearTimeout(timer.current);
-        else toggleIn(CLOSE_DELAY_MS, false);
+      onFocus={() => {
+        if (several) toggle(true);
       }}
-      onFocus={() => toggle(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) toggle(false);
       }}
@@ -81,26 +83,70 @@ export function AddressCell({ name, addresses, style }: AddressCellProps) {
           />
         </span>
       ))}
-      {several && (
-        <ul
-          ref={list}
-          popover="manual"
-          className="address-cell-list"
-          aria-label={`Addresses of ${name}`}
-        >
-          {addresses.map((item, index) => (
-            <li key={item.address}>
-              <AddressLink
-                {...item}
-                title={item.url}
-                tabIndex={index === firstLink ? -1 : 0}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul
+        ref={list}
+        popover="manual"
+        className="address-cell-list"
+        aria-label={`Addresses of ${name}`}
+      >
+        {addresses.map((item, index) => (
+          <li key={item.address}>
+            <AddressLink
+              {...item}
+              title={item.url}
+              tabIndex={index === firstLink ? -1 : 0}
+            />
+          </li>
+        ))}
+      </ul>
     </td>
   );
+}
+
+/**
+ * Says when the mouse comes to a cell whose list has to be seen, and when it
+ * leaves both.
+ *
+ * It listens in the row, because the buttons of the row can come up over the
+ * cell. The mouse is then in a button and not in the cell, with the addresses
+ * still under it.
+ */
+function useMouseOver(
+  cell: React.RefObject<HTMLTableCellElement | null>,
+  list: React.RefObject<HTMLUListElement | null>,
+  several: boolean,
+  onChange: (over: boolean) => void
+) {
+  const wasOver = useRef(false);
+  const isOver = ({ target, clientX, clientY }: MouseEvent) => {
+    if (list.current?.contains(target as Node)) return true;
+    // One address is all in the cell when nothing is over it
+    if (cell.current?.contains(target as Node)) return several;
+    const box = cell.current?.getBoundingClientRect();
+    return (
+      box !== undefined &&
+      box.left <= clientX &&
+      clientX < box.right &&
+      box.top <= clientY &&
+      clientY < box.bottom
+    );
+  };
+  const onMouse = useEffectEvent((event: MouseEvent) => {
+    const over = event.type !== 'mouseleave' && isOver(event);
+    if (over === wasOver.current) return;
+    wasOver.current = over;
+    onChange(over);
+  });
+
+  useEffect(() => {
+    const row = cell.current?.closest('tr');
+    const listener = (event: MouseEvent) => onMouse(event);
+    const events = ['mouseover', 'mousemove', 'mouseleave'] as const;
+    for (const type of events) row?.addEventListener(type, listener);
+    return () => {
+      for (const type of events) row?.removeEventListener(type, listener);
+    };
+  }, [cell]);
 }
 
 interface AddressLinkProps extends IngressAddress {
