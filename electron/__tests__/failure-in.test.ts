@@ -121,6 +121,23 @@ describe('failureIn', () => {
     expect(failureIn(printed(before, reason))).toBe(reason);
   });
 
+  it.each(['Error: ', ''])(
+    'shows what the daemon of Docker answers, and not the summary below (%j)',
+    (prefix) => {
+      const reason =
+        'Error response from daemon: Bind for 127.0.0.1:4670 failed: port is already allocated';
+      expect(
+        failureIn(
+          printed(
+            'WARNING: Error loading config file: permission denied',
+            reason,
+            `${prefix}failed to start containers: demo-control-plane`
+          )
+        )
+      ).toBe(reason);
+    }
+  );
+
   it('has nothing to say about empty output', () => {
     expect(failureIn(' \n')).toBeUndefined();
   });

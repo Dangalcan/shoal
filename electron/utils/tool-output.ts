@@ -63,8 +63,12 @@ export function readableLines(output: string): string[] {
  * and docker, in capitals).
  */
 const WARNING = /^(?:Warning|WARNING): /;
-/** How most tools begin the reason, after what they say on the way to it. */
-const ERROR = /^error: /i;
+/**
+ * How most tools begin the reason, after what they say on the way to it. Docker
+ * has two: what its daemon answers is the reason, and some versions of it write
+ * `Error: failed to start containers: web` below.
+ */
+const ERROR = /^error(?: response from daemon)?: /i;
 /** One per object that fails, and `kubectl apply -f` goes on after each. */
 const SERVER_ERROR = /^Error from server\b/;
 /** The next line is the patch, which for a Secret is what it keeps. */
