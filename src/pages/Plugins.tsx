@@ -157,9 +157,6 @@ export default function Plugins() {
     await withAction(
       plugin.manifest.id,
       async () => {
-        if (plugin.state === 'enabled') {
-          await disablePlugin(plugin.manifest.id);
-        }
         await uninstallPlugin(plugin.manifest.id);
         uninstallModal.close();
       },

@@ -55,7 +55,8 @@ export function usePluginActions(
     const result = await api.disablePlugin(pluginId);
     if (!result.success)
       throw new Error(result.error || 'Failed to disable plugin');
-    const cascadeNames = result.data.map(
+    // One that needs several of them comes once for each.
+    const cascadeNames = [...new Set(result.data)].map(
       (id) => plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     );
     await refreshPlugins();

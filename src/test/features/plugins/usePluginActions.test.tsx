@@ -62,7 +62,7 @@ describe('usePluginActions', () => {
     it('names the cascaded plugins it knows and falls back to the id', async () => {
       api.disablePlugin.mockResolvedValue({
         success: true,
-        data: ['p1', 'ghost'],
+        data: ['p1', 'ghost', 'p1'],
       } as never);
       const actions = setup([makePlugin()]);
 

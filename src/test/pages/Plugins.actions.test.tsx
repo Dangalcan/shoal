@@ -181,7 +181,7 @@ describe('Plugins page actions', () => {
     );
   });
 
-  it('disables an enabled plugin before uninstalling it', async () => {
+  it('uninstalls an enabled plugin without a word about disabling', async () => {
     await renderPage();
 
     fireEvent.click(within(card('Watcher')).getByTitle('Uninstall Plugin'));
@@ -194,7 +194,8 @@ describe('Plugins page actions', () => {
     await waitFor(() =>
       expect(api.uninstallPlugin).toHaveBeenCalledWith('watcher')
     );
-    expect(api.disablePlugin).toHaveBeenCalledWith('watcher');
+    // The main process stops it, and the ones that need it.
+    expect(api.disablePlugin).not.toHaveBeenCalled();
   });
 
   it('uninstalls a disabled plugin directly', async () => {
