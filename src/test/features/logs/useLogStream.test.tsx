@@ -104,6 +104,35 @@ describe('useLogStream', () => {
     expect(onLines).toHaveBeenCalledWith(['one', 'two']);
   });
 
+  it('says why a kubectl that cannot start ended before its stream had a name', async () => {
+    const bridge = streamingApi();
+    const start = pendingStart();
+    bridge.api.logStreamStart.mockReturnValue(start.promise);
+    const { result, onStarted, onLines } = renderStream(bridge);
+
+    bridge.emitLines('stream-9', ['of another stream']);
+    bridge.emitLines('stream-1', ['last words']);
+    bridge.emitEnded('stream-9', { reason: 'of another', exitCode: 1 });
+    bridge.emitEnded('stream-1', {
+      reason: 'Could not start kubectl: spawn EACCES',
+      exitCode: null,
+    });
+    expect(result.current.stream).toEqual({ status: 'connecting' });
+    await act(async () => {
+      start.resolve({ success: true, data: { streamId: 'stream-1' } });
+    });
+
+    expect(result.current.stream).toEqual({
+      status: 'ended',
+      reason: 'Could not start kubectl: spawn EACCES',
+    });
+    // The lines go after the start, which empties the view.
+    expect(onLines.mock.calls).toEqual([[['last words']]]);
+    expect(onStarted.mock.invocationCallOrder[0]).toBeLessThan(
+      onLines.mock.invocationCallOrder[0]
+    );
+  });
+
   it('ignores lines and endings of other streams', async () => {
     const bridge = streamingApi();
     const { result, onLines } = renderStream(bridge);

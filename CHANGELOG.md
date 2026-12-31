@@ -231,6 +231,8 @@ All notable changes to Shoal are documented here. The format follows
   their name was not valid.
 - The logs of a pod that writes in colour no longer have the codes of the colours
   between the words, and neither has what you copy or filter.
+- **Follow** in the log of a pod says why it ended when `kubectl` cannot start.
+  Now and then it said **Live** for ever.
 - A port forward that closes by itself is told on any page, and not only on **Port
   Forwards**.
 - **Settings → Default Namespace** shows a namespace that the active cluster does

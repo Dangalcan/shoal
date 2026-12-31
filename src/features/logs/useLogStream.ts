@@ -88,15 +88,24 @@ export function useLogStream({
     if (!enabled || !podName || !namespace || !contextName) return;
     let active = true;
     let streamId: string | null = null;
+    // Until the answer of the start says which stream is this one, what comes
+    // waits here: a kubectl that cannot start ends before that answer.
+    let early: Array<{ id: string; deliver: () => void }> | null = [];
+    const receive = (id: string, deliver: () => void) => {
+      if (!active) return;
+      if (early) early.push({ id, deliver });
+      else if (id === streamId) deliver();
+    };
 
-    const offLines = api.onLogStreamLines((id, lines) => {
-      if (active && id === streamId) handlersRef.current.onLines(lines);
-    });
-    const offEnded = api.onLogStreamEnded((id, end) => {
-      if (!active || id !== streamId) return;
-      streamId = null;
-      setStream({ status: 'ended', reason: end.reason });
-    });
+    const offLines = api.onLogStreamLines((id, lines) =>
+      receive(id, () => handlersRef.current.onLines(lines))
+    );
+    const offEnded = api.onLogStreamEnded((id, end) =>
+      receive(id, () => {
+        streamId = null;
+        setStream({ status: 'ended', reason: end.reason });
+      })
+    );
 
     api
       .logStreamStart({ contextName, podName, namespace, container })
@@ -113,6 +122,9 @@ export function useLogStream({
         streamId = result.data.streamId;
         setStream({ status: 'live' });
         handlersRef.current.onStarted();
+        const waiting = early ?? [];
+        early = null;
+        for (const { id, deliver } of waiting) receive(id, deliver);
       })
       .catch((err: unknown) => {
         if (active) setStream({ status: 'ended', reason: errorMessage(err) });
