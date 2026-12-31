@@ -112,6 +112,8 @@ export async function settledWithin(
 
 export class PluginManager {
   private initialized = false;
+  /** Reading the saved settings and registering the plugins, at start-up. */
+  private registering: Promise<void> = Promise.resolve();
   // Activations still running, by plugin id (a settled copy: it never
   // rejects). disablePlugin() looks here to know that activate() is in flight.
   private activations = new Map<string, Promise<void>>();
@@ -132,23 +134,8 @@ export class PluginManager {
         this.handleHostExit(pluginId, code)
       );
 
-      // Initialize registry
-      await pluginRegistry.initialize();
-
-      // Discover plugins
-      const discoveredPlugins = await pluginLoader.discoverPlugins();
-      log.info(
-        `[PluginManager] Discovered ${discoveredPlugins.length} plugins`
-      );
-
-      // Register discovered plugins
-      for (const plugin of discoveredPlugins) {
-        pluginLoader.registerPlugin(plugin);
-        await pluginRegistry.registerPlugin(
-          plugin,
-          await this.getFirstRunConfig(plugin)
-        );
-      }
+      this.registering = this.registerPlugins();
+      await this.registering;
 
       // Auto-enable plugins that were previously enabled
       const enabledPlugins = pluginRegistry.getEnabledPlugins();
@@ -184,6 +171,30 @@ export class PluginManager {
         getErrorMessage(error)
       );
       throw error;
+    }
+  }
+
+  private async registerPlugins(): Promise<void> {
+    await pluginRegistry.initialize();
+
+    const discoveredPlugins = await pluginLoader.discoverPlugins();
+    log.info(`[PluginManager] Discovered ${discoveredPlugins.length} plugins`);
+
+    for (const plugin of discoveredPlugins) {
+      pluginLoader.registerPlugin(plugin);
+      try {
+        await pluginRegistry.registerPlugin(
+          plugin,
+          await this.getFirstRunConfig(plugin)
+        );
+      } catch (error: unknown) {
+        // It is registered, and only the settings could not be saved: the
+        // plugins run all the same, and the next save tries again.
+        log.error(
+          `[PluginManager] Could not save the settings of ${plugin.manifest.id}:`,
+          getErrorMessage(error)
+        );
+      }
     }
   }
 
@@ -243,9 +254,11 @@ export class PluginManager {
 
   /**
    * What went wrong with the saved plugin configuration at start-up, if
-   * anything did.
+   * anything did. The window asks once, when it opens, and the settings may
+   * still be waiting for another program: the answer waits with them.
    */
-  getConfigurationProblem(): PluginConfigProblem | null {
+  async getConfigurationProblem(): Promise<PluginConfigProblem | null> {
+    await this.registering.catch(() => undefined);
     return pluginRegistry.getConfigurationProblem();
   }
 

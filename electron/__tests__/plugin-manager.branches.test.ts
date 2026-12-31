@@ -417,12 +417,64 @@ describe('PluginManager branches', () => {
   describe('getConfigurationProblem', () => {
     it.each([[null], [{ keptAs: 'plugin-config.json.unreadable-1' }]])(
       'hands over what the registry found at start-up (%j)',
-      (problem) => {
+      async (problem) => {
         mocks.registry.getConfigurationProblem.mockReturnValue(problem);
 
-        expect(manager.getConfigurationProblem()).toBe(problem);
+        await expect(manager.getConfigurationProblem()).resolves.toBe(problem);
       }
     );
+
+    it('waits for the settings, which another program may be holding', async () => {
+      const problem = { keptAs: 'plugin-config.json.unreadable-1' };
+      mocks.registry.getConfigurationProblem.mockReturnValue(null);
+      mocks.registry.getEnabledPlugins.mockReturnValue([]);
+      mocks.loader.discoverPlugins.mockResolvedValue([makeEntry('p1').plugin]);
+      // The file is moved aside by the first save, when it is free at last.
+      let free = () => {};
+      mocks.registry.registerPlugin.mockReturnValue(
+        new Promise<void>((resolve) => {
+          free = () => {
+            mocks.registry.getConfigurationProblem.mockReturnValue(problem);
+            resolve();
+          };
+        })
+      );
+
+      const starting = manager.initialize();
+      const answer = manager.getConfigurationProblem();
+      await vi.waitFor(() =>
+        expect(mocks.registry.registerPlugin).toHaveBeenCalled()
+      );
+      free();
+
+      await expect(answer).resolves.toBe(problem);
+      await starting;
+    });
+
+    it('answers when the plugins could not be read either', async () => {
+      const problem = { keptAs: null };
+      mocks.registry.getConfigurationProblem.mockReturnValue(problem);
+      mocks.loader.discoverPlugins.mockRejectedValue(new Error('EACCES'));
+
+      await expect(manager.initialize()).rejects.toThrow('EACCES');
+      await expect(manager.getConfigurationProblem()).resolves.toBe(problem);
+    });
+  });
+
+  it('starts the plugins when their settings cannot be saved', async () => {
+    const entries = ['p1', 'p2'].map((id) => makeEntry(id));
+    mocks.loader.discoverPlugins.mockResolvedValue(
+      entries.map((entry) => entry.plugin)
+    );
+    mocks.registry.registerPlugin.mockRejectedValue(new Error('EBUSY'));
+    mocks.registry.getEnabledPlugins.mockReturnValue([]);
+
+    await manager.initialize();
+
+    expect(
+      mocks.registry.registerPlugin.mock.calls.map(([p]) => p.manifest.id)
+    ).toEqual(['p1', 'p2']);
+    expect(mocks.registry.getEnabledPlugins).toHaveBeenCalled();
   });
 
   describe('executePluginAction', () => {

@@ -166,7 +166,8 @@ All notable changes to Shoal are documented here. The format follows
   them, and what was typed in the ones below was lost.
 - The settings of your plugins are no longer lost when another program, such as an
   antivirus or a backup, has their file open while Shoal starts on Windows. Shoal
-  waits for it.
+  waits for it. If it takes long, the plugins start with their defaults, Shoal
+  says so, and the file is kept.
 - Uninstalling a plugin deletes its settings and what it stored, and stops one
   that is still starting, which went on running until Shoal was closed.
 - The question before uninstalling a plugin names the ones that need it, which are
