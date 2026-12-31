@@ -35,6 +35,10 @@ import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
  */
 export const READ_TIMEOUT_MS = 30_000;
 
+/** Each context with its namespace, when it has one, after a tab. */
+const CONTEXT_NAMESPACES =
+  'jsonpath={range .contexts[*]}{.name}{"\\t"}{.context.namespace}{"\\n"}{end}';
+
 /** The current context in the first line, and then every context. */
 const CURRENT_AND_ALL_CONTEXTS =
   'jsonpath={.current-context}{"\\n"}{range .contexts[*]}{.name}{"\\n"}{end}';
@@ -483,6 +487,25 @@ export class KubernetesService {
       log.error(`[KubernetesService] Failed to get current context: ${msg}`);
       throw error;
     }
+  }
+
+  /**
+   * The namespace that the kubeconfig gives to each context, which is where
+   * kubectl looks when nobody names one. Contexts without it are left out.
+   */
+  async getContextNamespaces(): Promise<Record<string, string>> {
+    const { stdout } = await safeExec('kubectl', [
+      'config',
+      'view',
+      '-o',
+      CONTEXT_NAMESPACES,
+    ]);
+    return Object.fromEntries(
+      stdout
+        .split(/\r?\n/)
+        .map((line) => line.split('\t'))
+        .filter((parts): parts is [string, string] => Boolean(parts[1]))
+    );
   }
 
   /**

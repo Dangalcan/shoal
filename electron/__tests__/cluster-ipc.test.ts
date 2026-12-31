@@ -473,6 +473,18 @@ describe('cluster IPC handlers', () => {
       );
     });
 
+    it('reads the namespace of each context', async () => {
+      vi.mocked(safeExec).mockResolvedValue({
+        stdout: 'kind-dev\t\nprod\tshop\n',
+        stderr: '',
+      });
+
+      expect(await getHandler('get-context-namespaces')(mockEvent)).toEqual({
+        success: true,
+        data: { prod: 'shop' },
+      });
+    });
+
     it('switches to a valid context and rejects a flag-like name', async () => {
       vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
 

@@ -242,6 +242,12 @@ Returns the name of the current kubeconfig context. When the kubeconfig names no
 
 - **Returns**: `Promise<Result<string>>`
 
+### `getContextNamespaces()`
+
+Reads the namespace that the kubeconfig gives to each context. Not available to plugins.
+
+- **Returns**: `Promise<Result<Record<string, string>>>`, by context. A context without a namespace is not in it.
+
 ### `switchContext(contextName)`
 
 Switches the active kubeconfig context.

@@ -56,6 +56,9 @@ export function createMockElectronAPI(
     getCurrentContext: vi
       .fn()
       .mockResolvedValue({ success: true, data: 'None' }),
+    getContextNamespaces: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: {} }),
     switchContext: vi.fn().mockResolvedValue({ success: true, data: true }),
     getPods: vi.fn().mockResolvedValue({ success: true, data: [] }),
     getNamespaces: vi.fn().mockResolvedValue({ success: true, data: [] }),

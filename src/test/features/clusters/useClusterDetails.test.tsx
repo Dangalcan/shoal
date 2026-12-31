@@ -133,4 +133,45 @@ describe('useClusterDetails', () => {
     act(() => result.current.table.handleSort('last-schedule'));
     expect(names()).toEqual(['late', 'early', 'never']);
   });
+
+  it('reads nothing before it knows the namespace to start in', async () => {
+    let answer!: (value: unknown) => void;
+    api.getContextNamespaces.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }) as never
+    );
+    const { result } = renderDetails();
+    await waitFor(() => expect(api.getNamespaces).toHaveBeenCalled());
+    expect(result.current.loading).toBe(true);
+    expect(api.getResources).not.toHaveBeenCalled();
+
+    await act(async () =>
+      answer({ success: true, data: { 'kind-dev': 'shop', prod: 'web' } })
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.selectedNamespace).toBe('shop');
+    expect(api.getResources.mock.calls.map(([args]) => args.namespace)).toEqual(
+      ['shop']
+    );
+  });
+
+  it.each([
+    [
+      'kubectl says so',
+      () =>
+        Promise.resolve({
+          success: false as const,
+          error: 'kubectl is not installed',
+        }),
+    ],
+    ['there is no answer', () => Promise.reject(new Error('gone'))],
+  ])('shows every namespace when %s', async (_case, answer) => {
+    api.getContextNamespaces.mockImplementation(answer);
+    const { result } = renderDetails();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.selectedNamespace).toBe('all');
+  });
 });

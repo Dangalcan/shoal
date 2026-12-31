@@ -511,6 +511,22 @@ describe('pod metrics', () => {
     );
   });
 
+  it('getContextNamespaces lists the contexts that have a namespace', async () => {
+    const svc = new KubernetesService();
+    mockSafeExec.mockResolvedValue({
+      stdout: 'kind-dev\t\njane+dev=x@y (EU)\tteam-a\r\n',
+      stderr: '',
+    });
+
+    await expect(svc.getContextNamespaces()).resolves.toEqual({
+      'jane+dev=x@y (EU)': 'team-a',
+    });
+
+    // With no kubeconfig at all kubectl prints nothing and exits 0.
+    mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
+    await expect(svc.getContextNamespaces()).resolves.toEqual({});
+  });
+
   it('getPodMetrics runs kubectl top and parses output', async () => {
     const svc = new KubernetesService();
     mockSafeExec.mockResolvedValue({

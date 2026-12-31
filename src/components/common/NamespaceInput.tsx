@@ -5,6 +5,8 @@ interface NamespaceInputProps {
   value: string;
   onChange: (namespace: string) => void;
   className: string;
+  /** What an empty field stands for, when it is not every namespace. */
+  placeholder?: string;
   'aria-label': string;
 }
 

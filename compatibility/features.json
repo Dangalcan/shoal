@@ -103,6 +103,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "kubeconfig-namespace",
+      "area": "Resources",
+      "name": "Start in the namespace of the kubeconfig",
+      "since": "0.11.0"
+    },
+    {
       "id": "search-by-name",
       "area": "Resources",
       "name": "Search a table by name or label",
