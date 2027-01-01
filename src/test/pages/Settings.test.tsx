@@ -134,6 +134,7 @@ describe('Settings Page', () => {
     const select =
       screen.getByLabelText<HTMLSelectElement>('Default Namespace');
     expect([...select.options].map((option) => option.text)).toEqual([
+      'The one of the kubeconfig',
       'All Namespaces',
       'default',
       'kube-system',
@@ -173,6 +174,11 @@ describe('Settings Page', () => {
     expect(mockSettingsValues.setDefaultNamespace).toHaveBeenCalledWith(
       'team-a'
     );
+
+    // Emptied, there is no default again.
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    expect(mockSettingsValues.setDefaultNamespace).toHaveBeenLastCalledWith('');
   });
 
   it('should toggle auto-refresh', () => {
@@ -249,7 +255,7 @@ describe('Settings Page', () => {
     expect(mockSettingsValues.setDefaultNamespace).toHaveBeenCalledWith('all');
   });
 
-  it('selects All Namespaces when no default namespace is stored', () => {
+  it('says that the namespace is the one of the kubeconfig when none is stored', () => {
     vi.mocked(useSettings).mockReturnValue({
       ...mockSettingsValues,
       defaultNamespace: '',
@@ -257,7 +263,9 @@ describe('Settings Page', () => {
 
     render(<Settings />, { api: mockApi });
 
-    expect(screen.getByLabelText('Default Namespace')).toHaveValue('all');
+    expect(screen.getByLabelText('Default Namespace')).toHaveDisplayValue(
+      'The one of the kubeconfig'
+    );
   });
 
   it('suggests a Windows kubeconfig path on Windows', () => {
