@@ -43,7 +43,7 @@ describe('Plugins page confirm handlers without a picked plugin', () => {
 
   it.each([
     ['Uninstall Plugin', 'uninstallPlugin'],
-    ['Update Plugin', 'installPlugin'],
+    ['Update Plugin', 'preparePluginInstall'],
     ['Deactivate License', 'deactivatePluginLicense'],
   ] as const)(
     'does nothing when "%s" is confirmed with no plugin picked',

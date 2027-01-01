@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import { usePlugins } from '../plugins/PluginProvider';
+import type { PreparedInstall } from '../plugins/usePluginActions';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -30,9 +31,10 @@ class PurchaseTimeoutError extends Error {
 }
 
 /**
- * Orchestrates a paid-plugin purchase against the marketplace backend:
- * create a checkout session, open the payment page, poll until paid, then
- * activate the returned license and install the plugin.
+ * Orchestrates a paid-plugin purchase against the marketplace backend: bring
+ * the plugin and the ones it needs, create a checkout session, open the payment
+ * page, poll until paid, then activate the returned license and install. What
+ * cannot be installed is known before paying for it.
  *
  * The user can abandon the wait with `cancelPurchase()` (the backend has no
  * cancel endpoint — the checkout session simply expires unpaid), and a poll
@@ -44,7 +46,7 @@ export function usePurchasePlugin(
   options: PurchaseOptions = {}
 ) {
   const api = useApi();
-  const { activateLicense, installPlugin } = usePlugins();
+  const { activateLicense, prepareInstall } = usePlugins();
   const [phase, setPhase] = useState<PurchasePhase>('idle');
   // Ref guard so two synchronous clicks can't both start a purchase (state
   // updates are async and would let the second call through).
@@ -91,7 +93,13 @@ export function usePurchasePlugin(
     cancelled.current = false;
     setPhase('starting');
     const toastId = toast.loading(`Starting purchase for ${pluginName}...`);
+    let prepared: PreparedInstall | null = null;
     try {
+      prepared = await prepareInstall(pluginId);
+      if (!prepared) {
+        toast.info(`${pluginName} was not purchased.`, { id: toastId });
+        return;
+      }
       const checkout = await api.createCheckout(pluginId);
       if (!checkout.success) {
         throw new Error(checkout.error || 'Could not start checkout');
@@ -110,7 +118,9 @@ export function usePurchasePlugin(
       });
 
       await activateLicense(pluginId, licenseKey);
-      await installPlugin(pluginId);
+      const { install } = prepared;
+      prepared = null;
+      await install();
       toast.success(`${pluginName} purchased and installed!`, { id: toastId });
     } catch (err: unknown) {
       if (err instanceof PurchaseCancelledError) {
@@ -130,6 +140,7 @@ export function usePurchasePlugin(
     } finally {
       inFlight.current = false;
       setPhase('idle');
+      await prepared?.cancel();
     }
   };
 

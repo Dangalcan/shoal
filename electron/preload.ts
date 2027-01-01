@@ -131,7 +131,10 @@ const electronApi: ElectronAPI = {
   deactivatePluginLicense: (pluginId) =>
     invoke('deactivate-plugin-license', pluginId),
   getMarketplacePlugins: () => invoke('get-marketplace-plugins'),
-  installPlugin: (pluginId) => invoke('install-plugin', pluginId),
+  preparePluginInstall: (pluginId) =>
+    invoke('prepare-plugin-install', pluginId),
+  installPlugin: (planId) => invoke('install-plugin', planId),
+  cancelPluginInstall: (planId) => invoke('cancel-plugin-install', planId),
   createCheckout: (pluginId) => invoke('create-checkout', pluginId),
   getCheckoutStatus: (sessionId) => invoke('get-checkout-status', sessionId),
   generatePlugin: (options) => invoke('generate-plugin', options),

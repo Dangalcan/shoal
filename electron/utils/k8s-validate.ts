@@ -77,3 +77,10 @@ export function assertClusterName(v: string): void {
   if (!v || !CLUSTER_NAME_RE.test(v))
     throw new Error(`Invalid cluster name: "${v}"`);
 }
+
+/** The kubectl args of a namespace, or of every one for "all". */
+export function namespaceArgs(namespace: string): string[] {
+  if (namespace === 'all') return ['-A'];
+  assertNamespace(namespace);
+  return ['-n', namespace];
+}

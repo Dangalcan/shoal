@@ -86,7 +86,9 @@ export interface IpcChannels {
   'start-plugin-trial': ElectronAPI['startPluginTrial'];
   'deactivate-plugin-license': ElectronAPI['deactivatePluginLicense'];
   'get-marketplace-plugins': ElectronAPI['getMarketplacePlugins'];
+  'prepare-plugin-install': ElectronAPI['preparePluginInstall'];
   'install-plugin': ElectronAPI['installPlugin'];
+  'cancel-plugin-install': ElectronAPI['cancelPluginInstall'];
   'create-checkout': ElectronAPI['createCheckout'];
   'get-checkout-status': ElectronAPI['getCheckoutStatus'];
   'generate-plugin': ElectronAPI['generatePlugin'];
