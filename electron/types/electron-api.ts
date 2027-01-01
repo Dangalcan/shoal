@@ -111,13 +111,14 @@ export interface ElectronAPI {
   /** By context, the namespace that the kubeconfig gives it, if it does. */
   getContextNamespaces: () => Promise<Result<Record<string, string>>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
+  /** For the plugins: it can be an answer of the last seconds. */
   getPods: (contextName: string) => Promise<Result<K8sResource[]>>;
   getNamespaces: (contextName: string) => Promise<Result<string[]>>;
   getResources: (args: {
     contextName: string;
     resourceType: string;
     namespace: string;
-    /** Ask the cluster, and not for an answer of the last seconds. */
+    /** False when an answer of the last seconds will do. */
     fresh?: boolean;
   }) => Promise<Result<K8sResource[]>>;
   getLogs: (args: {

@@ -78,16 +78,18 @@ describe('a list read again within seconds', () => {
     await expect(read()).resolves.toEqual(['before']);
   });
 
-  it('is asked again for a table that wants it fresh', async () => {
-    const table = {
+  it('is always asked again for the app, and not for the plugins', async () => {
+    const pods = {
       contextName: 'kind-dev',
-      resourceType: 'deployments',
+      resourceType: 'pods',
       namespace: 'all',
     };
-    await send('get-resources', table);
-    await send('get-resources', table);
-    expect(safeExec).toHaveBeenCalledTimes(1);
-    await send('get-resources', { ...table, fresh: true });
+    await send('get-resources', pods);
+    await send('get-resources', pods);
+    expect(safeExec).toHaveBeenCalledTimes(2);
+
+    await send('get-resources', { ...pods, fresh: false });
+    await send('get-pods', pods.contextName);
     expect(safeExec).toHaveBeenCalledTimes(2);
   });
 

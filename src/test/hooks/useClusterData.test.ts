@@ -63,32 +63,6 @@ describe('useClusterData', () => {
     expect(result.current.items).toEqual([{ metadata: { name: 'pod1' } }]);
   });
 
-  it('wants a fresh list when it is asked for, and not by itself', async () => {
-    mockApi.getResources.mockResolvedValue([]);
-    const { result } = renderHook(() =>
-      useClusterData('my-context', 'pods', 'default')
-    );
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    const wasFresh = () =>
-      mockApi.getResources.mock.calls.map(([args]) => args.fresh);
-    expect(wasFresh()).toEqual([undefined]);
-
-    await act(() => result.current.fetchData());
-    expect(wasFresh()).toEqual([undefined, true]);
-
-    vi.useFakeTimers();
-    try {
-      const { unmount } = renderHook(() =>
-        useClusterData('my-context', 'pods', 'default')
-      );
-      await act(() => vi.advanceTimersByTimeAsync(10_000));
-      unmount();
-    } finally {
-      vi.useRealTimers();
-    }
-    expect(wasFresh()).toEqual([undefined, true, undefined, undefined]);
-  });
-
   it('asks once when the refresh is off', async () => {
     vi.useFakeTimers();
     onTestFinished(() => void vi.useRealTimers());

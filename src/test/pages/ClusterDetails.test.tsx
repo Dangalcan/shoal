@@ -383,9 +383,9 @@ describe('ClusterDetails Page', () => {
       await waitFor(() => {
         expect(mockApi.deleteResource).toHaveBeenCalled();
         expect(mockToast.success).toHaveBeenCalledWith(
-          'Deletion of pods/pod-1 accepted',
+          'Deleting pods/pod-1',
           expect.objectContaining({
-            description: 'Its row stays until it is gone.',
+            description: 'Its row disappears when the cluster has finished.',
           })
         );
       });
