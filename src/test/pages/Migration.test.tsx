@@ -77,7 +77,7 @@ describe('Migration Page', () => {
     expect(
       await screen.findByRole('radio', { name: 'Docker Compose' })
     ).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Nomad' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Nomad Beta' })).not.toBeChecked();
     expect(mockApi.getToolStatus).toHaveBeenCalledWith('kompose');
     expect(mockApi.getToolStatus).not.toHaveBeenCalledWith('nomad');
   });
@@ -225,7 +225,7 @@ describe('Migration Page', () => {
     });
 
     const chooseNomad = async () => {
-      fireEvent.click(await screen.findByRole('radio', { name: 'Nomad' }));
+      fireEvent.click(await screen.findByRole('radio', { name: 'Nomad Beta' }));
       return await screen.findByRole('button', { name: 'Select job files' });
     };
 
@@ -383,7 +383,9 @@ describe('Migration Page', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Migrate another project' })
       );
-      expect(await screen.findByRole('radio', { name: 'Nomad' })).toBeChecked();
+      expect(
+        await screen.findByRole('radio', { name: 'Nomad Beta' })
+      ).toBeChecked();
     });
 
     it('works without the nomad CLI, and says what the CLI is for', async () => {
@@ -434,7 +436,7 @@ describe('Migration Page', () => {
       expect(
         screen.getByRole('radio', { name: 'Docker Compose' })
       ).toBeDisabled();
-      expect(screen.getByRole('radio', { name: 'Nomad' })).toBeDisabled();
+      expect(screen.getByRole('radio', { name: 'Nomad Beta' })).toBeDisabled();
     });
   });
 

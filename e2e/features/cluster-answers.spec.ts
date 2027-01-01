@@ -227,7 +227,7 @@ test('no context is active after the active one is removed @remove-context', asy
   await window.getByRole('link', { name: 'Clusters' }).click();
   await window
     .locator('.cluster-card', { hasText: PROD })
-    .locator('.delete-cluster-button')
+    .getByRole('button', { name: /^Delete / })
     .click();
   await window
     .getByRole('dialog', { name: 'Remove Context' })

@@ -131,7 +131,9 @@ test('the dashboard lists the contexts and marks the active one @dashboard', asy
 
 test('removing a context leaves the others in the kubeconfig @remove-context', async () => {
   await window.getByRole('link', { name: 'Clusters' }).click();
-  await card(SECOND).locator('.delete-cluster-button').click();
+  await card(SECOND)
+    .getByRole('button', { name: /^Delete / })
+    .click();
   await expect(window.locator('.confirm-modal-title')).toHaveText(
     'Remove Context'
   );

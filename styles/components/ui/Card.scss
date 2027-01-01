@@ -34,6 +34,16 @@
     }
   }
 
+  .ui-card-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+  }
+
+  .ui-card-icon {
+    color: var(--text-muted);
+  }
+
   .ui-card-content {
     padding: var(--spacing-lg);
 

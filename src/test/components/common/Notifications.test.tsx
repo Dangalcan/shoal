@@ -58,7 +58,7 @@ describe('Notifications', () => {
   it('show each reason on a line of its own', async () => {
     toast.error('Failed to apply', { description: 'first\nsecond' });
     await wait(100);
-    expect(screen.getByText(/first/)).toHaveClass('whitespace-pre-line');
+    expect(screen.getByText(/first/)).toHaveClass('notification__description');
   });
 
   it('come after the page, and say how tall the one in front is', () => {

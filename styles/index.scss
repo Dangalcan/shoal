@@ -49,6 +49,9 @@
 @use 'components/resource-tables/ResourceRows';
 @use 'components/resource-tables/ResourceTable';
 @use 'components/marketplace/Marketplace';
+@use 'components/marketplace/MarketplaceCard';
+@use 'components/marketplace/StarRating';
+@use 'components/marketplace/PluginDetailModal';
 
 /* Layouts */
 @use 'layouts/Layout';

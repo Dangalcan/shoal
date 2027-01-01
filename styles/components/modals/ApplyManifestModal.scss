@@ -18,30 +18,8 @@
     color: var(--text-secondary);
   }
 
-  &__choice {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--spacing-sm);
-    cursor: pointer;
-
-    input {
-      flex: none;
-      margin: 0.2rem 0 0;
-      accent-color: var(--color-primary);
-    }
-  }
-
-  &__choice-text {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    min-width: 0;
-  }
-
-  &__choice-title {
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    color: var(--text-primary);
+  .ui-radio-group {
+    gap: var(--spacing-md);
   }
 
   &__hint {
@@ -55,7 +33,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--spacing-xs);
-    margin-left: calc(13px + var(--spacing-sm));
+    margin-left: calc(1rem + var(--spacing-sm));
 
     &--off {
       opacity: 0.6;
@@ -174,9 +152,5 @@
     color: var(--text-secondary);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-
-  &:disabled &__choice {
-    cursor: default;
   }
 }

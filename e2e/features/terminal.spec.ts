@@ -43,7 +43,7 @@ test.beforeAll(async () => {
   window = await mainWindow(app);
 
   await window.getByRole('link', { name: 'Terminal' }).click();
-  await expect(window.locator('.terminal-page__title-text')).toBeVisible();
+  await expect(window.getByRole('heading', { name: 'Terminal' })).toBeVisible();
 });
 
 test.afterAll(async () => {
@@ -51,7 +51,9 @@ test.afterAll(async () => {
 });
 
 test('starts a session and shows the active shell badge @local-terminal', async () => {
-  await expect(window.locator('.terminal-page__session-badge')).toBeVisible({
+  await expect(
+    window.getByRole('heading', { name: /^Terminal\s*\S/ })
+  ).toBeVisible({
     timeout: 30_000,
   });
   await expect(window.locator('.xterm')).toBeVisible();
@@ -135,7 +137,9 @@ test('New Terminal starts a fresh session @local-terminal', async () => {
   await window.getByRole('button', { name: 'New Terminal' }).click();
 
   // A new session comes up...
-  await expect(window.locator('.terminal-page__session-badge')).toBeVisible({
+  await expect(
+    window.getByRole('heading', { name: /^Terminal\s*\S/ })
+  ).toBeVisible({
     timeout: 30_000,
   });
   // ...and its scrollback does not contain the old session's marker.

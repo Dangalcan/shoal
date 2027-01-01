@@ -55,7 +55,7 @@ export function SettingsDropdown() {
   };
 
   return (
-    <div className="relative">
+    <div className="settings-menu">
       <button
         onClick={toggleSettings}
         className={`settings-button ${isSettingsOpen ? 'settings-button-active' : 'settings-button-inactive'}`}
