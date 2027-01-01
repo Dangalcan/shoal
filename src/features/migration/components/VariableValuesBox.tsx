@@ -98,7 +98,7 @@ export function VariableValuesBox({
       <div className="migration-page__actions">
         <Button onClick={convert} disabled={converting || !typedAny}>
           {converting ? (
-            <Loader2 size={14} className="animate-spin" />
+            <Loader2 size={14} className="icon-spin" />
           ) : (
             <RefreshCw size={14} />
           )}

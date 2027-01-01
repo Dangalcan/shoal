@@ -2,13 +2,11 @@
 /**
  * The plugin utility contract in styles/tailwind.css.
  *
- * Plugin frames get a copy of the app's CSS, and Tailwind only writes the
- * utilities it finds in the app's own sources, so a plugin installed by a
- * user can use nothing but what the contract lists with `@source inline`.
- * This compiles the contract on its own (no source scanning) and checks what
- * plugins are promised. docs/plugin-utilities.txt is the generated class
- * list: plugin repositories vendor it to check their renderers, so a change
- * here shows up as a diff of that file in review.
+ * Plugin frames get a copy of the app's CSS, and Tailwind writes no utility
+ * but what the contract lists with `@source inline`. This compiles it and
+ * checks what plugins are promised. docs/plugin-utilities.txt is the generated
+ * class list: plugin repositories vendor it to check their renderers, so a
+ * change here shows up as a diff of that file in review.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -45,13 +43,9 @@ function rule(className: string): string {
 }
 
 beforeAll(async () => {
-  // source(none): only the contract, not whatever the app's sources use.
-  const input = fs
-    .readFileSync(ENTRY, 'utf8')
-    .replace("@import 'tailwindcss';", "@import 'tailwindcss' source(none);");
   const result = await postcss([
     tailwind({ base: ROOT, optimize: { minify: true } }),
-  ]).process(input, { from: ENTRY });
+  ]).process(fs.readFileSync(ENTRY, 'utf8'), { from: ENTRY });
   css = result.css;
   classes = classList(css);
 }, 60_000);

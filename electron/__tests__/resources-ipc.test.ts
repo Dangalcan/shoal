@@ -18,6 +18,8 @@ vi.mock('../services/kubernetes/kubernetes-service', async (importOriginal) => {
     READ_TIMEOUT_MS: 30_000,
     kubectlReadType: actual.kubectlReadType,
     kubernetesService: {
+      restartRollout: actual.kubernetesService.restartRollout,
+      runCronJob: actual.kubernetesService.runCronJob,
       getResources: vi.fn(),
       getPodMetrics: vi.fn(),
       scaleResource: vi.fn(),
@@ -32,6 +34,7 @@ vi.mock('../services/kubernetes/resource-read-cache', () => ({
 import { safeExec } from '../utils/safe-exec';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import { pluginEventBus } from '../services/plugins/plugin-events';
 import { registerResourcesIpcHandlers } from '../ipc/resources-ipc';
 import { getHandler } from './ipc-handlers';
 
@@ -69,7 +72,8 @@ describe('resource IPC handlers', () => {
     expect(kubernetesService.getResources).toHaveBeenLastCalledWith(
       'deployments',
       'default',
-      'kind-dev'
+      'kind-dev',
+      { fresh: undefined }
     );
   });
 
@@ -221,7 +225,8 @@ describe('resource IPC handlers', () => {
     );
   });
 
-  it('rollout-restart runs kubectl and drops the read cache', async () => {
+  it('rollout-restart runs kubectl, drops the read cache and tells the plugins', async () => {
+    const updated = vi.spyOn(pluginEventBus, 'emitResourceUpdated');
     const result = await getHandler('rollout-restart')(mockEvent, {
       contextName: 'kind-dev',
       resourceType: 'deployments',
@@ -239,9 +244,15 @@ describe('resource IPC handlers', () => {
       'default',
     ]);
     expect(resourceReadCache.clear).toHaveBeenCalled();
+    expect(updated).toHaveBeenCalledWith({
+      type: 'deployments',
+      name: 'web',
+      namespace: 'default',
+    });
   });
 
-  it('run-cronjob creates a Job from it and says its name', async () => {
+  it('run-cronjob creates a Job from it, says its name and tells the plugins', async () => {
+    const created = vi.spyOn(pluginEventBus, 'emitResourceCreated');
     const result = await getHandler('run-cronjob')(mockEvent, {
       contextName: 'kind-dev',
       resourceName: 'backup',
@@ -262,6 +273,11 @@ describe('resource IPC handlers', () => {
       'shop',
     ]);
     expect(resourceReadCache.clear).toHaveBeenCalled();
+    expect(created).toHaveBeenCalledWith({
+      apiVersion: 'batch/v1',
+      kind: 'Job',
+      metadata: { name: result.data, namespace: 'shop' },
+    });
   });
 
   it.each([
@@ -335,7 +351,8 @@ describe('resource IPC handlers', () => {
     expect(kubernetesService.getResources).toHaveBeenCalledWith(
       'services',
       'all',
-      'kind-dev'
+      'kind-dev',
+      { fresh: undefined }
     );
 
     const bad = await getHandler('get-resources')(mockEvent, {
@@ -424,7 +441,7 @@ describe('resource IPC handlers', () => {
       'web-1',
       'default',
       'kind-dev',
-      false
+      { force: false, wait: true }
     );
 
     const bad = await getHandler('delete-resource')(mockEvent, {
@@ -453,7 +470,7 @@ describe('resource IPC handlers', () => {
       'web-1',
       '',
       'kind-dev',
-      false
+      { force: false, wait: true }
     );
   });
 
@@ -473,7 +490,31 @@ describe('resource IPC handlers', () => {
     ]) {
       await getHandler('delete-resource')(mockEvent, { ...pod, force });
       expect(kubernetesService.deleteResource).toHaveBeenLastCalledWith(
-        ...['pods', 'web-1', 'shop', 'kind-dev', forced]
+        ...['pods', 'web-1', 'shop', 'kind-dev'],
+        { force: forced, wait: true }
+      );
+    }
+  });
+
+  it('delete-resource waits unless it is told not to', async () => {
+    vi.mocked(kubernetesService.deleteResource).mockResolvedValue(
+      undefined as never
+    );
+    const pod = {
+      contextName: 'kind-dev',
+      resourceType: 'pods',
+      resourceName: 'web-1',
+      namespace: 'shop',
+    };
+    // The frame of a plugin gives no `wait`: for it, deleted is gone.
+    for (const [wait, waits] of [
+      [false, false],
+      ['no', true],
+    ]) {
+      await getHandler('delete-resource')(mockEvent, { ...pod, wait });
+      expect(kubernetesService.deleteResource).toHaveBeenLastCalledWith(
+        ...['pods', 'web-1', 'shop', 'kind-dev'],
+        { force: false, wait: waits }
       );
     }
   });

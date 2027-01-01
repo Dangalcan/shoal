@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import type { PluginFrameView } from '../../../features/plugins/sandbox/PluginFrame';
 
 const plugin = {
@@ -47,6 +48,20 @@ vi.mock('../../../features/plugins/sandbox/PluginFrame', () => ({
 }));
 
 import { PluginResourceActions } from '../../../features/plugins/PluginResourceActions';
+import { usePluginModal } from '../../../features/plugins/sandbox/usePluginModal';
+
+/** With the modal, which the table has and not the row. */
+function Actions(
+  props: Omit<ComponentProps<typeof PluginResourceActions>, 'onOpen'>
+) {
+  const { openModal, modalNode } = usePluginModal();
+  return (
+    <>
+      <PluginResourceActions {...props} onOpen={openModal} />
+      {modalNode}
+    </>
+  );
+}
 
 const podResource = {
   metadata: { name: 'pod-1', namespace: 'default' },
@@ -60,22 +75,18 @@ describe('PluginResourceActions', () => {
 
   it('renders a button per matching action (type + wildcard) and none for other types', () => {
     const { rerender } = render(
-      <PluginResourceActions resource={podResource} resourceType="pods" />
+      <Actions resource={podResource} resourceType="pods" />
     );
     // Both the pods-specific and the '*' action apply.
     expect(screen.getAllByRole('button')).toHaveLength(2);
 
     // For a non-matching type only the wildcard applies.
-    rerender(
-      <PluginResourceActions resource={podResource} resourceType="services" />
-    );
+    rerender(<Actions resource={podResource} resourceType="services" />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
   it('opens the plugin action in a sandboxed modal frame and closes it', () => {
-    render(
-      <PluginResourceActions resource={podResource} resourceType="pods" />
-    );
+    render(<Actions resource={podResource} resourceType="pods" />);
 
     expect(document.querySelector('.plugin-modal-overlay')).toBeNull();
 

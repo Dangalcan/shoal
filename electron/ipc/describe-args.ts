@@ -55,7 +55,7 @@ const NAME_CHANNELS = new Set([
   'enable-plugin',
   'disable-plugin',
   'reload-plugin',
-  'install-plugin',
+  'prepare-plugin-install',
   'uninstall-plugin',
   'start-plugin-trial',
   'deactivate-plugin-license',

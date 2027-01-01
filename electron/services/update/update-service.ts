@@ -9,27 +9,11 @@
 import { getErrorMessage } from '../../utils/error-utils';
 import { isProduction } from '../../utils/env-utils';
 import log from '../../logger';
-
-export type UpdateStatus =
-  | { state: 'checking' }
-  | { state: 'available'; version: string }
-  | { state: 'not-available' }
-  | { state: 'downloading'; percent: number }
-  | { state: 'downloaded'; version: string }
-  | { state: 'error'; message: string };
-
-/**
- * What a manual update check did: 'started' (results arrive as UpdateStatus
- * events), 'portable' (the Windows portable build cannot update itself),
- * 'package' (installed from a Linux package, which the package manager
- * updates), 'unsigned' (the macOS build: not signed yet, and macOS updates
- * only a signed app), 'dev' (not a packaged build) or 'error' (the updater
- * threw; an 'error' status was emitted too).
- */
-export type UpdateCheckStart = 'started' | UpdateObstacle | 'error';
-
-/** What keeps a build from updating itself. */
-type UpdateObstacle = 'portable' | 'package' | 'unsigned' | 'dev';
+import type {
+  UpdateCheckStart,
+  UpdateObstacle,
+  UpdateStatus,
+} from '../../types/update-types';
 
 const SKIPPED: Record<UpdateObstacle, string> = {
   portable: 'portable build cannot self-update',

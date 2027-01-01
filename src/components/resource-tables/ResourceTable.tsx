@@ -1,6 +1,8 @@
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 
 import { ChevronUp, ChevronDown } from 'lucide-react';
+import { useRowWindow } from './useRowWindow';
+import { RowCount, RowsInSight } from './RowsInSight';
 import { activateOnKey } from '../../lib/a11y';
 import {
   MIN_COLUMN_WIDTH,
@@ -25,7 +27,14 @@ interface ResourceTableProps {
   /** Sets a column's width directly; the keyboard resizes through it. */
   onResizeTo: (id: string, width: number) => void;
   resizingId: string | null;
-  children: React.ReactNode;
+  /** How many rows the table has. Those out of sight may not be drawn. */
+  rowCount: number;
+  /** Which rows are shown, as a text that changes when others are asked for. */
+  filter?: string;
+  /** What goes beside the count, under the rows. */
+  actions?: React.ReactNode;
+  /** The row at a position, which it says as its `aria-rowindex`. */
+  children: (index: number) => React.ReactNode;
 }
 
 /** Pixels an arrow key moves a resize handle, and with Shift held. */
@@ -64,8 +73,20 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
   onResize,
   onResizeTo,
   resizingId,
+  rowCount,
+  filter,
+  actions,
   children,
 }) => {
+  const rows = useRowWindow(rowCount);
+
+  // With another order or filter, the rows to look at are the first ones.
+  const scroller = useRef<HTMLDivElement>(null);
+  const order = sortConfig && `${sortConfig.key} ${sortConfig.direction}`;
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [order, filter]);
+
   // The resize handle sits inside the header cell with its own aria-label,
   // which the cell's name-from-content would swallow ("Name Resize Name
   // column"); naming the cell by its label span keeps the name exactly the
@@ -89,10 +110,10 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
 
   return (
     <div className="table-container">
-      <div className="table-scroll">
-        <table className="resource-table">
+      <div className="table-scroll" ref={scroller}>
+        <table className="resource-table" aria-rowcount={rowCount + 1}>
           <thead className="table-head">
-            <tr>
+            <tr aria-rowindex={1}>
               {columns.map((col) => {
                 if (!visibleColumns.includes(col.id)) return null;
                 const width = getColumnWidth(col.id, col.minWidth);
@@ -148,8 +169,14 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
               })}
             </tr>
           </thead>
-          <tbody className="table-body">{children}</tbody>
+          <RowsInSight className="table-body" rows={rows}>
+            {children}
+          </RowsInSight>
         </table>
+      </div>
+      <div className="table-foot">
+        <RowCount watcher={rows.watcher} count={rowCount} />
+        {actions}
       </div>
     </div>
   );

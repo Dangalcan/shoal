@@ -1,39 +1,37 @@
 /**
  * Plugin Extensions
  *
- * Persistent registry for plugin UI extensions (sidebar items, pages, resource
- * actions) backed by SQLite via StorageService. Uses a reserved storage key
- * scoped to each plugin.
+ * What the running plugins added to the app from their code: sidebar items,
+ * pages, resource actions. A plugin adds them again each time it starts, so
+ * they are kept in memory and go when it stops.
+ *
+ * They are kept as JSON, which is how they reach the window: a function has no
+ * place in them, and what a plugin changes later in its object is not seen
+ * until it registers it again.
  */
 
 import type { PluginExtensions } from '../../types/plugin-types';
-import { storageService } from './storage-service';
 
-const EXTENSIONS_STORAGE_KEY = '__extensions__';
+const extensionsByPlugin = new Map<string, string>();
 
 export function getPluginExtensions(pluginId: string): PluginExtensions {
-  return (
-    (storageService.get(
-      pluginId,
-      EXTENSIONS_STORAGE_KEY
-    ) as PluginExtensions) || {}
-  );
+  const saved = extensionsByPlugin.get(pluginId);
+  return saved ? (JSON.parse(saved) as PluginExtensions) : {};
 }
 
 export function savePluginExtensions(
   pluginId: string,
   extensions: PluginExtensions
 ): void {
-  storageService.set(pluginId, EXTENSIONS_STORAGE_KEY, extensions);
+  extensionsByPlugin.set(pluginId, JSON.stringify(extensions));
 }
 
 export function clearPluginExtensions(pluginId: string): void {
-  storageService.delete(pluginId, EXTENSIONS_STORAGE_KEY);
+  extensionsByPlugin.delete(pluginId);
 }
 
 export function getAllPluginExtensions(): Map<string, PluginExtensions> {
-  return storageService.getAllByKey(EXTENSIONS_STORAGE_KEY) as Map<
-    string,
-    PluginExtensions
-  >;
+  return new Map(
+    [...extensionsByPlugin.keys()].map((id) => [id, getPluginExtensions(id)])
+  );
 }

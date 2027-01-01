@@ -3,6 +3,7 @@ import { BaseModal } from '../../components/modals/BaseModal';
 import { Button } from '../../components/ui/Button';
 import type { Manifest, ManifestApplyOptions } from '../../types.d';
 import type { RecalledNamespace } from './apply-namespace-memory';
+import { ContextChoice, useContextChoice } from './ContextChoice';
 import { NamespaceChoice, useNamespaceChoice } from './NamespaceChoice';
 
 interface ApplyManifestModalProps {
@@ -17,8 +18,9 @@ interface ApplyManifestModalProps {
 
 /**
  * Asks where a manifest goes before it is applied: as it is written, or into
- * one namespace. Rendered only while open (the parent mounts it per
- * manifest), so its state starts fresh every time.
+ * one namespace, and to which context when it has none. Rendered only while
+ * open (the parent mounts it per manifest), so its state starts fresh every
+ * time.
  */
 export function ApplyManifestModal({
   manifest,
@@ -27,11 +29,12 @@ export function ApplyManifestModal({
   onClose,
   onApply,
 }: ApplyManifestModalProps) {
+  const target = useContextChoice(manifest.cluster_context);
   const choice = useNamespaceChoice(recalled);
-  const canApply = !running && choice.options !== null;
+  const options = target.applyTo(choice.options);
 
   const apply = () => {
-    if (!running && choice.options) onApply(choice.options);
+    if (!running && options) onApply(options);
   };
 
   return (
@@ -39,7 +42,7 @@ export function ApplyManifestModal({
       isOpen
       onClose={onClose}
       title="Apply Manifest"
-      subtitle={`${manifest.name} → ${manifest.cluster_context}`}
+      subtitle={`${manifest.name}${target.context && ` → ${target.context}`}`}
       icon={<Play size={20} />}
       maxWidth="520px"
       data-testid="apply-manifest-modal"
@@ -52,7 +55,7 @@ export function ApplyManifestModal({
             variant="primary"
             autoFocus
             onClick={apply}
-            disabled={!canApply}
+            disabled={running || !options}
             loading={running}
           >
             {running ? 'Applying…' : 'Apply'}
@@ -60,9 +63,10 @@ export function ApplyManifestModal({
         </>
       }
     >
+      <ContextChoice choice={target} disabled={running} />
       <NamespaceChoice
         choice={choice}
-        context={manifest.cluster_context}
+        context={target.context}
         disabled={running}
         onEnter={apply}
         writtenHint="Objects that name no namespace go to the default one of the context."

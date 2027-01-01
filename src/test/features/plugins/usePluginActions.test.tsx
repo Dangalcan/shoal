@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 import { ApiProvider } from '../../../services/api-context';
-import { createMockElectronAPI } from '../../utils/mocks';
+import type { PluginInstallPlan } from '../../../../electron/types/plugin-types';
+import { createMockElectronAPI, plannedPlugin } from '../../utils/mocks';
 import { mockToast } from '../../mocks/toast-mock';
 import { usePluginActions } from '../../../features/plugins/usePluginActions';
 import { makePlugin } from './plugin-fixtures';
@@ -81,14 +82,6 @@ const ACTIONS: {
     refreshes: true,
   },
   {
-    name: 'installPlugin',
-    run: (actions) => actions.installPlugin('p1'),
-    method: 'installPlugin',
-    args: ['p1'],
-    fallback: 'Failed to install plugin',
-    refreshes: true,
-  },
-  {
     // A disabled plugin: an enabled one is restarted too (see below).
     name: 'saveSettings',
     run: (actions) => actions.saveSettings('p1', { theme: 'dark' }),
@@ -135,19 +128,22 @@ const ACTIONS: {
 describe('usePluginActions', () => {
   let api: Api;
   let refreshPlugins: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  let acceptPlan: Mock<(plan: PluginInstallPlan) => Promise<boolean>>;
 
   beforeEach(() => {
     api = createMockElectronAPI();
     refreshPlugins = vi.fn<() => Promise<void>>().mockResolvedValue();
+    acceptPlan = vi.fn().mockResolvedValue(true);
   });
 
   function setup(plugins = [makePlugin()]) {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <ApiProvider api={api}>{children}</ApiProvider>
     );
-    return renderHook(() => usePluginActions(plugins, refreshPlugins), {
-      wrapper,
-    }).result.current;
+    return renderHook(
+      () => usePluginActions(plugins, refreshPlugins, acceptPlan),
+      { wrapper }
+    ).result.current;
   }
 
   const answer = (method: keyof Api, result: object) =>
@@ -209,7 +205,7 @@ describe('usePluginActions', () => {
     });
 
     it('names those disabled with it, and falls back to the id', async () => {
-      answer('disablePlugin', { success: true, data: ['p1', 'ghost'] });
+      answer('disablePlugin', { success: true, data: ['p1', 'ghost', 'p1'] });
 
       await setup().disablePlugin('base');
 
@@ -275,6 +271,94 @@ describe('usePluginActions', () => {
 
       await expect(setup().importLocalPlugin()).resolves.toBeNull();
       expect(refreshPlugins).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('installPlugin', () => {
+    const plan = {
+      id: 'some-plan',
+      plugins: [
+        plannedPlugin({ id: 'base', neededBy: ['Plugin One'] }),
+        plannedPlugin({ id: 'p1' }),
+      ],
+    };
+
+    it('installs a plugin that comes alone without a question', async () => {
+      await expect(setup().installPlugin('p1')).resolves.toBe(true);
+
+      expect(api.preparePluginInstall).toHaveBeenCalledExactlyOnceWith('p1');
+      expect(api.installPlugin).toHaveBeenCalledExactlyOnceWith('plan-p1');
+      expect(refreshPlugins).toHaveBeenCalledTimes(1);
+      expect(acceptPlan).not.toHaveBeenCalled();
+      expect(mockToast.warning).not.toHaveBeenCalled();
+    });
+
+    it('asks before installing the ones it needs too', async () => {
+      answer('preparePluginInstall', { success: true, data: plan });
+
+      await expect(setup().installPlugin('p1')).resolves.toBe(true);
+
+      expect(acceptPlan).toHaveBeenCalledExactlyOnceWith(plan);
+      expect(acceptPlan).toHaveBeenCalledBefore(api.installPlugin);
+      expect(api.installPlugin).toHaveBeenCalledExactlyOnceWith('some-plan');
+      expect(api.cancelPluginInstall).not.toHaveBeenCalled();
+    });
+
+    it('installs none when the user does not want them', async () => {
+      answer('preparePluginInstall', { success: true, data: plan });
+      acceptPlan.mockResolvedValue(false);
+
+      await expect(setup().installPlugin('p1')).resolves.toBe(false);
+
+      expect(api.cancelPluginInstall).toHaveBeenCalledExactlyOnceWith(
+        'some-plan'
+      );
+      expect(api.installPlugin).not.toHaveBeenCalled();
+      expect(refreshPlugins).not.toHaveBeenCalled();
+    });
+
+    it('can be cancelled after it was brought', async () => {
+      const prepared = await setup().prepareInstall('p1');
+      await prepared!.cancel();
+
+      expect(api.cancelPluginInstall).toHaveBeenCalledExactlyOnceWith(
+        'plan-p1'
+      );
+    });
+
+    it.each([
+      ['the reason', 'Checksum mismatch', 'Checksum mismatch'],
+      ['its own message', undefined, 'Failed to install plugin'],
+    ])(
+      'rejects with %s when it cannot be brought or installed',
+      async (_what, error, message) => {
+        answer('installPlugin', { success: false, error });
+        await expect(setup().installPlugin('p1')).rejects.toThrow(message);
+        // The ones before the one that failed are there.
+        expect(refreshPlugins).toHaveBeenCalledTimes(1);
+
+        answer('preparePluginInstall', { success: false, error });
+        await expect(setup().installPlugin('p1')).rejects.toThrow(message);
+        expect(api.installPlugin).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('says where the versions it replaced are when they could not be deleted', async () => {
+      const previousVersionsAt = ['C:\\data\\p1-1\\old', 'C:\\data\\b-1\\old'];
+      answer('installPlugin', { success: true, data: { previousVersionsAt } });
+
+      await setup().installPlugin('p1');
+
+      expect(refreshPlugins).toHaveBeenCalledTimes(1);
+      expect(mockToast.warning).toHaveBeenCalledExactlyOnceWith(
+        'The previous version is still on the disk',
+        {
+          description: expect.stringContaining(
+            previousVersionsAt.join(' and ')
+          ),
+          duration: 20_000,
+        }
+      );
     });
   });
 

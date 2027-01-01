@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.unmock('../../../components/modals/PodViewerModal');
 
 import { render, screen, waitFor, fireEvent } from '../../utils';
+import { layOutTables } from '../../utils/table-layout';
 import { PodViewerModal } from '../../../components/modals/PodViewerModal';
 import { mockElectronAPI } from '../../setup';
 import type { K8sResource } from '../../../types/k8s-types';
@@ -139,8 +140,47 @@ describe('PodViewerModal', () => {
 
   it('should close when close button is clicked', async () => {
     render(<PodViewerModal {...defaultProps} />);
+    await screen.findByText('pod-1');
     const closeBtn = screen.getByText('Close');
     fireEvent.click(closeBtn);
     expect(defaultProps.onClose).toHaveBeenCalled();
+  });
+
+  it('draws the pods in sight, and copies and exports all of them', async () => {
+    const layout = layOutTables();
+    mockElectronAPI.getPods.mockResolvedValue({
+      success: true,
+      data: Array.from({ length: 1000 }, (_, i) => ({
+        metadata: { namespace: 'shop', name: `web-${i}`, uid: `uid-${i}` },
+        status: { phase: 'Running', containerStatuses: [{ ready: true }] },
+        spec: { containers: [{}] },
+      })) as unknown as K8sResource[],
+    });
+    render(<PodViewerModal {...defaultProps} />);
+
+    expect(await screen.findByText('Rows 1–8 of 1,000')).toBeInTheDocument();
+    expect(screen.getAllByText(/^web-/).length).toBeLessThan(60);
+    layout.scrollTo(50 * 500);
+    expect(screen.getByText('web-500')).toBeInTheDocument();
+    layout.restore();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() =>
+      expect(navigator.clipboard.writeText).toHaveBeenCalled()
+    );
+    const copied = vi
+      .mocked(navigator.clipboard.writeText)
+      .mock.calls[0]![0].split('\n');
+    expect(copied).toHaveLength(1001);
+    expect(copied[0]).toBe('Namespace\tName\tStatus\tReady');
+    expect(copied[1000]).toBe('shop\tweb-999\tRunning\t1/1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() =>
+      expect(mockElectronAPI.exportTable).toHaveBeenCalledWith({
+        name: 'pods-test-cluster',
+        csv: expect.stringContaining('\r\nshop,web-999,Running,1/1\r\n'),
+      })
+    );
   });
 });

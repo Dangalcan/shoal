@@ -23,7 +23,7 @@ export function LoadImageButton({ context }: { context: string }) {
       icon={
         // It can still be clicked: the dialog says how it goes.
         loading ? (
-          <Loader2 className="animate-spin" size={20} />
+          <Loader2 className="icon-spin" size={20} />
         ) : (
           <PackagePlus size={20} />
         )

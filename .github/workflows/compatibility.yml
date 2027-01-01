@@ -136,7 +136,6 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
         run: >-
           xvfb-run -a npx playwright test ${{ matrix.specs }}
-          --reporter=list,html,json
 
       - name: Upload the results
         if: ${{ !cancelled() }}
@@ -152,7 +151,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-report-kubernetes-${{ matrix.kubernetes }}-${{ matrix.slug }}
-          path: e2e-report
+          path: |
+            e2e-report
+            test-results
           retention-days: 7
 
   auto-update:
@@ -201,7 +202,7 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
         run: >-
           xvfb-run -a npx playwright test
-          e2e/features/auto-update.spec.ts --reporter=list,html,json
+          e2e/features/auto-update.spec.ts
 
       - name: Upload the results
         if: ${{ !cancelled() }}
@@ -217,7 +218,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-report-update
-          path: e2e-report
+          path: |
+            e2e-report
+            test-results
           retention-days: 7
 
   last-release-tests:
@@ -256,7 +259,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-report-last-release
-          path: e2e-report
+          path: |
+            e2e-report
+            test-results
           retention-days: 7
 
   table:

@@ -41,7 +41,13 @@ const rows = () => window.locator('.table-row');
 const row = (...texts: string[]) =>
   texts.reduce((found, text) => found.filter({ hasText: text }), rows());
 
-/** The details page of a context, read again, with one of its tabs open. */
+const rowCount = () => window.locator('.table-foot .row-count');
+
+/**
+ * The details page of a context with one of its tabs open, and what the cluster
+ * has now in the table: a list just read is kept for a moment, and it may be the
+ * one of the test before.
+ */
 async function open(context: string, tab: string): Promise<void> {
   await window.getByRole('link', { name: 'Clusters' }).click();
   await window
@@ -51,6 +57,10 @@ async function open(context: string, tab: string): Promise<void> {
   await window
     .locator('.tab-button', { hasText: new RegExp(`^\\s*${tab}\\s*$`) })
     .click();
+  // It can be pressed when no read is under way.
+  const refresh = window.getByRole('button', { name: 'Refresh', exact: true });
+  await refresh.click({ timeout: 60_000 });
+  await expect(refresh).toBeEnabled({ timeout: 60_000 });
 }
 
 test.beforeAll(async () => {
@@ -139,6 +149,47 @@ test('of two pods with the same name, the one in the question is deleted @delete
   expect(cluster.deletions).toEqual(['/api/v1/namespaces/team-a/pods/web-1']);
 });
 
+test('what takes time to go stays as Terminating until it is gone, also without auto-refresh @delete-resource', async () => {
+  await clearToasts(window);
+  for (const [kind, tab, name, namespace] of [
+    ['pods', 'Pods', 'web-1', 'shop'],
+    // It has no Status column
+    ['clusterroles', 'ClusterRoles', 'admin', undefined],
+  ] as const) {
+    const object = cluster.objects[kind].find(
+      ({ metadata }) =>
+        metadata.name === name && metadata.namespace === namespace
+    )!;
+    object.metadata.finalizers = ['example.com/held'];
+    await window.evaluate(() =>
+      localStorage.setItem('k8s_desktop_auto_refresh', 'false')
+    );
+    await window.reload();
+    await open(PROD, tab);
+    const going = row(name, namespace ?? '');
+    await going.hover({ timeout: 30_000 });
+    await going.getByRole('button', { name: /^Delete/ }).click();
+    await window
+      .getByRole('dialog', { name: /^Delete/ })
+      .getByRole('button', { name: /^Delete/ })
+      .click();
+
+    await expect(going).toContainText('Terminating', { timeout: 15_000 });
+    await expect(
+      window.locator('[data-sonner-toast]', {
+        hasText: `Deletion of ${kind === 'pods' ? kind : 'clusterrole'}/${name} accepted`,
+      })
+    ).toContainText('Its row stays until it is gone.');
+
+    cluster.objects[kind] = cluster.objects[kind].filter((o) => o !== object);
+    await expect(going).toHaveCount(0, { timeout: 30_000 });
+  }
+  await window.evaluate(() =>
+    localStorage.removeItem('k8s_desktop_auto_refresh')
+  );
+  await window.reload();
+});
+
 test('the question before a deletion can be read and left with the keyboard @delete-resource', async () => {
   await clearToasts(window);
   await open(PROD, 'Pods');
@@ -219,6 +270,71 @@ test('two thousand pods open without the window standing still @browse-resources
   // Around 2 s on a laptop, and the runners are slower: this is to notice when
   // it gets several times worse, not to measure it.
   expect(longest).toBeLessThan(15_000);
+
+  // At the last of two thousand, the header and the count are in sight.
+  await expect(window.locator('.table-head')).toBeInViewport();
+  await expect(rowCount()).toBeInViewport();
+  await expect(rowCount()).toHaveText(/^Rows 1,9\d\d–2,000 of 2,000$/);
+  // Nothing sticks out of the table, so it scrolls to the side only to show it.
+  const sides = await window.locator('.table-scroll').evaluate((seen) => ({
+    scrolled: seen.scrollWidth,
+    needed: Math.max(
+      seen.clientWidth,
+      seen.querySelector('table')!.offsetWidth
+    ),
+  }));
+  expect(sides.scrolled).toBeLessThanOrEqual(sides.needed + 1);
+});
+
+test('a long table is copied and exported whole, as it is filtered and sorted @copy-table', async () => {
+  // Not as many as in the test before: a list just read is kept for a moment.
+  cluster.objects.pods = Array.from({ length: 1_500 }, (_, index) =>
+    fakePod(`${index % 2 ? 'api' : 'web'}-${index}`, 'shop')
+  );
+  await clearToasts(window);
+  await open(PROD, 'Pods');
+  await expect(rowCount()).toHaveText(/ of 1,500$/, { timeout: 60_000 });
+  await window.getByRole('searchbox').fill('web-');
+  await expect(rowCount()).toHaveText(/ of 750$/);
+  const name = window.getByRole('columnheader', { name: /^Name\b/ });
+  while ((await name.getAttribute('aria-sort')) !== 'descending') {
+    await name.click();
+  }
+
+  await window.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', {
+      hasText: '750 rows copied to the clipboard',
+    })
+  ).toBeVisible();
+  // Windows gives its own line ends back.
+  const copied = (
+    await app.evaluate(({ clipboard }) => clipboard.readText())
+  ).split(/\r?\n/);
+  expect(copied).toHaveLength(751);
+  const columns = copied[0]!.split('\t');
+  expect(columns.slice(0, 3)).toEqual(['Namespace', 'Name', 'Status']);
+  expect(copied[1]).toMatch(/^shop\tweb-1498\tRunning\t/);
+  expect(copied[1]!.split('\t')).toHaveLength(columns.length);
+  expect(copied[750]).toMatch(/^shop\tweb-0\t/);
+
+  const target = path.join(kubeconfig.dir, 'pods.csv');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath,
+    })) as unknown as typeof dialog.showSaveDialog;
+  }, target);
+  await window.getByRole('button', { name: 'Export CSV' }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', { hasText: 'Table exported' })
+  ).toContainText('pods.csv');
+  const lines = fs.readFileSync(target, 'utf8').split('\r\n');
+  expect(lines[0]).toBe(`\uFEFF${columns.join(',')}`);
+  expect(lines[1]).toMatch(/^shop,web-1498,Running,/);
+  // The line after the last one is empty.
+  expect(lines).toHaveLength(752);
+  await window.getByRole('searchbox').fill('');
 });
 
 test('no context is active after the active one is removed @remove-context', async () => {
@@ -227,7 +343,7 @@ test('no context is active after the active one is removed @remove-context', asy
   await window.getByRole('link', { name: 'Clusters' }).click();
   await window
     .locator('.cluster-card', { hasText: PROD })
-    .locator('.delete-cluster-button')
+    .getByRole('button', { name: /^Delete / })
     .click();
   await window
     .getByRole('dialog', { name: 'Remove Context' })

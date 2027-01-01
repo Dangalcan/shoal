@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { render, screen } from '../../utils';
 import {
   Checkbox,
+  RadioGroup,
   SearchInput,
   Select,
   TextArea,
@@ -193,5 +194,88 @@ describe('Checkbox', () => {
     const checkbox = screen.getByRole('checkbox');
     expect(checkbox).toBeDisabled();
     expect(checkbox.parentElement).toHaveClass('ui-checkbox', 'off');
+  });
+});
+
+describe('RadioGroup', () => {
+  const options = [
+    { value: 'compose', label: 'Docker Compose', hint: 'One file.' },
+    { value: 'nomad', label: 'Nomad' },
+  ];
+
+  it('gives the value of the one that is chosen, also with a click on its text', () => {
+    const onChange = vi.fn();
+    render(
+      <RadioGroup
+        value="nomad"
+        onChange={onChange}
+        options={options}
+        ariaLabel="Migrate from"
+        className="sources"
+      />
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Migrate from' });
+    expect(group).toHaveClass('ui-radio-group', 'sources');
+    // Its name is the label; the hint is read after it.
+    const compose = screen.getByRole('radio', { name: 'Docker Compose' });
+    expect(compose).toHaveAccessibleDescription('One file.');
+    expect(compose).not.toBeChecked();
+    const nomad = screen.getByRole('radio', { name: 'Nomad' });
+    expect(nomad).not.toHaveAccessibleDescription();
+    expect(nomad).toBeChecked();
+
+    fireEvent.click(screen.getByText('One file.'));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('compose');
+  });
+
+  it('starts with the focus on the chosen one when it is asked to', () => {
+    render(
+      <RadioGroup
+        value="nomad"
+        onChange={vi.fn()}
+        options={options}
+        ariaLabel="Migrate from"
+        autoFocus
+      />
+    );
+    expect(screen.getByRole('radio', { name: 'Nomad' })).toHaveFocus();
+  });
+
+  it('has nothing chosen without a value, and can be disabled', () => {
+    render(
+      <RadioGroup
+        value={undefined}
+        onChange={vi.fn()}
+        options={options}
+        ariaLabel="Migrate from"
+        disabled
+        autoFocus
+      />
+    );
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).not.toBeChecked();
+      expect(radio).toBeDisabled();
+      expect(radio).not.toHaveFocus();
+    }
+  });
+
+  it('keeps two groups of the same page apart', () => {
+    render(
+      <>
+        <RadioGroup
+          value="nomad"
+          onChange={vi.fn()}
+          options={options}
+          ariaLabel="One"
+        />
+        <RadioGroup
+          value="compose"
+          onChange={vi.fn()}
+          options={options}
+          ariaLabel="Two"
+        />
+      </>
+    );
+    expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(2);
   });
 });

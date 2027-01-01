@@ -4,7 +4,7 @@ import {
   fireEvent,
   waitFor,
   within,
-  render,
+  renderInApp,
   mockToast,
 } from '../utils';
 import { ClusterDetails } from '../../pages/ClusterDetails';
@@ -93,7 +93,7 @@ describe('ClusterDetails Page', () => {
   let mockApi: ReturnType<typeof createMockElectronAPI>;
 
   function renderPage() {
-    return render(<ClusterDetails />, {
+    return renderInApp(<ClusterDetails />, {
       path: '/cluster/:name',
       route: '/cluster/cluster-123',
       api: mockApi,
@@ -122,7 +122,13 @@ describe('ClusterDetails Page', () => {
   });
 
   it('should handle namespace selection changes', async () => {
-    renderPage();
+    const [pod] = mockPods;
+    const coredns = { ...pod, metadata: { ...pod.metadata, name: 'coredns' } };
+    mockApi.getResources.mockImplementation(async ({ namespace }) => ({
+      success: true,
+      data: namespace === 'kube-system' ? [coredns] : mockPods,
+    }));
+    await renderPage();
     const selector = screen.getByLabelText(
       'Namespace Selector'
     ) as HTMLSelectElement;
@@ -131,10 +137,12 @@ describe('ClusterDetails Page', () => {
     );
     fireEvent.change(selector, { target: { value: 'kube-system' } });
     expect(selector.value).toBe('kube-system');
+    expect(await screen.findByText('coredns')).toBeInTheDocument();
+    expect(screen.queryByText(pod.metadata.name)).toBeNull();
   });
 
   it('should close settings dropdown with X button', async () => {
-    renderPage();
+    await renderPage();
     fireEvent.click(screen.getByTitle('Display Settings'));
     expect(screen.getByText('Display Settings')).toBeInTheDocument();
     fireEvent.click(screen.getByTitle('Close Settings'));
@@ -144,7 +152,7 @@ describe('ClusterDetails Page', () => {
   });
 
   it('should toggle resource visibility', async () => {
-    renderPage();
+    await renderPage();
     fireEvent.click(screen.getByTitle('Display Settings'));
     const drop = screen
       .getByText('Display Settings')
@@ -171,7 +179,7 @@ describe('ClusterDetails Page', () => {
   });
 
   it('should handle "Hide last column" protection logic', async () => {
-    renderPage();
+    await renderPage();
     fireEvent.click(screen.getByTitle('Display Settings'));
 
     await waitFor(() =>
@@ -203,7 +211,7 @@ describe('ClusterDetails Page', () => {
 
   describe('Resource Rendering Scopes', () => {
     it('should render detailed pod columns without ambiguity', async () => {
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('pod-1')).toBeInTheDocument()
       );
@@ -240,7 +248,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should render PVC fields using scoped lookups', async () => {
-      renderPage();
+      await renderPage();
       const tabs = screen.getByRole('banner').querySelector('.tabs-container')!;
       fireEvent.click(within(tabs as HTMLElement).getByText('PVCs'));
       await waitFor(() =>
@@ -255,7 +263,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should render remaining resources (Services, HPA, Ingress, Secrets, CM)', async () => {
-      renderPage();
+      await renderPage();
       const tabs = screen.getByRole('banner').querySelector('.tabs-container')!;
 
       // Services
@@ -320,7 +328,7 @@ describe('ClusterDetails Page', () => {
 
   describe('Interactive Actions - Branch Coverage', () => {
     it('should handle rollout restart success path', async () => {
-      renderPage();
+      await renderPage();
       const tabs = screen.getByRole('banner').querySelector('.tabs-container')!;
       fireEvent.click(within(tabs as HTMLElement).getByText('Deployments'));
       await waitFor(() =>
@@ -335,7 +343,12 @@ describe('ClusterDetails Page', () => {
           'Restart triggered successfully',
           expect.any(Object)
         );
-        expect(mockApi.getResources).toHaveBeenCalledTimes(3); // Initial + Tab Change + after restart
+        // When the tab opened, and after the restart.
+        expect(
+          vi
+            .mocked(mockApi.getResources)
+            .mock.calls.filter(([args]) => args.resourceType === 'deployments')
+        ).toHaveLength(2);
       });
 
       // StatefulSet restart
@@ -354,7 +367,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should handle resource deletion with confirmation and success', async () => {
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('pod-1')).toBeInTheDocument()
       );
@@ -370,8 +383,10 @@ describe('ClusterDetails Page', () => {
       await waitFor(() => {
         expect(mockApi.deleteResource).toHaveBeenCalled();
         expect(mockToast.success).toHaveBeenCalledWith(
-          'Resource deleted successfully',
-          expect.any(Object)
+          'Deletion of pods/pod-1 accepted',
+          expect.objectContaining({
+            description: 'Its row stays until it is gone.',
+          })
         );
       });
 
@@ -382,7 +397,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should handle API refresh explicitly', async () => {
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('pod-1')).toBeInTheDocument()
       );
@@ -393,7 +408,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should open all modal types', async () => {
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('pod-1')).toBeInTheDocument()
       );
@@ -448,7 +463,7 @@ describe('ClusterDetails Page', () => {
       (mockApi.rolloutRestart as any).mockRejectedValue({
         error: 'UNIQUE_ROLLOUT_FAILURE',
       });
-      renderPage();
+      await renderPage();
 
       // Ensure we are ready
       await waitFor(() =>
@@ -493,7 +508,7 @@ describe('ClusterDetails Page', () => {
         success: true,
         data: [pod('web-2'), pod('db-0'), pod('web-1')],
       });
-      renderPage();
+      await renderPage();
       await screen.findByText('db-0');
       const reads = mockApi.getResources.mock.calls.length;
 
@@ -517,7 +532,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('says that nothing matches, and shows every row again', async () => {
-      renderPage();
+      await renderPage();
       await screen.findByText('pod-1');
       fireEvent.change(searchBox(), { target: { value: 'nope' } });
 
@@ -533,7 +548,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('keeps the stale notice over a search without matches', async () => {
-      renderPage();
+      await renderPage();
       await screen.findByText('pod-1');
       fireEvent.change(searchBox(), { target: { value: 'nope' } });
       mockApi.getResources = vi
@@ -548,7 +563,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('keeps the text on another tab, and gives no count without rows', async () => {
-      renderPage();
+      await renderPage();
       await screen.findByText('pod-1');
       fireEvent.change(searchBox(), { target: { value: 'pod' } });
       await screen.findByText(`${mockPods.length} of ${mockPods.length}`);
@@ -568,7 +583,7 @@ describe('ClusterDetails Page', () => {
       mockApi.getResources = vi
         .fn()
         .mockResolvedValueOnce({ success: true, data: [] });
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText(/No pods found/i)).toBeInTheDocument()
       );
@@ -578,7 +593,7 @@ describe('ClusterDetails Page', () => {
       mockApi.getResources = vi
         .fn()
         .mockResolvedValueOnce({ success: false, error: 'Network Error' });
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('Network Error')).toBeInTheDocument()
       );
@@ -593,7 +608,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('keeps the table under a notice while its refresh fails', async () => {
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('pod-1')).toBeInTheDocument()
       );
@@ -631,7 +646,7 @@ describe('ClusterDetails Page', () => {
       const spy = vi
         .spyOn(Storage.prototype, 'getItem')
         .mockReturnValue('{ bad: json ');
-      renderPage();
+      await renderPage();
       await waitFor(() => expect(screen.getByText('Pods')).toBeInTheDocument());
       spy.mockRestore();
     });
@@ -639,7 +654,7 @@ describe('ClusterDetails Page', () => {
 
   describe('Resize logic', () => {
     it('should resize columns correctly', async () => {
-      renderPage();
+      await renderPage();
       await waitFor(() => expect(screen.getByText('Name')).toBeInTheDocument());
       const nameTh = screen.getByText('Name').closest('th')!;
       const handle = nameTh.querySelector('.resize-handle')!;
@@ -660,7 +675,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('resizes columns from the keyboard and keeps the width', async () => {
-      renderPage();
+      await renderPage();
       await waitFor(() => expect(screen.getByText('Name')).toBeInTheDocument());
       const nameTh = screen.getByText('Name').closest('th')!;
       const handle = within(nameTh).getByRole('separator', {
@@ -696,7 +711,7 @@ describe('ClusterDetails Page', () => {
   describe('Status Badge Edge Cases', () => {
     it('should render correct status badges for Pending pods and NotReady nodes', async () => {
       // Mock already includes pending pod-2 and notReady node-B
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('pod-1')).toBeInTheDocument()
       );
@@ -718,7 +733,7 @@ describe('ClusterDetails Page', () => {
 
   describe('Advanced State & Error Handling', () => {
     it('should handle cluster deletion flow (success)', async () => {
-      renderPage();
+      await renderPage();
 
       // Open modal
       fireEvent.click(screen.getByTitle('Delete Cluster'));
@@ -741,7 +756,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should handle cluster deletion flow (cancel)', async () => {
-      renderPage();
+      await renderPage();
 
       // Open modal
       fireEvent.click(screen.getByTitle('Delete Cluster'));
@@ -762,7 +777,7 @@ describe('ClusterDetails Page', () => {
       mockApi.deleteCluster = vi
         .fn()
         .mockResolvedValue({ success: false, error: 'Failed' });
-      renderPage();
+      await renderPage();
 
       fireEvent.click(screen.getByTitle('Delete Cluster'));
       const modal = screen.getByRole('dialog');
@@ -782,7 +797,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should return early in handleDeleteCluster if name is missing', async () => {
-      render(<ClusterDetails />, {
+      await renderInApp(<ClusterDetails />, {
         path: '/cluster/:name',
         route: '/cluster/', // No name
         api: mockApi,
@@ -793,7 +808,7 @@ describe('ClusterDetails Page', () => {
     });
 
     it('should switch tabs when active tab becomes hidden', async () => {
-      renderPage();
+      await renderPage();
       const tabs = screen.getByRole('banner').querySelector('.tabs-container')!;
       // Default active is Pods. Let's hide Pods.
       fireEvent.click(screen.getByTitle('Display Settings'));
@@ -829,7 +844,7 @@ describe('ClusterDetails Page', () => {
         .fn()
         .mockRejectedValue(new Error('Critical specific error'));
 
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('Critical specific error')).toBeInTheDocument()
       );
@@ -840,7 +855,7 @@ describe('ClusterDetails Page', () => {
         .fn()
         .mockRejectedValue({ error: 'Delete failed hard' });
 
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('pod-1')).toBeInTheDocument()
       );
@@ -868,7 +883,7 @@ describe('ClusterDetails Page', () => {
           return null;
         });
 
-      renderPage();
+      await renderPage();
       // Component should default to 'pods' if no visible resources match activeTab (it's empty)
       await waitFor(() => {
         expect(screen.getByText('pod-1')).toBeInTheDocument();
@@ -891,7 +906,7 @@ describe('ClusterDetails Page', () => {
         .fn()
         .mockResolvedValue({ success: true, data: sparseResources });
 
-      renderPage();
+      await renderPage();
       await waitFor(() =>
         expect(screen.getByText('sparse-pod')).toBeInTheDocument()
       );
@@ -937,7 +952,7 @@ describe('ClusterDetails Page', () => {
     describe('Underspecified & Invalid State Fallbacks', () => {
       it('should handle missing cluster name for branch coverage', async () => {
         // Route '/cluster' matches path '/cluster', so name is undefined
-        render(<ClusterDetails />, {
+        await renderInApp(<ClusterDetails />, {
           route: '/cluster',
           path: '/cluster',
         });
@@ -958,7 +973,7 @@ describe('ClusterDetails Page', () => {
       });
 
       it('should hit Branch 0 variant 1 by switching to a valid tab', async () => {
-        renderPage();
+        await renderPage();
         await waitFor(() =>
           expect(screen.getByText('Pods')).toBeInTheDocument()
         );
@@ -983,7 +998,7 @@ describe('ClusterDetails Page', () => {
 
         // We want to hit the branches in sortedItems and filteredItems where activeConfig is undefined
         // before the useEffect resets it to 'pods'.
-        renderPage();
+        await renderPage();
 
         // It should stabilize eventually by falling back to pods
         await waitFor(() => {

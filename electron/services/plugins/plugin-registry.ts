@@ -21,7 +21,7 @@ import {
   usesCurrentScheme,
 } from '../security/encryption-utils';
 import { getErrorMessage } from '../../utils/error-utils';
-import { writeFileAtomic } from '../../utils/atomic-write';
+import { whenFree, writeFileAtomic } from '../../utils/atomic-write';
 import log from '../../logger';
 
 /** Sentinel marking a settings value as encrypted at rest. */
@@ -29,12 +29,24 @@ const ENC_PREFIX = 'enc::';
 
 export class PluginRegistry {
   private registry: Map<string, PluginRegistryEntry> = new Map();
-  private configCache: Record<string, PluginConfig> = {};
+  /**
+   * The configuration of every plugin, by id, as it is saved. It includes the
+   * plugins that are not there this time: a folder that comes back finds its
+   * settings. The entry of a registered plugin holds the same object.
+   */
+  private configs: Record<string, PluginConfig> = {};
   private configFilePath: string;
   /** The save under way, or the last one; the next one waits for it. */
   private saving: Promise<void> = Promise.resolve();
   /** Set when the saved configuration could not be used at start-up. */
   private configurationProblem: PluginConfigProblem | null = null;
+  /**
+   * Set while the saved configuration is on the disk and nobody has read it:
+   * it may be whole, with another program holding it, so no save replaces it.
+   */
+  private unread = false;
+  /** Licence keys that could not be decrypted, as they were saved. */
+  private unreadLicenseKeys = new Map<string, string>();
 
   constructor() {
     const userDataPath = app.getPath('userData');
@@ -65,23 +77,26 @@ export class PluginRegistry {
    */
   private async loadConfiguration(): Promise<void> {
     try {
-      const configData = await fs.readFile(this.configFilePath, 'utf-8');
+      const configData = await whenFree(() =>
+        fs.readFile(this.configFilePath, 'utf-8')
+      );
       const loadedConfig = JSON.parse(configData);
 
       // Decrypt sensitive data
       for (const pluginId in loadedConfig) {
         const config = loadedConfig[pluginId];
         if (config.licenseInfo?.licenseKey) {
-          config.licenseInfo.licenseKey = decrypt(
-            config.licenseInfo.licenseKey
-          );
+          const stored = config.licenseInfo.licenseKey;
+          const licenseKey = decrypt(stored);
+          if (licenseKey === '') this.unreadLicenseKeys.set(pluginId, stored);
+          config.licenseInfo.licenseKey = licenseKey;
         }
       }
 
-      this.configCache = loadedConfig;
+      this.configs = loadedConfig;
       log.info(
         '[PluginRegistry] Loaded configuration for',
-        Object.keys(this.configCache).length,
+        Object.keys(this.configs).length,
         'plugins'
       );
     } catch (error: unknown) {
@@ -90,9 +105,8 @@ export class PluginRegistry {
           '[PluginRegistry] Error loading configuration:',
           getErrorMessage(error)
         );
-        this.configurationProblem = {
-          keptAs: await this.keepUnreadableConfiguration(),
-        };
+        this.unread = true;
+        await this.keepUnreadableConfiguration();
       }
     }
   }
@@ -112,24 +126,27 @@ export class PluginRegistry {
    * plugins start with default settings either way, and the first save would
    * write over the file: aside, what it holds (licence keys, encrypted
    * settings) can still be recovered by hand.
-   *
-   * @returns the name it was kept under, or null when it could not be moved
    */
-  private async keepUnreadableConfiguration(): Promise<string | null> {
+  private async keepUnreadableConfiguration(): Promise<void> {
+    this.configurationProblem = { keptAs: null };
     const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
     const kept = `${this.configFilePath}.unreadable-${stamp}`;
     try {
-      await fs.rename(this.configFilePath, kept);
+      await whenFree(() => fs.rename(this.configFilePath, kept));
       log.error(
         `[PluginRegistry] Plugins start with default settings; the file that could not be read was kept as ${path.basename(kept)}`
       );
-      return path.basename(kept);
+      this.configurationProblem = { keptAs: path.basename(kept) };
+      this.unread = false;
     } catch (error: unknown) {
+      // Gone in the meantime: there is nothing to keep.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.unread = false;
+      }
       log.error(
         '[PluginRegistry] Could not keep the unreadable configuration aside:',
         getErrorMessage(error)
       );
-      return null;
     }
   }
 
@@ -147,16 +164,10 @@ export class PluginRegistry {
 
   private async writeConfiguration(): Promise<void> {
     try {
-      const configToSave: Record<string, PluginConfig> = JSON.parse(
-        JSON.stringify(this.configCache)
-      );
-
       // A copy: the license key is encrypted below, and doing that on the
       // live config turned the key in memory into ciphertext that every
       // later save encrypted again.
-      for (const [pluginId, entry] of this.registry.entries()) {
-        configToSave[pluginId] = structuredClone(entry.config);
-      }
+      const configToSave = structuredClone(this.configs);
 
       // Encrypt sensitive data
       for (const pluginId in configToSave) {
@@ -165,7 +176,17 @@ export class PluginRegistry {
           config.licenseInfo.licenseKey = encrypt(
             config.licenseInfo.licenseKey
           );
+        } else if (config.licenseInfo?.licenseKey === '') {
+          // Left as it was, for a day when the key can be read again.
+          config.licenseInfo.licenseKey = this.unreadLicenseKeys.get(pluginId);
         }
+      }
+
+      if (this.unread) await this.keepUnreadableConfiguration();
+      if (this.unread) {
+        throw new Error(
+          'Another program has the file of plugin settings, and Shoal could not read it. Close that program and start Shoal again'
+        );
       }
 
       // Owner-only, like the encryption salt next to it: the file holds
@@ -197,7 +218,7 @@ export class PluginRegistry {
   async registerPlugin(plugin: Plugin, config?: PluginConfig): Promise<void> {
     const pluginId = plugin.manifest.id;
 
-    // Load existing config if available
+    // What was saved for it, unless the caller knows better
     let pluginConfig = config;
     if (!pluginConfig) {
       pluginConfig = (await this.getPluginConfig(pluginId)) || {
@@ -219,10 +240,10 @@ export class PluginRegistry {
     this.registry.set(pluginId, entry);
 
     // Migrate any plaintext secret-flagged values persisted by older builds
-    entry.config.settings = this.encryptSecretValues(
-      pluginId,
-      entry.config.settings ?? {}
-    );
+    this.setConfig(entry, {
+      ...pluginConfig,
+      settings: this.encryptSecretValues(pluginId, pluginConfig.settings ?? {}),
+    });
 
     await this.saveConfiguration();
 
@@ -231,11 +252,19 @@ export class PluginRegistry {
     );
   }
 
+  /** Changes the configuration of a plugin, here and in what is saved. */
+  private setConfig(entry: PluginRegistryEntry, config: PluginConfig): void {
+    entry.config = config;
+    this.configs[entry.plugin.manifest.id] = config;
+  }
+
   /**
-   * Unregister a plugin
+   * Forgets a plugin that is uninstalled: its settings and its licence too, so
+   * that a plugin with the same id starts from nothing, and disabled.
    */
   async unregisterPlugin(pluginId: string): Promise<void> {
     this.registry.delete(pluginId);
+    delete this.configs[pluginId];
     await this.saveConfiguration();
 
     log.info(`[PluginRegistry] Unregistered plugin: ${pluginId}`);
@@ -268,7 +297,7 @@ export class PluginRegistry {
    * Get plugin configuration
    */
   async getPluginConfig(pluginId: string): Promise<PluginConfig | null> {
-    return this.configCache[pluginId] || null;
+    return this.configs[pluginId] ?? null;
   }
 
   /**
@@ -283,10 +312,7 @@ export class PluginRegistry {
       throw new Error(`Plugin ${pluginId} not found in registry`);
     }
 
-    entry.config = {
-      ...entry.config,
-      ...config,
-    };
+    this.setConfig(entry, { ...entry.config, ...config });
 
     // Sync license info if present
     if (config.licenseInfo) {
@@ -380,9 +406,12 @@ export class PluginRegistry {
       throw new Error(`Plugin ${pluginId} not found in registry`);
     }
 
-    entry.config.settings = this.encryptSecretValues(pluginId, {
-      ...entry.config.settings,
-      ...settings,
+    this.setConfig(entry, {
+      ...entry.config,
+      settings: this.encryptSecretValues(pluginId, {
+        ...entry.config.settings,
+        ...settings,
+      }),
     });
 
     await this.saveConfiguration();
@@ -445,17 +474,11 @@ export class PluginRegistry {
   }
 
   /**
-   * Get plugin count
-   */
-  getPluginCount(): number {
-    return this.registry.size;
-  }
-
-  /**
    * Clear all plugins (for testing)
    */
   clear(): void {
     this.registry.clear();
+    this.configs = {};
   }
 }
 

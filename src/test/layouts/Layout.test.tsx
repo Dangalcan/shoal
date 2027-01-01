@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
 import {
   act,
-  render,
+  renderInApp,
   screen,
   fireEvent,
   createMockElectronAPI,
@@ -13,8 +13,8 @@ function BrokenPage(): never {
   throw new Error('page exploded');
 }
 
-function renderLayout(route: string, api = createMockElectronAPI()) {
-  render(
+async function renderLayout(route: string, api = createMockElectronAPI()) {
+  await renderInApp(
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<p>Dashboard page</p>} />
@@ -33,7 +33,7 @@ describe('Layout', () => {
   });
 
   it('shows the sidebar next to the current page', async () => {
-    renderLayout('/');
+    await renderLayout('/');
 
     expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('Dashboard page');
@@ -41,7 +41,7 @@ describe('Layout', () => {
   });
 
   it('subscribes to app update notifications', async () => {
-    const api = renderLayout('/');
+    const api = await renderLayout('/');
 
     await screen.findByText('Dashboard page');
     expect(api.onUpdateStatus).toHaveBeenCalledTimes(1);
@@ -55,7 +55,7 @@ describe('Layout', () => {
       choose = callback;
       return unsubscribe;
     });
-    renderLayout('/', api);
+    await renderLayout('/', api);
     await screen.findByText('Dashboard page');
 
     act(() => choose());
@@ -64,7 +64,7 @@ describe('Layout', () => {
 
   it('keeps the sidebar usable when a page throws, and recovers on navigation', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    renderLayout('/clusters');
+    await renderLayout('/clusters');
 
     expect(await screen.findByText('Something went wrong')).toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent('Dashboard page');

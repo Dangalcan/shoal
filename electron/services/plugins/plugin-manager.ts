@@ -13,12 +13,6 @@ import type {
 } from '../../types/plugin-types';
 import { INVOKE_TIMEOUT_MS } from './host/module-handle';
 import type { PluginModuleHandle } from './host/module-handle';
-
-interface PluginUpdateInfo {
-  pluginId: string;
-  hasUpdate: boolean;
-  latestVersion: string;
-}
 import log from '../../logger';
 import { getErrorMessage } from '../../utils/error-utils';
 import { pluginLoader } from './plugin-loader';
@@ -31,11 +25,9 @@ import {
 } from './plugin-extensions';
 import { storageService } from './storage-service';
 import { licenseManager } from '../security/license-manager';
-import { marketplaceService } from '../marketplace/marketplace-service';
 import { dependencyResolver } from './dependency-resolver';
 import { dataLoader } from './data-loader';
 import { pluginEventBus } from './plugin-events';
-import { pluginWatcher } from './plugin-watcher';
 import { pathService } from './path-service';
 import { assertValidPluginId } from './plugin-validator';
 import {
@@ -43,7 +35,6 @@ import {
   signatureService,
 } from '../security/signature-service';
 import { BUNDLED_DEFAULT_ENABLED } from '../../constants';
-import { isMarketplaceEnabled } from '../../utils/env-utils';
 import fs from 'fs';
 import path from 'path';
 
@@ -121,6 +112,8 @@ export async function settledWithin(
 
 export class PluginManager {
   private initialized = false;
+  /** Reading the saved settings and registering the plugins, at start-up. */
+  private registering: Promise<void> = Promise.resolve();
   // Activations still running, by plugin id (a settled copy: it never
   // rejects). disablePlugin() looks here to know that activate() is in flight.
   private activations = new Map<string, Promise<void>>();
@@ -141,23 +134,8 @@ export class PluginManager {
         this.handleHostExit(pluginId, code)
       );
 
-      // Initialize registry
-      await pluginRegistry.initialize();
-
-      // Discover plugins
-      const discoveredPlugins = await pluginLoader.discoverPlugins();
-      log.info(
-        `[PluginManager] Discovered ${discoveredPlugins.length} plugins`
-      );
-
-      // Register discovered plugins
-      for (const plugin of discoveredPlugins) {
-        pluginLoader.registerPlugin(plugin);
-        await pluginRegistry.registerPlugin(
-          plugin,
-          await this.getFirstRunConfig(plugin)
-        );
-      }
+      this.registering = this.registerPlugins();
+      await this.registering;
 
       // Auto-enable plugins that were previously enabled
       const enabledPlugins = pluginRegistry.getEnabledPlugins();
@@ -196,6 +174,43 @@ export class PluginManager {
     }
   }
 
+  private async registerPlugins(): Promise<void> {
+    await pluginRegistry.initialize();
+
+    const discoveredPlugins = await pluginLoader.discoverPlugins();
+    log.info(`[PluginManager] Discovered ${discoveredPlugins.length} plugins`);
+
+    for (const plugin of discoveredPlugins) {
+      pluginLoader.registerPlugin(plugin);
+      try {
+        await pluginRegistry.registerPlugin(
+          plugin,
+          await this.getFirstRunConfig(plugin)
+        );
+      } catch (error: unknown) {
+        // It is registered, and only the settings could not be saved: the
+        // plugins run all the same, and the next save tries again.
+        log.error(
+          `[PluginManager] Could not save the settings of ${plugin.manifest.id}:`,
+          getErrorMessage(error)
+        );
+      }
+    }
+  }
+
+  /**
+   * Lets go of everything a plugin holds while it runs, whatever its hooks did:
+   * its subscriptions and watches, its process or its instance, what it added
+   * to the window, and its context. The only place that does it, so what a
+   * plugin comes to hold tomorrow is let go of here.
+   */
+  private tearDown(pluginId: string, context: PluginContext | undefined): void {
+    disposePluginContext(context);
+    pluginLoader.releaseModuleHandle(pluginId);
+    clearPluginExtensions(pluginId);
+    pluginRegistry.clearPluginContext(pluginId);
+  }
+
   /**
    * The utility process of an enabled plugin ended on its own. The plugin is
    * not running any more, so its card says so instead of "Enabled", and Enable
@@ -204,12 +219,10 @@ export class PluginManager {
   private handleHostExit(pluginId: string, code: number): void {
     if (this.getPlugin(pluginId)?.state !== 'enabled') return;
 
-    disposePluginContext(
+    this.tearDown(
+      pluginId,
       pluginRegistry.getPluginContext(pluginId) as PluginContext | undefined
     );
-    pluginLoader.releaseModuleHandle(pluginId);
-    clearPluginExtensions(pluginId);
-    pluginRegistry.clearPluginContext(pluginId);
     pluginLoader.updatePluginState(
       pluginId,
       'error',
@@ -241,9 +254,11 @@ export class PluginManager {
 
   /**
    * What went wrong with the saved plugin configuration at start-up, if
-   * anything did.
+   * anything did. The window asks once, when it opens, and the settings may
+   * still be waiting for another program: the answer waits with them.
    */
-  getConfigurationProblem(): PluginConfigProblem | null {
+  async getConfigurationProblem(): Promise<PluginConfigProblem | null> {
+    await this.registering.catch(() => undefined);
     return pluginRegistry.getConfigurationProblem();
   }
 
@@ -253,31 +268,6 @@ export class PluginManager {
   getPlugin(pluginId: string): Plugin | undefined {
     const entry = pluginRegistry.getPlugin(pluginId);
     return entry?.plugin;
-  }
-
-  /**
-   * Check for updates for all installed plugins. A no-op while the
-   * marketplace is disabled, so no request leaves the app.
-   */
-  async checkForUpdates(): Promise<void> {
-    if (!isMarketplaceEnabled()) return;
-    const installedPlugins = this.getPlugins();
-    const pluginList = installedPlugins.map((p) => ({
-      id: p.manifest.id,
-      version: p.manifest.version,
-    }));
-
-    const result = await marketplaceService.checkForUpdates(pluginList);
-
-    if (result.success && result.data) {
-      for (const update of result.data as PluginUpdateInfo[]) {
-        const plugin = this.getPlugin(update.pluginId);
-        if (plugin && update.hasUpdate) {
-          plugin.hasUpdate = true;
-          plugin.latestVersion = update.latestVersion;
-        }
-      }
-    }
   }
 
   /**
@@ -353,9 +343,6 @@ export class PluginManager {
     }
     // -------------------------------
 
-    // Stop watcher if exists
-    this.stopWatcher(pluginId);
-
     if (this.activations.has(pluginId)) {
       // activate() is still running (start-up waiting on kubectl, say) and
       // holds the instance whose timers must be cleared: tearing it down now
@@ -398,33 +385,17 @@ export class PluginManager {
     if (!plugin) throw new Error(`Plugin ${pluginId} not found`);
     assertLoadable(plugin);
 
-    const path = await pluginLoader.getPluginPath(pluginId);
-    if (!path) throw new Error(`Could not find path for plugin ${pluginId}`);
+    if (!(await pluginLoader.getPluginPath(pluginId))) {
+      throw new Error(`Could not find path for plugin ${pluginId}`);
+    }
 
     // 1. Deactivate
     await this.deactivatePlugin(pluginId);
 
-    // 2. Unload code (clears require cache)
-    await pluginLoader.unloadPluginCode(pluginId, path);
-
-    // 3. Reactivate
+    // 2. Reactivate, from the files as they are now
     await this.activatePlugin(pluginId);
 
     log.info(`[PluginManager] Plugin ${pluginId} reloaded successfully`);
-  }
-
-  /**
-   * Start watching a plugin directory for changes
-   */
-  async watchPlugin(pluginId: string): Promise<void> {
-    await pluginWatcher.watch(pluginId, (id) => this.reloadPlugin(id));
-  }
-
-  /**
-   * Stop watching a plugin directory
-   */
-  private stopWatcher(pluginId: string): void {
-    pluginWatcher.stop(pluginId);
   }
 
   /**
@@ -612,9 +583,7 @@ export class PluginManager {
       } catch {
         // Best-effort rollback; the original activation error is rethrown below
       }
-      disposePluginContext(context);
-      clearPluginExtensions(pluginId);
-      pluginLoader.releaseModuleHandle(pluginId);
+      this.tearDown(pluginId, context);
       throw error;
     }
   }
@@ -641,44 +610,8 @@ export class PluginManager {
         return;
       }
 
-      // Get plugin path
-      const pluginPath = await pluginLoader.getPluginPath(pluginId);
-      if (!pluginPath) {
-        return;
-      }
-
-      // Run deactivation hooks through the module handle (the running
-      // utility process of an isolated plugin, the vm instance activate()
-      // ran in for an in-process one)
-      try {
-        const handle = await pluginLoader.acquireModuleHandle(
-          pluginId,
-          pluginPath!,
-          context
-        );
-        await callHookIfExists(handle, 'beforeDeactivate', pluginId, context);
-        await callHookIfExists(handle, 'deactivate', pluginId);
-        await callHookIfExists(handle, 'afterDeactivate', pluginId);
-      } catch (error) {
-        // Plugin might not be loaded, that's okay
-        log.warn(
-          `[PluginManager] Could not execute deactivation hooks for ${pluginId}:`,
-          error
-        );
-      }
-
-      // Its handlers and watches stop with it, whatever its hooks did
-      disposePluginContext(context);
-
-      // Tear down any isolated host process and unload plugin code
-      pluginLoader.releaseModuleHandle(pluginId);
-      await pluginLoader.unloadPluginCode(pluginId, pluginPath!);
-
-      // Clear plugin extensions
-      clearPluginExtensions(pluginId);
-
-      // Clear context
-      pluginRegistry.clearPluginContext(pluginId);
+      await this.runDeactivationHooks(pluginId, context);
+      this.tearDown(pluginId, context);
 
       // Update state to disabled
       pluginLoader.updatePluginState(pluginId, 'disabled');
@@ -693,6 +626,41 @@ export class PluginManager {
         getErrorMessage(error)
       );
       throw error;
+    }
+  }
+
+  /**
+   * Runs the deactivation hooks through the module handle: the running utility
+   * process of an isolated plugin, the vm instance activate() ran in for an
+   * in-process one. A plugin whose folder is gone has nothing to run, and
+   * stops all the same.
+   */
+  private async runDeactivationHooks(
+    pluginId: string,
+    context: PluginContext | undefined
+  ): Promise<void> {
+    try {
+      const pluginPath = await pluginLoader.getPluginPath(pluginId);
+      if (!pluginPath) {
+        log.warn(
+          `[PluginManager] The folder of ${pluginId} is gone; its deactivation hooks do not run`
+        );
+        return;
+      }
+      const handle = await pluginLoader.acquireModuleHandle(
+        pluginId,
+        pluginPath,
+        context
+      );
+      await callHookIfExists(handle, 'beforeDeactivate', pluginId, context);
+      await callHookIfExists(handle, 'deactivate', pluginId);
+      await callHookIfExists(handle, 'afterDeactivate', pluginId);
+    } catch (error) {
+      // Plugin might not be loaded, that's okay
+      log.warn(
+        `[PluginManager] Could not execute deactivation hooks for ${pluginId}:`,
+        error
+      );
     }
   }
 
@@ -831,6 +799,13 @@ export class PluginManager {
     if (pluginRegistry.isPluginEnabled(pluginId)) {
       await this.disablePlugin(pluginId);
     }
+    // One that is still starting would go on running, with nobody left to stop
+    // it. Without its process, whatever it waits for ends now.
+    const starting = this.activations.get(pluginId);
+    if (starting) {
+      pluginLoader.releaseModuleHandle(pluginId);
+      await starting;
+    }
 
     // Unregister from registry and loader
     await pluginRegistry.unregisterPlugin(pluginId);
@@ -856,13 +831,6 @@ export class PluginManager {
         if (isUserPlugin) {
           await fs.promises.rm(pluginPath, { recursive: true, force: true });
           log.info(`[PluginManager] Deleted files for plugin ${pluginId}`);
-          // Its stored data goes too: the key-value rows and the storage
-          // directory (database, logs, cache) under the plugin's own id.
-          storageService.clear(pluginId);
-          await fs.promises.rm(pathService.getPluginStorageDir(pluginId), {
-            recursive: true,
-            force: true,
-          });
         } else {
           log.info(
             `[PluginManager] Plugin ${pluginId} is a bundled plugin, skipping file deletion`
@@ -872,6 +840,21 @@ export class PluginManager {
     } catch (error: unknown) {
       log.error(
         `[PluginManager] Failed to delete files for ${pluginId}:`,
+        getErrorMessage(error)
+      );
+    }
+
+    // Its stored data goes too, also when its folder could not be deleted or
+    // was gone: the key-value rows, and the storage directory (logs, cache).
+    try {
+      storageService.forget(pluginId);
+      await fs.promises.rm(pathService.getPluginStorageDir(pluginId), {
+        recursive: true,
+        force: true,
+      });
+    } catch (error: unknown) {
+      log.error(
+        `[PluginManager] Failed to delete the stored data of ${pluginId}:`,
         getErrorMessage(error)
       );
     }
@@ -944,6 +927,30 @@ export class PluginManager {
     } catch (error: unknown) {
       log.error('[PluginManager] Import failed:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Changes the files of a plugin that may be running: it is stopped first, and
+   * started again afterwards if it was enabled, with the new files or, when
+   * `replaceFiles` fails and puts them back, with the old ones.
+   */
+  async replacePlugin(
+    pluginId: string,
+    replaceFiles: () => Promise<void>
+  ): Promise<void> {
+    // One that is starting would go on with files that are not there.
+    await this.activations.get(pluginId);
+    const wasEnabled = pluginRegistry.isPluginEnabled(pluginId);
+    if (wasEnabled) await this.deactivatePlugin(pluginId);
+    try {
+      await replaceFiles();
+    } finally {
+      await this.refreshDiscovery(pluginId);
+      if (wasEnabled) {
+        // The files are in place either way, and its card says what failed.
+        await this.activatePlugin(pluginId).catch(() => undefined);
+      }
     }
   }
 

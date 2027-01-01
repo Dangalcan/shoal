@@ -377,8 +377,18 @@
     );
   }
 
+  /** What the widget says when the pods could not be read. */
+  function widgetProblem(err) {
+    const reason = err?.message ?? String(err);
+    return /current-context is not set/.test(reason)
+      ? 'No active context'
+      : `Could not read the pods: ${reason}`;
+  }
+
   function PodCountWidget() {
-    const [stats, setStats] = useState({ total: 0, running: 0, unhealthy: 0 });
+    // Null until the pods were read: zeros would say that there are none.
+    const [stats, setStats] = useState(null);
+    const [problem, setProblem] = useState(null);
     const [cpuHistory, setCpuHistory] = useState([]);
 
     useEffect(() => {
@@ -397,23 +407,26 @@
               (p) => phase(p) === 'Failed' || phase(p) === 'Unknown'
             ).length,
           });
+          setProblem(null);
 
-          // Cluster-wide CPU sample for the sparkline (metrics-server optional)
-          try {
-            const metrics = await window.k8sPlugin.kubernetes.getPodMetrics({
-              contextName: ctx,
-              namespace: 'all',
-            });
-            const totalCpu = (metrics ?? []).reduce(
-              (sum, m) => sum + (m.cpuMillicores ?? 0),
-              0
-            );
-            setCpuHistory((prev) => [...prev, totalCpu].slice(-SPARK_SAMPLES));
-          } catch {
-            // metrics-server optional
-          }
+          // Cluster-wide CPU sample for the sparkline. Without a metrics-server
+          // the list is empty, which is not a cluster that uses no CPU.
+          const metrics = await window.k8sPlugin.kubernetes
+            .getPodMetrics({ contextName: ctx, namespace: 'all' })
+            .catch(() => null);
+          setCpuHistory((prev) =>
+            metrics?.length > 0
+              ? [
+                  ...prev,
+                  metrics.reduce((sum, m) => sum + (m.cpuMillicores ?? 0), 0),
+                ].slice(-SPARK_SAMPLES)
+              : []
+          );
         } catch (err) {
           console.error('[Resource Monitor] widget update failed:', err);
+          // The figures of before may be of another cluster.
+          setStats(null);
+          setProblem(widgetProblem(err));
         }
       };
       update();
@@ -422,6 +435,16 @@
     }, []);
 
     // The host card draws the title and the padding: content only.
+    if (problem) {
+      return h(
+        'p',
+        {
+          className: 'pm-widget-problem',
+          role: 'status',
+        },
+        problem
+      );
+    }
     const cpu = `${cpuHistory[cpuHistory.length - 1]}m`;
     const cpuTitle = `Cluster CPU: ${cpu}`;
     return h(
@@ -433,16 +456,16 @@
         h(StatCard, {
           compact: true,
           label: 'Running',
-          value: `${stats.running} / ${stats.total}`,
+          value: stats ? `${stats.running} / ${stats.total}` : '–',
           icon: h(Activity, { size: 20 }),
           tone: 'success',
         }),
         h(StatCard, {
           compact: true,
           label: 'Unhealthy',
-          value: stats.unhealthy,
+          value: stats ? stats.unhealthy : '–',
           icon: h(AlertCircle, { size: 20 }),
-          tone: stats.unhealthy > 0 ? 'error' : 'neutral',
+          tone: stats?.unhealthy > 0 ? 'error' : 'neutral',
         })
       ),
       cpuHistory.length > 0

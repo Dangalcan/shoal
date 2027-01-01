@@ -294,7 +294,8 @@ be trusted:
   `v*` tag publishes, so the tag is the release key until the installers are
   code-signed.
 - **Actions**: the default `GITHUB_TOKEN` is read-only (workflows that need
-  more ask for it explicitly), workflows from first-time outside
+  more ask for it explicitly, and `rerun.yml`, which can start jobs again
+  after a pull request, runs nothing of it), workflows from first-time outside
   contributors wait for approval, and every action is pinned to a commit
   (Dependabot bumps the pins; the version is in the trailing comment). `build.yml` only publishes from tags and
   from pushes to `master`, never from fork pull requests.

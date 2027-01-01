@@ -6,6 +6,7 @@ import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
 import { serverVersion } from '../fixtures/kubernetes-version';
+import { NO_CLUSTER } from '../fixtures/needs';
 
 /**
  * The cluster details page on a real kind cluster: tabs, namespaces,
@@ -21,6 +22,7 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  */
 
 test.describe.configure({ mode: 'serial' });
+test.skip(Boolean(NO_CLUSTER), NO_CLUSTER);
 
 const CLUSTER_NAME = 'details-test-cluster';
 
@@ -138,7 +140,7 @@ test.afterAll(async () => {
     const clusterCard = window.locator('.cluster-card', {
       hasText: CLUSTER_NAME,
     });
-    await clusterCard.locator('.delete-cluster-button').click();
+    await clusterCard.getByRole('button', { name: /^Delete / }).click();
     await expect(window.locator('.confirm-modal-body')).toBeVisible();
     await window.getByRole('button', { name: 'Delete Cluster' }).last().click();
     await expect(clusterCard).not.toBeVisible({ timeout: 60_000 });
@@ -277,10 +279,11 @@ test('row actions appear on hover @browse-resources', async () => {
     timeout: 15_000,
   });
 
-  await window.locator('.table-row').first().hover();
-  await expect(window.locator('.action-button-describe').first()).toBeVisible();
-  await expect(window.locator('.action-button-yaml').first()).toBeVisible();
-  await expect(window.locator('.action-button-logs').first()).toBeVisible();
+  const pod = window.locator('.table-row').first();
+  await pod.hover();
+  for (const name of [/^Describe /, /^View YAML for /, /^View logs for /]) {
+    await expect(pod.getByRole('button', { name })).toBeVisible();
+  }
 });
 
 test('log viewer follows a pod and stops following on request @follow-logs', async () => {
@@ -295,7 +298,7 @@ test('log viewer follows a pod and stops following on request @follow-logs', asy
     .first();
   await expect(row).toBeVisible({ timeout: 120_000 });
   await row.hover();
-  await row.locator('.action-button-logs').click();
+  await row.getByRole('button', { name: /^View logs for / }).click();
 
   const modal = window.getByTestId('log-modal');
   await expect(modal).toBeVisible();
@@ -476,8 +479,10 @@ test('every kind of resource opens on this version of Kubernetes @browse-resourc
 
   // A tab ends in rows, in "No ... found" or in the error of the load.
   const rows = window.locator('.table-row').first();
-  const empty = window.locator('.empty-state');
-  const failure = window.locator('.error-state');
+  const empty = window.getByText(/^No \S+ found$/);
+  const failure = window
+    .getByRole('alert')
+    .filter({ hasText: 'Error Loading Resources' });
   const failed: Record<string, string> = {};
   const withoutRows: string[] = [];
   for (const kind of kinds) {

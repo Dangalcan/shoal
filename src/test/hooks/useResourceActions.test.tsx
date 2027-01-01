@@ -9,7 +9,7 @@ vi.mock('../../services/api-context', () => ({
 }));
 
 vi.mock('../../lib/async-operation-handler', () => ({
-  handleAsyncOperation: vi.fn(),
+  handleAsyncOperation: vi.fn(async () => ({ success: true })),
 }));
 
 describe('useResourceActions', () => {
@@ -108,6 +108,7 @@ describe('useResourceActions', () => {
       resourceType: 'Pod',
       resourceName: 'res',
       namespace: 'ns',
+      wait: false,
     });
   });
 
@@ -125,6 +126,7 @@ describe('useResourceActions', () => {
       resourceName: 'web-0',
       namespace: 'shop',
       force: true,
+      wait: false,
     });
   });
 

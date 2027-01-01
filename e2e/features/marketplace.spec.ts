@@ -117,7 +117,9 @@ test('an unreachable backend falls back to the bundled catalogue @marketplace', 
       entry.description
     );
   }
-  await expect(window.locator('.marketplace-main .error-state')).toHaveCount(0);
+  await expect(
+    window.getByText('The marketplace could not be loaded')
+  ).toHaveCount(0);
 });
 
 test('the bundled plugins show as installed @marketplace', async () => {
@@ -131,11 +133,8 @@ test('the bundled plugins show as installed @marketplace', async () => {
 
 test('categories count their plugins and filter the grid @marketplace', async () => {
   const sidebar = window.locator('.marketplace-sidebar');
-  const all = sidebar.locator('.marketplace-sidebar__item', {
-    has: window.locator('.marketplace-sidebar__item-name', {
-      hasText: /^All$/,
-    }),
-  });
+  // A category says its name and then how many plugins it has.
+  const all = sidebar.getByRole('button', { name: /^All\s*\d+$/ });
   await expect(all).toHaveClass(/active/);
   await expect(all.locator('.marketplace-sidebar__item-count')).toHaveText(
     String(CATALOGUE.length)
@@ -143,10 +142,8 @@ test('categories count their plugins and filter the grid @marketplace', async ()
 
   const category = CATALOGUE[0].category;
   const inCategory = CATALOGUE.filter((entry) => entry.category === category);
-  const item = sidebar.locator('.marketplace-sidebar__item', {
-    has: window.locator('.marketplace-sidebar__item-name', {
-      hasText: new RegExp(`^${category}$`),
-    }),
+  const item = sidebar.getByRole('button', {
+    name: new RegExp(`^${category}\\s*\\d+$`),
   });
   await expect(item.locator('.marketplace-sidebar__item-count')).toHaveText(
     String(inCategory.length)
@@ -181,9 +178,9 @@ test('search narrows the grid and says when nothing matches @marketplace', async
   await expect(card(target!.name)).toBeVisible();
 
   await search.fill('no-such-plugin');
-  await expect(window.locator('.marketplace-main .empty-state')).toHaveText(
-    'No plugins found matching "no-such-plugin"'
-  );
+  await expect(
+    window.getByText('No plugins found matching "no-such-plugin"')
+  ).toBeVisible();
   await expect(cards()).toHaveCount(0);
 
   await search.fill('');

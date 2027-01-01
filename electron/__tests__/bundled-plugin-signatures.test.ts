@@ -19,10 +19,9 @@ describe('bundled plugin signatures', () => {
   it.each(BUNDLED_DEFAULT_ENABLED)(
     '%s files match their committed signature',
     async (pluginId) => {
-      const verified = await service.verifyPlugin(
-        path.join(PLUGINS_DIR, pluginId)
-      );
-      expect(verified).toBe(true);
+      expect(
+        await service.checkPlugin(path.join(PLUGINS_DIR, pluginId))
+      ).toEqual({ ok: true });
     }
   );
 });

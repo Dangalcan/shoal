@@ -6,16 +6,6 @@
  */
 
 // ============================================================================
-// Common Types
-// ============================================================================
-
-export interface Result<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-}
-
-// ============================================================================
 // License Types
 // ============================================================================
 
@@ -255,6 +245,35 @@ export interface PluginConfigProblem {
   keptAs: string | null;
 }
 
+/** A plugin that an install brings, for the user to accept it. */
+export interface PlannedPlugin {
+  id: string;
+  name: string;
+  version: string;
+  /** The version it replaces, when it is installed. */
+  installedVersion?: string;
+  permissions: string[];
+  /** The names of the plugins that need it. */
+  neededBy: string[];
+}
+
+/** What installing a plugin of the marketplace brings with it. */
+export interface PluginInstallPlan {
+  /** For `installPlugin` or `cancelPluginInstall`. */
+  id: string;
+  /** The last one is the one that was asked for. */
+  plugins: PlannedPlugin[];
+}
+
+/** Plugins of the marketplace that were installed or updated. */
+export interface PluginInstallation {
+  /**
+   * The folders of the versions that were replaced and could not be deleted.
+   * Shoal tries again each time it starts.
+   */
+  previousVersionsAt: string[];
+}
+
 /** A running plugin added or changed a sidebar item, page or resource action. */
 export interface PluginExtensionsChange {
   pluginId: string;
@@ -326,9 +345,15 @@ export interface KubernetesAPI {
       memoryMi: number;
     }>
   >;
+  /**
+   * Calls back with each object of the type there is, and with each one that
+   * changes. In `namespace`, or in every one with `'all'`; without it, in the
+   * namespace of the kubeconfig's context. The answer stops it.
+   */
   watchResources: (
     type: string,
-    callback: (event: unknown) => void
+    callback: (event: unknown) => void,
+    namespace?: string
   ) => () => void;
 }
 
@@ -429,6 +454,7 @@ export interface PluginRegistryEntry {
 // Marketplace API Types
 // ============================================================================
 
+/** A plugin of the catalog, as the server sends it: it may leave things out. */
 export interface MarketplaceEntry {
   id: string;
   name: string;
@@ -436,27 +462,21 @@ export interface MarketplaceEntry {
   description: string;
   longDescription?: string;
   author: string;
-  category:
-    | 'Monitoring'
-    | 'Security'
-    | 'DevTools'
-    | 'Networking'
-    | 'Themes'
-    | 'Logging'
-    | 'Storage'
-    | 'CI/CD';
+  /** Monitoring, Security, DevTools... The catalog may have new ones. */
+  category: string;
   price: number;
-  icon: string;
-  screenshots: string[];
-  rating: number;
-  reviews: number;
-  downloadUrl: string;
+  icon?: string;
+  screenshots?: string[];
+  rating?: number;
+  reviews?: number;
+  downloadUrl?: string;
   /** Hex SHA-256 of the download archive (optional "sha256:" prefix). */
   checksum?: string;
-  tags: string[];
+  tags?: string[];
   featured?: boolean;
   changelog?: string;
-  manifest?: PluginManifest;
+  /** The permissions may be of a newer Shoal. */
+  manifest?: { permissions?: string[] };
   /** The Shoal versions this version runs on (its manifest's engines). */
   engines?: { shoal?: string };
   /**
@@ -464,47 +484,6 @@ export interface MarketplaceEntry {
    * (its engines.shoal excludes the running version). Installing is refused.
    */
   incompatible?: string;
-}
-
-export interface MarketplacePlugin {
-  manifest: PluginManifest;
-  downloadUrl: string;
-  signature: string;
-  checksum: string;
-  reviews: PluginReview[];
-}
-
-export interface MarketplaceFilters {
-  category?: string;
-  tags?: string[];
-  priceType?: 'free' | 'paid' | 'all';
-  minRating?: number;
-  search?: string;
-}
-
-export interface PluginInstallOptions {
-  enableAfterInstall?: boolean;
-}
-
-// ============================================================================
-// IPC Result Types
-// ============================================================================
-
-export interface PluginListResult {
-  plugins: Plugin[];
-  total: number;
-}
-
-export interface LicenseActivationResult {
-  success: boolean;
-  licenseInfo?: PluginLicenseInfo;
-  error?: string;
-}
-
-export interface PluginInstallResult {
-  success: boolean;
-  pluginId?: string;
-  error?: string;
 }
 
 // ============================================================================

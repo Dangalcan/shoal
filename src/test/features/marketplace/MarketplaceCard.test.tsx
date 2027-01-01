@@ -11,7 +11,11 @@ const api = {
 };
 const pluginsState: { plugins: Plugin[] } = { plugins: [] };
 const activateLicense = vi.fn().mockResolvedValue(undefined);
-const installPlugin = vi.fn().mockResolvedValue(undefined);
+const installPlugin = vi.fn().mockResolvedValue(true);
+const prepared = {
+  install: vi.fn().mockResolvedValue(undefined),
+  cancel: vi.fn().mockResolvedValue(undefined),
+};
 
 vi.mock('../../../services/api-context', () => ({
   useApi: () => api,
@@ -21,6 +25,7 @@ vi.mock('../../../features/plugins/PluginProvider', () => ({
     plugins: pluginsState.plugins,
     activateLicense,
     installPlugin,
+    prepareInstall: vi.fn(async () => prepared),
   }),
 }));
 
@@ -123,13 +128,14 @@ describe('MarketplaceCard ownership states', () => {
   it('shows the update state and installs without opening card details', async () => {
     const onOpenDetail = vi.fn();
     pluginsState.plugins = [installedPlugin({ hasUpdate: true })];
-    installPlugin.mockResolvedValue(undefined);
     render(<MarketplaceCard entry={entry} onOpenDetail={onOpenDetail} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Update' }));
 
     expect(installPlugin).toHaveBeenCalledWith('helm-manager');
     expect(onOpenDetail).not.toHaveBeenCalled();
+    // The install has ended.
+    expect(await screen.findByRole('button', { name: 'Update' })).toBeEnabled();
   });
 
   it('installs a free plugin from the card without opening its details', async () => {
@@ -137,8 +143,8 @@ describe('MarketplaceCard ownership states', () => {
     let finishInstall!: () => void;
     installPlugin.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          finishInstall = resolve;
+        new Promise<boolean>((resolve) => {
+          finishInstall = () => resolve(true);
         })
     );
     render(
@@ -204,7 +210,8 @@ describe('MarketplaceCard ownership states', () => {
     fireEvent.click(cancelBtn);
     // Flow ends: the Buy button returns and nothing was installed.
     expect(await screen.findByText(/Buy \$19/)).toBeInTheDocument();
-    expect(installPlugin).not.toHaveBeenCalled();
+    expect(prepared.install).not.toHaveBeenCalled();
+    expect(prepared.cancel).toHaveBeenCalledTimes(1);
   });
 
   it('refuses the install of a plugin this Shoal cannot run', () => {

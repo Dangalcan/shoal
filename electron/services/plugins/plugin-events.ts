@@ -7,6 +7,9 @@
 import { EventEmitter } from 'events';
 import type { BrowserWindow } from 'electron';
 import type { PluginStateChange } from '../../types/plugin-types';
+import { getErrorMessage } from '../../utils/error-utils';
+import { sendEvent } from '../../utils/send-event';
+import log from '../../logger';
 
 export class PluginEventBus extends EventEmitter {
   /** Reference to the main BrowserWindow, set by main.ts after window creation. */
@@ -32,38 +35,58 @@ export class PluginEventBus extends EventEmitter {
   }
 
   /**
+   * Tells every plugin that listens. A handler that throws is that plugin's
+   * problem: what happened in the cluster did happen, and the others hear of it.
+   */
+  private tell(event: string, payload: unknown): void {
+    const report = (error: unknown): void =>
+      log.error(
+        `[PluginEventBus] A handler of ${event} failed:`,
+        getErrorMessage(error)
+      );
+    // The raw ones: that of a once() goes when it is called.
+    for (const listener of this.rawListeners(event)) {
+      try {
+        Promise.resolve(listener.call(this, payload)).catch(report);
+      } catch (error: unknown) {
+        report(error);
+      }
+    }
+  }
+
+  /**
    * Emit cluster connected event
    */
   emitClusterConnected(cluster: unknown): void {
-    this.emit('cluster:connected', cluster);
+    this.tell('cluster:connected', cluster);
   }
 
   /**
    * Emit cluster disconnected event
    */
   emitClusterDisconnected(cluster: unknown): void {
-    this.emit('cluster:disconnected', cluster);
+    this.tell('cluster:disconnected', cluster);
   }
 
   /**
    * Emit resource created event
    */
   emitResourceCreated(resource: unknown): void {
-    this.emit('resource:created', resource);
+    this.tell('resource:created', resource);
   }
 
   /**
    * Emit resource updated event
    */
   emitResourceUpdated(resource: unknown): void {
-    this.emit('resource:updated', resource);
+    this.tell('resource:updated', resource);
   }
 
   /**
    * Emit resource deleted event
    */
   emitResourceDeleted(resource: unknown): void {
-    this.emit('resource:deleted', resource);
+    this.tell('resource:deleted', resource);
   }
 
   /**
@@ -89,7 +112,7 @@ export class PluginEventBus extends EventEmitter {
     this.emit('plugin:state-changed', change);
     const win = this.mainWindow;
     if (win && !win.isDestroyed()) {
-      win.webContents.send('plugin-state-changed', change);
+      sendEvent(win.webContents, 'plugin-state-changed', change);
     }
   }
 
@@ -101,9 +124,10 @@ export class PluginEventBus extends EventEmitter {
    */
   emitPluginExtensionsChanged(pluginId: string): void {
     this.emit('plugin:extensions-changed', pluginId);
-    this.getMainWindow()?.webContents.send('plugin-extensions-changed', {
-      pluginId,
-    });
+    const win = this.getMainWindow();
+    if (win) {
+      sendEvent(win.webContents, 'plugin-extensions-changed', { pluginId });
+    }
   }
 }
 

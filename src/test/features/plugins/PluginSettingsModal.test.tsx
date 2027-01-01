@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '../../utils';
+import { renderInApp, screen, fireEvent, waitFor } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { PluginSettingsModal } from '../../../features/plugins/PluginSettingsModal';
 import { makePlugin } from './plugin-fixtures';
@@ -36,9 +36,12 @@ describe('PluginSettingsModal', () => {
   });
 
   it('loads stored settings over the schema defaults and saves them', async () => {
-    render(<PluginSettingsModal plugin={configurable} onClose={onClose} />, {
-      api,
-    });
+    await renderInApp(
+      <PluginSettingsModal plugin={configurable} onClose={onClose} />,
+      {
+        api,
+      }
+    );
 
     expect(screen.getByText('Settings: Watcher')).toBeInTheDocument();
     expect(await screen.findByPlaceholderText('endpoint')).toHaveValue(
@@ -64,9 +67,12 @@ describe('PluginSettingsModal', () => {
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
-    render(<PluginSettingsModal plugin={configurable} onClose={onClose} />, {
-      api,
-    });
+    await renderInApp(
+      <PluginSettingsModal plugin={configurable} onClose={onClose} />,
+      {
+        api,
+      }
+    );
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Save Settings' })
@@ -77,10 +83,13 @@ describe('PluginSettingsModal', () => {
     consoleError.mockRestore();
   });
 
-  it('says so when a plugin has nothing to configure', () => {
-    render(<PluginSettingsModal plugin={makePlugin()} onClose={onClose} />, {
-      api,
-    });
+  it('says so when a plugin has nothing to configure', async () => {
+    await renderInApp(
+      <PluginSettingsModal plugin={makePlugin()} onClose={onClose} />,
+      {
+        api,
+      }
+    );
 
     expect(
       screen.getByText('This plugin has no configurable settings.')

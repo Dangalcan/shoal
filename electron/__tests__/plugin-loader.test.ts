@@ -15,7 +15,6 @@ vi.mock('electron', () => ({
 
 vi.mock('../services/security/signature-service', () => ({
   signatureService: {
-    verifyPlugin: vi.fn().mockResolvedValue(true),
     checkPlugin: vi.fn().mockResolvedValue({ ok: true }),
   },
   describeSignatureProblem: (problem: string) => `refused: ${problem}`,
@@ -358,27 +357,6 @@ describe('PluginLoader', () => {
       );
     });
 
-    it('unloadPluginCode makes the plugin start from its files again', async () => {
-      const p = { manifest: { id: 'p1', main: 'idx.js' } } as any;
-      loader.registerPlugin(p);
-      vi.mocked(fs.access).mockResolvedValue(undefined);
-      const code = (version: number) =>
-        vi
-          .mocked(fs.readFile)
-          .mockResolvedValue(
-            `module.exports = { version: () => ${version} };` as any
-          );
-
-      code(1);
-      const before = await loader.acquireModuleHandle('p1', '/p');
-      code(2);
-      await loader.unloadPluginCode('p1', '/p');
-      const after = await loader.acquireModuleHandle('p1', '/p');
-
-      expect(await before.invoke('version')).toBe(1);
-      expect(await after.invoke('version')).toBe(2);
-    });
-
     it('acquireModuleHandle keeps one in-process instance until it is released', async () => {
       const p = { manifest: { id: 'p1', main: 'idx.js' } } as any;
       loader.registerPlugin(p);
@@ -400,15 +378,10 @@ describe('PluginLoader', () => {
       expect(third).not.toBe(first);
       expect(await third.invoke('tick')).toBe(1);
 
-      // Unload (reload) drops it as well.
-      await loader.unloadPluginCode('p1', '/p');
-      const fourth = await loader.acquireModuleHandle('p1', '/p');
-      expect(fourth).not.toBe(third);
-
       // So does unregistering the plugin.
       loader.unregisterPlugin('p1');
       loader.registerPlugin(p);
-      expect(await loader.acquireModuleHandle('p1', '/p')).not.toBe(fourth);
+      expect(await loader.acquireModuleHandle('p1', '/p')).not.toBe(third);
     });
 
     it('acquireModuleHandle never reads the code of a plugin refused at discovery', async () => {

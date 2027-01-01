@@ -14,12 +14,15 @@
 
 import fs from 'fs/promises';
 import { loadAll, YAML11_SCHEMA } from 'js-yaml';
-import { safeExec, stderrOf } from '../../utils/safe-exec';
+import { safeExec, stderrOf, stdoutOf } from '../../utils/safe-exec';
 import { assertContext, assertNamespace } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
+import { resourceReadCache } from '../kubernetes/resource-read-cache';
+import { pluginEventBus } from '../plugins/plugin-events';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
 import type {
+  Manifest,
   ManifestApplyOptions,
   ManifestApplyOutcome,
 } from '../../types/manifest-types';
@@ -35,7 +38,16 @@ export function assertManifestApplyOptions(
   if (typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Invalid apply options');
   }
-  const { namespace, createNamespace } = value as Record<string, unknown>;
+  const { namespace, createNamespace, contextName } = value as Record<
+    string,
+    unknown
+  >;
+  if (contextName !== undefined) {
+    if (typeof contextName !== 'string') {
+      throw new Error('Invalid context name');
+    }
+    assertContext(contextName);
+  }
   if (namespace !== undefined) {
     if (typeof namespace !== 'string') throw new Error('Invalid namespace');
     assertNamespace(namespace);
@@ -50,6 +62,32 @@ export function assertManifestApplyOptions(
   if (createNamespace === true && namespace === undefined) {
     throw new Error('There is no namespace to create');
   }
+}
+
+/**
+ * The one context that manifests applied together go to: the one asked for,
+ * or else their own. Those that have none go with the rest.
+ */
+export function contextToApplyTo(
+  manifests: Pick<Manifest, 'cluster_context'>[],
+  { contextName }: ManifestApplyOptions
+): string {
+  const own = [
+    ...new Set(manifests.map((m) => m.cluster_context).filter(Boolean)),
+  ];
+  if (own.length > 1) {
+    throw new Error(
+      `This folder has manifests of ${own.length} clusters (${own.join(', ')}). A folder is applied to one cluster: apply them one by one, or keep the manifests of each cluster in a folder of their own.`
+    );
+  }
+  const context = contextName ?? own[0];
+  if (!context) {
+    throw new Error(
+      'This manifest has no context. Apply it from the Manifests page, which asks for one.'
+    );
+  }
+  assertContext(context);
+  return context;
 }
 
 /** An object of a manifest that says which namespace it belongs to. */
@@ -241,6 +279,42 @@ function namingTheManifest(
   );
 }
 
+/** What kubectl says of each object: `deployment.apps/web created`. */
+const APPLIED_LINE = /^([^/\s]+)\/(\S+) (created|configured)$/;
+
+/**
+ * Tells the plugins of the objects that an apply created or changed, which
+ * are the ones kubectl names in `stdout`. One it says is unchanged is not news.
+ */
+function announceApplied(
+  content: string,
+  stdout: string,
+  namespace: string | undefined
+): void {
+  // Before anybody hears of it: who does may read the cluster at once.
+  resourceReadCache.clear();
+  const left = objectsOf(content);
+  for (const line of stdout.split(/\r?\n/)) {
+    const [, type, name, what] = APPLIED_LINE.exec(line.trim()) ?? [];
+    if (!type) continue;
+    const kind = type.split('.')[0];
+    const index = left.findIndex(
+      (object) =>
+        String(object.kind).toLowerCase() === kind &&
+        object.metadata?.name === name
+    );
+    if (index < 0) continue;
+    const [object] = left.splice(index, 1);
+    // Where it went, when the manifest leaves that to whoever applies it.
+    const applied =
+      namespace === undefined || object.metadata?.namespace
+        ? object
+        : { ...object, metadata: { ...object.metadata, namespace } };
+    if (what === 'created') pluginEventBus.emitResourceCreated(applied);
+    else pluginEventBus.emitResourceUpdated(applied);
+  }
+}
+
 /**
  * `kubectl apply` of one manifest. The content reaches kubectl in a private
  * temporary file (owner-only, random name), removed afterwards. With a
@@ -263,8 +337,11 @@ async function runApply(
       context,
       ...(namespace !== undefined ? ['-n', namespace] : []),
     ]);
+    announceApplied(content, stdout, namespace);
     return { stdout, stderr };
   } catch (error: unknown) {
+    // Part of it may be applied.
+    announceApplied(content, stdoutOf(error), namespace);
     if (namespace !== undefined && namespaceIsMissing(error, namespace)) {
       throw new Error(MISSING_NAMESPACE(namespace, context));
     }

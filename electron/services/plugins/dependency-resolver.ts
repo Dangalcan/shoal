@@ -63,33 +63,6 @@ export class DependencyResolver {
   }
 
   /**
-   * Get activation order for plugins (topological sort)
-   */
-  getActivationOrder(plugins: Plugin[]): Plugin[] {
-    const pluginMap = new Map(plugins.map((p) => [p.manifest.id, p]));
-    const visited = new Set<string>();
-    const sorted: Plugin[] = [];
-
-    const visit = (plugin: Plugin) => {
-      if (visited.has(plugin.manifest.id)) return;
-      visited.add(plugin.manifest.id);
-
-      // Visit dependencies first
-      if (plugin.manifest.dependencies) {
-        for (const depId of Object.keys(plugin.manifest.dependencies)) {
-          const dep = pluginMap.get(depId);
-          if (dep) visit(dep);
-        }
-      }
-
-      sorted.push(plugin);
-    };
-
-    plugins.forEach(visit);
-    return sorted;
-  }
-
-  /**
    * Detect circular dependencies
    */
   private detectCircularDependencies(

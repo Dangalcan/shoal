@@ -1,7 +1,5 @@
 import { createContext, useContext, ReactNode } from 'react';
-
-// ElectronAPI type is defined globally via electron.d.ts
-type ElectronAPI = typeof window.electron;
+import type { ElectronAPI } from '../types.d';
 
 /**
  * Context for accessing the Electron API throughout the application.
@@ -18,45 +16,29 @@ interface ApiProviderProps {
   api?: ElectronAPI;
 }
 
-import { mockApi } from './mockApi';
-
 /**
  * Provider component that makes the Electron API available to all child components.
  *
  * @example
  * ```tsx
- * // In production (App.tsx)
+ * // In production (main.tsx)
  * <ApiProvider>
  *   <App />
  * </ApiProvider>
  *
  * // In tests
- * <ApiProvider api={mockApi}>
+ * <ApiProvider api={createMockElectronAPI()}>
  *   <ComponentUnderTest />
  * </ApiProvider>
  * ```
  */
-const IS_TEST =
-  typeof process !== 'undefined' && process.env.NODE_ENV === 'test';
-
-function resolveApi(provided?: ElectronAPI): ElectronAPI {
-  if (provided) return provided;
-  if (window.electron) return window.electron;
-  if (IS_TEST) {
-    return mockApi;
-  }
-  console.error(
-    '[ApiProvider] window.electron is not available in a non-test environment. ' +
-      'The Electron preload script may not have run correctly.'
-  );
-  // Return mock so the UI can at least render an error state instead of crashing
-  return mockApi;
-}
-
 export function ApiProvider({ children, api }: ApiProviderProps) {
-  const resolvedApi = resolveApi(api);
-  const usingMock = resolvedApi === mockApi && !api;
-  if (usingMock && !IS_TEST) {
+  // Absent when the preload script did not run, whatever its type says.
+  const bridge: ElectronAPI | undefined = api ?? window.electron;
+  if (!bridge) {
+    console.error(
+      '[ApiProvider] window.electron is not available: the preload script may not have run correctly.'
+    );
     return (
       <div style={{ padding: '2rem', color: 'red', fontFamily: 'monospace' }}>
         <strong>Fatal:</strong> Electron IPC bridge not found. Please restart
@@ -64,9 +46,7 @@ export function ApiProvider({ children, api }: ApiProviderProps) {
       </div>
     );
   }
-  return (
-    <ApiContext.Provider value={resolvedApi}>{children}</ApiContext.Provider>
-  );
+  return <ApiContext.Provider value={bridge}>{children}</ApiContext.Provider>;
 }
 
 /**

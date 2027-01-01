@@ -13,6 +13,7 @@
 import type { WebContents } from 'electron';
 import type { PluginNotificationData } from '../../types/plugin-types';
 import log from '../../logger';
+import { sendEvent } from '../../utils/send-event';
 
 /** More than a start-up produces; past it the oldest goes. */
 export const MAX_HELD_NOTIFICATIONS = 20;
@@ -36,7 +37,7 @@ export class PluginNotifications {
   deliver(notification: PluginNotificationData): boolean {
     const target = this.listener;
     if (target && !target.isDestroyed()) {
-      target.send('plugin-notification', notification);
+      sendEvent(target, 'plugin-notification', notification);
       return true;
     }
     this.held.push({ notification, heldAt: Date.now() });
@@ -59,7 +60,7 @@ export class PluginNotifications {
     const expired = this.held.length - recent.length;
     this.held = [];
     for (const { notification } of recent) {
-      sender.send('plugin-notification', notification);
+      sendEvent(sender, 'plugin-notification', notification);
     }
     log.info(
       `[PluginNotifications] Delivered ${recent.length} held notification(s), dropped ${expired} too old to show`

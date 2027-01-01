@@ -9,6 +9,13 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- **Copy** and **Export CSV** under the tables of a cluster and the list of View
+  Pods. They take every row, not only the ones on screen, with the search, the
+  order and the columns that the table has. What is copied can be pasted into a
+  spreadsheet.
+- The tables say which rows you see and how many there are, as in
+  `Rows 120–142 of 6,547`. That line and the header stay in sight while you
+  scroll.
 - Create Cluster shows the step kind or k3d is at while it creates a cluster,
   and says when it is downloading an image, which can take several minutes. You
   can leave the page: the creation goes on, and the page shows it again when you
@@ -75,6 +82,9 @@ All notable changes to Shoal are documented here. The format follows
   0.10.0 on, every version is also tried with the tests and the plugins of the
   one before, and with an update from it. What plugins may use is written down
   in `compatibility/plugin-api.txt` and stays.
+- `watchResources` of the plugin API takes a namespace, or `'all'` for every one,
+  as its third argument. Without it, a plugin still watches the namespace of the
+  context.
 - The tables of a cluster have a search box that leaves only the rows whose name
   contains what you type, and says how many they are (`3 of 40`). The text stays
   when you change the tab or the namespace. Events are searched by the object
@@ -83,13 +93,20 @@ All notable changes to Shoal are documented here. The format follows
 - A CronJob has a **Run Now** button, which creates a Job from it without waiting
   for its schedule. Shoal asks first and says the name of the Job. It works on a
   suspended CronJob too, which stays suspended.
-- The UI kit of the plugins (`window.K8sUI`) has `Checkbox` and `Notice`, a warning
-  with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
+- The UI kit of the plugins (`window.K8sUI`) has `Checkbox`, `RadioGroup` (one of a
+  few) and `Notice`, a warning with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
   line of the message on its own. The four `--plugin-gradient-*` tokens are now in
   the guide, and white text can be read on them.
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
   dialog says what can go wrong: its containers may still run, and a StatefulSet
   can have two copies of it at once.
+- The lines of the log of a pod have the colour of their level: red for errors,
+  amber for warnings, blue for information and grey for debugging, with a letter
+  beside each one. They are the colours of the page of Shoal's own log, where
+  the information is blue too now. Shoal reads the level from JSON, `level=error`,
+  `[ERROR]`, `ERROR` after a date, the lines of Kubernetes itself (`E1231 ...`) and
+  other usual ways to write it. A line that only mentions an error, or does not
+  say its level, stays as it was.
 
 ### Changed
 
@@ -109,17 +126,53 @@ All notable changes to Shoal are documented here. The format follows
   even when it was stopped. The Dashboard also says which clusters are stopped,
   and no longer calls the other ones **Available**.
 - The terminal keeps the last 10,000 lines above the screen. It kept 1,000.
+- A cluster opens in the namespace that your kubeconfig gives to its context, as
+  `kubectl` does, if you have not chosen a **Default Namespace** in Settings. It
+  opened with all of them, which an account of one namespace may not read. To see
+  all of them always, choose **All Namespaces** there.
+- A manifest that you edit stays in its context. It moved to the active one, even
+  if that was another cluster.
+- A manifest that you write or import while no context is active is stored without
+  one, and Shoal asks for the context when you apply it. It was stored for a
+  context called `default`, which is the name that k3s gives to its own. Shoal
+  also asks when the context of a manifest is not in the kubeconfig any more.
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
+- The Readiness Gates column of the Pods table shows how many are met (`1/2`), as
+  `kubectl get pods -o wide` does. Their names, and which ones are met, are in the
+  tooltip.
+- The notification of Resource Monitor about pods that restart too much names the
+  five that restarted most, and counts the rest. It named all of them.
 - The buttons of a row of the resource tables show at the end of the row, over
   the last columns, and stay in sight when the table scrolls to the side. They
   were beside the name and took its room, also while they were hidden.
+- The notifications open at the bottom right. At the top right they covered the
+  buttons of the page and the search box of the tables for some seconds. They
+  keep clear of the last buttons of a page, and of those of an open dialog.
+- Deleting a resource does not wait until it is gone. The cluster accepts the
+  deletion, and the row stays as **Terminating** until the resource goes, also for
+  the kinds that have no Status column. Before, the message stayed on loading, for
+  ever when something held the resource, such as a volume in use.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
+- Plugins get the Tailwind classes that the
+  [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
+  The guide already said not to rely on the rest: they were there only because
+  the app used them, and now it uses none.
+
+### Removed
+
+- `window.electron` in the page of a plugin, which was there for plugins written
+  before 0.9. They call `window.k8sPlugin`, which has the same methods, gives the
+  data itself and throws when a call fails. The
+  [guide](docs/PLUGINS_GUIDE.md#available-globals) says which method takes the
+  place of each one. The plugins that come with Shoal did not use it.
 
 ### Fixed
 
+- **Refresh** in a table of the cluster always asks the cluster. It could show a
+  list that was up to five seconds old, as if it had just been read.
 - The buttons of a row of the resource tables show when the keyboard reaches
   them. They got the focus and stayed invisible.
 - A column of the resource tables can be made narrower than its longest text,
@@ -147,6 +200,15 @@ All notable changes to Shoal are documented here. The format follows
 - In a narrow window, the buttons of the Manifests page go to a second line, and
   the lines of the Port Forwards table reach its end. In a wide one, the
   background of Clusters, Create Cluster and Settings fills the page.
+- Sorting DaemonSets by **Current** orders them. It did nothing.
+- The **Data** column of ConfigMaps and Secrets counts the text keys and the binary
+  ones, as kubectl does. It left the binary ones out when there were both.
+- The **Selector** column shows the expressions of a selector
+  (`tier in (backend,web)`). It showed `matchExpressions=[object Object]`, or
+  left them out when there were labels too.
+- IP addresses, node names and versions sort by their numbers: `10.0.0.9` goes
+  before `10.0.0.10`, and `v1.9` before `v1.31`. In every column, the rows
+  without a value stay last in both directions.
 - The Last Schedule column of CronJobs shows how long ago the CronJob last ran,
   as `kubectl get cronjobs` does (`32s`, `5m30s`, `3d4h`), with the full local
   date as the tooltip. A CronJob that has not run shows `<none>` instead of
@@ -191,6 +253,13 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- The **Live Pulse** widget of the Dashboard says that no context is active, or
+  why it could not read the pods. It showed zeros, as if the cluster had none. It
+  does not show a CPU of zero any more in a cluster without a metrics server.
+- A context with `%2F` in its name opens its own page. It opened the one of the
+  context with a `/` in that place.
+- When a helm command fails, the tables show at once what it had changed. They
+  could show what was there before for five seconds.
 - Describe, YAML and Delete work on objects with a colon or an at sign in their
   name, such as the ClusterRole `system:node`. They said that the name was not
   valid.
@@ -206,8 +275,7 @@ All notable changes to Shoal are documented here. The format follows
   close, and a screen reader says their name.
 - After the active context is removed, or with a kubeconfig that has no current
   context, Shoal says that none is active. It went on showing the one before,
-  and stored new manifests for it. A manifest that you edit then keeps its own
-  context.
+  and stored new manifests for it.
 - Migrate saves the manifests for the context that is active when you import them.
   It used the one of when the page opened, so choosing another did nothing, also
   after Shoal asked for one.
@@ -222,6 +290,8 @@ All notable changes to Shoal are documented here. The format follows
   their name was not valid.
 - The logs of a pod that writes in colour no longer have the codes of the colours
   between the words, and neither has what you copy or filter.
+- **Follow** in the log of a pod says why it ended when `kubectl` cannot start.
+  Now and then it said **Live** for ever.
 - A port forward that closes by itself is told on any page, and not only on **Port
   Forwards**.
 - **Settings → Default Namespace** shows a namespace that the active cluster does
@@ -256,6 +326,49 @@ All notable changes to Shoal are documented here. The format follows
   delete or run a command in one object with the namespace `all`. For an object
   that has no namespace, such as a Node, they give none. The lists still take
   `all`.
+- The settings of your plugins are no longer lost when another program, such as an
+  antivirus or a backup, has their file open while Shoal starts on Windows. Shoal
+  waits for it. If it takes long, the plugins start with their defaults, Shoal
+  says so, and the file is kept.
+- A negative number can be typed in the settings of a plugin. The minus sign was
+  deleted as soon as you wrote it, and `-3` became `3`.
+- Uninstalling a plugin deletes its settings and what it stored, and stops one
+  that is still starting, which went on running until Shoal was closed.
+- The question before uninstalling a plugin says that its settings, its license if
+  it has one and everything it has stored are deleted, and names the plugins that
+  need it, which are uninstalled with it. The notification afterwards said that
+  these were disabled.
+- The text of the notifications has enough contrast.
+- A plugin that is imported again while Shoal is open keeps the settings it had
+  a moment ago. It went back to the ones it had when Shoal started.
+- Disabling a plugin whose folder is gone stops it. It went on running and
+  showed as disabled.
+- `watchResources` of the plugin API gives every object. One with a brace in a
+  text, or with an accented letter where the output of kubectl is cut, was lost
+  with those after it, and large objects took more and more time.
+- `onResourceCreated` and `onResourceUpdated` of the plugin API tell of the
+  manifests that are applied, the CronJobs that are run and the workloads that
+  are restarted. Only scaling and deleting told of it.
+- `storage.clear()` of the plugin API no longer takes the plugin's items away
+  from the sidebar.
+- **Ready** of Deployments, StatefulSets and ReplicationControllers counts the
+  replicas they should have, as kubectl. One of 4 replicas that could only
+  create 1 pod said `0 / 1` and now says `0 / 4`.
+- **External IP** of Services shows `<pending>` for a load balancer without an
+  address, the `externalIPs` and the name of an `ExternalName`. It said
+  `<none>`. **Ports** shows the port of the nodes too (`80:30080/TCP`).
+- **Address** of Ingresses shows all the addresses, and not only the first. Each
+  one opens in your browser, by `https` when the Ingress has TLS for it. With
+  several, the mouse or the Tab key over the cell brings up the list of all of
+  them.
+- Tables with thousands of rows no longer stop the window. With 6,500 pods it
+  took 24 seconds to show them and 13 to sort them, and stopped again at every
+  refresh, because every row was drawn, those out of sight too. Now only the
+  ones on screen are, also in the list of View Pods and in the tables of the
+  plugins.
+- A notification with a very long text (a plugin that lists thousands of pods)
+  no longer covers the window: it takes a third of it at most and its text
+  scrolls.
 
 ### Security
 

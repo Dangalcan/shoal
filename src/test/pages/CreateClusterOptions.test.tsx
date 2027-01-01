@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '../utils';
+import { fireEvent, renderInApp, screen, waitFor, within } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { CreateCluster } from '../../pages/CreateCluster';
 import { mockToast } from '../mocks/toast-mock';
@@ -28,9 +28,17 @@ const versions = () =>
 
 /** The form, with the node images of kind already read. */
 async function open() {
-  render(<CreateCluster />, { api: mockApi });
+  await renderInApp(<CreateCluster />, { api: mockApi });
   await screen.findByRole('option', { name: /v1\.31\.0/ });
   type('Cluster Name', 'demo');
+}
+
+/** Chooses the tool, and waits for the node images that it has. */
+async function chooseTool(tool: string) {
+  fireEvent.click(button(tool));
+  await screen.findByRole('option', {
+    name: tool === 'kind' ? /v1\.31\.0/ : /v1\.33\.4-k3s1/,
+  });
 }
 
 /** Fills in a row of ports, the last one unless told which. */
@@ -100,7 +108,7 @@ describe('the options of a new cluster', () => {
       await open();
       type('Cluster Name', 'Demo');
       expect(field('Cluster Name')).toBeInvalid();
-      fireEvent.click(button('k3d'));
+      await chooseTool('k3d');
       expect(field('Cluster Name')).toBeValid();
       expect(field('Cluster Name')).toHaveAccessibleDescription(/up to 32/);
     });
@@ -146,7 +154,7 @@ describe('the options of a new cluster', () => {
       ['k3d', 'https://hub.docker.com/r/rancher/k3s/tags'],
     ])('shows where the ones of %s are', async (provider, url) => {
       await open();
-      fireEvent.click(button(provider));
+      await chooseTool(provider);
       type('Kubernetes Version', 'other');
       fireEvent.click(button('See the versions there are'));
       expect(mockApi.openExternal).toHaveBeenCalledWith(url);
@@ -155,8 +163,7 @@ describe('the options of a new cluster', () => {
     it('does not take the one of kind to k3d', async () => {
       await open();
       type('Kubernetes Version', V1_31.image);
-      fireEvent.click(button('k3d'));
-      await screen.findByRole('option', { name: /v1\.33\.4-k3s1/ });
+      await chooseTool('k3d');
       expect(versions()).toEqual([
         'Default of k3d',
         'v1.33.4-k3s1 (on this computer, 240MB)',
@@ -171,7 +178,7 @@ describe('the options of a new cluster', () => {
       type('Kubernetes Version', 'other');
       type('Version or image', V1_31.image);
       expect(button('Create Cluster')).toBeEnabled();
-      fireEvent.click(button('k3d'));
+      await chooseTool('k3d');
       expect(field('Version or image')).toHaveAccessibleDescription(
         /node image of k3d with its tag/
       );
@@ -183,7 +190,7 @@ describe('the options of a new cluster', () => {
         success: false,
         error: 'no Docker',
       });
-      render(<CreateCluster />, { api: mockApi });
+      await renderInApp(<CreateCluster />, { api: mockApi });
       await waitFor(() => expect(mockApi.getNodeImages).toHaveBeenCalled());
       expect(versions()).toEqual(['Default of kind', 'Another version...']);
       expect(mockToast.error).not.toHaveBeenCalled();
@@ -196,7 +203,7 @@ describe('the options of a new cluster', () => {
     expect(field('Workers')).toHaveAccessibleDescription(
       /the first one, which only runs pods when it is alone\. Each worker/
     );
-    fireEvent.click(button('k3d'));
+    await chooseTool('k3d');
     expect(field('Workers')).toHaveAccessibleDescription(
       /the first one, which runs pods too\. Each worker/
     );

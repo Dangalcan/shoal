@@ -18,15 +18,17 @@ test('sidebar navigates to every page @navigation', async ({ window }) => {
   ).toBeVisible();
 
   await window.getByRole('link', { name: 'Migrate' }).click();
-  await expect(window.locator('.migration-page__title-text')).toHaveText(
-    'Migrate to Kubernetes'
-  );
+  await expect(
+    window.getByRole('heading', { name: 'Migrate to Kubernetes' })
+  ).toBeVisible();
 
   await window.getByRole('link', { name: 'Terminal' }).click();
-  await expect(window.locator('.terminal-page__title-text')).toBeVisible();
+  await expect(window.getByRole('heading', { name: 'Terminal' })).toBeVisible();
 
   await window.getByRole('link', { name: 'Port Forwards' }).click();
-  await expect(window.locator('.port-forwards-page__title-text')).toBeVisible();
+  await expect(
+    window.getByRole('heading', { name: 'Port Forwards' })
+  ).toBeVisible();
 
   await window.getByRole('link', { name: 'Plugins' }).click();
   await expect(window.locator('.plugins__title')).toBeVisible();

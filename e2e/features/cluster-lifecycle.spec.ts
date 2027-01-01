@@ -14,7 +14,10 @@ import {
   serverVersion,
 } from '../fixtures/kubernetes-version';
 import type { Provider } from '../fixtures/kubernetes-version';
+import { NO_CLUSTER } from '../fixtures/needs';
 import { toolInstalled } from '../fixtures/tool-stubs';
+
+test.skip(Boolean(NO_CLUSTER), NO_CLUSTER);
 
 const CLUSTER_NAME = 'e2e-test-cluster';
 
@@ -170,7 +173,7 @@ async function createAndDelete(provider: Provider): Promise<void> {
     // Once more, cancelled at once. Whichever comes first, the refusal or the
     // cancel, the cluster that has the name is not touched.
     await submitCluster(window, provider, CLUSTER_NAME);
-    await window.locator('.cancel-button').click();
+    await window.getByRole('button', { name: 'Cancel', exact: true }).click();
     // The button says "Creating..." until it ends.
     await expect(
       window.getByRole('button', { name: 'Create Cluster' })
@@ -186,7 +189,7 @@ async function createAndDelete(provider: Provider): Promise<void> {
     await window.getByRole('link', { name: 'Clusters' }).click();
 
     // ── 6. Click the Delete button (trash icon) on the card ──────────────
-    await clusterCard.locator('.delete-cluster-button').click();
+    await clusterCard.getByRole('button', { name: /^Delete / }).click();
 
     // ── 7. Confirm deletion in the modal ─────────────────────────────────
     await expect(window.locator('.confirm-modal-body')).toBeVisible();
@@ -267,7 +270,7 @@ async function cancelHalfway(provider: Provider): Promise<void> {
       window.getByRole('button', { name: 'Creating...' })
     ).toBeDisabled();
 
-    await window.locator('.cancel-button').click();
+    await window.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(
       toast(window, 'info', `The creation of cluster "${name}" was cancelled.`)
     ).toBeVisible({ timeout: 60_000 });
@@ -358,8 +361,8 @@ async function stopAndStart(provider: Provider): Promise<void> {
     const window = await mainWindow(app);
     await window.getByRole('link', { name: 'Clusters' }).click();
     const card = window.locator('.cluster-card', { hasText: name });
-    const start = card.locator('.start-cluster-button');
-    const stop = card.locator('.stop-cluster-button');
+    const start = card.getByRole('button', { name: /^Start / });
+    const stop = card.getByRole('button', { name: /^Stop / });
     const badge = card.getByText(/^(Stopped|Partly running)$/);
     const confirmStop = async () => {
       await stop.click();
@@ -808,13 +811,13 @@ async function createWithOptions(provider: Provider): Promise<void> {
 
     // ── 4. Stopped and started, it answers again ─────────────────────────
     const card = window.locator('.cluster-card', { hasText: name });
-    await card.locator('.stop-cluster-button').click();
+    await card.getByRole('button', { name: /^Stop / }).click();
     await window.getByRole('button', { name: 'Stop Cluster' }).click();
     await expect(
       toast(window, 'success', `Cluster "${context}" stopped.`)
     ).toBeVisible({ timeout: 120_000 });
     expect(await answerAt(port)).toBeNull();
-    await card.locator('.start-cluster-button').click();
+    await card.getByRole('button', { name: /^Start / }).click();
     await expect(
       toast(window, 'success', `Cluster "${context}" started.`)
     ).toBeVisible({ timeout: 240_000 });
@@ -1040,7 +1043,7 @@ test('say why k3d could not delete a cluster @k3d-cluster', async () => {
     const window = await mainWindow(app);
     await window.getByRole('link', { name: 'Clusters' }).click();
     const clusterCard = window.locator('.cluster-card', { hasText: name });
-    await clusterCard.locator('.delete-cluster-button').click();
+    await clusterCard.getByRole('button', { name: /^Delete / }).click();
     const confirm = window
       .getByRole('button', { name: 'Delete Cluster' })
       .last();

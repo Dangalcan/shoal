@@ -146,7 +146,7 @@ export function MarketplaceCard({
         {purchasing ? (
           <div className="marketplace-card__purchase-row">
             <button className="btn btn--full btn--primary" disabled>
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={16} className="icon-spin" />
               {awaitingPayment ? 'Waiting for payment...' : 'Purchasing...'}
             </button>
             {awaitingPayment && (
@@ -206,7 +206,7 @@ export function MarketplaceCard({
           >
             {installing ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> Installing...
+                <Loader2 size={16} className="icon-spin" /> Installing...
               </>
             ) : hasUpdate ? (
               <>

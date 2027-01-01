@@ -18,10 +18,10 @@ import {
   filterEntries,
   levelOf,
   listSources,
-  LOG_LEVELS,
 } from '../features/app-logs/filter-entries';
 import type { LogFilter } from '../features/app-logs/filter-entries';
 import { useSupportActions } from '../features/settings/useSupportActions';
+import { LOG_LEVELS } from '../lib/log-level';
 
 const NO_FILTER: LogFilter = {
   levels: new Set(LOG_LEVELS),

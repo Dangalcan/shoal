@@ -5,12 +5,15 @@
  * manifests.
  */
 
-import { ipcMain } from 'electron';
 import { manifestDb } from '../database';
-import type { FolderDeleteMode, Manifest, ManifestFolder } from '../database';
+import type {
+  FolderDeleteMode,
+  Manifest,
+  ManifestFolder,
+} from '../types/manifest-types';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { assertManifestApplyOptions } from '../services/manifests/manifest-apply';
-import { wrapIpcHandler } from './ipc-utils';
+import { handleIpc } from './ipc-utils';
 
 const MAX_FOLDER_NAME_LENGTH = 100;
 
@@ -76,130 +79,94 @@ function assertFolderName(value: unknown): asserts value is string {
 }
 
 export function registerManifestsIpcHandlers(): void {
-  ipcMain.handle(
-    'get-manifests',
-    wrapIpcHandler('get-manifests', async (_event, clusterContext?: string) => {
-      return manifestDb.getManifests(clusterContext);
-    })
-  );
+  handleIpc('get-manifests', async (_event, clusterContext?: string) => {
+    return manifestDb.getManifests(clusterContext);
+  });
 
-  ipcMain.handle(
-    'save-manifest',
-    wrapIpcHandler(
-      'save-manifest',
-      async (_event, manifest: Partial<Manifest>) => {
-        assertManifest(manifest);
-        return manifestDb.saveManifest(manifest);
-      }
-    )
-  );
+  handleIpc('save-manifest', async (_event, manifest: Partial<Manifest>) => {
+    assertManifest(manifest);
+    return manifestDb.saveManifest(manifest);
+  });
 
-  ipcMain.handle(
-    'delete-manifest',
-    wrapIpcHandler('delete-manifest', async (_event, id: unknown) => {
-      assertId(id, 'manifest id');
-      manifestDb.deleteManifest(id);
-      return true;
-    })
-  );
+  handleIpc('delete-manifest', async (_event, id: unknown) => {
+    assertId(id, 'manifest id');
+    manifestDb.deleteManifest(id);
+    return true;
+  });
 
-  ipcMain.handle(
-    'apply-manifest',
-    wrapIpcHandler(
-      'apply-manifest',
-      async (_event, id: unknown, options: unknown) => {
-        assertId(id, 'manifest id');
-        assertManifestApplyOptions(options);
-        try {
-          return await manifestDb.applyManifest(id, options ?? {});
-        } finally {
-          // Applying a manifest mutates the cluster, and one that fails may
-          // have changed part of it: invalidate cached reads either way.
-          resourceReadCache.clear();
-        }
-      }
-    )
-  );
+  handleIpc('apply-manifest', async (_event, id: unknown, options: unknown) => {
+    assertId(id, 'manifest id');
+    assertManifestApplyOptions(options);
+    try {
+      return await manifestDb.applyManifest(id, options ?? {});
+    } finally {
+      // Applying a manifest mutates the cluster, and one that fails may
+      // have changed part of it: invalidate cached reads either way.
+      resourceReadCache.clear();
+    }
+  });
 
-  ipcMain.handle(
+  handleIpc(
     'apply-manifest-folder',
-    wrapIpcHandler(
-      'apply-manifest-folder',
-      async (_event, folderId: unknown, options: unknown) => {
-        assertId(folderId, 'folder id');
-        assertManifestApplyOptions(options);
-        try {
-          return await manifestDb.applyManifestFolder(folderId, options ?? {});
-        } finally {
-          // Also when it was refused half-way: some of it may be applied.
-          resourceReadCache.clear();
-        }
+    async (_event, folderId: unknown, options: unknown) => {
+      assertId(folderId, 'folder id');
+      assertManifestApplyOptions(options);
+      try {
+        return await manifestDb.applyManifestFolder(folderId, options ?? {});
+      } finally {
+        // Also when it was refused half-way: some of it may be applied.
+        resourceReadCache.clear();
       }
-    )
+    }
   );
 
-  ipcMain.handle(
-    'get-manifest-folders',
-    wrapIpcHandler('get-manifest-folders', async () => {
-      return manifestDb.getFolders();
-    })
-  );
+  handleIpc('get-manifest-folders', async () => {
+    return manifestDb.getFolders();
+  });
 
-  ipcMain.handle(
+  handleIpc(
     'save-manifest-folder',
-    wrapIpcHandler(
-      'save-manifest-folder',
-      async (_event, folder: Partial<ManifestFolder>) => {
-        assertFolderName(folder?.name);
-        assertOptionalId(folder?.id, 'folder id');
-        assertOptionalId(folder?.parent_id, 'parent folder id');
-        return manifestDb.saveFolder(folder);
-      }
-    )
+    async (_event, folder: Partial<ManifestFolder>) => {
+      assertFolderName(folder?.name);
+      assertOptionalId(folder?.id, 'folder id');
+      assertOptionalId(folder?.parent_id, 'parent folder id');
+      return manifestDb.saveFolder(folder);
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'delete-manifest-folder',
-    wrapIpcHandler(
-      'delete-manifest-folder',
-      async (_event, id: number, mode?: FolderDeleteMode) => {
-        assertId(id, 'folder id');
-        if (
-          mode !== undefined &&
-          mode !== 'move-to-parent' &&
-          mode !== 'recursive'
-        ) {
-          throw new Error('Invalid folder delete mode');
-        }
-        manifestDb.deleteFolder(id, mode);
-        return true;
+    async (_event, id: number, mode?: FolderDeleteMode) => {
+      assertId(id, 'folder id');
+      if (
+        mode !== undefined &&
+        mode !== 'move-to-parent' &&
+        mode !== 'recursive'
+      ) {
+        throw new Error('Invalid folder delete mode');
       }
-    )
+      manifestDb.deleteFolder(id, mode);
+      return true;
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'move-manifest',
-    wrapIpcHandler(
-      'move-manifest',
-      async (_event, id: number, folderId: number | null) => {
-        assertId(id, 'manifest id');
-        assertOptionalId(folderId, 'folder id');
-        manifestDb.moveManifest(id, folderId ?? null);
-        return true;
-      }
-    )
+    async (_event, id: number, folderId: number | null) => {
+      assertId(id, 'manifest id');
+      assertOptionalId(folderId, 'folder id');
+      manifestDb.moveManifest(id, folderId ?? null);
+      return true;
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'move-manifest-folder',
-    wrapIpcHandler(
-      'move-manifest-folder',
-      async (_event, id: number, parentId: number | null) => {
-        assertId(id, 'folder id');
-        assertOptionalId(parentId, 'parent folder id');
-        manifestDb.moveFolder(id, parentId ?? null);
-        return true;
-      }
-    )
+    async (_event, id: number, parentId: number | null) => {
+      assertId(id, 'folder id');
+      assertOptionalId(parentId, 'parent folder id');
+      manifestDb.moveFolder(id, parentId ?? null);
+      return true;
+    }
   );
 }

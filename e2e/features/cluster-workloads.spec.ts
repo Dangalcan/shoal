@@ -10,6 +10,7 @@ import { clearToasts } from '../fixtures/toasts';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
 import { serverVersion } from '../fixtures/kubernetes-version';
+import { NO_CLUSTER } from '../fixtures/needs';
 
 /**
  * A workload's life on a real cluster, driven only through the UI: a stored
@@ -18,10 +19,10 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  * are listed from the cluster list, opened in a shell, followed in the log
  * viewer and reached through a port-forward; a port-forward to CoreDNS
  * answers real HTTP requests until it is stopped; a CronJob is run by hand;
+ * the addresses of an Ingress open in the browser;
  * the cluster is finally deleted from its own details page.
  *
- * Prerequisites: kubectl and kind on the PATH and a container runtime for
- * kind (the Linux CI smoke job; not the Windows one). The app runs on a
+ * Needs kind and a container engine; skipped without them. The app runs on a
  * throwaway kubeconfig, so the cluster's context never lands in the
  * kubeconfig of the machine running the spec.
  *
@@ -31,6 +32,7 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  */
 
 test.describe.configure({ mode: 'serial' });
+test.skip(Boolean(NO_CLUSTER), NO_CLUSTER);
 
 const CLUSTER = 'workloads-e2e';
 const CONTEXT = `kind-${CLUSTER}`;
@@ -242,13 +244,18 @@ async function waitForRunningPods(count: number): Promise<string[]> {
   return runningPods();
 }
 
+/** One of the buttons of a row, such as `View logs for <name>`. */
+function rowAction(of: Locator, action: string): Locator {
+  return of.getByRole('button', { name: new RegExp(`^${action} `) });
+}
+
 /** Hovers the row of pod `name` and clicks one of its row actions. */
 async function podAction(name: string, action: string): Promise<void> {
   const pod = window.locator('.table-row').filter({
     has: window.locator('.pod-name-text', { hasText: new RegExp(`^${name}$`) }),
   });
   await pod.hover();
-  await pod.locator(`.action-button-${action}`).click();
+  await rowAction(pod, action).click();
 }
 
 /** The lines of the log viewer, as shown. */
@@ -308,9 +315,7 @@ test('the new cluster becomes the current context @create-cluster', async () => 
 
 test('Port Forwards starts empty @forward-port', async () => {
   await window.getByRole('link', { name: 'Port Forwards' }).click();
-  await expect(window.locator('.port-forwards-page__empty-title')).toHaveText(
-    'No active port forwards'
-  );
+  await expect(window.getByText('No active port forwards')).toBeVisible();
 });
 
 test('a manifest kubectl rejects reports the error @apply-manifest', async () => {
@@ -496,7 +501,7 @@ test('describe and YAML show the live Deployment @describe-resource @save-yaml',
   const deployment = row(WORKLOAD);
 
   await deployment.hover();
-  await deployment.locator('.action-button-describe').click();
+  await rowAction(deployment, 'Describe').click();
   const describe = window.getByTestId('describe-modal');
   await expect(describe).toContainText(`Name:`);
   await expect(describe).toContainText(WORKLOAD);
@@ -505,7 +510,7 @@ test('describe and YAML show the live Deployment @describe-resource @save-yaml',
   await expect(describe).not.toBeVisible();
 
   await deployment.hover();
-  await deployment.locator('.action-button-yaml').click();
+  await rowAction(deployment, 'View YAML for').click();
   const yaml = window.getByTestId('yaml-modal');
   await expect(yaml).toContainText('kind: Deployment');
   await expect(yaml).toContainText(`name: ${WORKLOAD}`);
@@ -522,7 +527,7 @@ test('scaling the Deployment to 2 replicas starts a second pod @scale-workload',
   await openTab('Deployments');
   const deployment = row(WORKLOAD);
   await deployment.hover();
-  await deployment.locator('.action-button-scale').click();
+  await rowAction(deployment, 'Scale replicas for').click();
 
   const modal = window.locator('.base-modal-overlay');
   await expect(modal.locator('.scale-modal__current')).toContainText(
@@ -571,7 +576,7 @@ test('a shell in a pod runs commands @pod-shell', async () => {
   test.setTimeout(90_000);
   await openClusterDetails();
   const [pod] = await waitForRunningPods(2);
-  await podAction(pod, 'exec');
+  await podAction(pod, 'Open shell for');
 
   const modal = window.locator('.base-modal-container', {
     has: window.locator('.base-modal-title', { hasText: `Shell: ${pod}` }),
@@ -598,7 +603,7 @@ test('a shell in a pod runs commands @pod-shell', async () => {
 test('the log viewer picks a container, filters and copies the lines @pod-logs', async () => {
   test.setTimeout(90_000);
   const [pod] = await waitForRunningPods(2);
-  await podAction(pod, 'logs');
+  await podAction(pod, 'View logs for');
 
   const modal = window.getByTestId('log-modal');
   const content = modal.getByTestId('log-content');
@@ -650,7 +655,7 @@ test('the log viewer picks a container, filters and copies the lines @pod-logs',
 test('following a pod reconnects after its container restarts and reports a deleted pod @follow-logs', async () => {
   test.setTimeout(180_000);
   const [pod] = await waitForRunningPods(2);
-  await podAction(pod, 'logs');
+  await podAction(pod, 'View logs for');
 
   const modal = window.getByTestId('log-modal');
   const content = modal.getByTestId('log-content');
@@ -714,7 +719,7 @@ test('Rollout Restart replaces every pod of the Deployment @restart-workload', a
   await openTab('Deployments');
   const deployment = row(WORKLOAD);
   await deployment.hover();
-  await deployment.locator('.action-button-restart').click();
+  await rowAction(deployment, 'Rollout restart for').click();
   await expect(toast('Restart triggered successfully')).toBeVisible({
     timeout: 30_000,
   });
@@ -742,7 +747,7 @@ test('a port-forward to a pod reaches it; a busy local port keeps the form open 
   });
   const local = modal.locator('.port-forward-modal__input').nth(1);
 
-  await podAction(pod, 'forward');
+  await podAction(pod, 'Forward port for');
   // The port the container declares is the suggestion.
   await expect(modal.locator('.port-forward-modal__input').first()).toHaveValue(
     '8080'
@@ -769,7 +774,7 @@ test('a port-forward to a pod reaches it; a busy local port keeps the form open 
   // and the form stays open to pick another port.
   const busy = await occupiedPort();
   try {
-    await podAction(pod, 'forward');
+    await podAction(pod, 'Forward port for');
     await local.fill(String(busy.port));
     await modal.getByRole('button', { name: 'Start Forward' }).click();
     // kubectl's own reason, not a start-up timeout.
@@ -780,7 +785,7 @@ test('a port-forward to a pod reaches it; a busy local port keeps the form open 
     ).toContainText(/unable to listen/i, { timeout: 30_000 });
     await expect(modal).toBeVisible();
     await expect(local).toHaveValue(String(busy.port));
-    await modal.locator('.port-forward-modal__cancel-btn').click();
+    await modal.getByRole('button', { name: 'Cancel' }).click();
     await expect(modal).not.toBeVisible();
   } finally {
     await busy.close();
@@ -792,9 +797,7 @@ test('a port-forward to a pod reaches it; a busy local port keeps the form open 
   await expect(forwards).toContainText(`pod/${pod}`);
   await expect(forwards).toContainText(`localhost:${port} → 8080`);
   await forwards.getByRole('button', { name: 'Stop' }).click();
-  await expect(window.locator('.port-forwards-page__empty-title')).toHaveText(
-    'No active port forwards'
-  );
+  await expect(window.getByText('No active port forwards')).toBeVisible();
 });
 
 test('a port-forward to CoreDNS serves its metrics until it is stopped @forward-port', async () => {
@@ -806,7 +809,7 @@ test('a port-forward to CoreDNS serves its metrics until it is stopped @forward-
   const service = row('kube-dns');
   await expect(service).toBeVisible({ timeout: 15_000 });
   await service.hover();
-  await service.locator('.action-button-forward').click();
+  await rowAction(service, 'Forward port for').click();
 
   const modal = window.locator('.base-modal-overlay');
   await expect(modal.locator('.base-modal-title')).toHaveText(
@@ -845,9 +848,7 @@ test('a port-forward to CoreDNS serves its metrics until it is stopped @forward-
   await expect(forward).toContainText(`localhost:${port} → 9153`);
 
   await forward.getByRole('button', { name: 'Stop' }).click();
-  await expect(window.locator('.port-forwards-page__empty-title')).toHaveText(
-    'No active port forwards'
-  );
+  await expect(window.getByText('No active port forwards')).toBeVisible();
   await expect
     .poll(
       async () => {
@@ -889,8 +890,8 @@ test('the PodSecurityAdmission tab shows the levels set on each namespace @pod-s
 
   // Each row is a namespace: it can be described, never deleted from here.
   await namespace.hover();
-  await expect(namespace.locator('.action-button-delete')).toHaveCount(0);
-  await namespace.locator('.action-button-describe').click();
+  await expect(rowAction(namespace, 'Delete')).toHaveCount(0);
+  await rowAction(namespace, 'Describe').click();
   const describe = window.getByTestId('describe-modal');
   await expect(describe).toContainText(
     'pod-security.kubernetes.io/enforce=baseline'
@@ -919,7 +920,7 @@ test('a suspended CronJob runs when asked and stays suspended @run-cronjob', asy
   const cronJob = row(CRONJOB);
   await expect(cronJob).toBeVisible({ timeout: 30_000 });
   await cronJob.hover();
-  await cronJob.locator('.action-button-run').click();
+  await rowAction(cronJob, 'Run').click();
   await expect(window.locator('.confirm-modal-body')).toContainText(
     'The CronJob is suspended, and stays so.'
   );
@@ -940,7 +941,7 @@ test('a suspended CronJob runs when asked and stays suspended @run-cronjob', asy
   await expect(row(job)).toHaveCount(0, { timeout: 60_000 });
 });
 
-test('a pod that does not stop goes at once when its deletion is forced @force-delete-pod', async () => {
+test('a pod that does not stop stays as Terminating, and goes at once when its deletion is forced @delete-resource @force-delete-pod', async () => {
   test.setTimeout(150_000);
   // The first process of a container ignores SIGTERM unless it handles it.
   const created = kubectl(
@@ -955,18 +956,84 @@ test('a pod that does not stop goes at once when its deletion is forced @force-d
   await openTab('Pods');
   const pod = row(STUBBORN);
   await expect(pod).toContainText('Running', { timeout: 60_000 });
-  await podAction(STUBBORN, 'delete');
   const dialog = window.locator('.confirm-modal-body');
+  const accepted = toast(`Deletion of pods/${STUBBORN} accepted`);
+
+  // Its 600 seconds do not keep Shoal waiting.
+  await podAction(STUBBORN, 'Delete');
+  await dialog.getByRole('button', { name: 'Delete pods' }).click();
+  await expect(accepted).toBeVisible({ timeout: 30_000 });
+  await expect(pod).toContainText('Terminating', { timeout: 30_000 });
+  await clearToasts(window);
+
+  await podAction(STUBBORN, 'Delete');
   await expect(dialog).toContainText(`pods/${STUBBORN}`);
   await dialog.getByRole('checkbox').check();
   await expect(dialog).toContainText('two copies of it at once');
   await dialog.getByRole('button', { name: 'Delete pods' }).click();
 
-  await expect(toast('Resource deleted successfully')).toBeVisible({
-    timeout: 60_000,
-  });
+  await expect(accepted).toBeVisible({ timeout: 60_000 });
   await expect(pod).toHaveCount(0, { timeout: 30_000 });
   expect(kubectl('get', 'pod', STUBBORN).stderr).toContain('NotFound');
+});
+
+test('the addresses of an Ingress open in the browser, from the mouse and the keyboard @browse-resources', async () => {
+  // Nothing in kind gives an Ingress its addresses: the test writes them.
+  const loadBalancer = {
+    ingress: [
+      { ip: '192.0.2.10' },
+      { ip: '192.0.2.11' },
+      { hostname: 'lb.e2e.example.com' },
+    ],
+  };
+  const created = kubectl(
+    ...['create', 'ingress', 'e2e-web'],
+    '--rule=lb.e2e.example.com/*=e2e-web:80,tls=e2e-cert'
+  );
+  expect(created.status, created.stderr).toBe(0);
+  const patched = kubectl(
+    ...['patch', 'ingress', 'e2e-web', '--subresource=status', '--type=merge'],
+    ...['-p', JSON.stringify({ status: { loadBalancer } })]
+  );
+  expect(patched.status, patched.stderr).toBe(0);
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as { __e2eOpened?: string[] }).__e2eOpened = opened;
+    shell.openExternal = async (url: string) => {
+      opened.push(url);
+    };
+  });
+  const opened = () =>
+    app.evaluate(
+      () => (globalThis as { __e2eOpened?: string[] }).__e2eOpened ?? []
+    );
+
+  await openClusterDetails();
+  await openTab('Ingresses');
+  const cell = row('e2e-web').locator('.address-cell');
+  await expect(cell).toContainText('192.0.2.10, 192.0.2.11', {
+    timeout: 30_000,
+  });
+
+  const list = window.getByRole('list', { name: 'Addresses of e2e-web' });
+  await expect(list).toBeHidden();
+  await cell.hover();
+  await expect(list.getByRole('link')).toHaveCount(3);
+  // The mouse goes from the cell to the last one, and the list is still there.
+  await list.getByRole('link', { name: 'lb.e2e.example.com' }).click();
+  await expect.poll(opened).toEqual(['https://lb.e2e.example.com/']);
+  await window.locator('.page-header, h1').first().hover();
+  await expect(list).toBeHidden();
+
+  await cell.getByRole('link', { name: '192.0.2.10' }).focus();
+  await expect(list).toBeVisible();
+  await window.keyboard.press('Tab');
+  await window.keyboard.press('Enter');
+  await expect
+    .poll(opened)
+    .toEqual(['https://lb.e2e.example.com/', 'http://192.0.2.11/']);
+  await window.keyboard.press('Escape');
+  await expect(list).toBeHidden();
 });
 
 test('deleting the Deployment removes it from the cluster @delete-resource', async () => {
@@ -975,7 +1042,7 @@ test('deleting the Deployment removes it from the cluster @delete-resource', asy
   await openTab('Deployments');
   const deployment = row(WORKLOAD);
   await deployment.hover();
-  await deployment.locator('.action-button-delete').click();
+  await rowAction(deployment, 'Delete').click();
 
   const confirm = window.locator('.confirm-modal-body');
   await expect(confirm).toContainText(`deployments/${WORKLOAD}`);

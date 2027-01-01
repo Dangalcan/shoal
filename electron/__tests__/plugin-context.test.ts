@@ -84,7 +84,6 @@ vi.mock('../services/plugins/storage-service', () => ({
     set: vi.fn(),
     delete: vi.fn(),
     clear: vi.fn(),
-    getAllByKey: vi.fn(),
   },
 }));
 
@@ -156,14 +155,6 @@ describe('Plugin Context', () => {
     vi.mocked(storageService.clear).mockImplementation((pluginId: string) => {
       mockStore.delete(pluginId);
     });
-    vi.mocked(storageService.getAllByKey).mockImplementation((key: string) => {
-      const result = new Map<string, any>();
-      for (const [pid, keyMap] of mockStore.entries()) {
-        if (keyMap.has(key)) result.set(pid, keyMap.get(key));
-      }
-      return result;
-    });
-
     vi.mocked(app.getPath).mockReturnValue('/userData');
 
     // Re-apply Promise return values for fs mocks — vi.resetAllMocks() clears mockResolvedValue
@@ -429,6 +420,30 @@ describe('Plugin Context', () => {
       expect(watchProcessMock.kill).toHaveBeenCalled();
     });
 
+    it.each([
+      [undefined, []],
+      ['shop', ['-n', 'shop']],
+      ['all', ['-A']],
+    ])('watchResources watches the namespace %j', (namespace, args) => {
+      vi.mocked(child_process.spawn).mockReturnValue({
+        stdout: { on: vi.fn() },
+        stderr: { on: vi.fn() },
+        on: vi.fn(),
+        kill: vi.fn(),
+      } as any);
+
+      context.kubernetes.watchResources('pods', () => {}, namespace);
+
+      expect(vi.mocked(child_process.spawn).mock.lastCall![1]).toEqual([
+        'get',
+        'pods',
+        ...args,
+        '--watch',
+        '-o',
+        'json',
+      ]);
+    });
+
     it('watchResources should refuse a type that looks like a kubectl flag', () => {
       vi.mocked(child_process.spawn).mockReturnValue({
         stdout: { on: vi.fn() },
@@ -474,13 +489,13 @@ describe('Plugin Context', () => {
       // Invalid JSON
       stdoutCallback(Buffer.from('{invalid}'));
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringMatching(/Failed to parse watch event for .*: SyntaxError/)
+        expect.stringContaining('could not handle an object: ')
       );
 
       // Stderr data
       stderrCallback(Buffer.from('error from kubectl'));
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringMatching(/Watch error for .* error from kubectl$/)
+        expect.stringMatching(/the watch of pods said: error from kubectl$/)
       );
 
       consoleErrorSpy.mockRestore();
@@ -566,7 +581,7 @@ describe('Plugin Context', () => {
       onError?.(new Error('spawn kubectl ENOENT'));
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        `[PluginContext] ${pluginId} watch of pods failed to start: spawn kubectl ENOENT`
+        `[PluginContext] ${pluginId}: the watch of pods could not start: spawn kubectl ENOENT`
       );
       consoleErrorSpy.mockRestore();
     });

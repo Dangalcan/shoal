@@ -1,4 +1,4 @@
-import { render, screen } from '../utils';
+import { renderInApp, screen } from '../utils';
 import userEvent from '@testing-library/user-event';
 import { createMockElectronAPI } from '../utils/mocks';
 import { vi } from 'vitest';
@@ -54,12 +54,12 @@ export async function deleteClusterViaUI(
 /**
  * Standard render for Clusters page with optional initial data.
  */
-export function renderClustersPage(clusters?: string[]) {
+export async function renderClustersPage(clusters?: string[]) {
   if (clusters) {
     mockClusters(clusters);
   } else {
     mockClusters([]);
   }
 
-  return render(React.createElement(Clusters), { api: mockApi });
+  return renderInApp(React.createElement(Clusters), { api: mockApi });
 }

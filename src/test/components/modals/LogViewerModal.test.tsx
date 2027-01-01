@@ -113,12 +113,8 @@ describe('LogViewerModal', () => {
     fireEvent.click(autoRefreshBtn);
     expect(autoRefreshBtn).toHaveClass('active');
 
-    // Fast forward time
-    await vi.advanceTimersByTimeAsync(5500);
-
-    // Should have called getLogs again (initial + 1 interval)
-    // Note: initial call is 1, interval is 1. Total 2.
-    // We verify call count > 1
+    await act(async () => vi.advanceTimersByTimeAsync(5500));
+    // When it opened, and after one interval.
     expect(window.electron.getLogs).toHaveBeenCalledTimes(2);
 
     // Click to disable

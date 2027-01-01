@@ -63,6 +63,7 @@ describe('ResourceRow', () => {
     onRestart: vi.fn(),
     onLogs: vi.fn(),
     onDelete: vi.fn(),
+    onPluginAction: vi.fn(),
   };
 
   it('should render row with name cell', () => {
@@ -206,6 +207,7 @@ describe('ResourceRow', () => {
             onDescribe={vi.fn()}
             onYaml={vi.fn()}
             onDelete={vi.fn()}
+            onPluginAction={vi.fn()}
           />
         </tbody>
       </table>

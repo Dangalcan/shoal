@@ -30,7 +30,7 @@ describe('delete dialog wording', () => {
   });
 
   it('offers to remove the kubeconfig entry for a remote context', async () => {
-    renderClustersPage(['kind-dev', 'prod-eks']);
+    await renderClustersPage(['kind-dev', 'prod-eks']);
 
     fireEvent.click(await screen.findByTitle('Delete prod-eks'));
     expect(
@@ -47,7 +47,7 @@ describe('delete dialog wording', () => {
   });
 
   it('still says Delete Cluster for a kind cluster', async () => {
-    renderClustersPage(['kind-dev']);
+    await renderClustersPage(['kind-dev']);
 
     fireEvent.click(await screen.findByTitle('Delete kind-dev'));
     expect(

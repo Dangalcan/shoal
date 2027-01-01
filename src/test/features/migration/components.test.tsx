@@ -35,12 +35,11 @@ describe('SourcePicker', () => {
     const compose = within(group).getByRole('radio', {
       name: 'Docker Compose',
     });
-    const nomad = within(group).getByRole('radio', { name: 'Nomad' });
+    // Only what is new says so.
+    const nomad = within(group).getByRole('radio', { name: 'Nomad Beta' });
+    expect(compose).toHaveAccessibleDescription(/docker-compose\.yml/);
     expect(compose).toBeChecked();
     expect(nomad).not.toBeChecked();
-    // Only what is new says so.
-    expect(within(group).getAllByText('Beta')).toHaveLength(1);
-    expect(nomad.closest('label')).toHaveTextContent('Beta');
 
     fireEvent.click(nomad);
     expect(onChange).toHaveBeenCalledWith('nomad');
@@ -49,15 +48,12 @@ describe('SourcePicker', () => {
   it('marks the chosen source and can be switched off', () => {
     render(<SourcePicker value="nomad" onChange={vi.fn()} disabled />);
 
-    const nomad = screen.getByRole('radio', { name: 'Nomad' });
+    const nomad = screen.getByRole('radio', { name: 'Nomad Beta' });
     expect(nomad).toBeChecked();
     expect(nomad).toBeDisabled();
-    expect(nomad.closest('label')).toHaveClass(
-      'migration-page__source--selected'
-    );
     expect(
-      screen.getByRole('radio', { name: 'Docker Compose' }).closest('label')
-    ).not.toHaveClass('migration-page__source--selected');
+      screen.getByRole('radio', { name: 'Docker Compose' })
+    ).not.toBeChecked();
   });
 });
 

@@ -17,7 +17,6 @@ import type {
   PageExtension,
 } from '../../types/plugin-types';
 
-import { spawn } from 'child_process';
 import { EventEmitter } from 'events';
 import { pluginEventBus } from './plugin-events';
 import { pluginNotifications } from './plugin-notifications';
@@ -25,13 +24,14 @@ import { storageService } from './storage-service';
 import { getPluginExtensions, savePluginExtensions } from './plugin-extensions';
 import { getErrorMessage } from '../../utils/error-utils';
 import { kubernetesService } from '../kubernetes/kubernetes-service';
+import { watchResources } from '../kubernetes/resource-watch';
 import { pluginLog } from './plugin-log';
 import { withoutSecretData } from '../../shared/secret-redaction';
-import { startFromPath } from '../../utils/start-from-path';
 import {
   KUBERNETES_METHOD_PERMISSION,
   assertPluginPermission,
 } from './plugin-permissions';
+import { sendEvent } from '../../utils/send-event';
 
 async function wrapK8sCall<T>(fn: () => Promise<T>, label: string): Promise<T> {
   try {
@@ -195,73 +195,29 @@ export function createPluginContext(
       );
     },
 
-    watchResources: (type: string, callback: (event: unknown) => void) => {
+    watchResources: (
+      type: string,
+      callback: (event: unknown) => void,
+      namespace?: string
+    ) => {
       gate('watchResources');
-      // Validate resource type: no spaces or shell syntax, and no leading
-      // "-" so a plugin cannot slip a kubectl flag in as the type.
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9.\-/]*$/.test(type)) {
-        throw new Error(`Invalid resource type: "${type}"`);
-      }
-
+      const stopWatch = watchResources(
+        type,
+        {
+          onObject: (object) => callback(redact(object)),
+          onProblem: (what, detail) =>
+            log.error(
+              `[PluginContext] ${pluginId}: the watch of ${type} ${what}:`,
+              detail
+            ),
+        },
+        namespace
+      );
       log.info(`[PluginContext] ${pluginId} started watching ${type}`);
 
-      const watchProcess = startFromPath(() =>
-        spawn('kubectl', ['get', type, '--watch', '-o', 'json'])
-      );
-      watchProcess.on('error', (error: Error) =>
-        log.error(
-          `[PluginContext] ${pluginId} watch of ${type} failed to start:`,
-          error.message
-        )
-      );
-
-      let buffer = '';
-
-      watchProcess.stdout.on('data', (data: Buffer) => {
-        buffer += data.toString();
-
-        // Kubectl outputs one full JSON object at a time for each event.
-        // We can try to parse the buffer. If it fails, we wait for more data.
-        // A simple way is to find the balance of braces.
-        let braceCount = 0;
-        let startIndex = -1;
-
-        for (let i = 0; i < buffer.length; i++) {
-          if (buffer[i] === '{') {
-            if (braceCount === 0) startIndex = i;
-            braceCount++;
-          } else if (buffer[i] === '}') {
-            braceCount--;
-            if (braceCount === 0 && startIndex !== -1) {
-              const jsonStr = buffer.substring(startIndex, i + 1);
-              try {
-                const event = JSON.parse(jsonStr);
-                callback(redact(event));
-              } catch (e) {
-                log.error(
-                  `[PluginContext] Failed to parse watch event for ${pluginId}:`,
-                  e
-                );
-              }
-              // Move buffer forward
-              buffer = buffer.substring(i + 1);
-              i = -1; // Reset loop
-            }
-          }
-        }
-      });
-
-      watchProcess.stderr.on('data', (data: Buffer) => {
-        log.error(
-          `[PluginContext] Watch error for ${pluginId} (${type}):`,
-          data.toString()
-        );
-      });
-
-      // Return cleanup function
       const stop = () => {
         log.info(`[PluginContext] ${pluginId} stopped watching ${type}`);
-        watchProcess.kill();
+        stopWatch();
         activeWatches.delete(stop);
       };
       activeWatches.add(stop);
@@ -391,7 +347,7 @@ export function createPluginContext(
           }
           const win = pluginEventBus.getMainWindow();
           if (win) {
-            win.webContents.send('plugin-modal', {
+            sendEvent(win.webContents, 'plugin-modal', {
               pluginId,
               component,
               props,

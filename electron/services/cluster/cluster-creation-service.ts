@@ -22,7 +22,7 @@
 
 import path from 'path';
 import { setTimeout as delay } from 'timers/promises';
-import type { Result } from '../../types/plugin-types';
+import type { Result } from '../../types/result';
 import type {
   ClusterCreateOutcome,
   ClusterCreation,

@@ -8,7 +8,8 @@
  *
  * Correctness rules:
  *  - concurrent identical reads share one promise (in-flight dedup)
- *  - a resolved entry is served for at most `ttlMs`
+ *  - a resolved entry is served for at most `ttlMs`, and never to who asks for
+ *    a fresh one (a table that waits for a row to go)
  *  - rejected fetches are never cached
  *  - every cluster mutation calls `clear()` so the next read is fresh
  */
@@ -32,12 +33,20 @@ export class ResourceReadCache {
    * share its promise with any caller arriving before it settles. An
    * in-flight read is shared however long it takes: a kubectl stuck on a
    * credential prompt must not get a new copy from every poll.
+   *
+   * @param options.fresh Do not take an answer that is already there. The new
+   *   one takes its place, for everybody.
    */
-  getOrFetch(key: string, fetch: () => Promise<unknown[]>): Promise<unknown[]> {
+  getOrFetch<T>(
+    key: string,
+    fetch: () => Promise<T[]>,
+    { fresh = false }: { fresh?: boolean } = {}
+  ): Promise<T[]> {
     const now = Date.now();
     const hit = this.entries.get(key);
-    if (hit && (!hit.settled || now - hit.at < this.ttlMs)) {
-      return hit.promise;
+    if (hit && (!hit.settled || (!fresh && now - hit.at < this.ttlMs))) {
+      // A key names one list, so its promise is of the type asked for.
+      return hit.promise as Promise<T[]>;
     }
 
     const promise = fetch();

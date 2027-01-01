@@ -69,7 +69,7 @@ export function ManifestCard({
       </div>
       <div className="card-body">
         <div className="manifest-info">
-          <span>Context: {m.cluster_context}</span>
+          <span>Context: {m.cluster_context || 'asked when applied'}</span>
           <span>
             Updated: {parseSqliteTimestamp(m.updated_at).toLocaleDateString()}
           </span>

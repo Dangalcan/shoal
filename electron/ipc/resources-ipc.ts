@@ -8,17 +8,14 @@
  * again) and execute via safeExec argument arrays; no shell is involved.
  */
 
-import { randomBytes } from 'crypto';
-import { ipcMain } from 'electron';
 import { safeExec } from '../utils/safe-exec';
 import {
   kubernetesService,
   kubectlReadType,
   READ_TIMEOUT_MS,
 } from '../services/kubernetes/kubernetes-service';
-import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import {
-  wrapIpcHandler,
+  handleIpc,
   assertContext,
   assertResourceType,
   assertResourceName,
@@ -33,274 +30,206 @@ function optionalNamespaceArgs(namespace?: string): string[] {
   return namespace ? ['-n', namespace] : [];
 }
 
-/** The longest name whose pods can still carry it in a label. */
-const MAX_JOB_NAME = 63;
-
-/** A name for a Job that is run by hand: `backup-manual-3f9a1c`. */
-function manualJobName(cronJob: string): string {
-  const suffix = `-manual-${randomBytes(3).toString('hex')}`;
-  // What is left of a long name cannot end in a dot or a hyphen.
-  const start = cronJob
-    .slice(0, MAX_JOB_NAME - suffix.length)
-    .replace(/[^a-z0-9]+$/, '');
-  return start + suffix;
-}
-
 export function registerResourcesIpcHandlers(): void {
-  ipcMain.handle(
-    'get-pods',
-    wrapIpcHandler('get-pods', async (_event, contextName) => {
+  handleIpc('get-pods', async (_event, contextName) => {
+    assertContext(contextName);
+    // Routed through the service so identical plugin/widget polls hit the
+    // shared short-TTL read cache instead of spawning kubectl each time.
+    return await kubernetesService.getResources('pods', 'all', contextName);
+  });
+
+  handleIpc('get-namespaces', async (_event, contextName) => {
+    assertContext(contextName);
+    const { stdout } = await safeExec(
+      'kubectl',
+      ['get', 'namespaces', '--context', contextName, '-o', 'name'],
+      { timeout: READ_TIMEOUT_MS }
+    );
+    return stdout
+      .trim()
+      .split('\n')
+      .map((ns) => ns.replace('namespace/', ''))
+      .filter(Boolean);
+  });
+
+  handleIpc(
+    'get-resources',
+    async (_event, { contextName, resourceType, namespace, fresh }) => {
       assertContext(contextName);
-      // Routed through the service so identical plugin/widget polls hit the
-      // shared short-TTL read cache instead of spawning kubectl each time.
-      return await kubernetesService.getResources('pods', 'all', contextName);
-    })
+      assertResourceType(resourceType);
+      if (namespace !== 'all') assertNamespace(namespace);
+      return await kubernetesService.getResources(
+        resourceType,
+        namespace,
+        contextName,
+        { fresh }
+      );
+    }
   );
 
-  ipcMain.handle(
-    'get-namespaces',
-    wrapIpcHandler('get-namespaces', async (_event, contextName) => {
+  handleIpc('get-pod-metrics', async (_event, { contextName, namespace }) => {
+    assertContext(contextName);
+    if (namespace !== 'all') assertNamespace(namespace);
+    return await kubernetesService.getPodMetrics(namespace, contextName);
+  });
+
+  handleIpc(
+    'get-logs',
+    async (
+      _event,
+      {
+        contextName,
+        podName,
+        namespace,
+        tailLines,
+        container,
+        timestamps,
+        sinceSeconds,
+      }
+    ) => {
       assertContext(contextName);
+      assertResourceName(podName);
+      if (container !== undefined) assertResourceName(container);
+      const tail =
+        tailLines && Number.isInteger(tailLines) && tailLines > 0
+          ? tailLines
+          : DEFAULT_LOG_TAIL_LINES;
+      const since =
+        sinceSeconds && Number.isInteger(sinceSeconds) && sinceSeconds > 0
+          ? sinceSeconds
+          : null;
       const { stdout } = await safeExec(
         'kubectl',
-        ['get', 'namespaces', '--context', contextName, '-o', 'name'],
+        [
+          'logs',
+          podName,
+          '--context',
+          contextName,
+          ...optionalNamespaceArgs(namespace),
+          `--tail=${tail}`,
+          ...(container ? ['-c', container] : []),
+          ...(timestamps === true ? ['--timestamps'] : []),
+          ...(since ? [`--since=${since}s`] : []),
+        ],
         { timeout: READ_TIMEOUT_MS }
       );
-      return stdout
-        .trim()
-        .split('\n')
-        .map((ns) => ns.replace('namespace/', ''))
-        .filter(Boolean);
-    })
+      return stdout;
+    }
   );
 
-  ipcMain.handle(
-    'get-resources',
-    wrapIpcHandler(
-      'get-resources',
-      async (_event, { contextName, resourceType, namespace }) => {
-        assertContext(contextName);
-        assertResourceType(resourceType);
-        if (namespace !== 'all') assertNamespace(namespace);
-        return await kubernetesService.getResources(
-          resourceType,
-          namespace,
-          contextName
-        );
-      }
-    )
-  );
-
-  ipcMain.handle(
-    'get-pod-metrics',
-    wrapIpcHandler(
-      'get-pod-metrics',
-      async (_event, { contextName, namespace }) => {
-        assertContext(contextName);
-        if (namespace !== 'all') assertNamespace(namespace);
-        return await kubernetesService.getPodMetrics(namespace, contextName);
-      }
-    )
-  );
-
-  ipcMain.handle(
-    'get-logs',
-    wrapIpcHandler(
-      'get-logs',
-      async (
-        _event,
-        {
-          contextName,
-          podName,
-          namespace,
-          tailLines,
-          container,
-          timestamps,
-          sinceSeconds,
-        }
-      ) => {
-        assertContext(contextName);
-        assertResourceName(podName);
-        if (container !== undefined) assertResourceName(container);
-        const tail =
-          Number.isInteger(tailLines) && tailLines > 0
-            ? tailLines
-            : DEFAULT_LOG_TAIL_LINES;
-        const since =
-          Number.isInteger(sinceSeconds) && sinceSeconds > 0
-            ? sinceSeconds
-            : null;
-        const { stdout } = await safeExec(
-          'kubectl',
-          [
-            'logs',
-            podName,
-            '--context',
-            contextName,
-            ...optionalNamespaceArgs(namespace),
-            `--tail=${tail}`,
-            ...(container ? ['-c', container] : []),
-            ...(timestamps === true ? ['--timestamps'] : []),
-            ...(since ? [`--since=${since}s`] : []),
-          ],
-          { timeout: READ_TIMEOUT_MS }
-        );
-        return stdout;
-      }
-    )
-  );
-
-  ipcMain.handle(
+  handleIpc(
     'describe-resource',
-    wrapIpcHandler(
-      'describe-resource',
-      async (
-        _event,
-        { contextName, resourceType, resourceName, namespace }
-      ) => {
-        assertContext(contextName);
-        assertResourceType(resourceType);
-        assertResourceName(resourceName);
-        const { stdout } = await safeExec(
-          'kubectl',
-          [
-            'describe',
-            kubectlReadType(resourceType),
-            resourceName,
-            '--context',
-            contextName,
-            ...optionalNamespaceArgs(namespace),
-          ],
-          { timeout: READ_TIMEOUT_MS }
-        );
-        return stdout;
-      }
-    )
+    async (_event, { contextName, resourceType, resourceName, namespace }) => {
+      assertContext(contextName);
+      assertResourceType(resourceType);
+      assertResourceName(resourceName);
+      const { stdout } = await safeExec(
+        'kubectl',
+        [
+          'describe',
+          kubectlReadType(resourceType),
+          resourceName,
+          '--context',
+          contextName,
+          ...optionalNamespaceArgs(namespace),
+        ],
+        { timeout: READ_TIMEOUT_MS }
+      );
+      return stdout;
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'get-resource-yaml',
-    wrapIpcHandler(
-      'get-resource-yaml',
-      async (
-        _event,
-        { contextName, resourceType, resourceName, namespace }
-      ) => {
-        assertContext(contextName);
-        assertResourceType(resourceType);
-        assertResourceName(resourceName);
-        const { stdout } = await safeExec(
-          'kubectl',
-          [
-            'get',
-            kubectlReadType(resourceType),
-            resourceName,
-            '--context',
-            contextName,
-            ...optionalNamespaceArgs(namespace),
-            '-o',
-            'yaml',
-          ],
-          { timeout: READ_TIMEOUT_MS }
-        );
-        return stdout;
-      }
-    )
+    async (_event, { contextName, resourceType, resourceName, namespace }) => {
+      assertContext(contextName);
+      assertResourceType(resourceType);
+      assertResourceName(resourceName);
+      const { stdout } = await safeExec(
+        'kubectl',
+        [
+          'get',
+          kubectlReadType(resourceType),
+          resourceName,
+          '--context',
+          contextName,
+          ...optionalNamespaceArgs(namespace),
+          '-o',
+          'yaml',
+        ],
+        { timeout: READ_TIMEOUT_MS }
+      );
+      return stdout;
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'rollout-restart',
-    wrapIpcHandler(
-      'rollout-restart',
-      async (
-        _event,
-        { contextName, resourceType, resourceName, namespace }
-      ) => {
-        assertContext(contextName);
-        assertResourceType(resourceType);
-        assertResourceName(resourceName);
-        await safeExec('kubectl', [
-          'rollout',
-          'restart',
-          `${resourceType}/${resourceName}`,
-          '--context',
-          contextName,
-          ...optionalNamespaceArgs(namespace),
-        ]);
-        resourceReadCache.clear();
-      }
-    )
+    async (_event, { contextName, resourceType, resourceName, namespace }) => {
+      assertContext(contextName);
+      assertObjectNamespace(namespace);
+      await kubernetesService.restartRollout(
+        resourceType,
+        resourceName,
+        namespace,
+        contextName
+      );
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'run-cronjob',
-    wrapIpcHandler(
-      'run-cronjob',
-      async (_event, { contextName, resourceName, namespace }) => {
-        assertContext(contextName);
-        assertResourceName(resourceName);
-        const job = manualJobName(resourceName);
-        await safeExec('kubectl', [
-          'create',
-          'job',
-          job,
-          `--from=cronjob/${resourceName}`,
-          '--context',
-          contextName,
-          ...optionalNamespaceArgs(namespace),
-        ]);
-        resourceReadCache.clear();
-        return job;
-      }
-    )
+    async (_event, { contextName, resourceName, namespace }) => {
+      assertContext(contextName);
+      assertObjectNamespace(namespace);
+      return await kubernetesService.runCronJob(
+        resourceName,
+        namespace,
+        contextName
+      );
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'scale-resource',
-    wrapIpcHandler(
-      'scale-resource',
-      async (
-        _event,
-        { contextName, resourceType, resourceName, namespace, replicas }
-      ) => {
-        assertContext(contextName);
-        assertResourceType(resourceType);
-        assertResourceName(resourceName);
-        assertObjectNamespace(namespace);
-        if (!Number.isInteger(replicas) || replicas < 0) {
-          throw new Error(`Invalid replica count: "${replicas}"`);
-        }
-        return await kubernetesService.scaleResource(
-          resourceType,
-          resourceName,
-          namespace,
-          replicas,
-          contextName
-        );
+    async (
+      _event,
+      { contextName, resourceType, resourceName, namespace, replicas }
+    ) => {
+      assertContext(contextName);
+      assertResourceType(resourceType);
+      assertResourceName(resourceName);
+      assertObjectNamespace(namespace);
+      if (!Number.isInteger(replicas) || replicas < 0) {
+        throw new Error(`Invalid replica count: "${replicas}"`);
       }
-    )
+      return await kubernetesService.scaleResource(
+        resourceType,
+        resourceName,
+        namespace,
+        replicas,
+        contextName
+      );
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'delete-resource',
-    wrapIpcHandler(
-      'delete-resource',
-      async (
-        _event,
-        { contextName, resourceType, resourceName, namespace, force }
-      ) => {
-        assertContext(contextName);
-        assertResourceType(resourceType);
-        assertResourceName(resourceName);
-        assertObjectNamespace(namespace);
-        return await kubernetesService.deleteResource(
-          resourceType,
-          resourceName,
-          namespace,
-          contextName,
-          force === true
-        );
-      }
-    )
+    async (
+      _event,
+      { contextName, resourceType, resourceName, namespace, force, wait }
+    ) => {
+      assertContext(contextName);
+      assertResourceType(resourceType);
+      assertResourceName(resourceName);
+      assertObjectNamespace(namespace);
+      return await kubernetesService.deleteResource(
+        resourceType,
+        resourceName,
+        namespace,
+        contextName,
+        { force: force === true, wait: wait !== false }
+      );
+    }
   );
 }

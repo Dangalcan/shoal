@@ -112,7 +112,7 @@ function PodTerminalDialog({
         <div className="pod-terminal-modal__area">
           {loading && (
             <div className="pod-terminal-modal__status">
-              <Loader2 size={20} className="animate-spin" />
+              <Loader2 size={20} className="icon-spin" />
               <span>
                 Opening {shell} in {podName}...
               </span>

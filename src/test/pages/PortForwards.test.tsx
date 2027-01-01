@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '../utils';
+import { act, render, screen, waitFor } from '../utils';
 import userEvent from '@testing-library/user-event';
 import { PortForwards } from '../../pages/PortForwards';
 import type { PortForwardInfo } from '../../types';
@@ -115,7 +115,7 @@ describe('PortForwards page', () => {
     window.electron.portForwardList = vi
       .fn()
       .mockResolvedValue({ success: true, data: [] });
-    closedCb!(forward, 'pod deleted');
+    act(() => closedCb!(forward, 'pod deleted'));
 
     await waitFor(() => {
       expect(screen.getByText('No active port forwards')).toBeInTheDocument();

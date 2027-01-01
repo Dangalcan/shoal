@@ -52,10 +52,10 @@ exports.fetchPods = async () => {
   return ctx.kubernetes.getResources('pods', 'default');
 };
 
-exports.startWatch = () => {
+exports.startWatch = (...namespace) => {
   stopWatchFn = ctx.kubernetes.watchResources('pods', (event) => {
     received.push(event);
-  });
+  }, ...namespace);
   return 'started';
 };
 
@@ -343,6 +343,31 @@ describe('PluginHostRuntime', () => {
       error: expect.stringContaining('plugin exploded'),
     });
   });
+
+  it.each([
+    [[], ['pods']],
+    [['all'], ['pods', null, 'all']],
+  ])(
+    'asks for a watch with the callback between the type and the namespace: %j',
+    async (namespace, args) => {
+      init();
+      invoke(1, 'activate', true);
+      port.emit({
+        type: 'invoke',
+        id: 2,
+        name: 'startWatch',
+        withContext: false,
+        args: namespace,
+      });
+      await flush();
+
+      expect(
+        port
+          .ofType('context-call')
+          .find((c) => c.path === 'kubernetes.watchResources')
+      ).toMatchObject({ args, callbacks: [{ index: 1 }] });
+    }
+  );
 
   it('bridges watchResources callbacks and unsubscribes on cleanup', async () => {
     init();
