@@ -75,6 +75,9 @@ All notable changes to Shoal are documented here. The format follows
   0.10.0 on, every version is also tried with the tests and the plugins of the
   one before, and with an update from it. What plugins may use is written down
   in `compatibility/plugin-api.txt` and stays.
+- `watchResources` of the plugin API takes a namespace, or `'all'` for every one,
+  as its third argument. Without it, a plugin still watches the namespace of the
+  context.
 - The tables of a cluster have a search box that leaves only the rows whose name
   contains what you type, and says how many they are (`3 of 40`). The text stays
   when you change the tab or the namespace. Events are searched by the object

@@ -420,6 +420,30 @@ describe('Plugin Context', () => {
       expect(watchProcessMock.kill).toHaveBeenCalled();
     });
 
+    it.each([
+      [undefined, []],
+      ['shop', ['-n', 'shop']],
+      ['all', ['-A']],
+    ])('watchResources watches the namespace %j', (namespace, args) => {
+      vi.mocked(child_process.spawn).mockReturnValue({
+        stdout: { on: vi.fn() },
+        stderr: { on: vi.fn() },
+        on: vi.fn(),
+        kill: vi.fn(),
+      } as any);
+
+      context.kubernetes.watchResources('pods', () => {}, namespace);
+
+      expect(vi.mocked(child_process.spawn).mock.lastCall![1]).toEqual([
+        'get',
+        'pods',
+        ...args,
+        '--watch',
+        '-o',
+        'json',
+      ]);
+    });
+
     it('watchResources should refuse a type that looks like a kubectl flag', () => {
       vi.mocked(child_process.spawn).mockReturnValue({
         stdout: { on: vi.fn() },

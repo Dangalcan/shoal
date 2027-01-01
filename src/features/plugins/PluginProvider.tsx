@@ -17,10 +17,12 @@ import { toast } from 'sonner';
 import type {
   Plugin,
   PluginConfigProblem,
+  PluginInstallPlan,
   PluginScaffoldOptions,
 } from '../../../electron/types/plugin-types';
 import { useApi } from '../../services/api-context';
-import { usePluginActions } from './usePluginActions';
+import { InstallPlanModal } from './InstallPlanModal';
+import { usePluginActions, type PreparedInstall } from './usePluginActions';
 
 interface PluginContextType {
   plugins: Plugin[];
@@ -49,7 +51,9 @@ interface PluginContextType {
   activateLicense: (pluginId: string, key: string) => Promise<void>;
   startTrial: (pluginId: string) => Promise<void>;
   deactivateLicense: (pluginId: string) => Promise<void>;
-  installPlugin: (pluginId: string) => Promise<void>;
+  prepareInstall: (pluginId: string) => Promise<PreparedInstall | null>;
+  /** False when the user did not want the other plugins it needs. */
+  installPlugin: (pluginId: string) => Promise<boolean>;
   getSettings: (pluginId: string) => Promise<Record<string, unknown>>;
   saveSettings: (
     pluginId: string,
@@ -104,6 +108,32 @@ function useConfigProblem() {
   return { configProblem, dismissConfigProblem };
 }
 
+/**
+ * Asks the user about the plugins that one of the marketplace brings with it.
+ * Two installs can be waiting for their answer at once: one question at a time.
+ */
+function useInstallQuestions() {
+  const [questions, setQuestions] = useState<
+    { plan: PluginInstallPlan; answer: (accepted: boolean) => void }[]
+  >([]);
+
+  const acceptPlan = useCallback(
+    (plan: PluginInstallPlan) =>
+      new Promise<boolean>((resolve) => {
+        const answer = (accepted: boolean) => {
+          setQuestions((waiting) =>
+            waiting.filter((question) => question.plan !== plan)
+          );
+          resolve(accepted);
+        };
+        setQuestions((waiting) => [...waiting, { plan, answer }]);
+      }),
+    []
+  );
+
+  return { question: questions[0], acceptPlan };
+}
+
 export function PluginProvider({ children }: PluginProviderProps) {
   const api = useApi();
   const [plugins, setPlugins] = useState<Plugin[]>([]);
@@ -147,7 +177,8 @@ export function PluginProvider({ children }: PluginProviderProps) {
     await loadPlugins();
   };
 
-  const actions = usePluginActions(plugins, refreshPlugins);
+  const { question, acceptPlan } = useInstallQuestions();
+  const actions = usePluginActions(plugins, refreshPlugins, acceptPlan);
 
   // Load plugins on mount. loadPlugins keeps its error in state and
   // checkForUpdates toasts its own, so neither promise needs a handler here.
@@ -186,7 +217,16 @@ export function PluginProvider({ children }: PluginProviderProps) {
   };
 
   return (
-    <PluginContext.Provider value={value}>{children}</PluginContext.Provider>
+    <PluginContext.Provider value={value}>
+      {children}
+      {question && (
+        <InstallPlanModal
+          key={question.plan.id}
+          plan={question.plan}
+          onAnswer={question.answer}
+        />
+      )}
+    </PluginContext.Provider>
   );
 }
 
