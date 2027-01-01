@@ -32,6 +32,7 @@ import type {
   FolderDeleteMode,
   Manifest,
   ManifestApplyOptions,
+  ManifestContextMove,
   ManifestFolder,
   ManifestFolderApplyResult,
 } from './manifest-types';
@@ -339,11 +340,18 @@ export interface ElectronAPI {
   ) => Promise<Result<boolean>>;
   /**
    * Gives one context ('' for none) to every manifest directly inside a
-   * folder, all at once, and says how many were of another one.
+   * folder, all at once, and says which ones were of another.
    */
   setManifestFolderContext: (
     folderId: number,
     context: string
+  ) => Promise<Result<ManifestContextMove>>;
+  /**
+   * Gives back to the manifests of a move the context that each one had, all
+   * at once, and says to how many. One that was changed later stays.
+   */
+  undoManifestContextMove: (
+    move: ManifestContextMove
   ) => Promise<Result<number>>;
 
   // Migration (to Kubernetes, by source)

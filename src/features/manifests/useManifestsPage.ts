@@ -4,6 +4,7 @@ import { useApi } from '../../services/api-context';
 import { useClusterContext } from '../clusters/ClusterContext';
 import type { Manifest, ManifestFolder } from '../../types.d';
 import { contextsOf } from './ContextChoice';
+import { useLibraryChanges } from './library-changes';
 import { useManifestFolders } from './useManifestFolders';
 import { useManifestEditor } from './useManifestEditor';
 import { useManifestImport } from './useManifestImport';
@@ -75,6 +76,7 @@ export function useManifestsPage() {
     error: manifestsError,
     refetch: fetchManifests,
   } = useManifestList();
+  useLibraryChanges(fetchManifests);
 
   const folders = useManifestFolders({ onManifestsChanged: fetchManifests });
   const { currentFolderId, foldersError, refetchFolders } = folders;
@@ -93,6 +95,7 @@ export function useManifestsPage() {
   const { currentContext: activeContext } = useClusterContext();
 
   const editor = useManifestEditor({
+    manifests,
     activeContext,
     save: (editingId, form, context) =>
       api.saveManifest({
@@ -119,9 +122,9 @@ export function useManifestsPage() {
 
   // One memory for both ways of applying: two would write over each other.
   const applyMemory = useApplyNamespaceMemory();
-  const actions = useManifestActions(fetchManifests, applyMemory);
+  const actions = useManifestActions(manifests, fetchManifests, applyMemory);
   const folderApply = useFolderApply(manifests, applyMemory);
-  const folderContext = useFolderContext(manifests, fetchManifests);
+  const folderContext = useFolderContext(manifests);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
 
   const visibleManifests = useMemo(

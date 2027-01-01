@@ -67,6 +67,23 @@ describe('handleAsyncOperation', () => {
     });
   });
 
+  it('puts a button on the success, for what it did', async () => {
+    const undone = vi.fn();
+    await handleAsyncOperation(async () => ({ success: true, data: 7 }), {
+      ...options,
+      successToast: (id) => ({
+        duration: 20_000,
+        action: { label: 'Undo', onClick: () => undone(id) },
+      }),
+    });
+
+    const [message, shown] = mockToast.success.mock.lastCall!;
+    expect(message).toBe('Cluster deleted.');
+    expect(shown).toMatchObject({ id: 'toast-1', duration: 20_000 });
+    shown.action.onClick();
+    expect(undone).toHaveBeenCalledWith(7);
+  });
+
   it('says more about the success', async () => {
     await handleAsyncOperation(async () => ({ success: true, data: 1 }), {
       ...options,

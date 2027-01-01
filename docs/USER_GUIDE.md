@@ -263,6 +263,7 @@ To move all the manifests of a folder at once, open it and click **Change contex
 - It moves what **Apply folder** applies: every manifest directly inside the folder, whatever its context. That includes those without one and those whose context is no longer in the kubeconfig. The ones of its subfolders stay as they are: open the subfolder to move them.
 - All of them move, or none if something fails.
 - As with one manifest, nothing changes in the clusters: what you applied to the old one is still there, and the dialog says so.
+- The notification that says it is done has an **Undo** button for 20 seconds. Each manifest goes back to the context it had, or to none. It works from any page, and for each folder you moved. A manifest that you moved again or deleted after that stays as it is, and the others go back. With the keyboard, **Alt+T** (Option+T on macOS) goes to the notifications, which wait while you are there, and **Tab** to the button.
 
 ### Applying a Manifest
 

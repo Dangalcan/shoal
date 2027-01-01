@@ -9,6 +9,7 @@ import { manifestDb } from '../database';
 import type {
   FolderDeleteMode,
   Manifest,
+  ManifestContextMove,
   ManifestFolder,
 } from '../types/manifest-types';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
@@ -67,6 +68,20 @@ function assertManifest(
   }
   if (m.cluster_context !== undefined) {
     assertManifestContext(m.cluster_context);
+  }
+}
+
+function assertContextMove(
+  value: unknown
+): asserts value is ManifestContextMove {
+  const move = value as Partial<ManifestContextMove> | null | undefined;
+  if (!move || !Array.isArray(move.previous)) {
+    throw new Error('Invalid context move');
+  }
+  assertManifestContext(move.context);
+  for (const manifest of move.previous) {
+    assertId(manifest?.id, 'manifest id');
+    assertManifestContext(manifest.context);
   }
 }
 
@@ -185,4 +200,9 @@ function registerManifestFoldersIpcHandlers(): void {
       return manifestDb.setFolderContext(folderId, context);
     }
   );
+
+  handleIpc('undo-manifest-context-move', async (_event, move: unknown) => {
+    assertContextMove(move);
+    return manifestDb.undoContextMove(move);
+  });
 }

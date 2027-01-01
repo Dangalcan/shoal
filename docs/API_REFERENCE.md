@@ -558,10 +558,17 @@ Moves a folder under a new parent, or to the root when `parentId` is `null`. Mov
 
 ### `setManifestFolderContext(folderId, context)`
 
-Gives one context to every manifest directly inside a folder (not the ones of its subfolders), whatever the one they had: the manifests that `applyManifestFolder` applies. It is one write to the database: all of them change, or none. Nothing changes in the clusters.
+Gives one context to every manifest directly inside a folder (not the ones of its subfolders), whatever the one they had: the manifests that `applyManifestFolder` applies. All of them change, or none. Nothing changes in the clusters.
 
 - **Parameters**: `folderId`: `number`, `context`: `string` (the name of a context, which is not checked against the kubeconfig; empty for none)
-- **Returns**: `Promise<Result<number>>` (how many manifests were of another context)
+- **Returns**: `Promise<Result<ManifestContextMove>>`: `{ context, previous }`, with one `{ id, context }` in `previous` per manifest that was of another context, which is what it had. It is read in the same transaction that changes them.
+
+### `undoManifestContextMove(move)`
+
+Gives back to each manifest the context it had before a `setManifestFolderContext`. One that is not in `move.context` any more, because it was moved again, or that was deleted, stays as it is. What else changed in them stays too. All the others go back, or none if something fails: the call can then be repeated.
+
+- **Parameters**: `move`: `ManifestContextMove`, as `setManifestFolderContext` returned it
+- **Returns**: `Promise<Result<number>>` (how many went back)
 
 ---
 

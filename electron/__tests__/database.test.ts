@@ -274,24 +274,56 @@ describe('ManifestDatabase', () => {
     });
   });
 
-  describe('setFolderContext', () => {
+  describe('the context of a folder', () => {
     const contexts = () =>
       Object.fromEntries(
         manifestDb.getManifests().map((m) => [m.name, m.cluster_context])
       );
+    /** Any write to the manifest `name` fails, as with a full disk. */
+    const refuseToWrite = (name: string) => {
+      const other = new Database(dbFile());
+      other.exec(`
+        CREATE TRIGGER refuse BEFORE UPDATE ON manifests WHEN OLD.name = '${name}'
+        BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END
+      `);
+      other.close();
+    };
+    /** A folder with one of each, and the ids of its manifests. */
+    const mixedFolder = (name = 'shop') => {
+      const folder = manifestDb.saveFolder({ name });
+      return {
+        folder,
+        own: saveManifest('own', folder, 'kind-test'),
+        gone: saveManifest('gone', folder, 'deleted-long-ago'),
+        none: saveManifest('none', folder, ''),
+        there: saveManifest('there', folder, 'prod'),
+      };
+    };
+    const BEFORE = {
+      own: 'kind-test',
+      gone: 'deleted-long-ago',
+      none: '',
+      there: 'prod',
+    };
 
-    it('moves what Apply folder applies: what is directly inside, whatever its context', () => {
-      const shop = manifestDb.saveFolder({ name: 'shop' });
-      const inner = manifestDb.saveFolder({ name: 'inner', parent_id: shop });
-      saveManifest('own', shop, 'kind-test');
-      saveManifest('gone', shop, 'deleted-long-ago');
-      saveManifest('none', shop, '');
-      saveManifest('there', shop, 'prod');
+    it('moves what Apply folder applies, and says what each one had', () => {
+      const { folder, own, gone, none } = mixedFolder();
+      const inner = manifestDb.saveFolder({ name: 'inner', parent_id: folder });
       saveManifest('nested', inner, 'kind-test');
       saveManifest('loose', null, 'kind-test');
 
-      // The one that was there does not count.
-      expect(manifestDb.setFolderContext(shop, 'prod')).toBe(3);
+      const move = manifestDb.setFolderContext(folder, 'prod');
+
+      // Not the one that was there.
+      expect(move.context).toBe('prod');
+      expect(move.previous).toHaveLength(3);
+      expect(move.previous).toEqual(
+        expect.arrayContaining([
+          { id: own, context: 'kind-test' },
+          { id: gone, context: 'deleted-long-ago' },
+          { id: none, context: '' },
+        ])
+      );
       expect(contexts()).toEqual({
         own: 'prod',
         gone: 'prod',
@@ -301,8 +333,8 @@ describe('ManifestDatabase', () => {
         loose: 'kind-test',
       });
 
-      expect(manifestDb.setFolderContext(shop, 'prod')).toBe(0);
-      expect(manifestDb.setFolderContext(shop, '')).toBe(4);
+      expect(manifestDb.setFolderContext(folder, 'prod').previous).toEqual([]);
+      expect(manifestDb.setFolderContext(folder, '').previous).toHaveLength(4);
       expect(contexts()).toMatchObject({ own: '', there: '' });
     });
 
@@ -310,12 +342,7 @@ describe('ManifestDatabase', () => {
       const shop = manifestDb.saveFolder({ name: 'shop' });
       saveManifest('a', shop);
       saveManifest('b', shop);
-      const other = new Database(dbFile());
-      other.exec(`
-        CREATE TRIGGER refuse_b BEFORE UPDATE ON manifests WHEN OLD.name = 'b'
-        BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END
-      `);
-      other.close();
+      refuseToWrite('b');
 
       expect(() => manifestDb.setFolderContext(shop, 'prod')).toThrow(
         'disk I/O error'
@@ -327,6 +354,86 @@ describe('ManifestDatabase', () => {
       expect(() => manifestDb.setFolderContext(999, 'prod')).toThrow(
         'Folder not found'
       );
+    });
+
+    it.each(['staging', ''])(
+      'undoes a move to "%s": each one has what it had',
+      (context) => {
+        const { folder } = mixedFolder();
+        const move = manifestDb.setFolderContext(folder, context);
+
+        expect(manifestDb.undoContextMove(move)).toBe(move.previous.length);
+
+        expect(contexts()).toEqual(BEFORE);
+      }
+    );
+
+    it('leaves what was moved again or deleted later, and keeps other changes', () => {
+      const { folder, own, gone, none } = mixedFolder();
+      const move = manifestDb.setFolderContext(folder, 'staging');
+      manifestDb.saveManifest({
+        id: own,
+        name: 'own',
+        cluster_context: 'kind-other',
+        content: 'kind: Pod',
+      });
+      manifestDb.deleteManifest(gone);
+      // The text is another thing, and so is the folder.
+      manifestDb.saveManifest({
+        id: none,
+        name: 'none',
+        cluster_context: 'staging',
+        content: 'kind: Service',
+      });
+      manifestDb.moveManifest(none, null);
+
+      expect(manifestDb.undoContextMove(move)).toBe(2);
+
+      expect(contexts()).toEqual({
+        own: 'kind-other',
+        none: '',
+        there: 'prod',
+      });
+      expect(manifestById(none)).toMatchObject({
+        content: 'kind: Service',
+        folder_id: null,
+      });
+    });
+
+    it('undoes two moves in the order they are asked, of two folders or of one', () => {
+      const shop = mixedFolder('shop');
+      const other = manifestDb.saveFolder({ name: 'other' });
+      saveManifest('elsewhere', other, 'kind-test');
+      const first = manifestDb.setFolderContext(shop.folder, 'staging');
+      const second = manifestDb.setFolderContext(other, 'staging');
+
+      expect(manifestDb.undoContextMove(first)).toBe(4);
+      expect(contexts()).toEqual({ ...BEFORE, elsewhere: 'staging' });
+      expect(manifestDb.undoContextMove(second)).toBe(1);
+      expect(contexts()).toEqual({ ...BEFORE, elsewhere: 'kind-test' });
+
+      const once = manifestDb.setFolderContext(shop.folder, 'staging');
+      const twice = manifestDb.setFolderContext(shop.folder, 'prod');
+      // They are not where the first one left them.
+      expect(manifestDb.undoContextMove(once)).toBe(0);
+      expect(manifestDb.undoContextMove(twice)).toBe(4);
+      expect(manifestDb.undoContextMove(once)).toBe(4);
+      expect(contexts()).toMatchObject(BEFORE);
+    });
+
+    it('undoes nothing when one cannot be written, and can be tried again', () => {
+      const { folder } = mixedFolder();
+      const move = manifestDb.setFolderContext(folder, 'staging');
+      refuseToWrite('none');
+
+      expect(() => manifestDb.undoContextMove(move)).toThrow('disk I/O error');
+      expect(new Set(Object.values(contexts()))).toEqual(new Set(['staging']));
+
+      const other = new Database(dbFile());
+      other.exec('DROP TRIGGER refuse');
+      other.close();
+      expect(manifestDb.undoContextMove(move)).toBe(4);
+      expect(contexts()).toEqual(BEFORE);
     });
   });
 

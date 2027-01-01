@@ -6,6 +6,8 @@ export interface ErrorToastOptions {
   id?: string | number;
   duration?: number;
   description?: string;
+  /** A button, for what can be tried again. */
+  action?: { label: string; onClick: () => void };
 }
 
 /**

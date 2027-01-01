@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderInApp, screen, fireEvent, waitFor, within } from '../utils';
+import {
+  act,
+  cleanup,
+  renderInApp,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
 import { Manifests } from '../../pages/Manifests';
@@ -44,6 +52,14 @@ const MIXED = [
   manifest(4, ''),
   manifest(5, 'deleted'),
 ];
+
+/** What the main process answers when those manifests go to `context`. */
+const moveOf = (manifests: Manifest[], context: string) => ({
+  context,
+  previous: manifests
+    .filter((m) => m.cluster_context !== context)
+    .map((m) => ({ id: m.id, context: m.cluster_context })),
+});
 
 describe('The context of a folder of manifests', () => {
   let api: ReturnType<typeof createMockElectronAPI>;
@@ -127,7 +143,10 @@ describe('The context of a folder of manifests', () => {
 
   it('moves them all at once, and shows them where they are', async () => {
     await show(MIXED);
-    api.setManifestFolderContext.mockResolvedValue({ success: true, data: 4 });
+    api.setManifestFolderContext.mockResolvedValue({
+      success: true,
+      data: moveOf(MIXED, 'prod'),
+    });
     const { choose, notes, move } = openDialog();
 
     choose('prod');
@@ -151,14 +170,17 @@ describe('The context of a folder of manifests', () => {
     );
     expect(api.saveManifest).not.toHaveBeenCalled();
     expect(mockToast.success).toHaveBeenCalledWith(
-      '4 manifests moved to prod.',
+      '4 manifests of "shop" moved to prod.',
       expect.anything()
     );
   });
 
   it('leaves them without a context when that is what is chosen', async () => {
     await show([...MIXED, manifest(8, '')]);
-    api.setManifestFolderContext.mockResolvedValue({ success: true, data: 1 });
+    api.setManifestFolderContext.mockResolvedValue({
+      success: true,
+      data: moveOf(MIXED.slice(0, 1), ''),
+    });
     const { choose, notes, move } = openDialog();
 
     choose('None: ask when they are applied');
@@ -172,7 +194,7 @@ describe('The context of a folder of manifests', () => {
 
     await waitFor(() =>
       expect(mockToast.success).toHaveBeenCalledWith(
-        '1 manifest left without a context.',
+        '1 manifest of "shop" left without a context.',
         expect.anything()
       )
     );
@@ -270,5 +292,199 @@ describe('The context of a folder of manifests', () => {
       'This folder has no manifests to move'
     );
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  describe('Undo, in the message that says it is done', () => {
+    /** The button of the last message of a kind, as sonner calls it. */
+    const buttonOf = (kind: 'success' | 'error') => {
+      const [, options] = mockToast[kind].mock.lastCall!;
+      const { label, onClick } = options.action;
+      return { label, press: () => act(async () => onClick()) };
+    };
+    const inContext = (context: string) =>
+      screen.queryAllByText(`Context: ${context}`).length;
+    const store = (manifests: Manifest[]) =>
+      api.getManifests.mockResolvedValue({ success: true, data: manifests });
+
+    /** Moves the folder of MIXED to prod, and leaves it there. */
+    async function moveToProd() {
+      await show(MIXED);
+      const move = moveOf(MIXED, 'prod');
+      api.setManifestFolderContext.mockResolvedValue({
+        success: true,
+        data: move,
+      });
+      const { choose, move: button } = openDialog();
+      choose('prod');
+      store(MIXED.map((m) => ({ ...m, cluster_context: 'prod' })));
+      fireEvent.click(button());
+      await waitFor(() => expect(inContext('prod')).toBe(5));
+      return move;
+    }
+
+    it('gives back what each one had, as the database said it', async () => {
+      const move = await moveToProd();
+      expect(mockToast.success.mock.lastCall![1].duration).toBeGreaterThan(
+        10_000
+      );
+      const undo = buttonOf('success');
+      expect(undo.label).toBe('Undo');
+      api.undoManifestContextMove.mockResolvedValue({ success: true, data: 4 });
+      store(MIXED);
+
+      await undo.press();
+
+      expect(api.undoManifestContextMove).toHaveBeenCalledExactlyOnceWith(move);
+      expect(inContext('kind-dev')).toBe(2);
+      expect(inContext('prod')).toBe(1);
+      expect(mockToast.success).toHaveBeenLastCalledWith(
+        '4 manifests of "shop" are back in the context they had.',
+        { description: undefined }
+      );
+
+      // The button is there until the message has gone away.
+      await undo.press();
+      expect(api.undoManifestContextMove).toHaveBeenCalledTimes(1);
+    });
+
+    it('says which ones did not go back', async () => {
+      await moveToProd();
+      const undo = buttonOf('success');
+      api.undoManifestContextMove.mockResolvedValue({ success: true, data: 1 });
+      await undo.press();
+
+      expect(mockToast.success).toHaveBeenLastCalledWith(
+        '1 manifest of "shop" is back in the context it had.',
+        {
+          description: '3 manifests did not go back: changed or deleted later.',
+        }
+      );
+    });
+
+    it('says it when none went back', async () => {
+      await moveToProd();
+      const undo = buttonOf('success');
+      api.undoManifestContextMove.mockResolvedValue({ success: true, data: 0 });
+      await undo.press();
+
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'Nothing to undo: what was moved of "shop" was changed or deleted later.'
+      );
+    });
+
+    it('can be tried again when it fails', async () => {
+      const move = await moveToProd();
+      api.undoManifestContextMove.mockResolvedValueOnce({
+        success: false,
+        error: 'database is locked',
+      });
+      await buttonOf('success').press();
+
+      expect(mockToast.error).toHaveBeenCalledWith(
+        'The manifests of "shop" could not be moved back',
+        expect.objectContaining({ description: 'database is locked' })
+      );
+      const again = buttonOf('error');
+      expect(again.label).toBe('Try again');
+      api.undoManifestContextMove.mockResolvedValue({ success: true, data: 4 });
+      store(MIXED);
+      await again.press();
+
+      expect(api.undoManifestContextMove).toHaveBeenCalledTimes(2);
+      expect(api.undoManifestContextMove).toHaveBeenLastCalledWith(move);
+      expect(inContext('kind-dev')).toBe(2);
+    });
+
+    it('works after leaving the page, and updates it if it is open again', async () => {
+      const move = await moveToProd();
+      const undo = buttonOf('success');
+      cleanup();
+      await renderInApp(<Manifests />, { api });
+      fireEvent.click(await screen.findByText('shop'));
+      expect(inContext('prod')).toBe(5);
+      api.undoManifestContextMove.mockResolvedValue({ success: true, data: 4 });
+      store(MIXED);
+
+      await undo.press();
+
+      expect(api.undoManifestContextMove).toHaveBeenCalledWith(move);
+      expect(inContext('kind-dev')).toBe(2);
+    });
+
+    it('works with no page of manifests open', async () => {
+      await moveToProd();
+      const undo = buttonOf('success');
+      cleanup();
+      api.getManifests.mockClear();
+      api.undoManifestContextMove.mockResolvedValue({ success: true, data: 4 });
+
+      await undo.press();
+
+      expect(api.getManifests).not.toHaveBeenCalled();
+      expect(mockToast.success).toHaveBeenLastCalledWith(
+        '4 manifests of "shop" are back in the context they had.',
+        expect.anything()
+      );
+    });
+
+    it('is of its own move when another one comes after', async () => {
+      const first = await moveToProd();
+      const undoFirst = buttonOf('success');
+      const second = {
+        context: 'staging',
+        previous: [{ id: 2, context: 'x' }],
+      };
+      api.setManifestFolderContext.mockResolvedValue({
+        success: true,
+        data: second,
+      });
+      const { choose, move } = openDialog();
+      choose('staging');
+      fireEvent.click(move());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const undoSecond = buttonOf('success');
+
+      await undoFirst.press();
+      expect(api.undoManifestContextMove).toHaveBeenLastCalledWith(first);
+      await undoSecond.press();
+      expect(api.undoManifestContextMove).toHaveBeenLastCalledWith(second);
+    });
+
+    it('does not let an open editor take the manifest back', async () => {
+      await moveToProd();
+      const undo = buttonOf('success');
+      fireEvent.click(screen.getAllByTitle('Edit Manifest')[0]!);
+      const field = screen.getByLabelText('Context');
+      expect(field).toHaveValue('prod');
+      store(MIXED);
+      await undo.press();
+
+      expect(field).toHaveValue('kind-dev');
+      fireEvent.change(screen.getByLabelText('YAML Configuration'), {
+        target: { value: 'kind: Service' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Update Manifest' }));
+
+      await waitFor(() =>
+        expect(api.saveManifest).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 1, cluster_context: 'kind-dev' })
+        )
+      );
+    });
+
+    it('changes where an open Apply dialog says that it goes', async () => {
+      await moveToProd();
+      const undo = buttonOf('success');
+      fireEvent.click(screen.getAllByTitle('Apply to Cluster')[0]!);
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Apply Manifest',
+      });
+      expect(dialog).toHaveTextContent('manifest-1 → prod');
+      store(MIXED);
+
+      await undo.press();
+
+      expect(dialog).toHaveTextContent('manifest-1 → kind-dev');
+    });
   });
 });

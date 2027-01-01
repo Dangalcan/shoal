@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import type { Manifest, ManifestApplyOptions } from '../../types.d';
+import { asItIsNow } from './library-changes';
 import type {
   RecalledNamespace,
   UseApplyNamespaceMemoryResult,
@@ -43,11 +44,14 @@ const NOTHING_RECALLED: RecalledNamespace = { chosen: null, suggested: '' };
  * writes to the same one.
  */
 export function useManifestActions(
+  manifests: Manifest[],
   onDeleted: () => void | Promise<void>,
   memory: UseApplyNamespaceMemoryResult
 ): UseManifestActionsResult {
   const api = useApi();
-  const [target, setTarget] = useState<Manifest | null>(null);
+  const [opened, setOpened] = useState<Manifest | null>(null);
+  // It goes to the context it has now, and the dialog says which one.
+  const target = opened && asItIsNow(manifests, opened);
   const [applying, setApplying] = useState<number | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);
 
@@ -64,7 +68,7 @@ export function useManifestActions(
     }
     const { contextName = manifest.cluster_context, namespace } = options;
     memory.remember({ ...manifest, cluster_context: contextName }, namespace);
-    setTarget(null);
+    setOpened(null);
     toast.success(
       namespace
         ? `Manifest applied to namespace ${namespace}`
@@ -92,11 +96,11 @@ export function useManifestActions(
       target,
       recalled: target ? memory.recall(target) : NOTHING_RECALLED,
       running: target !== null && applying === target.id,
-      request: setTarget,
+      request: setOpened,
       // Not while kubectl runs: its answer would arrive with no dialog to
       // say what it was about.
       cancel: () => {
-        if (applying === null) setTarget(null);
+        if (applying === null) setOpened(null);
       },
       confirm: confirmApply,
     },

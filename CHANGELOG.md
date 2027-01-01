@@ -134,7 +134,7 @@ All notable changes to Shoal are documented here. The format follows
   if that was another cluster. To move it, choose another **Context** in the
   editor, which also lets you choose the one of a new manifest. What you had
   applied stays in the old cluster, and the editor says so. **Change context**,
-  inside a folder, moves all its manifests at once.
+  inside a folder, moves all its manifests at once, and can be undone.
 - A manifest that you write or import while no context is active is stored without
   one, and Shoal asks for the context when you apply it. It was stored for a
   context called `default`, which is the name that k3s gives to its own. Shoal
