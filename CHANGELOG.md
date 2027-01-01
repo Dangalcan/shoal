@@ -116,6 +116,16 @@ All notable changes to Shoal are documented here. The format follows
   even when it was stopped. The Dashboard also says which clusters are stopped,
   and no longer calls the other ones **Available**.
 - The terminal keeps the last 10,000 lines above the screen. It kept 1,000.
+- A cluster opens in the namespace that your kubeconfig gives to its context, as
+  `kubectl` does, if you have not chosen a **Default Namespace** in Settings. It
+  opened with all of them, which an account of one namespace may not read. To see
+  all of them always, choose **All Namespaces** there.
+- A manifest that you edit stays in its context. It moved to the active one, even
+  if that was another cluster.
+- A manifest that you write or import while no context is active is stored without
+  one, and Shoal asks for the context when you apply it. It was stored for a
+  context called `default`, which is the name that k3s gives to its own. Shoal
+  also asks when the context of a manifest is not in the kubeconfig any more.
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
@@ -234,8 +244,7 @@ All notable changes to Shoal are documented here. The format follows
   close, and a screen reader says their name.
 - After the active context is removed, or with a kubeconfig that has no current
   context, Shoal says that none is active. It went on showing the one before,
-  and stored new manifests for it. A manifest that you edit then keeps its own
-  context.
+  and stored new manifests for it.
 - Migrate saves the manifests for the context that is active when you import them.
   It used the one of when the page opened, so choosing another did nothing, also
   after Shoal asked for one.

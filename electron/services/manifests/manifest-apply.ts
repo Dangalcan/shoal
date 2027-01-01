@@ -22,6 +22,7 @@ import { resourceReadCache } from '../kubernetes/resource-read-cache';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
 import type {
+  Manifest,
   ManifestApplyOptions,
   ManifestApplyOutcome,
 } from '../../types/manifest-types';
@@ -37,7 +38,16 @@ export function assertManifestApplyOptions(
   if (typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Invalid apply options');
   }
-  const { namespace, createNamespace } = value as Record<string, unknown>;
+  const { namespace, createNamespace, contextName } = value as Record<
+    string,
+    unknown
+  >;
+  if (contextName !== undefined) {
+    if (typeof contextName !== 'string') {
+      throw new Error('Invalid context name');
+    }
+    assertContext(contextName);
+  }
   if (namespace !== undefined) {
     if (typeof namespace !== 'string') throw new Error('Invalid namespace');
     assertNamespace(namespace);
@@ -52,6 +62,32 @@ export function assertManifestApplyOptions(
   if (createNamespace === true && namespace === undefined) {
     throw new Error('There is no namespace to create');
   }
+}
+
+/**
+ * The one context that manifests applied together go to: the one asked for,
+ * or else their own. Those that have none go with the rest.
+ */
+export function contextToApplyTo(
+  manifests: Pick<Manifest, 'cluster_context'>[],
+  { contextName }: ManifestApplyOptions
+): string {
+  const own = [
+    ...new Set(manifests.map((m) => m.cluster_context).filter(Boolean)),
+  ];
+  if (own.length > 1) {
+    throw new Error(
+      `This folder has manifests of ${own.length} clusters (${own.join(', ')}). A folder is applied to one cluster: apply them one by one, or keep the manifests of each cluster in a folder of their own.`
+    );
+  }
+  const context = contextName ?? own[0];
+  if (!context) {
+    throw new Error(
+      'This manifest has no context. Apply it from the Manifests page, which asks for one.'
+    );
+  }
+  assertContext(context);
+  return context;
 }
 
 /** An object of a manifest that says which namespace it belongs to. */

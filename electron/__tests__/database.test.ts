@@ -348,6 +348,38 @@ describe('ManifestDatabase', () => {
       expect(fs.existsSync(file)).toBe(false);
     });
 
+    /** The context that kubectl was sent to, by command. */
+    const contextsUsed = () =>
+      vi
+        .mocked(safeExec)
+        .mock.calls.map(([, args]) => args as string[])
+        .map((args) => args[args.indexOf('--context') + 1]);
+
+    it('applies a manifest without a context to the one that is given', async () => {
+      const id = saveManifest('m', null, '');
+      vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+
+      await expect(manifestDb.applyManifest(id)).rejects.toThrow(
+        'This manifest has no context.'
+      );
+      expect(safeExec).not.toHaveBeenCalled();
+
+      await manifestDb.applyManifest(id, { contextName: 'kind-b' });
+      expect(contextsUsed()).toEqual(['kind-b']);
+      // It stays without one: the next time it is asked again.
+      expect(manifestById(id)?.cluster_context).toBe('');
+    });
+
+    it('applies to the context given in place of its own', async () => {
+      const id = saveManifest('m', null, 'kind-deleted');
+      vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+
+      await manifestDb.applyManifest(id, { contextName: 'kind-b' });
+
+      expect(contextsUsed()).toEqual(['kind-b']);
+      expect(manifestById(id)?.cluster_context).toBe('kind-deleted');
+    });
+
     it('refuses unknown manifests and invalid contexts before running anything', async () => {
       await expect(manifestDb.applyManifest(999)).rejects.toThrow(
         'Manifest not found'
@@ -408,6 +440,33 @@ describe('ManifestDatabase', () => {
           'kind-test',
         ],
       ]);
+    });
+
+    it('takes the manifests without a context to the cluster of the others', async () => {
+      const folder = manifestDb.saveFolder({ name: 'shop' });
+      saveManifest('api', folder, '');
+      saveManifest('web', folder, 'kind-test');
+      vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+
+      const { context, outcomes } =
+        await manifestDb.applyManifestFolder(folder);
+
+      expect(context).toBe('kind-test');
+      expect(outcomes.map(({ applied }) => applied)).toEqual([true, true]);
+    });
+
+    it('asks for a context when none of its manifests has one', async () => {
+      const folder = manifestDb.saveFolder({ name: 'shop' });
+      saveManifest('web', folder, '');
+      vi.mocked(safeExec).mockResolvedValue({ stdout: '', stderr: '' });
+
+      await expect(manifestDb.applyManifestFolder(folder)).rejects.toThrow(
+        'This manifest has no context.'
+      );
+      const { context } = await manifestDb.applyManifestFolder(folder, {
+        contextName: 'kind-b',
+      });
+      expect(context).toBe('kind-b');
     });
 
     it('refuses a folder that is not there, an empty one and one of several clusters', async () => {

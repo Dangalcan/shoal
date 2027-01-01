@@ -67,6 +67,7 @@ export function useManifestsPage() {
 
   // New manifests are stored under the context the sidebar shows (known
   // since start-up, updated on every switch), never a slower read of its own.
+  // With none active they get none: any name would be of some cluster.
   const { currentContext: activeContext } = useClusterContext();
 
   const editor = useManifestEditor({
@@ -75,11 +76,10 @@ export function useManifestsPage() {
         id: editingId || undefined,
         name: form.name,
         content: form.content,
-        // With none active, one that is edited keeps its own.
+        // One that is edited stays in its cluster, whichever is active.
         cluster_context:
-          activeContext ||
-          manifests.find(({ id }) => id === editingId)?.cluster_context ||
-          'default',
+          manifests.find(({ id }) => id === editingId)?.cluster_context ??
+          activeContext,
         // Only new manifests land in the current folder; edits keep their location.
         ...(editingId ? {} : { folder_id: currentFolderId }),
       }),
@@ -91,7 +91,7 @@ export function useManifestsPage() {
       api.saveManifest({
         name,
         content,
-        cluster_context: activeContext || 'default',
+        cluster_context: activeContext,
         folder_id: currentFolderId,
       }),
     onImported: fetchManifests,

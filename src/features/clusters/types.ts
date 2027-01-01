@@ -7,6 +7,11 @@ export interface ClusterState {
   /** Why the list could not be read; a missing kubectl has its own notice. */
   clustersError: string | null;
   currentContext: string;
+  /**
+   * By context, the namespace that the kubeconfig gives it, for those that
+   * have one. Null until it was read.
+   */
+  contextNamespaces: Record<string, string> | null;
   switching: string | null;
   deleting: string | null;
 }

@@ -104,6 +104,8 @@ describe('manifests-ipc manifest CRUD handlers', () => {
     ['a namespace that could be a flag', { namespace: '--all-namespaces' }],
     ['options that are not an object', 'team-a'],
     ['a namespace to create with no name', { createNamespace: true }],
+    ['a context that could be a flag', { contextName: '--kubeconfig=/evil' }],
+    ['a context that is not a name', { contextName: 7 }],
   ])('apply-manifest refuses %s', async (_what, options) => {
     const result = await getHandler('apply-manifest')(mockEvent, 5, options);
 

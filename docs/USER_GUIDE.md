@@ -185,7 +185,7 @@ The trash icon on a cluster card deletes kind and k3d clusters (containers inclu
 
 Navigate to **"Clusters"** in the sidebar to see a list of your connected clusters. Each card shows the tool behind the context when its name tells (`kind-…` or `k3d-…`), or "kubeconfig context" for any other cluster. Click on any cluster to enter the **Cluster Details** view.
 
-- **Namespace Filter**: Use the dropdown at the top to filter resources by namespace (e.g., `default`, `kube-system`). The namespace selected on start comes from **Default Namespace** in Settings. If your account may not list the namespaces of the cluster, there is a field instead: type the name of the one you have and press Enter.
+- **Namespace Filter**: Use the dropdown at the top to filter resources by namespace (e.g., `default`, `kube-system`). It starts in the **Default Namespace** of Settings or, when you have not chosen one, in the namespace that your kubeconfig gives to that context, as `kubectl` does. With neither, it shows all of them. If your account may not list the namespaces of the cluster, there is a field instead: type the name of the one you have and press Enter.
 - **Search by name**: Type in the box at the top right to leave only the rows whose name contains the text, in capitals or not. The number beside it says how many are left (`3 of 40`). It searches the rows of the selected namespace and tab, and the text stays when you change either, so you can follow one application from its Deployment to its pods and Services. Events have no name of their own to show, so they are searched by the **Object** column. Escape or the cross empties the box, and so does leaving the page of the cluster.
 - **Search by label**: Type `app=web` in the same box to leave the rows with that label. The value can be a part of it (`app=we`), and the key can go without its prefix (`name=web` for `app.kubernetes.io/name`). Put commas between several (`app=web,tier=back`) to leave the rows that have them all. A row is searched by its own labels, not by the ones of its pods.
 - **Resource Tabs**: Switch between the resource kinds: workloads (Pods, Deployments, ReplicaSets, DaemonSets, StatefulSets, Jobs, CronJobs), networking (Services, Ingresses, EndpointSlices, NetworkPolicies), configuration (ConfigMaps, Secrets, ServiceAccounts), storage (PVs, PVCs, StorageClasses), RBAC, cluster objects (Nodes, Events, CRDs) and more. The gear button lets you hide tabs and columns you do not use. The hidden-by-default **PodSecurityAdmission** tab lists namespaces with the Pod Security level each one enforces, audits and warns about (its `pod-security.kubernetes.io/*` labels); its rows can be described and viewed as YAML but not deleted, since each row is a namespace.
@@ -247,7 +247,9 @@ Click the **edit** icon next to any saved manifest to open it in the editor. Mak
 
 ### Applying a Manifest
 
-Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment. When none is active, a manifest that you edit keeps its own, and a new one is stored under `default`.
+A manifest belongs to a cluster context, shown on its card as **Context:**. Creating or uploading one stores it under the context the sidebar shows at that moment, and editing it later does not change that. When none is active, a new manifest is stored without a context.
+
+The dialog asks for the context when the manifest has none, and when its own is no longer in the kubeconfig. The answer is for that time: the manifest stays as it was, and Shoal asks again the next time.
 
 Click the **play** icon (▶) next to a manifest. A dialog names the manifest and **its context** and asks where it goes:
 
@@ -266,7 +268,7 @@ The dialog lists the manifests and asks the same question as for one manifest: *
 - Each manifest gets its own result. One that kubectl refuses does not stop the ones after it; the dialog ends with the list of manifests, what kubectl answered for each and how many could not be applied. Fix those and apply the folder again: applying what is already there changes nothing.
 - With a namespace chosen, nothing is applied at all when one of the manifests names another namespace, or when the namespace does not exist and you did not ask for it to be created.
 
-A folder is applied to one cluster. If its manifests belong to different contexts, Shoal says so and applies nothing: apply them one by one, or keep the manifests of each cluster in a folder of their own.
+A folder is applied to one cluster. Manifests without a context go with the others, and if none has one, the dialog asks for it. If its manifests belong to different contexts, Shoal says so and applies nothing: apply them one by one, or keep the manifests of each cluster in a folder of their own.
 
 ### Deleting a Manifest
 
@@ -423,7 +425,7 @@ Uninstalling a plugin deletes its files, its settings, its license if it has one
 Click on **"Settings"** in the sidebar to customize your experience:
 
 - **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts. If it is not there any more, Shoal says so where the clusters go. Left empty, it is the one of your system: the files of `KUBECONFIG` if you have it, or `~/.kube/config`.
-- **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context). It is for every cluster, also one that does not have it. You type it when your account may not list them.
+- **Default Namespace**: The namespace the resource tables select when you open a cluster. **The one of the kubeconfig** is what each context says (`kubectl config set-context --namespace`), or all of them when it says none. `All Namespaces`, `default` and any namespace of the active context are for every cluster, also one that does not have it. You type it when your account may not list them.
 - **Auto-Refresh Data** and **Refresh Interval**: Whether the UI polls for resource changes, and how often.
 - **About & Support**: Shows your Shoal version and platform, and lets you check for updates, turn the automatic ones off, view the application logs, open their folder, report a problem, or star Shoal on GitHub.
 

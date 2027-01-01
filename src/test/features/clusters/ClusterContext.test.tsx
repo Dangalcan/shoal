@@ -84,6 +84,9 @@ const TestConsumer = () => {
 describe('ClusterContext', () => {
   const mockApi = {
     getClusters: vi.fn(),
+    getContextNamespaces: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: {} }),
     getCurrentContext: vi.fn(),
     switchContext: vi.fn(),
     deleteCluster: vi.fn(),

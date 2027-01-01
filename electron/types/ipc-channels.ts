@@ -46,6 +46,7 @@ export interface IpcChannels {
   'image-load:get': ElectronAPI['getImageLoad'];
   'image-load:cancel': ElectronAPI['cancelImageLoad'];
   'get-current-context': ElectronAPI['getCurrentContext'];
+  'get-context-namespaces': ElectronAPI['getContextNamespaces'];
   'switch-context': ElectronAPI['switchContext'];
   'get-pods': ElectronAPI['getPods'];
   'get-namespaces': ElectronAPI['getNamespaces'];
