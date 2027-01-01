@@ -13,8 +13,11 @@ export interface TextTable {
  * something in it: the message of an event, say.
  */
 const FORMULA = '[=+\\-@\uFF1D\uFF0B\uFF0D\uFF20]';
-/** Also after a `;`, which separates cells where the comma is the decimal. */
-const STARTS_FORMULA = new RegExp(`(^|;)(\\s*)(?=${FORMULA})`, 'g');
+/**
+ * Also after a `;`, which separates cells where the comma is the decimal, and
+ * after the quotes that a cell can start with there.
+ */
+const STARTS_FORMULA = new RegExp(`(^|;)([\\s"]*)(?=${FORMULA})`, 'g');
 /** `-` alone is how the tables write that there is nothing. */
 const IS_HARMLESS = /^(-|[+-]?\d+(\.\d+)?)$/;
 

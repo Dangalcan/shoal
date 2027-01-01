@@ -51,6 +51,7 @@ describe('a table as text', () => {
 
   it('does so also where a semicolon separates the cells', () => {
     expect(csvOf('hi;=1+1; @x')).toBe(`"hi;'=1+1; '@x"`);
+    expect(csvOf('hi;"=1+1;')).toBe(`"hi;""'=1+1;"`);
   });
 
   it.each(['-', '-5', '+3.5', '12', 'app=web,tier=db', '10% / 80%', '<none>'])(
