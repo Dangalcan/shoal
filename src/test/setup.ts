@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom';
 import { cleanup } from '@testing-library/react';
-import { afterEach, vi, beforeAll } from 'vitest';
+import { afterEach, expect, vi, beforeAll } from 'vitest';
 import { mockToast } from './mocks/toast-mock';
 import { createMockElectronAPI } from './utils/mocks';
+import { takeReactMistakes, watchReactMistakes } from './utils/react-mistakes';
 
 // Global mocks
 vi.mock('sonner', () => ({
@@ -10,10 +11,14 @@ vi.mock('sonner', () => ({
   toast: mockToast,
 }));
 
+watchReactMistakes();
+
 // Cleanup after each test
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // Last, so that a test that fails here leaves nothing for the next one.
+  expect(takeReactMistakes(), 'what React says is wrong').toEqual([]);
 });
 
 // Global clipboard mock. `navigator` exists in jsdom and in Node >= 21; the

@@ -7,11 +7,12 @@ import { NamespaceSelector } from '../components/cluster/NamespaceSelector';
 import { SettingsDropdown } from '../components/cluster/SettingsDropdown';
 import { ClusterResourceDisplay } from '../components/cluster/ClusterResourceDisplay';
 import { ClusterDetailsModals } from '../components/cluster/ClusterDetailsModals';
+import { contextOfPath } from '../features/clusters/cluster-path';
 import { useClusterDetails } from '../features/clusters/useClusterDetails';
 import { DisplaySettingsContext } from '../features/clusters/DisplaySettingsContext';
 
 export function ClusterDetails() {
-  const { name } = useParams<{ name: string }>();
+  const name = contextOfPath(useParams<{ name: string }>().name);
   const view = useClusterDetails(name);
   const { table, modals } = view;
 

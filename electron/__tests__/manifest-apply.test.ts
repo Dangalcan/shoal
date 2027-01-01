@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -9,6 +9,7 @@ import path from 'path';
  */
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-apply-'));
+afterAll(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
 vi.mock('electron', () => ({
   app: { getPath: vi.fn(() => tempDir) },
