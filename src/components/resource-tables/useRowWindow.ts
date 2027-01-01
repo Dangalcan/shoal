@@ -70,11 +70,18 @@ export class RowWatcher {
       this.last = 0;
       tell();
     };
+    // The page of a plugin is drawn before its stylesheets arrive, with other
+    // heights. Their `load` reaches the document only while it is captured.
+    const styled = ({ target }: Event) => {
+      if (target instanceof HTMLLinkElement) resized();
+    };
     window.addEventListener('scroll', tell, options);
     window.addEventListener('resize', resized);
+    document.addEventListener('load', styled, true);
     return () => {
       window.removeEventListener('scroll', tell, options);
       window.removeEventListener('resize', resized);
+      document.removeEventListener('load', styled, true);
     };
   };
 

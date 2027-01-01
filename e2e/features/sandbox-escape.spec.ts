@@ -20,7 +20,7 @@ import { toPluginFileUrl } from '../../electron/shared/plugin-file-url';
  * to move to a host document of its own, which the main process refuses, and
  * to an outside URL, which the host document's CSP refuses. Last, the
  * frame-tools-probe fixture, which declares both permissions, copies and
- * saves, and the log-flood-probe fixture logs in a loop.
+ * saves, by itself and with a table of the kit, and the log-flood-probe fixture logs in a loop.
  *
  * Dev builds load the unsigned fixture (ALLOW_UNSIGNED_PLUGINS). Packaged
  * builds ignore that flag, so against SHOAL_E2E_EXECUTABLE the spec checks
@@ -159,6 +159,18 @@ async function answerNextDownload(
 const readClipboard = () =>
   app.evaluate(({ clipboard }) => clipboard.readText());
 
+/** The page of the plugin that may copy and save. */
+async function openFrameTools() {
+  await window.evaluate(() => {
+    globalThis.location.hash = '#/plugins';
+  });
+  await enablePlugin(TOOLS_NAME);
+  await window.evaluate((id) => {
+    globalThis.location.hash = `#/plugin/${id}`;
+  }, TOOLS_ID);
+  return window.frameLocator('.plugin-page-container iframe');
+}
+
 function pluginHostFrame() {
   return window
     .frames()
@@ -289,6 +301,10 @@ test('without clipboard and downloads, Copy and Save do nothing @plugin-clipboar
   const downloadStarted = await answerNextDownload(saved);
   const before = await readClipboard();
 
+  // The table of the kit does not offer what it could not do.
+  await expect(content.getByRole('cell', { name: 'only-row' })).toBeVisible();
+  await expect(content.getByRole('button')).toHaveText(['Copy', 'Save']);
+
   await content.getByRole('button', { name: 'Copy' }).click();
   await expect(content.getByTestId('escape-probe-actions')).toHaveText(
     'copy=blocked'
@@ -369,22 +385,14 @@ test('the frame cannot navigate itself to an outside URL @plugin-sandbox', async
 test('with clipboard and downloads, a click copies and saves @plugin-clipboard', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
-  await window.evaluate(() => {
-    globalThis.location.hash = '#/plugins';
-  });
-  await enablePlugin(TOOLS_NAME);
-  await window.evaluate((id) => {
-    globalThis.location.hash = `#/plugin/${id}`;
-  }, TOOLS_ID);
-
-  const content = window.frameLocator('.plugin-page-container iframe');
+  const content = await openFrameTools();
   // Electron asks where to save a download; the test answers for the user.
   const saved = path.join(userDataDir, 'saved-by-plugin.txt');
   const downloadStarted = await answerNextDownload(saved);
   const before = await readClipboard();
 
   try {
-    await content.getByRole('button', { name: 'Copy' }).click();
+    await content.getByRole('button', { name: 'Copy' }).first().click();
     await expect.poll(readClipboard).toBe('frame-tools-probe: copied');
 
     await content.getByRole('button', { name: 'Save' }).click();
@@ -402,6 +410,47 @@ test('with clipboard and downloads, a click copies and saves @plugin-clipboard',
   // Nothing left the frame: still one window, still on the plugin page.
   expect(app.windows()).toHaveLength(1);
   expect(window.url()).toContain(`#/plugin/${TOOLS_ID}`);
+});
+
+test('with them, a table of the kit is copied and exported whole @plugin-copy-table', async () => {
+  test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  const content = await openFrameTools();
+  const foot = content.locator('.ui-table-foot');
+  // Without the styles of the app, which arrive later, 30 would fit.
+  await expect(foot).toContainText(/^Rows 1–1?\d of 500/);
+  // The page of a plugin is asked where to save it, and the test answers.
+  const saved = path.join(userDataDir, 'table-of-a-plugin.csv');
+  const downloadStarted = await answerNextDownload(saved);
+  const before = await readClipboard();
+
+  try {
+    await foot.getByRole('button', { name: 'Copy' }).click();
+    await expect(foot.getByRole('status')).toHaveText(
+      '500 rows copied to the clipboard. Not included: Owner.'
+    );
+    // Windows gives its own line ends back.
+    const copied = (await readClipboard()).split(/\r?\n/);
+    expect(copied).toHaveLength(501);
+    expect(copied.slice(0, 3)).toEqual([
+      'Name\tStatus\tSize',
+      "'=1+1\tReady\t0",
+      'row-1\tReady\t1',
+    ]);
+    expect(copied[500]).toBe('row-499\tReady\t499');
+
+    await foot.getByRole('button', { name: 'Export CSV' }).click();
+    await expect
+      .poll(() => fs.existsSync(saved) && fs.readFileSync(saved, 'utf8'))
+      .toMatch(/^\uFEFFName,Status,Size\r\n'=1\+1,Ready,0\r\n/);
+    expect(fs.readFileSync(saved, 'utf8').split('\r\n')).toHaveLength(502);
+    expect(await downloadStarted()).toBe(true);
+  } finally {
+    await app.evaluate(
+      ({ clipboard }, text) => clipboard.writeText(text),
+      before
+    );
+  }
 });
 
 test('a plugin that logs in a loop cannot fill the log @plugin-sandbox', async () => {

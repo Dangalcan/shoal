@@ -107,8 +107,8 @@ The `plugin.json` file defines the identity and capabilities of your plugin.
   - `secrets`: the payload of Secrets in what `kubernetes` returns. Requires `kubernetes`.
   - `ui`: sidebar items, pages, modals, notifications, external links.
   - `storage`: the plugin's own persisted key-value storage.
-  - `clipboard`: write to the clipboard from the plugin's frame with `navigator.clipboard.writeText` (never read it). Without it the frame gets no clipboard writes.
-  - `downloads`: save a file the plugin builds from its frame (an `<a download>` link to a `blob:` URL); Shoal asks the user where to save it. Without it the download is dropped.
+  - `clipboard`: write to the clipboard from the plugin's frame with `navigator.clipboard.writeText` (never read it), or with the **Copy** of a [table](#copy-and-export-csv-in-a-table). Without it the frame gets no clipboard writes.
+  - `downloads`: save a file the plugin builds from its frame (an `<a download>` link to a `blob:` URL, or the **Export CSV** of a [table](#copy-and-export-csv-in-a-table)); Shoal asks the user where to save it. Without it the download is dropped.
 
   `clipboard` and `downloads` need Shoal 0.10.0 or later: older versions reject a manifest that names them, so declare `engines.shoal` as well.
 
@@ -421,7 +421,7 @@ only when a token does not already cover it.
 | `StatGrid({ columns, compact })`, `StatCard({ label, value, icon, tone, hint, onClick, selected, compact })`                                                                                | Figures, like the Dashboard stat cards. `compact` drops the card surface, for widgets.                                                                                                                                                                                 |
 | `Toolbar({ end })`, `SearchInput`, `TextInput({ mono, invalid })`, `Select`, `TextArea({ mono })`, `Checkbox({ checked, onChange })`, `RadioGroup({ options, value, onChange, ariaLabel })` | Controls above a list and in forms: a search box with its icon, a text field, a select, a multi-line field (YAML, values), a checkbox with its text as children, one of a few (`options` are `{ value, label, hint? }`). `onChange` gets the new value, not the event. |
 | `Card({ title, subtitle, headerAction, padding })`                                                                                                                                          | A surface. `padding: 'none'` for a table inside it.                                                                                                                                                                                                                    |
-| `DataTable({ columns, rows, rowKey, onRowClick, empty })`; `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td`                                                                                      | Tables like the resource tables. Columns are `{ key, header, align?, width?, mono?, muted?, strong?, render? }`.                                                                                                                                                       |
+| `DataTable({ columns, rows, rowKey, onRowClick, empty, exportName })`; `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td`; `TableExport({ name, columns, rows })`                                  | Tables like the resource tables. Columns are `{ key, header, align?, width?, mono?, muted?, strong?, render?, text? }`.                                                                                                                                                |
 | `EmptyState`, `ErrorState({ message, title, onRetry, retrying, retryLabel })`, `LoadingState`                                                                                               | Nothing to show, a failure (with Retry), waiting for data. While the retry runs, keep `ErrorState` on screen with `retrying`.                                                                                                                                          |
 | `Notice({ title, action, role })`                                                                                                                                                           | A warning about what is under it, which still works: a list that could not be refreshed. `action` is a button; `role: 'status'` or `'alert'` has it announced.                                                                                                         |
 | `Button`, `Badge`, `StatusBadge`, `Chip`, `Spinner`                                                                                                                                         | Actions, statuses, tags. `Badge` variants: `success`, `warning`, `error`, `info`, `active`, `available`, `purple`, `neutral`.                                                                                                                                          |
@@ -431,6 +431,77 @@ only when a token does not already cover it.
 A `DataTable` with more than 150 rows draws only the ones in sight. It scrolls in
 a box of its own, under its header, and says how many rows there are. Give it all
 your rows: it needs no pages.
+
+#### Copy and Export CSV in a table
+
+With `exportName`, a `DataTable` has the **Copy** and **Export CSV** buttons of
+Shoal's own tables under it:
+
+```javascript
+h(DataTable, {
+  exportName: 'helm-releases',
+  columns: [
+    { key: 'name', header: 'Name', strong: true },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (r) => h(StatusTag, { status: r.info.status }),
+      text: (r) => r.info.status,
+    },
+    {
+      key: 'open',
+      header: '',
+      render: (r) => h(OpenButton, { r }),
+      text: null,
+    },
+  ],
+  rows: releases,
+  rowKey: (r) => r.namespace + '/' + r.name,
+});
+```
+
+- **Permissions**: **Copy** needs `clipboard` and **Export CSV** needs `downloads`.
+  The button of a permission that `plugin.json` does not declare is not there.
+- **Rows**: all the `rows` that you give, also the ones that are not on screen.
+  Filter and sort them before.
+- **File**: `exportName` is the start of its name
+  (`helm-releases-2027-01-01-090507.csv`). Shoal asks the user where to save it.
+- **Text of a cell**: the one that the table shows, `row[key]` or what `render(row)`
+  gives. A `render` that gives an element, such as a `Badge`, needs `text(row)`
+  beside it.
+- **A column without text**: when its `render` gives an element and it has no
+  `text`, the column is not in the copy, and the table tells the user so:
+  `Not included: Status.` Shoal does not copy `row[key]` there, because it can be
+  what the element hides. For a column that has nothing to copy, such as one of
+  buttons, `text: null` leaves it out without the message.
+- **Formulas**: a value that a spreadsheet would run as a formula gets a `'` in
+  front. Do not do it yourself.
+
+A table that you draw with `Table`, because its rows open or have something else
+that `DataTable` does not, gets the same line with `TableExport`. Put both in a
+`Card` with `padding: 'none'`. Its `columns` are what is copied, and only their
+`key`, `header`, `render` and `text` count:
+
+```javascript
+h(
+  Card,
+  { padding: 'none' },
+  h(Table, null /* your rows */),
+  K8sUI.TableExport &&
+    h(K8sUI.TableExport, {
+      name: 'roles',
+      columns: [
+        { key: 'name', header: 'Name' },
+        { key: 'rules', header: 'Rules', text: (r) => String(r.rules.length) },
+      ],
+      rows: roles,
+    })
+);
+```
+
+Shoal 0.10 ignores `exportName` and `text`, and has no `TableExport`: look for it
+before you draw it, as here. Then the same plugin has its tables without the
+buttons there, and this is no reason to ask for `>=0.11.0`.
 
 `tone` is one of `neutral`, `primary`, `success`, `warning`, `error`,
 `info`, `purple`. A typical page:

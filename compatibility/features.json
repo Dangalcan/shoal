@@ -331,6 +331,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "plugin-copy-table",
+      "area": "Plugins",
+      "name": "Copy and export the tables of a plugin",
+      "since": "0.11.0"
+    },
+    {
       "id": "namespace-watcher",
       "area": "Plugins",
       "name": "Namespace Watcher, with the namespaces of a cluster",

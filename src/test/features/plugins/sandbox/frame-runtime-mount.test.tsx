@@ -77,6 +77,30 @@ describe('frame-runtime mount path', () => {
     vi.unstubAllGlobals();
   });
 
+  it('offers only what the plugin may do in the tables of the kit', async () => {
+    const Releases = () => {
+      const { DataTable } = (
+        window as unknown as {
+          K8sUI: typeof import('../../../../components/ui');
+        }
+      ).K8sUI;
+      return (
+        <DataTable
+          columns={[{ key: 'name', header: 'Name' }]}
+          rows={[{ name: 'web' }]}
+          rowKey={({ name }) => name}
+          exportName="releases"
+        />
+      );
+    };
+    await bootFrame({ permissions: ['clipboard'] });
+    act(() => registry().registerPage({ component: Releases }));
+    const names = [...document.querySelectorAll('button')].map(
+      ({ textContent }) => textContent
+    );
+    expect(names).toEqual(['Copy']);
+  });
+
   it('mounts a modal with host props and an onClose that signals close-modal', async () => {
     const { received } = await bootFrame({
       view: { kind: 'modal', modalId: 'm1' },
