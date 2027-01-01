@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { renderInApp, screen, fireEvent } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
+import { contextOfPath } from '../../features/clusters/cluster-path';
 import { Clusters } from '../../pages/Clusters';
 
 /**
@@ -11,6 +12,17 @@ import { Clusters } from '../../pages/Clusters';
 
 function CurrentPath() {
   return <p data-testid="current-path">{useLocation().pathname}</p>;
+}
+
+/** The context that the details page takes from the address. */
+function DetailsOf() {
+  const { name } = useParams<{ name: string }>();
+  return (
+    <>
+      <CurrentPath />
+      <p data-testid="details-of">{contextOfPath(name)}</p>
+    </>
+  );
 }
 
 describe('Clusters page navigation', () => {
@@ -29,6 +41,7 @@ describe('Clusters page navigation', () => {
     renderInApp(
       <Routes>
         <Route path="/clusters" element={<Clusters />} />
+        <Route path="/cluster/:name" element={<DetailsOf />} />
         <Route path="*" element={<CurrentPath />} />
       </Routes>,
       { api, initialEntries: ['/clusters'] }
@@ -39,15 +52,17 @@ describe('Clusters page navigation', () => {
       '[role="button"]'
     ) as HTMLElement;
 
-  it('opens the cluster details on click, encoding the name', async () => {
-    await renderPage();
+  it.each(['team/a', 'team%2Fa', '100% dev/x', 'ns/host:6443/IAM#jane+1@x'])(
+    'opens the details of %s, and not of another one',
+    async (name) => {
+      api.getClusters.mockResolvedValue({ success: true, data: [name] });
+      await renderPage();
 
-    fireEvent.click(await card('team/a'));
+      fireEvent.click(await card(name));
 
-    expect(screen.getByTestId('current-path')).toHaveTextContent(
-      '/cluster/team%2Fa'
-    );
-  });
+      expect(screen.getByTestId('details-of')).toHaveTextContent(name);
+    }
+  );
 
   it('opens the cluster details with Enter', async () => {
     await renderPage();

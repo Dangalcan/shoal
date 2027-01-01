@@ -111,9 +111,12 @@ const COLUMNS: [
     'pods',
     'readiness-gates',
     spec({ readinessGates: [{ conditionType: 'a' }] }),
-    'a',
-    spec({ readinessGates: [{ conditionType: 'b' }] }),
-    'b',
+    '0/1',
+    {
+      ...spec({ readinessGates: [{ conditionType: 'a' }] }),
+      ...status({ conditions: [{ type: 'a', status: 'True' }] }),
+    },
+    '1/1',
   ],
   [
     'replicasets',
