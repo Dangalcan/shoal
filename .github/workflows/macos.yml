@@ -12,7 +12,7 @@ name: macOS
 on:
   # Every pull request that changes code: what breaks only on macOS has to be
   # seen before the merge. GitHub has few Apple silicon runners, and a job that
-  # got none ends cancelled with no steps: start it again.
+  # got none ends cancelled with no steps: rerun.yml starts it again.
   pull_request:
     branches:
       - master
