@@ -356,6 +356,8 @@ All notable changes to Shoal are documented here. The format follows
   a moment ago. It went back to the ones it had when Shoal started.
 - Disabling a plugin whose folder is gone stops it. It went on running and
   showed as disabled.
+- An error that a plugin writes to Shoal's log is there with its text. It was an
+  empty object.
 - `watchResources` of the plugin API gives every object. One with a brace in a
   text, or with an accented letter where the output of kubectl is cut, was lost
   with those after it, and large objects took more and more time.

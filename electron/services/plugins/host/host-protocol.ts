@@ -39,13 +39,18 @@ export type MainToHostMessage =
       args: unknown[];
     }
   | {
-      /** Response to a `context-call`. */
+      /**
+       * Response to a `context-call`. The result travels as JSON text: a
+       * list of thousands of pods is turned into text in a fraction of the
+       * time that copying it object by object takes, and that time is the
+       * app's. The plugin's process does the rest of the work.
+       */
       type: 'context-result';
       id: number;
-      ok: boolean;
-      result?: unknown;
-      error?: string;
+      ok: true;
+      json: string;
     }
+  | { type: 'context-result'; id: number; ok: false; error?: string }
   | { type: 'shutdown' };
 
 /** Messages sent from the plugin host process to the main process. */
@@ -87,6 +92,21 @@ export type HostToMainMessage =
       type: 'unsubscribe';
       cbId: number;
     };
+
+/** `value` as JSON text; what JSON cannot hold, as the text it gives. */
+export function toJson(value: unknown): string {
+  try {
+    // undefined and functions have no JSON of their own.
+    return (JSON.stringify(value) as string | undefined) ?? 'null';
+  } catch {
+    return JSON.stringify(String(value));
+  }
+}
+
+/** `value` as plain data, which any message can carry. */
+export function toCloneable(value: unknown): unknown {
+  return JSON.parse(toJson(value)) as unknown;
+}
 
 /** Minimal port interface shared by both sides (adapts MessagePortMain). */
 export interface HostMessagePort<TSend, TReceive> {

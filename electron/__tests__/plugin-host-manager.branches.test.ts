@@ -303,7 +303,6 @@ describe('PluginHostManager branches', () => {
           type: 'context-result',
           id: 3,
           ok: false,
-          result: undefined,
           error: 'Context method not found: storage.clear',
         },
       ]);
@@ -321,7 +320,7 @@ describe('PluginHostManager branches', () => {
       await flush();
 
       expect(child.ofType('context-result')).toEqual([
-        { type: 'context-result', id: 2, ok: true, result: '10' },
+        { type: 'context-result', id: 2, ok: true, json: '"10"' },
       ]);
     });
 
@@ -370,8 +369,8 @@ describe('PluginHostManager branches', () => {
       await flush();
 
       expect(child.ofType('context-result')).toEqual([
-        { type: 'context-result', id: 5, ok: true, result: null },
-        { type: 'context-result', id: 6, ok: true, result: 'v' },
+        { type: 'context-result', id: 5, ok: true, json: 'null' },
+        { type: 'context-result', id: 6, ok: true, json: '"v"' },
       ]);
       // Unsubscribing either id finds nothing to release.
       child.emitHostMessage({ type: 'unsubscribe', cbId: 7 });

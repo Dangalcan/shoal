@@ -113,6 +113,13 @@ exports.logSomething = () => {
   return true;
 };
 
+exports.logErrors = () => {
+  ctx.logger.error('Failed to read:', new TypeError('no such field'));
+  const withoutStack = new Error('only a message');
+  withoutStack.stack = undefined;
+  ctx.logger.warn('Again:', withoutStack);
+};
+
 exports.explode = () => {
   throw new Error('plugin exploded');
 };
@@ -234,7 +241,12 @@ describe('PluginHostRuntime', () => {
       const call = port.ofType('context-call').find((c) => !answered.has(c.id));
       if (!call) throw new Error('expected another context call');
       answered.add(call.id);
-      port.emit({ type: 'context-result', id: call.id, ok: true, result });
+      port.emit({
+        type: 'context-result',
+        id: call.id,
+        ok: true,
+        json: JSON.stringify(result),
+      });
     }
     await flush();
   };
@@ -291,7 +303,7 @@ describe('PluginHostRuntime', () => {
       type: 'context-result',
       id: calls[0].id,
       ok: true,
-      result: [{ name: 'pod-a' }],
+      json: '[{"name":"pod-a"}]',
     });
     await flush();
     expect(resultFor(2)).toMatchObject({
@@ -457,6 +469,23 @@ describe('PluginHostRuntime', () => {
     expect(logs[0].args).toEqual(['hello', { detail: 1 }]);
   });
 
+  it('logs an error with what it says and where it was', async () => {
+    init();
+    invoke(1, 'activate', true);
+    invoke(2, 'logErrors');
+    await flush();
+
+    const [first, second] = port.ofType('context-notify');
+    expect(first).toMatchObject({
+      path: 'logger.error',
+      args: [
+        'Failed to read:',
+        expect.stringMatching(/^TypeError: no such field\n.*index\.js:\d+/),
+      ],
+    });
+    expect(second.args).toEqual(['Again:', 'only a message']);
+  });
+
   it('exits on shutdown', () => {
     init();
     port.emit({ type: 'shutdown' });
@@ -489,7 +518,7 @@ describe('PluginHostRuntime', () => {
   it('ignores a context result nobody is waiting for', () => {
     init();
     expect(() =>
-      port.emit({ type: 'context-result', id: 999, ok: true, result: null })
+      port.emit({ type: 'context-result', id: 999, ok: true, json: 'null' })
     ).not.toThrow();
   });
 

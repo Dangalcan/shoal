@@ -13,11 +13,13 @@
 
 import { EventEmitter } from 'events';
 import { readFileSync } from 'fs';
+import { types } from 'util';
 import { executeInSandbox } from '../plugin-sandbox';
 import {
   KUBERNETES_METHOD_PERMISSION,
   assertPluginPermission,
 } from '../plugin-permissions';
+import { toCloneable } from './host-protocol';
 import type {
   CallbackRef,
   HostMessagePort,
@@ -37,18 +39,17 @@ const DEFAULT_NOTIFY_COOLDOWN_MS = 30 * 60 * 1000;
 
 type NotificationType = 'success' | 'error' | 'info' | 'warning';
 
-/** Best-effort conversion to a structured-cloneable value. */
-function toCloneable(value: unknown): unknown {
-  if (value === undefined || value === null) return null;
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch {
-    return String(value);
-  }
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * An error as the text the log shows. It has nothing that JSON keeps, so a
+ * plugin that logged one left an empty object. isNativeError also knows the
+ * errors of the plugin's own realm, which `instanceof` does not.
+ */
+function errorAsText(value: unknown): unknown {
+  return types.isNativeError(value) ? (value.stack ?? value.message) : value;
 }
 
 /** Mirrors main's createDeniedAPI: every property throws on call. */
@@ -113,7 +114,7 @@ export class PluginHostRuntime {
         const pending = this.pendingCalls.get(message.id);
         if (!pending) break;
         this.pendingCalls.delete(message.id);
-        if (message.ok) pending.resolve(message.result);
+        if (message.ok) pending.resolve(JSON.parse(message.json));
         else pending.reject(new Error(message.error ?? 'Unknown error'));
         break;
       }
@@ -409,7 +410,7 @@ export class PluginHostRuntime {
     const forward =
       (level: 'info' | 'warn' | 'error' | 'debug') =>
       (message: string, ...args: unknown[]): void =>
-        this.notify(`logger.${level}`, [message, ...args]);
+        this.notify(`logger.${level}`, [message, ...args].map(errorAsText));
     return {
       info: forward('info'),
       warn: forward('warn'),

@@ -198,7 +198,7 @@ describe('PluginHostManager', () => {
     expect(child.ofType('context-result')[0]).toMatchObject({
       id: 5,
       ok: true,
-      result: 'stored-value',
+      json: '"stored-value"',
     });
   });
 
@@ -215,7 +215,7 @@ describe('PluginHostManager', () => {
     expect(child.ofType('context-result')[0]).toMatchObject({
       id: 8,
       ok: true,
-      result: null,
+      json: 'null',
     });
   });
 
@@ -278,7 +278,7 @@ describe('PluginHostManager', () => {
     expect(child.ofType('context-result')[0]).toMatchObject({
       id: 8,
       ok: true,
-      result: null,
+      json: 'null',
     });
 
     const forwarder = watchMock.mock.calls[0][1];

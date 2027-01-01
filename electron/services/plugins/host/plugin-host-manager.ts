@@ -8,6 +8,7 @@
  */
 
 import path from 'path';
+import { toCloneable, toJson } from './host-protocol';
 import type {
   CallbackRef,
   HostToMainMessage,
@@ -73,15 +74,6 @@ const ALLOWED_CONTEXT_PATHS = new Set([
   'events.onResourceUpdated',
   'events.onResourceDeleted',
 ]);
-
-function toCloneable(value: unknown): unknown {
-  if (value === undefined || value === null) return null;
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch {
-    return String(value);
-  }
-}
 
 const MAX_LOGGED_OUTPUT = 2000;
 
@@ -312,18 +304,26 @@ class PluginHostHandle {
   private async handleContextCall(
     message: Extract<HostToMainMessage, { type: 'context-call' }>
   ): Promise<void> {
-    const reply = (ok: boolean, result?: unknown, error?: string): void => {
-      this.send({ type: 'context-result', id: message.id, ok, result, error });
-    };
+    const { id } = message;
     try {
-      const result = this.callContextMethod(
+      const result = await this.callContextMethod(
         message.path,
         message.args,
         message.callbacks
       );
-      reply(true, toCloneable(await Promise.resolve(result)));
+      this.send({
+        type: 'context-result',
+        id,
+        ok: true,
+        json: toJson(result),
+      });
     } catch (error: unknown) {
-      reply(false, undefined, getErrorMessage(error));
+      this.send({
+        type: 'context-result',
+        id,
+        ok: false,
+        error: getErrorMessage(error),
+      });
     }
   }
 
