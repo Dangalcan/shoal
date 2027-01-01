@@ -149,7 +149,7 @@ $log-levels: (
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-sm);
   color: var(--text-primary);
-  font-size: var(--font-size-sm, 0.875rem);
+  font-size: var(--font-size-sm);
   font-family: inherit;
   width: 100%;
   @include smooth-transition(all, 0.2s);

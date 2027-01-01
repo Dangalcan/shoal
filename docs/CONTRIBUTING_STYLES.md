@@ -217,6 +217,7 @@ export function MyComponent({ className, isActive }: Props) {
 - **Don't nest too deeply**: Maximum 3 levels of nesting in SCSS.
 - **Don't use `!important`**: Manage specificity using proper BEM modifiers or parent selectors.
 - **Don't hardcode colors**: If a color is missing from `variables.scss`, add it as a new design token.
+- **Don't write a text size or a corner as a number**: use the closest token. `src/test/styles/scale.test.ts` fails otherwise.
 
 ---
 
