@@ -217,6 +217,10 @@ All notable changes to Shoal are documented here. The format follows
   starts. It stayed beside the files of the new one, as if it were about them.
 - With the setting of the system that reduces motion, dialogs, cards and pages
   appear without moving.
+- On Windows, an update no longer leaves its installer behind, about 120 MB that
+  nothing used. The first start of the new version deletes it. One copy stays in
+  `%LOCALAPPDATA%\shoal-updater`, because the next update reads it to download
+  less.
 - The icon that turns while a plugin is installed, activated or removed is round
   again. It was a blue square.
 - The field of the **New Folder** and **Rename Folder** dialogs looks like the

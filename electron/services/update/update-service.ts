@@ -9,6 +9,7 @@
 import { getErrorMessage } from '../../utils/error-utils';
 import { isProduction } from '../../utils/env-utils';
 import log from '../../logger';
+import { removeUsedInstaller } from './used-installer';
 import type {
   UpdateCheckStart,
   UpdateObstacle,
@@ -30,6 +31,7 @@ export interface UpdaterLike {
   allowPrerelease: boolean;
   /** The running version as electron-updater parsed it. */
   readonly currentVersion: {
+    readonly version: string;
     readonly prerelease: ReadonlyArray<string | number>;
   };
   logger: unknown;
@@ -167,14 +169,20 @@ export class UpdateService {
 
   /**
    * The check of every start, unless the user turned it off: then nothing goes
-   * to the network until they choose "Check for updates".
+   * to the network until they choose "Check for updates". Either way, the
+   * installer that brought this version goes: only the Windows installer
+   * version has one, and a portable build leaves that of an installed Shoal
+   * alone, which may still have to run.
    */
   async checkOnStart(automatic = true): Promise<void> {
     if (automatic) {
       await this.checkForUpdates();
-      return;
+    } else {
+      log.info('[UpdateService] Automatic updates are off');
     }
-    log.info('[UpdateService] Automatic updates are off');
+    if (process.platform === 'win32' && this.whyNot() === null) {
+      await removeUsedInstaller(this.updater.currentVersion.version);
+    }
   }
 
   /**

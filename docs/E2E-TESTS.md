@@ -941,10 +941,11 @@ Two features have no spec on purpose:
   (`docs/RELEASE.md` has the steps by hand). `network.spec.ts` checks the
   request to the real GitHub and its staging header, and `settings.spec.ts`
   the development build's answer to **Check for updates**. The unit tests
-  (`update-service.test.ts`, `update-ipc.test.ts`, `update-index.test.ts`)
-  cover the rest with electron-updater stubbed: pre-release channels and the
-  fallback to them, the builds that never check (portable, Linux packages,
-  macOS), status reporting and errors.
+  (`update-service.test.ts`, `used-installer.test.ts`, `update-ipc.test.ts`,
+  `update-index.test.ts`) cover the rest with electron-updater stubbed:
+  pre-release channels and the fallback to them, the builds that never check
+  (portable, Linux packages, macOS), the installer deleted after an update on
+  Windows, status reporting and errors.
 
 ---
 
