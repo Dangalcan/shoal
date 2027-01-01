@@ -6,6 +6,7 @@ import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { unreachableKubeconfig, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
+import { clearToasts } from '../fixtures/toasts';
 
 /**
  * The Migrate page, from both of its sources. No cluster is needed: the
@@ -241,6 +242,9 @@ test('converts a compose file and imports the reviewed manifests @migrate-compos
   await expect(window.locator('.migration-page__done-title')).toHaveText(
     'Migration imported'
   );
+  // In a small window the notifications cover the button while they are open,
+  // and they stay open if the one of the import comes in under the pointer.
+  await clearToasts(window);
   await window.getByRole('button', { name: 'Open Manifests' }).click();
 
   // The library has a folder named after the project with the manifests,
@@ -341,6 +345,9 @@ test('Nomad jobs exported as JSON are converted, reviewed and imported @migrate-
   await expect(window.locator('.migration-page__done-title')).toHaveText(
     'Migration imported'
   );
+  // In a small window the notifications cover the button while they are open,
+  // and they stay open if the one of the import comes in under the pointer.
+  await clearToasts(window);
   await window.getByRole('button', { name: 'Open Manifests' }).click();
   await window.locator('.folder-card', { hasText: NOMAD_PROJECT }).click();
   await expect(window.locator('.manifest-card')).toHaveCount(6);

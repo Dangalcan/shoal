@@ -268,6 +268,13 @@ export function createMockElectronAPI(
     moveManifestFolder: vi
       .fn()
       .mockResolvedValue({ success: true, data: true }),
+    setManifestFolderContext: vi.fn().mockResolvedValue({
+      success: true,
+      data: { context: 'kind-dev', previous: [] },
+    }),
+    undoManifestContextMove: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: 1 }),
 
     onPluginNotification: vi.fn().mockReturnValue(() => {}),
     onPluginModal: vi.fn().mockReturnValue(() => {}),

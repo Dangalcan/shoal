@@ -265,6 +265,12 @@
       "since": "0.11.0"
     },
     {
+      "id": "change-folder-context",
+      "area": "Manifests",
+      "name": "Move the manifests of a folder to another context",
+      "since": "0.11.0"
+    },
+    {
       "id": "apply-folder",
       "area": "Manifests",
       "name": "Apply a whole folder",

@@ -13,6 +13,7 @@ const save = vi.fn<() => Promise<Result<unknown>>>();
 
 function Editor() {
   const editor = useManifestEditor({
+    manifests: [],
     activeContext: 'kind-dev',
     save,
     onSaved: vi.fn(),

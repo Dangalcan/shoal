@@ -4,6 +4,7 @@ import { errorToast } from '../../lib/error-toast';
 import type { Manifest } from '../../types.d';
 import type { ExampleTemplate } from './example-templates';
 import type { Result } from '../../types/result';
+import { asItIsNow } from './library-changes';
 
 export interface ManifestForm {
   name: string;
@@ -11,6 +12,8 @@ export interface ManifestForm {
 }
 
 export interface UseManifestEditorOptions {
+  /** The library as it is now. */
+  manifests: Manifest[];
   /** The context that a new manifest starts with; empty for none. */
   activeContext: string;
   /**
@@ -57,9 +60,11 @@ export interface UseManifestEditorResult {
 const EMPTY_FORM: ManifestForm = { name: '', content: '' };
 
 /** Where the manifest in the editor belongs: only the user moves it. */
-function useEditedContext(activeContext: string) {
-  // The context of the manifest that is edited; null for a new one.
-  const [own, setOwn] = useState<string | null>(null);
+function useEditedContext(manifests: Manifest[], activeContext: string) {
+  // The manifest that is edited; null for a new one.
+  const [edited, setEdited] = useState<Manifest | null>(null);
+  // The one it has now: saving the text does not take it back to another.
+  const own = edited && asItIsNow(manifests, edited).cluster_context;
   // Null until the user chooses.
   const [chosen, setChosen] = useState<string | null>(null);
   const start = own ?? activeContext;
@@ -70,8 +75,8 @@ function useEditedContext(activeContext: string) {
     isChanged: context !== start,
     movedFrom: own && context !== own ? own : '',
     choose: setChosen,
-    startFrom: (edited: Manifest | null) => {
-      setOwn(edited?.cluster_context ?? null);
+    startFrom: (manifest: Manifest | null) => {
+      setEdited(manifest);
       setChosen(null);
     },
   };
@@ -79,6 +84,7 @@ function useEditedContext(activeContext: string) {
 
 /** The create / edit manifest editor: its form, what it edits and saving. */
 export function useManifestEditor({
+  manifests,
   activeContext,
   save,
   onSaved,
@@ -87,7 +93,7 @@ export function useManifestEditor({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<ManifestForm>(EMPTY_FORM);
   const [openedWith, setOpenedWith] = useState<ManifestForm>(EMPTY_FORM);
-  const where = useEditedContext(activeContext);
+  const where = useEditedContext(manifests, activeContext);
   const [isAsking, setIsAsking] = useState(false);
   const saving = useRef(false);
   // Uses autoFocus on mount: a delayed focus() call could fire after the

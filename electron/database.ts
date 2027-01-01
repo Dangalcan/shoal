@@ -11,6 +11,7 @@ import type {
   FolderDeleteMode,
   Manifest,
   ManifestApplyOptions,
+  ManifestContextMove,
   ManifestFolder,
   ManifestFolderApplyResult,
 } from './types/manifest-types';
@@ -259,6 +260,60 @@ class ManifestDatabase {
       'UPDATE manifest_folders SET parent_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
     ).run(parentId, id);
     if (result.changes === 0) throw new Error('Folder not found');
+  }
+
+  /**
+   * Gives a context ('' for none) to the manifests directly inside a folder,
+   * the ones that `applyManifestFolder` applies: all of them change, or none.
+   *
+   * @returns the ones that were of another, read in the same transaction
+   */
+  setFolderContext(folderId: number, context: string): ManifestContextMove {
+    this.ensureInitialized();
+    this.assertFolderExists(folderId);
+    const run = this.db!.transaction(() => {
+      const previous = this.db!.prepare(
+        `
+        SELECT id, cluster_context AS context FROM manifests
+        WHERE folder_id = ? AND cluster_context <> ?
+      `
+      ).all(folderId, context) as ManifestContextMove['previous'];
+      this.db!.prepare(
+        `
+        UPDATE manifests
+        SET cluster_context = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE folder_id = ? AND cluster_context <> ?
+      `
+      ).run(context, folderId, context);
+      return { context, previous };
+    });
+    return run.immediate();
+  }
+
+  /**
+   * Gives back to each manifest the context it had before a move: to all of
+   * them, or to none if something fails. One that is no longer where the move
+   * left it was changed or deleted later, and stays as it is.
+   *
+   * @returns how many went back
+   */
+  undoContextMove({ context, previous }: ManifestContextMove): number {
+    this.ensureInitialized();
+    const back = this.db!.prepare(
+      `
+      UPDATE manifests
+      SET cluster_context = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND cluster_context = ?
+    `
+    );
+    const run = this.db!.transaction(() =>
+      previous.reduce(
+        (count, manifest) =>
+          count + back.run(manifest.context, manifest.id, context).changes,
+        0
+      )
+    );
+    return run.immediate();
   }
 
   private assertFolderExists(id: number): void {

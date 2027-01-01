@@ -113,6 +113,8 @@ export interface IpcChannels {
   'delete-manifest-folder': ElectronAPI['deleteManifestFolder'];
   'move-manifest': ElectronAPI['moveManifest'];
   'move-manifest-folder': ElectronAPI['moveManifestFolder'];
+  'set-manifest-folder-context': ElectronAPI['setManifestFolderContext'];
+  'undo-manifest-context-move': ElectronAPI['undoManifestContextMove'];
   'migration:select-files': ElectronAPI['migrationSelectFiles'];
   'migration:select-variable-files': ElectronAPI['migrationSelectVariableFiles'];
   'migration:convert': ElectronAPI['migrationConvert'];

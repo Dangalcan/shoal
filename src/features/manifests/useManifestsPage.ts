@@ -4,12 +4,14 @@ import { useApi } from '../../services/api-context';
 import { useClusterContext } from '../clusters/ClusterContext';
 import type { Manifest, ManifestFolder } from '../../types.d';
 import { contextsOf } from './ContextChoice';
+import { useLibraryChanges } from './library-changes';
 import { useManifestFolders } from './useManifestFolders';
 import { useManifestEditor } from './useManifestEditor';
 import { useManifestImport } from './useManifestImport';
 import { useManifestActions } from './useManifestActions';
 import { useApplyNamespaceMemory } from './apply-namespace-memory';
 import { useFolderApply } from './useFolderApply';
+import { useFolderContext } from './useFolderContext';
 import { useManifestFolderDialogs } from './useManifestFolderDialogs';
 
 /** Folder id to the number of manifests and subfolders directly inside. */
@@ -44,19 +46,10 @@ function contextsBeside(
   return contextsOf(visible.filter(({ id }) => id !== editingId));
 }
 
-/**
- * The manifest library page: the manifests of the current folder, the
- * folder tree and its dialogs, the editor, file import, apply (one manifest
- * or a whole folder) and delete.
- */
-export function useManifestsPage() {
+/** Every manifest of the library, in all the folders. */
+function useManifestList() {
   const api = useApi();
-  const {
-    data: manifestsData,
-    loading,
-    error: manifestsError,
-    refetch: fetchManifests,
-  } = useAsyncData<Manifest[]>({
+  const { data, loading, error, refetch } = useAsyncData<Manifest[]>({
     fetchFn: async () => {
       const result = await api.getManifests();
       if (!result.success) {
@@ -66,7 +59,24 @@ export function useManifestsPage() {
     },
     errorTitle: 'Failed to fetch manifests',
   });
-  const manifests = useMemo(() => manifestsData ?? [], [manifestsData]);
+  const manifests = useMemo(() => data ?? [], [data]);
+  return { manifests, loading, error, refetch };
+}
+
+/**
+ * The manifest library page: the manifests of the current folder, the
+ * folder tree and its dialogs, the editor, file import, apply (one manifest
+ * or a whole folder) and delete.
+ */
+export function useManifestsPage() {
+  const api = useApi();
+  const {
+    manifests,
+    loading,
+    error: manifestsError,
+    refetch: fetchManifests,
+  } = useManifestList();
+  useLibraryChanges(fetchManifests);
 
   const folders = useManifestFolders({ onManifestsChanged: fetchManifests });
   const { currentFolderId, foldersError, refetchFolders } = folders;
@@ -85,6 +95,7 @@ export function useManifestsPage() {
   const { currentContext: activeContext } = useClusterContext();
 
   const editor = useManifestEditor({
+    manifests,
     activeContext,
     save: (editingId, form, context) =>
       api.saveManifest({
@@ -111,8 +122,9 @@ export function useManifestsPage() {
 
   // One memory for both ways of applying: two would write over each other.
   const applyMemory = useApplyNamespaceMemory();
-  const actions = useManifestActions(fetchManifests, applyMemory);
+  const actions = useManifestActions(manifests, fetchManifests, applyMemory);
   const folderApply = useFolderApply(manifests, applyMemory);
+  const folderContext = useFolderContext(manifests);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
 
   const visibleManifests = useMemo(
@@ -145,6 +157,7 @@ export function useManifestsPage() {
     importer,
     actions,
     folderApply,
+    folderContext,
     isExamplesOpen,
     setIsExamplesOpen,
   };

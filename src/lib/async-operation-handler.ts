@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import type { ExternalToast } from 'sonner';
 import { handleError } from './error-handler';
 
 /**
@@ -14,6 +15,8 @@ export interface AsyncOperationOptions<T = unknown> {
   successMessage: string | ((data: T) => string);
   /** More about it, under the message. */
   successDescription?: string;
+  /** More for the success toast: a button, and the time there is to press it. */
+  successToast?: (data: T) => Pick<ExternalToast, 'action' | 'duration'>;
   /** Title for error toast */
   errorTitle: string;
   /**
@@ -81,6 +84,7 @@ export async function handleAsyncOperation<T = void>(
       toast.success(message, {
         id: toastId,
         description: options.successDescription,
+        ...options.successToast?.(result.data),
       });
 
       // Run success callback if provided

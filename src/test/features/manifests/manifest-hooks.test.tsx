@@ -31,7 +31,7 @@ describe('useManifestActions', () => {
   it('does nothing when deletion is confirmed with nothing pending', async () => {
     const onDeleted = vi.fn();
     const { result } = renderHook(
-      () => useManifestActions(onDeleted, useApplyNamespaceMemory()),
+      () => useManifestActions([], onDeleted, useApplyNamespaceMemory()),
       {
         wrapper,
       }
@@ -47,7 +47,7 @@ describe('useManifestActions', () => {
   it('deletes the pending manifest once and clears the request', async () => {
     const onDeleted = vi.fn();
     const { result } = renderHook(
-      () => useManifestActions(onDeleted, useApplyNamespaceMemory()),
+      () => useManifestActions([], onDeleted, useApplyNamespaceMemory()),
       {
         wrapper,
       }
@@ -64,7 +64,7 @@ describe('useManifestActions', () => {
 
   it('applies nothing when an apply is confirmed with no dialog open', async () => {
     const { result } = renderHook(
-      () => useManifestActions(vi.fn(), useApplyNamespaceMemory()),
+      () => useManifestActions([], vi.fn(), useApplyNamespaceMemory()),
       {
         wrapper,
       }
@@ -89,7 +89,7 @@ describe('useManifestEditor', () => {
     const save = vi.fn();
     const onSaved = vi.fn();
     const { result } = renderHook(() =>
-      useManifestEditor({ activeContext: '', save, onSaved })
+      useManifestEditor({ manifests: [], activeContext: '', save, onSaved })
     );
 
     act(() => result.current.create());

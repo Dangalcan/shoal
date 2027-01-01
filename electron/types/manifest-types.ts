@@ -42,6 +42,14 @@ export interface Manifest {
   updated_at: string;
 }
 
+/** Manifests that changed context together, and what it takes to undo it. */
+export interface ManifestContextMove {
+  /** Where they went; empty for none. */
+  context: string;
+  /** The ones that were of another context, and of which. */
+  previous: { id: number; context: string }[];
+}
+
 export interface ManifestFolder {
   id: number;
   name: string;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Home, Play } from 'lucide-react';
+import { ArrowRightLeft, ChevronRight, Home, Play } from 'lucide-react';
 import type { ManifestFolder } from '../../types.d';
 import {
   FOLDER_DRAG_TYPE,
@@ -16,6 +16,8 @@ interface FolderBreadcrumbsProps {
   onDropFolder: (folderId: number, targetFolderId: number | null) => void;
   /** Applies the manifests of the folder being shown, after asking where. */
   onApplyFolder: (folder: ManifestFolder) => void;
+  /** Moves those manifests to another context, after asking to which. */
+  onChangeContext: (folder: ManifestFolder) => void;
 }
 
 interface CrumbProps {
@@ -84,6 +86,7 @@ export function FolderBreadcrumbs({
   onDropManifest,
   onDropFolder,
   onApplyFolder,
+  onChangeContext,
 }: FolderBreadcrumbsProps) {
   const current = breadcrumbs[breadcrumbs.length - 1];
   return (
@@ -98,21 +101,35 @@ export function FolderBreadcrumbs({
       </nav>
       {/* The root is not a folder: there the manifests are applied one by one. */}
       {current && (
-        <button
-          type="button"
-          className="folder-breadcrumbs__apply"
-          title="Apply every manifest of this folder to its cluster"
-          onClick={() => onApplyFolder(current)}
-        >
-          <Play size={14} />
-          <span>Apply folder</span>
-        </button>
+        <>
+          <button
+            type="button"
+            className="folder-breadcrumbs__context"
+            title="Move every manifest of this folder to another context"
+            onClick={() => onChangeContext(current)}
+          >
+            <ArrowRightLeft size={14} />
+            <span>Change context</span>
+          </button>
+          <button
+            type="button"
+            className="folder-breadcrumbs__apply"
+            title="Apply every manifest of this folder to its cluster"
+            onClick={() => onApplyFolder(current)}
+          >
+            <Play size={14} />
+            <span>Apply folder</span>
+          </button>
+        </>
       )}
     </div>
   );
 }
 
-type CrumbsProps = Omit<FolderBreadcrumbsProps, 'onApplyFolder'>;
+type CrumbsProps = Omit<
+  FolderBreadcrumbsProps,
+  'onApplyFolder' | 'onChangeContext'
+>;
 
 /** The path: the root, then every folder down to the one being shown. */
 function Crumbs({

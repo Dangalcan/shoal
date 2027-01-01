@@ -9,6 +9,7 @@ import { manifestDb } from '../database';
 import type {
   FolderDeleteMode,
   Manifest,
+  ManifestContextMove,
   ManifestFolder,
 } from '../types/manifest-types';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
@@ -37,6 +38,13 @@ const MAX_CONTEXT_LENGTH = 200;
 /** Manifests are hand-written YAML; anything above 1 MiB is suspect. */
 const MAX_MANIFEST_CONTENT_LENGTH = 1024 * 1024;
 
+/** Empty for a manifest that belongs to none. */
+function assertManifestContext(value: unknown): asserts value is string {
+  if (typeof value !== 'string' || value.length > MAX_CONTEXT_LENGTH) {
+    throw new Error('Invalid cluster context');
+  }
+}
+
 function assertManifest(
   value: unknown
 ): asserts value is Partial<Manifest> & { name: string; content: string } {
@@ -58,12 +66,22 @@ function assertManifest(
   if (m.content.length > MAX_MANIFEST_CONTENT_LENGTH) {
     throw new Error('Manifest content is too large (max 1 MiB)');
   }
-  if (
-    m.cluster_context !== undefined &&
-    (typeof m.cluster_context !== 'string' ||
-      m.cluster_context.length > MAX_CONTEXT_LENGTH)
-  ) {
-    throw new Error('Invalid cluster context');
+  if (m.cluster_context !== undefined) {
+    assertManifestContext(m.cluster_context);
+  }
+}
+
+function assertContextMove(
+  value: unknown
+): asserts value is ManifestContextMove {
+  const move = value as Partial<ManifestContextMove> | null | undefined;
+  if (!move || !Array.isArray(move.previous)) {
+    throw new Error('Invalid context move');
+  }
+  assertManifestContext(move.context);
+  for (const manifest of move.previous) {
+    assertId(manifest?.id, 'manifest id');
+    assertManifestContext(manifest.context);
   }
 }
 
@@ -120,6 +138,10 @@ export function registerManifestsIpcHandlers(): void {
     }
   );
 
+  registerManifestFoldersIpcHandlers();
+}
+
+function registerManifestFoldersIpcHandlers(): void {
   handleIpc('get-manifest-folders', async () => {
     return manifestDb.getFolders();
   });
@@ -169,4 +191,18 @@ export function registerManifestsIpcHandlers(): void {
       return true;
     }
   );
+
+  handleIpc(
+    'set-manifest-folder-context',
+    async (_event, folderId: unknown, context: unknown) => {
+      assertId(folderId, 'folder id');
+      assertManifestContext(context);
+      return manifestDb.setFolderContext(folderId, context);
+    }
+  );
+
+  handleIpc('undo-manifest-context-move', async (_event, move: unknown) => {
+    assertContextMove(move);
+    return manifestDb.undoContextMove(move);
+  });
 }
