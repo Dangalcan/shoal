@@ -204,6 +204,55 @@ test('Reload Plugin restarts an enabled plugin @manage-plugins', async () => {
   await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
 });
 
+test('a plugin whose process ends says so, and the app and the other plugin go on @manage-plugins', async () => {
+  const isRunning = (pid: number) => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  // One that has just ended, as the reload of above leaves, can still be in
+  // the list of Electron.
+  const processOf = async (id: string) => {
+    const pids = await app.evaluate(
+      ({ app: shoal }, name) =>
+        shoal
+          .getAppMetrics()
+          .filter((metric) => metric.name === name)
+          .map(({ pid }) => pid),
+      `plugin-${id}`
+    );
+    return pids.find(isRunning);
+  };
+  const first = await processOf('resource-monitor');
+  const other = await processOf('namespace-watcher');
+  expect(first).toBeDefined();
+  expect(other).toBeDefined();
+
+  process.kill(first!);
+
+  const card = pluginCard();
+  await expect(card.locator('.plugin-state')).toHaveText('Error');
+  await expect(card.locator('.plugin-card__error')).toContainText(
+    'process stopped unexpectedly'
+  );
+  await expect(sidebarEntry()).not.toBeVisible();
+  await expect(pluginCard(SETTINGS_PLUGIN).locator('.plugin-state')).toHaveText(
+    'Enabled'
+  );
+  expect(await processOf('namespace-watcher')).toBe(other);
+
+  await card.getByRole('button', { name: 'Enable', exact: true }).click();
+  await expect(card.locator('.plugin-state')).toHaveText('Enabled', {
+    timeout: 20_000,
+  });
+  await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
+  const second = await processOf('resource-monitor');
+  expect(second).toBeDefined();
+  expect(second).not.toBe(first);
+});
+
 test('plugin settings are validated, saved and shown again after a reload @plugin-settings', async () => {
   const settings = modal(`Settings: ${SETTINGS_PLUGIN}`);
   const interval = settings.getByLabel('Refresh Interval (seconds)');

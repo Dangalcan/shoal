@@ -348,8 +348,7 @@ export class PluginHostRuntime {
     if (!permissions.includes('ui')) {
       return createDeniedAPI('ui') as UIAPI;
     }
-    // Per-process notifyOnce ledger; resets on plugin reload exactly like the
-    // per-context ledger in the in-process implementation.
+    // The process ends when the plugin does, so this starts again on reload.
     const notifiedAt = new Map<string, number>();
     return {
       registerSidebarItem: (item) =>
@@ -420,8 +419,7 @@ export class PluginHostRuntime {
   }
 
   private buildEventsAPI(): EventsAPI {
-    // on/once/off/emit are plugin-local, exactly like the per-context
-    // EventEmitter in the in-process implementation.
+    // on/once/off/emit stay in the plugin.
     const emitter = new EventEmitter();
     return {
       on: (event, handler) => emitter.on(event, handler),

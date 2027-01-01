@@ -10,7 +10,7 @@ A hybrid plugin architecture that extends Shoal through sandboxed third-party ex
 
 Shoal uses a **hybrid plugin architecture**:
 
-- **Main Process plugins** (`index.js`): Node.js code running in the Electron main process. Executed inside a `vm` context with a built-in allowlist (`electron/services/plugins/plugin-sandbox.ts`: `path`, `util`, `url`, `events`, `stream`, `crypto`) and a permission-gated `PluginContext`. The `vm` context isolates modules and globals, it is not a security boundary (see `SECURITY.md`): trust comes from the plugin signature.
+- **Node side** (`index.js`): Node.js code that runs in a process of its own, one for each plugin. There it is executed inside a `vm` context with a built-in allowlist (`electron/services/plugins/plugin-sandbox.ts`: `path`, `util`, `url`, `events`, `stream`, `crypto`) and receives a permission-gated `PluginContext`. The `vm` context isolates modules and globals, it is not a security boundary (see `SECURITY.md`): trust comes from the plugin signature.
 - **Renderer plugins** (`renderer.js`): the plugin's UI, run inside an **isolated sandboxed iframe** (`sandbox="allow-scripts"`, opaque origin; `allow-downloads` and `allow="clipboard-write"` only for a plugin that declares `downloads` or `clipboard`). The iframe has **no access** to `window.electron`, the host DOM, cookies, or other plugins. Its entire capability surface is `window.k8sPlugin`, a promise-based, permission-gated API delivered over a `MessageChannel` (see below).
 
 ### Monetization Model (planned for 1.0)
@@ -27,46 +27,46 @@ During the beta the marketplace is hidden (`MARKETPLACE_ENABLED`), so every plug
 ### Security Model
 
 - Plugin signing via RSA over the SHA-256 of every plugin file (`electron/services/security/signature-service.ts`, `plugin-integrity.ts`)
-- Manifest-based permission declarations: `kubernetes` (reads), `kubernetes:write`, `helm`, `secrets`, `ui`, `storage`, and for the frame `clipboard` and `downloads` (one list in `electron/shared/plugin-permissions.ts`, checked by the validator, the main-process context, the plugin host process and the frame bridge)
+- Manifest-based permission declarations: `kubernetes` (reads), `kubernetes:write`, `helm`, `secrets`, `ui`, `storage`, and for the frame `clipboard` and `downloads` (one list in `electron/shared/plugin-permissions.ts`, checked by the validator, the app's side of the context, the plugin host process and the frame bridge)
 - Renderer UI runs in a sandboxed iframe with a permission-gated bridge (see below)
-- Node entry (`index.js`) of user-installed plugins runs in an isolated
-  Electron utility process (see "Main-Process Isolation" below)
+- The Node entry (`index.js`) of every plugin runs in an Electron utility
+  process of its own (see "A Process for Each Plugin" below)
 - License validation and encrypted local storage
 - `ALLOW_UNSIGNED_PLUGINS=true` env var required in dev mode to bypass signature checks
 
-### Main-Process Isolation (utility process)
+### A Process for Each Plugin
 
-A plugin's Node entry never shares a process with Electron internals unless it
-is trusted. `plugin-loader.shouldIsolatePlugin()` decides per plugin:
+The Node entry of a plugin never shares a process with the app: the plugins
+that come with Shoal and the ones that the user installs run the same way.
+`host/plugin-host-manager.ts` starts one Electron `utilityProcess` when the
+plugin is enabled, and ends it when the plugin is disabled, reloaded or
+uninstalled, and when Shoal quits. So there is one module instance per
+activation, which the deactivation hooks and the actions reach too.
 
-- **User-installed plugins** (under the userData `plugins/` dir — anything
-  installed from the marketplace or imported) run in a dedicated
-  `utilityProcess` spawned by
-  `electron/services/plugins/host/plugin-host-manager.ts`. The entry file is
-  still executed inside the `vm` sandbox (defense in depth) by
-  `host/plugin-host.ts`, and the `PluginContext` it receives is a proxy:
-  every privileged call is forwarded over the process boundary and executed
-  by the real, permission-enforcing context in main. Crashes, hangs, or vm
-  escapes are confined to the disposable child process.
-- **Bundled plugins** (shipped in-tree) keep the original in-process `vm`
-  execution: one module instance per activation, created when the plugin
-  is enabled and reused by the deactivation hooks and plugin actions until
-  it is disabled, reloaded or uninstalled. Packaged builds ship them as electron-builder `extraResources`
-  under `resources/plugins/` (outside `app.asar`), they must carry a valid
-  `plugin.json.sig` covering all their files, their ids are reserved (the
-  bundled directory is searched first and import refuses them), and the ids in
-  `BUNDLED_DEFAULT_ENABLED`
-  (`electron/constants.ts`) are enabled on first run.
-- `PLUGIN_ISOLATION=all` forces isolation for every plugin;
-  `PLUGIN_ISOLATION=off` disables it (development only: packaged builds
-  ignore it).
+In that process, `host/plugin-host.ts` executes the entry file inside the `vm`
+sandbox and hands it a `PluginContext` that is a proxy: every call that needs
+the app goes to the main process, where `plugin-context.ts` checks the
+permission and does it. The process gets a short list of environment variables
+(`host/host-environment.ts`), without `KUBECONFIG` or any credential.
 
-The RPC protocol lives in `host/host-protocol.ts`; callbacks
-(`watchResources`, `events.onBroadcast`, app lifecycle events) are bridged by
-id, and every subscription is cleaned up when the plugin is disabled or its
-host process dies. `events.on/emit` stay local to the plugin, and
-`ui.notifyOnce` keeps its cooldown ledger inside the host process (it resets
-on reload, matching in-process behaviour).
+A plugin that hangs, uses the processor without end or crashes does it in its
+own process: the app and the other plugins go on. When the process ends by
+itself, the plugin's card says so, and **Enable** starts a new one.
+
+What crosses between the two processes is in `host/host-protocol.ts`. Results
+travel as JSON text, which is the cheapest way for the app to hand over a list
+of thousands of objects. Callbacks (`watchResources`, `events.onBroadcast`, the
+app lifecycle events) are bridged by id, and every subscription is cleaned up
+when the plugin is disabled or its process dies. `events.on/emit` stay local to
+the plugin, and `ui.notifyOnce` keeps its cooldown ledger in the plugin's
+process, so it starts again on reload.
+
+The **bundled plugins** differ in where they come from. Packaged builds ship
+them as electron-builder `extraResources` under `resources/plugins/` (outside
+`app.asar`), they must carry a valid `plugin.json.sig` covering all their files,
+their ids are reserved (the bundled directory is searched first and import
+refuses them), and the ids in `BUNDLED_DEFAULT_ENABLED` (`electron/constants.ts`)
+are enabled on first run.
 
 ### Renderer Sandbox
 
@@ -232,14 +232,13 @@ plugin guide.
 | File                          | Description                                                                                                                                                                                                                                                                            |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `plugin-manager.ts`           | Central orchestrator. Wires together loader, registry, context, and dependency resolver.                                                                                                                                                                                               |
-| `plugin-loader.ts`            | Discovers plugins from disk, validates manifests, requires entry point. Decides in-process vs utility-process execution and hands out module handles.                                                                                                                                  |
+| `plugin-loader.ts`            | Discovers plugins from disk, validates manifests, requires entry point. Starts the process of a plugin after checking its signature again, and hands it out.                                                                                                                           |
 | `host/plugin-host.ts`         | Utility-process entry: runs the plugin's `index.js` in a vm sandbox with an RPC-proxied `PluginContext`.                                                                                                                                                                               |
-| `host/plugin-host-manager.ts` | Main-process side: spawns/kills plugin utility processes and routes context RPC to the real permission-enforcing context.                                                                                                                                                              |
-| `host/module-handle.ts`       | `PluginModuleHandle` abstraction — `LocalPluginModule` (in-process vm) and `RemotePluginModule` (utility process) behind one interface.                                                                                                                                                |
+| `host/plugin-host-manager.ts` | The app's side: starts and ends the plugin processes, calls their hooks and actions, and does what they ask for with the context.                                                                                                                                                      |
 | `host/host-protocol.ts`       | Typed message contract between main and plugin host processes.                                                                                                                                                                                                                         |
 | `plugin-registry.ts`          | Persists plugin state and settings in `plugin-config.json`: one save at a time, each replacing the file in one step (`utils/atomic-write.ts`); a file it cannot read is kept aside as `plugin-config.json.unreadable-<time>` and reported to the window (`get-plugin-config-problem`). |
 | `plugin-extensions.ts`        | What the running plugins add to the window (sidebar items, pages, resource actions). In memory: a plugin adds them again each time it starts.                                                                                                                                          |
-| `plugin-context.ts`           | Creates the scoped API surface (`kubernetes`, `ui`, `storage`, `logger`, `events`) injected into each plugin.                                                                                                                                                                          |
+| `plugin-context.ts`           | The app's side of the context of each plugin (`kubernetes`, `ui`, `storage`, `logger`, `events`), behind its permissions.                                                                                                                                                              |
 | `plugin-log.ts`               | The only way to `main.log` for what a plugin causes (its logger, its process output, the lines its calls leave): 100 messages every 10 seconds per plugin, the rest counted in one line, 8,000 characters each.                                                                        |
 | `plugin-events.ts`            | Global event bus used by `context.events`. Supports `on`, `once`, `off`, `emit` and app-level events.                                                                                                                                                                                  |
 | `dependency-resolver.ts`      | Checks that the dependencies of a plugin are there and in a version that serves; detects circular dependencies; finds the dependents that are disabled with a plugin. A plugin's dependencies are activated before it, by `plugin-manager.ts`.                                         |
@@ -318,19 +317,14 @@ sidebar label with each read of the cluster) is followed through
 reads the extensions again. Registering an identical entry writes nothing and
 sends nothing.
 
-Each lifecycle hook of an in-process plugin (the bundled ones) has a
-30-second budget (`HOOK_TIMEOUT_MS` in `plugin-manager.ts`). A hook that has
-not returned by then fails the activation: it is rolled back (`deactivate()`,
-extensions cleared) and the plugin shows as errored with the reason, and
-Enable or Reload report it instead of hanging. JavaScript in the main process
-cannot be interrupted, so the hook itself keeps running in the background.
-Isolated plugins have the host's own limits instead (`LOAD_TIMEOUT_MS` in
-`plugin-host-manager.ts`, and `INVOKE_TIMEOUT_MS` for every call into them).
-
-An action (`executePluginAction`) has the same 30 seconds in both kinds of
-plugin: `INVOKE_TIMEOUT_MS` in `host/module-handle.ts`, applied by the host
-of an isolated plugin and passed as `timeoutMs` to an in-process one. The
-caller gets a rejection; the action itself keeps running, like a hook.
+Every call into a plugin, a lifecycle hook or an action
+(`executePluginAction`), has 30 seconds (`INVOKE_TIMEOUT_MS` in
+`host/plugin-host-manager.ts`), and loading its file has 15
+(`LOAD_TIMEOUT_MS`). An `activate()` that has not returned by then fails the
+activation: it is rolled back (`deactivate()`, extensions cleared, the process
+ended) and the plugin shows as errored with the reason, and Enable or Reload
+report it instead of hanging. The caller of an action gets a rejection, and the
+action itself keeps running in the plugin's process.
 
 ---
 
@@ -408,7 +402,7 @@ The marketplace is hidden during the beta (`MARKETPLACE_ENABLED`). It talks to a
 
 **Summary:**
 
-1. **Renderer UI is fully sandboxed**; **bundled main-process code is not a hard boundary**. Plugin `renderer.js` (all UI: pages, widgets, modals, actions) runs in an opaque-origin iframe with only the permission-gated `window.k8sPlugin`. **User-installed** plugins run their `index.js` in an Electron `utilityProcess` with an RPC-proxied context (see "Main-Process Isolation" above). **Bundled** plugins still run in-process in a `vm` sandbox with a built-in allowlist — that limits casual access but is **not** a security boundary against a determined plugin; run only signed/trusted bundled `index.js` (`PLUGIN_ISOLATION=all` forces isolation for everything).
+1. **The `vm` sandbox is not a security boundary.** A plugin's `renderer.js` (all UI: pages, widgets, modals, actions) runs in an opaque-origin iframe with only the permission-gated `window.k8sPlugin`. Its `index.js` runs in a process of its own with an RPC-proxied context (see "A Process for Each Plugin" above), which protects the app from a plugin that fails. It does not stop a determined one that leaves the `vm` and uses Node.js from there, with the rights of the user: the signature is what keeps those out.
 2. **Simple storage**: `StorageAPI` is a key-value table; there are no structured queries.
 3. **`watchResources` is basic**: it spawns `kubectl get <type> [-n <namespace> | -A] --watch` per subscription (no shared informer, no reconnect on failure) and is available to the Node context only, not the renderer SDK.
 4. **No file watcher**: editing a plugin's files does not reload it; use **Reload Plugin** on the Plugins page (`reloadPlugin` IPC).

@@ -1,11 +1,11 @@
 // @vitest-environment node
 /**
- * PluginManager driven through the real PluginLoader, vm sandbox, registry
- * and storage against a throwaway in-process plugin written to a temp
- * directory.
+ * PluginManager driven through the real PluginLoader, plugin host, vm sandbox,
+ * registry and storage against a throwaway plugin written to a temp directory.
+ * Only the process is not one: forkHere() runs the plugin host in this one.
  *
  * plugin-manager.test.ts mocks the loader, which is how two bugs
- * reached 0.9.0-rc.3 unseen: every module handle of an in-process plugin was
+ * reached 0.9.0-rc.3 unseen: every module handle of a bundled plugin was
  * a fresh vm instance, so deactivate() cleared a timer that was never started
  * while the one activate() had started kept running; and a plugin that was
  * still activating at start-up was activated again by an Enable click. The
@@ -32,7 +32,7 @@ vi.mock('electron', async () => {
   const path = await import('node:path');
   // One temp root per test file: userData holds plugin-config.json and the
   // plugin storage database; the app path's plugins/ directory stands in for
-  // the bundled plugins, so the plugin runs in-process like resource-monitor.
+  // the bundled plugins.
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-lifecycle-'));
   const userData = path.join(root, 'userData');
   const appPath = path.join(root, 'app');
@@ -69,8 +69,12 @@ import { pluginLoader } from '../services/plugins/plugin-loader';
 import { pluginRegistry } from '../services/plugins/plugin-registry';
 import { storageService } from '../services/plugins/storage-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
-import { pluginHostManager } from '../services/plugins/host/plugin-host-manager';
-import { INVOKE_TIMEOUT_MS } from '../services/plugins/host/module-handle';
+import {
+  INVOKE_TIMEOUT_MS,
+  pluginHostManager,
+} from '../services/plugins/host/plugin-host-manager';
+import { forkHere } from './plugin-process-kit';
+import type { TestProcess } from './plugin-process-kit';
 import { pathService } from '../services/plugins/path-service';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 
@@ -81,7 +85,7 @@ const MANIFEST = {
   id: PLUGIN_ID,
   name: 'Lifecycle probe',
   version: '1.0.0',
-  description: 'Throwaway in-process plugin for the lifecycle tests',
+  description: 'Throwaway plugin for the lifecycle tests',
   author: 'Shoal tests',
   main: 'index.js',
   permissions: ['kubernetes', 'storage'],
@@ -180,8 +184,9 @@ async function startWithActivationInFlight(manager: PluginManager) {
 // fail the tests after it.
 vi.setConfig({ testTimeout: 30_000 });
 
-describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
+describe('PluginManager with the real PluginLoader and plugin host', () => {
   let manager: PluginManager;
+  let processes: TestProcess[];
 
   beforeEach(() => {
     vi.useFakeTimers({
@@ -201,6 +206,12 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     fs.writeFileSync(path.join(pluginDir, 'index.js'), PLUGIN_SOURCE);
     writeConfig({});
     manager = new PluginManager();
+    processes = [];
+    pluginHostManager['fork'] = () => {
+      const started = forkHere();
+      processes.push(started);
+      return started;
+    };
   });
 
   afterEach(async () => {
@@ -226,18 +237,19 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  it('runs the plugin in-process and discovers it as a bundled plugin', async () => {
+  it('discovers a bundled plugin and runs it in a process of its own', async () => {
     await manager.initialize();
 
     const plugin = manager.getPlugin(PLUGIN_ID);
     expect(plugin?.bundled).toBe(true);
     expect(plugin?.state).toBe('disabled');
-    expect(pluginLoader['localHandles'].has(PLUGIN_ID)).toBe(false);
+    expect(pluginHostManager.isRunning(PLUGIN_ID)).toBe(false);
 
     await manager.enablePlugin(PLUGIN_ID);
 
     expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('enabled');
-    expect(pluginLoader['localHandles'].get(PLUGIN_ID)?.isRemote).toBe(false);
+    expect(pluginHostManager.isRunning(PLUGIN_ID)).toBe(true);
+    expect(processes).toHaveLength(1);
     expect(probe('activations')).toBe(1);
   });
 
@@ -314,14 +326,11 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
   it('reload replaces the module instance and keeps a single interval', async () => {
     await manager.initialize();
     await manager.enablePlugin(PLUGIN_ID);
-    const before = pluginLoader['localHandles'].get(PLUGIN_ID);
     await vi.advanceTimersByTimeAsync(TICK_MS);
 
     await manager.reloadPlugin(PLUGIN_ID);
 
-    const after = pluginLoader['localHandles'].get(PLUGIN_ID);
-    expect(after).toBeDefined();
-    expect(after).not.toBe(before);
+    expect(processes).toHaveLength(2);
     expect(probe('activations')).toBe(2);
     expect(probe('deactivations')).toBe(1);
     expect(
@@ -342,7 +351,7 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
 
     await manager.disablePlugin(PLUGIN_ID);
 
-    expect(pluginLoader['localHandles'].has(PLUGIN_ID)).toBe(false);
+    expect(pluginHostManager.isRunning(PLUGIN_ID)).toBe(false);
     await expect(
       manager.executePluginAction(PLUGIN_ID, 'localActivations')
     ).rejects.toThrow('not enabled');
@@ -359,7 +368,7 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
 
     expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('disabled');
     expect(stopped).toHaveBeenCalledTimes(1);
-    expect(pluginLoader['localHandles'].has(PLUGIN_ID)).toBe(false);
+    expect(pluginHostManager.isRunning(PLUGIN_ID)).toBe(false);
     expect(pluginRegistry.getPluginContext(PLUGIN_ID)).toBeUndefined();
     // Its subscriptions went too.
     pluginEventBus.emitClusterConnected({ name: 'kind-dev' });
@@ -433,7 +442,9 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     await vi.advanceTimersByTimeAsync(INVOKE_TIMEOUT_MS);
 
     expect(await outcome).toEqual(
-      new Error(`never() timed out after ${INVOKE_TIMEOUT_MS} ms`)
+      new Error(
+        `Plugin ${PLUGIN_ID}: "never" timed out after ${INVOKE_TIMEOUT_MS}ms`
+      )
     );
     // The call cannot be interrupted, but nothing else waits for it: the
     // plugin stays enabled, its timer ticked all the while and its other
@@ -456,7 +467,7 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('error');
     expect(probe('activations')).toBe(1);
     expect(probe('deactivations')).toBe(1);
-    expect(pluginLoader['localHandles'].has(PLUGIN_ID)).toBe(false);
+    expect(pluginHostManager.isRunning(PLUGIN_ID)).toBe(false);
     await vi.advanceTimersByTimeAsync(TICK_MS * 3);
     expect(probe('ticks')).toBe(0);
   });
@@ -486,9 +497,8 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
   it('marks a plugin whose host process died as errored, and Enable restarts it', async () => {
     await manager.initialize();
     await manager.enablePlugin(PLUGIN_ID);
-    const hostExited = pluginHostManager['unexpectedExitListener']!;
 
-    hostExited(PLUGIN_ID, 3);
+    processes[0]!.crash(3);
 
     const plugin = manager.getPlugin(PLUGIN_ID);
     expect(plugin?.state).toBe('error');
@@ -569,7 +579,7 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
       expect(plugin?.loadFailed).toBe(true);
       expect(plugin?.error).toContain('not signed');
       expect(probe('activations')).toBe(0);
-      expect(pluginLoader['localHandles'].has(PLUGIN_ID)).toBe(false);
+      expect(pluginHostManager.isRunning(PLUGIN_ID)).toBe(false);
     }
 
     beforeEach(() => {

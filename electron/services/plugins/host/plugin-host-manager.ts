@@ -1,9 +1,9 @@
 /**
  * Plugin Host Manager (main-process side)
  *
- * Spawns one Electron utility process per isolated plugin and routes the RPC
+ * Spawns one Electron utility process per running plugin and routes the RPC
  * protocol defined in host-protocol.ts: context calls from the plugin are
- * executed against the real, permission-enforcing PluginContext here in main;
+ * executed against the real, permission-enforcing context here in main;
  * lifecycle hooks and actions are invoked in the utility process.
  */
 
@@ -14,12 +14,7 @@ import type {
   HostToMainMessage,
   MainToHostMessage,
 } from './host-protocol';
-import type { PluginContext } from '../../../types/plugin-types';
-import { INVOKE_TIMEOUT_MS } from './module-handle';
-import type {
-  PluginModuleHandle,
-  PluginModuleInvokeOptions,
-} from './module-handle';
+import type { AppPluginContext } from '../plugin-context';
 import { getErrorMessage } from '../../../utils/error-utils';
 import log from '../../../logger';
 import { pluginLog } from '../plugin-log';
@@ -27,6 +22,29 @@ import type { PluginLog } from '../plugin-log';
 import { hostEnvironment } from './host-environment';
 
 const LOAD_TIMEOUT_MS = 15_000;
+
+/**
+ * The longest one call into a plugin may take: a lifecycle hook or an action.
+ * The caller then gets a rejection, and the call itself goes on in the
+ * plugin's process.
+ */
+export const INVOKE_TIMEOUT_MS = 30_000;
+
+export interface PluginModuleInvokeOptions {
+  /** Pass the plugin's context as the sole argument (lifecycle hooks). */
+  withContext?: boolean;
+  /** Positional arguments when withContext is false (actions). */
+  args?: unknown[];
+}
+
+/** The module of a running plugin, which is in another process. */
+export interface PluginModuleHandle {
+  /** True when the named export exists and is callable. */
+  has(name: string): boolean;
+  /** Call an exported function. */
+  invoke(name: string, options?: PluginModuleInvokeOptions): Promise<unknown>;
+  dispose(): void;
+}
 
 /** The subset of Electron.UtilityProcess the manager needs (fake-able in tests). */
 export interface UtilityProcessLike {
@@ -98,12 +116,7 @@ function defaultFork(
   });
 }
 
-/**
- * Handle to a plugin module running in a utility process. Mirrors the shape
- * plugin-manager needs: existence checks, invocation, and teardown.
- */
-export class RemotePluginModule implements PluginModuleHandle {
-  readonly isRemote = true;
+class RemotePluginModule implements PluginModuleHandle {
   private exportNames: Set<string>;
   private host: PluginHostHandle;
 
@@ -132,7 +145,7 @@ export class RemotePluginModule implements PluginModuleHandle {
 class PluginHostHandle {
   readonly pluginId: string;
   private child: UtilityProcessLike;
-  private context: PluginContext;
+  private context: AppPluginContext;
   private nextInvokeId = 1;
   private pendingInvokes = new Map<
     number,
@@ -153,7 +166,7 @@ class PluginHostHandle {
   constructor(
     pluginId: string,
     child: UtilityProcessLike,
-    context: PluginContext,
+    context: AppPluginContext,
     onGone: (pluginId: string) => void,
     onCrash: (pluginId: string, code: number) => void
   ) {
@@ -340,7 +353,7 @@ class PluginHostHandle {
       throw new Error(`Context method not allowed: ${contextPath}`);
     }
     const [apiName, methodName] = contextPath.split('.') as [
-      keyof PluginContext,
+      keyof AppPluginContext,
       string,
     ];
     const api = this.context[apiName] as unknown as Record<string, unknown>;
@@ -394,17 +407,6 @@ export class PluginHostManager {
     this.fork = fork;
   }
 
-  /** Whether utility-process isolation can be used in this runtime. */
-  isSupported(): boolean {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const electron = require('electron') as typeof import('electron');
-      return typeof electron.utilityProcess?.fork === 'function';
-    } catch {
-      return false;
-    }
-  }
-
   isRunning(pluginId: string): boolean {
     return this.hosts.has(pluginId);
   }
@@ -423,9 +425,9 @@ export class PluginHostManager {
     pluginPath: string;
     mainFile: string;
     permissions: string[];
-    context: PluginContext;
+    context: AppPluginContext;
     hostModulePath?: string;
-  }): Promise<RemotePluginModule> {
+  }): Promise<PluginModuleHandle> {
     const existing = this.hosts.get(options.pluginId);
     if (existing) existing.dispose();
 
@@ -480,7 +482,7 @@ export class PluginHostManager {
     try {
       const exportNames = await loaded;
       log.info(
-        `[PluginHostManager] Plugin ${options.pluginId} loaded in utility process`
+        `[PluginHostManager] Plugin ${options.pluginId} loaded in its process`
       );
       return new RemotePluginModule(exportNames, handle);
     } catch (error: unknown) {

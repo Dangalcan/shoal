@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   PluginHostManager,
-  RemotePluginModule,
+  type PluginModuleHandle,
   type UtilityProcessLike,
 } from '../services/plugins/host/plugin-host-manager';
 import { pluginEventBus } from '../services/plugins/plugin-events';
@@ -9,7 +9,7 @@ import type {
   HostToMainMessage,
   MainToHostMessage,
 } from '../services/plugins/host/host-protocol';
-import type { PluginContext } from '../types/plugin-types';
+import type { AppPluginContext } from '../services/plugins/plugin-context';
 
 vi.mock('../logger', () => ({
   default: {
@@ -64,11 +64,11 @@ describe('PluginHostManager', () => {
   let child: FakeChild;
   let manager: PluginHostManager;
   let watchCleanup: ReturnType<typeof vi.fn>;
-  let context: PluginContext;
+  let context: AppPluginContext;
 
   const spawn = async (
     exports: string[] = ['activate', 'deactivate', 'myAction']
-  ): Promise<RemotePluginModule> => {
+  ): Promise<PluginModuleHandle> => {
     const promise = manager.spawn({
       pluginId: 'p1',
       pluginPath: '/plugins/p1',
@@ -110,7 +110,7 @@ describe('PluginHostManager', () => {
         broadcast: vi.fn(),
         onResourceCreated: vi.fn(),
       },
-    } as unknown as PluginContext;
+    } as unknown as AppPluginContext;
   });
 
   it('spawns a host, sends init, and resolves with the export list', async () => {
@@ -122,7 +122,6 @@ describe('PluginHostManager', () => {
     });
     expect(module.has('activate')).toBe(true);
     expect(module.has('nope')).toBe(false);
-    expect(module.isRemote).toBe(true);
     expect(manager.isRunning('p1')).toBe(true);
   });
 

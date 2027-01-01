@@ -1151,7 +1151,7 @@ All event listeners return an **unsubscribe function** `() => void`.
 
 ### `onPluginNotification(callback)`
 
-A notification from a plugin's main-process code (`context.ui.showNotification`,
+A notification from a plugin's `index.js` (`context.ui.showNotification`,
 `notifyOnce`). Subscribing also tells the main process that the page listens
 (the preload invokes `plugin-notifications:listen`): plugins start before the
 page has loaded, so what they said meanwhile is held and arrives right after

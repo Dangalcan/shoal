@@ -1,8 +1,8 @@
 /**
  * Plugin Context
  *
- * Creates isolated context for each plugin with controlled API access.
- * Provides kubernetes, UI, storage, logging, and event APIs to plugins.
+ * The app's side of the context a plugin gets: what its process asks for
+ * (host/plugin-host-manager.ts) is done here, each call behind its permission.
  */
 
 import type {
@@ -17,7 +17,6 @@ import type {
   PageExtension,
 } from '../../types/plugin-types';
 
-import { EventEmitter } from 'events';
 import { pluginEventBus } from './plugin-events';
 import { pluginNotifications } from './plugin-notifications';
 import { storageService } from './storage-service';
@@ -47,10 +46,7 @@ async function wrapK8sCall<T>(fn: () => Promise<T>, label: string): Promise<T> {
  * sidebar item again on every refresh, and only a real change is worth a
  * write and a word to the renderer.
  *
- * Entries are compared as they are stored, as JSON. A plugin's objects come
- * from its own realm (the vm sandbox), where an identical one still has
- * another Object.prototype, which a deep-equality check takes for a
- * difference.
+ * Entries are compared as they are stored, as JSON.
  */
 function upsertExtension<T extends { id: string }>(
   list: T[],
@@ -67,12 +63,19 @@ function upsertExtension<T extends { id: string }>(
 }
 
 /**
- * Create a plugin context with controlled API access
+ * What of a plugin's context is done in the app. The rest needs nothing of it
+ * and stays in the plugin's process (host/plugin-host.ts): `notifyOnce`, the
+ * plugin's own events, and `offBroadcast`, which ends a subscription.
  */
+export type AppPluginContext = Omit<PluginContext, 'ui' | 'events'> & {
+  ui: Omit<UIAPI, 'notifyOnce'>;
+  events: Omit<EventsAPI, 'on' | 'once' | 'off' | 'emit' | 'offBroadcast'>;
+};
+
 type BusListener = Parameters<typeof pluginEventBus.on>[1];
 
 /** What each context has to undo when its plugin stops. */
-const contextDisposers = new WeakMap<PluginContext, () => void>();
+const contextDisposers = new WeakMap<AppPluginContext, () => void>();
 
 /**
  * Drops everything a plugin subscribed to through this context: event bus
@@ -80,7 +83,9 @@ const contextDisposers = new WeakMap<PluginContext, () => void>();
  * receives no context and the app events have no unsubscribe), so without this
  * its handlers kept running after Disable, one more set per Enable.
  */
-export function disposePluginContext(context: PluginContext | undefined): void {
+export function disposePluginContext(
+  context: AppPluginContext | undefined
+): void {
   if (context) contextDisposers.get(context)?.();
 }
 
@@ -107,7 +112,7 @@ export function createPluginContext(
   pluginPath: string,
   permissions: string[],
   getSettings: () => Record<string, unknown> = () => ({})
-): PluginContext {
+): AppPluginContext {
   const subscriptions = new Set<{ event: string; listener: BusListener }>();
   const activeWatches = new Set<() => void>();
   // Everything below is something the plugin did, as often as it likes.
@@ -232,20 +237,6 @@ export function createPluginContext(
     },
   };
 
-  // Deliver a notification to the window (shared by showNotification and
-  // notifyOnce). One raised before the window listens is held for it.
-  const sendNotification = (
-    message: string,
-    type: 'success' | 'error' | 'info' | 'warning'
-  ): void => {
-    const sent = pluginNotifications.deliver({ pluginId, message, type });
-    log.info(
-      `[PluginContext] Notification ${sent ? 'sent' : 'held for the window'} from ${pluginId}:`,
-      type,
-      message
-    );
-  };
-
   /** Stores the plugin's extensions and tells the renderer they changed. */
   const saveExtensions = (
     extensions: ReturnType<typeof getPluginExtensions>
@@ -254,12 +245,8 @@ export function createPluginContext(
     pluginEventBus.emitPluginExtensionsChanged(pluginId);
   };
 
-  // Per-plugin notifyOnce cooldown ledger (reset when the plugin reloads)
-  const notifiedAt = new Map<string, number>();
-  const DEFAULT_NOTIFY_COOLDOWN_MS = 30 * 60 * 1000;
-
   // Create UI API (if permission granted)
-  const ui: UIAPI = permissions.includes('ui')
+  const ui: AppPluginContext['ui'] = permissions.includes('ui')
     ? {
         registerSidebarItem: (item: SidebarExtension) => {
           // Store extension registration for retrieval by renderer
@@ -280,8 +267,8 @@ export function createPluginContext(
 
           // `component` must be a string — either a renderer-relative module path
           // (e.g. "./pages/MyPage") or a named export identifier.  Passing an
-          // actual function here is a mistake: main-process code cannot be
-          // serialised and sent to the renderer.
+          // actual function here is a mistake: the code of the plugin's process
+          // cannot be serialised and sent to the renderer.
           if (typeof component !== 'string') {
             throw new Error(
               `[PluginContext] registerPage: "component" must be a string ` +
@@ -329,21 +316,13 @@ export function createPluginContext(
           message: string,
           type: 'success' | 'error' | 'info' | 'warning'
         ) => {
-          sendNotification(message, type);
-        },
-
-        notifyOnce: (
-          key: string,
-          message: string,
-          type: 'success' | 'error' | 'info' | 'warning',
-          cooldownMs: number = DEFAULT_NOTIFY_COOLDOWN_MS
-        ): boolean => {
-          const now = Date.now();
-          const last = notifiedAt.get(key) ?? 0;
-          if (now - last < cooldownMs) return false;
-          notifiedAt.set(key, now);
-          sendNotification(message, type);
-          return true;
+          // One raised before the window listens is held for it.
+          const sent = pluginNotifications.deliver({ pluginId, message, type });
+          log.info(
+            `[PluginContext] Notification ${sent ? 'sent' : 'held for the window'} from ${pluginId}:`,
+            type,
+            message
+          );
         },
 
         openModal: (component: string, props?: Record<string, unknown>) => {
@@ -421,33 +400,10 @@ export function createPluginContext(
   };
 
   // Create Events API (always available)
-  const emitter = new EventEmitter();
   const requireClusterAccess = (): void =>
     assertPluginPermission(permissions, 'kubernetes', 'resource events');
 
-  const events: EventsAPI = {
-    // Subscribe to events
-    on: (event: string, handler: (...args: unknown[]) => void) => {
-      emitter.on(event, handler);
-      log.info(`[PluginContext] ${pluginId} subscribed to event: ${event}`);
-    },
-    once: (event: string, handler: (...args: unknown[]) => void) => {
-      emitter.once(event, handler);
-      log.info(
-        `[PluginContext] ${pluginId} subscribed once to event: ${event}`
-      );
-    },
-    off: (event: string, handler: (...args: unknown[]) => void) => {
-      emitter.off(event, handler);
-      log.info(`[PluginContext] ${pluginId} unsubscribed from event: ${event}`);
-    },
-
-    // Emit events
-    emit: (event: string, ...args: unknown[]) => {
-      emitter.emit(event, ...args);
-      log.info(`[PluginContext] ${pluginId} emitted event: ${event}`);
-    },
-
+  const events: AppPluginContext['events'] = {
     // Cross-plugin communication
     broadcast: (event: string, ...args: unknown[]) => {
       pluginEventBus.emit(`plugin-broadcast:${event}`, {
@@ -460,21 +416,6 @@ export function createPluginContext(
       const stop = subscribe(`plugin-broadcast:${event}`, handler);
       log.info(`[PluginContext] ${pluginId} listening to broadcast: ${event}`);
       return stop;
-    },
-    offBroadcast: (event: string, handler: (...args: unknown[]) => void) => {
-      const busEvent = `plugin-broadcast:${event}`;
-      pluginEventBus.off(busEvent, handler);
-      for (const subscription of subscriptions) {
-        if (
-          subscription.event === busEvent &&
-          subscription.listener === handler
-        ) {
-          subscriptions.delete(subscription);
-        }
-      }
-      log.info(
-        `[PluginContext] ${pluginId} stopped listening to broadcast: ${event}`
-      );
     },
 
     // App lifecycle hooks
@@ -517,7 +458,7 @@ export function createPluginContext(
     },
   };
 
-  const context: PluginContext = {
+  const context: AppPluginContext = {
     pluginId,
     pluginPath,
     kubernetes,

@@ -796,6 +796,8 @@ whole serial spec: the installed list shows the example plugins, Resource
 Monitor can be disabled and enabled again from its card (the state badge and
 its **Pod Monitor** sidebar entry follow), its page mounts the sandboxed frame
 with the plugin running inside, and **Reload Plugin** brings it back enabled.
+When its process is killed, its card says so, the other plugin keeps its own,
+and **Enable** starts a new one.
 
 Namespace Watcher's settings dialog starts from the defaults of its schema,
 refuses an empty required field, and shows the saved values again when it

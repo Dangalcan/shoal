@@ -2,19 +2,20 @@
  * Plugin Loader
  *
  * Discovers plugins from configured directories, loads their manifests,
- * and manages per-plugin state. Validation logic lives in plugin-validator.ts;
- * VM sandboxing lives in plugin-sandbox.ts.
+ * manages per-plugin state and starts the process a plugin's code runs in.
+ * Validation logic lives in plugin-validator.ts; the code itself is loaded by
+ * host/plugin-host.ts, in that process.
  */
 
 import fs from 'fs/promises';
 import path from 'path';
 import { app } from 'electron';
 import { pathService } from './path-service';
+import type { AppPluginContext } from './plugin-context';
 import type {
   PluginManifest,
   Plugin,
   PluginState,
-  PluginContext,
 } from '../../types/plugin-types';
 import {
   describeSignatureProblem,
@@ -25,10 +26,8 @@ import {
   createErrorPlugin,
   checkEngine,
 } from './plugin-validator';
-import { executeInSandbox } from './plugin-sandbox';
-import { LocalPluginModule } from './host/module-handle';
-import type { PluginModuleHandle } from './host/module-handle';
 import { pluginHostManager } from './host/plugin-host-manager';
+import type { PluginModuleHandle } from './host/plugin-host-manager';
 import { getErrorMessage } from '../../utils/error-utils';
 import { isPathInside, assertInsidePlugin } from '../../utils/fs-utils';
 import { isProduction } from '../../utils/env-utils';
@@ -43,14 +42,12 @@ function appVersion(): string {
 export class PluginLoader {
   private pluginDirectories: string[] = [];
   private loadedPlugins: Map<string, Plugin> = new Map();
-  /** Live handles for plugins running in isolated utility processes. */
-  private remoteHandles: Map<string, PluginModuleHandle> = new Map();
   /**
-   * Live handles of in-process plugins: one vm instance from activation
-   * until release, so deactivate() and actions reach the module activate()
-   * ran in (its timers, listeners and caches), not a fresh copy.
+   * The running plugins: one process each from activation until release, so
+   * deactivate() and actions reach the module activate() ran in (its timers,
+   * listeners and caches).
    */
-  private localHandles: Map<string, PluginModuleHandle> = new Map();
+  private handles: Map<string, PluginModuleHandle> = new Map();
 
   constructor() {
     this.pluginDirectories = pathService.getDiscoveryDirectories();
@@ -208,83 +205,15 @@ export class PluginLoader {
   }
 
   /**
-   * Load plugin code into a VM sandbox (activate).
-   * Returns the plugin's exports object.
-   */
-  async loadPluginCode(
-    pluginId: string,
-    pluginPath: string
-  ): Promise<Record<string, unknown>> {
-    try {
-      const plugin = this.loadedPlugins.get(pluginId);
-      if (!plugin) throw new Error(`Plugin ${pluginId} not found`);
-
-      const mainFile = path.join(
-        pluginPath,
-        plugin.manifest.main || 'index.js'
-      );
-      assertInsidePlugin(pluginPath, mainFile, 'main entry');
-      await fs.access(mainFile);
-
-      const code = await fs.readFile(mainFile, 'utf8');
-      const pluginModule = executeInSandbox(
-        code,
-        mainFile,
-        pluginPath,
-        new Map()
-      );
-
-      log.info(`[PluginLoader] Loaded plugin code for ${pluginId} (sandboxed)`);
-      return pluginModule as Record<string, unknown>;
-    } catch (error: unknown) {
-      log.error(
-        `[PluginLoader] Failed to load plugin code for ${pluginId}:`,
-        getErrorMessage(error)
-      );
-      throw error;
-    }
-  }
-
-  /**
-   * Whether a plugin should run in an isolated utility process.
-   * Default policy: user-installed (untrusted) plugins are isolated; bundled
-   * in-tree plugins stay in-process. Override with PLUGIN_ISOLATION=all|off
-   * (`off` only outside packaged builds).
-   */
-  shouldIsolatePlugin(pluginPath: string): boolean {
-    const mode = process.env.PLUGIN_ISOLATION;
-    if (mode === 'off') {
-      // A debugging switch; it must never lower isolation for real users.
-      if (isProduction()) {
-        log.warn(
-          '[PluginLoader] PLUGIN_ISOLATION=off is ignored in packaged builds'
-        );
-      } else {
-        return false;
-      }
-    }
-    if (!pluginHostManager.isSupported()) return false;
-    if (mode === 'all') return true;
-
-    try {
-      const userDir = path.resolve(pathService.getUserPluginsDir());
-      const relative = path.relative(userDir, path.resolve(pluginPath));
-      return !relative.startsWith('..') && !path.isAbsolute(relative);
-    } catch {
-      return false;
-    }
-  }
-
-  /**
    * The last check before a plugin's code runs. Every path that executes it
    * comes through acquireModuleHandle, so this is what makes the signature a
    * boundary: discovery only lists a refused plugin, and the files may have
    * changed since discovery (an update, a Reload after editing them).
    */
-  private async assertRunnable(
+  private async getRunnable(
     pluginId: string,
     pluginPath: string
-  ): Promise<void> {
+  ): Promise<Plugin> {
     const plugin = this.loadedPlugins.get(pluginId);
     if (!plugin) throw new Error(`Plugin ${pluginId} not found`);
     if (plugin.loadFailed) {
@@ -294,66 +223,44 @@ export class PluginLoader {
     if (!verification.ok) {
       throw new Error(describeSignatureProblem(verification.problem));
     }
+    return plugin;
   }
 
   /**
-   * Get a callable handle to the plugin module. Isolated plugins reuse their
-   * running utility process; in-process plugins reuse the vm instance created
-   * by the first call (the one activate() ran in) until releaseModuleHandle
-   * drops it.
+   * Get a callable handle to the plugin module: the one of its process while
+   * it runs, or else a new process, which needs the context to start.
    */
   async acquireModuleHandle(
     pluginId: string,
     pluginPath: string,
-    context?: PluginContext
+    context?: AppPluginContext
   ): Promise<PluginModuleHandle> {
-    const existing = this.remoteHandles.get(pluginId);
+    const existing = this.handles.get(pluginId);
     if (existing && pluginHostManager.isRunning(pluginId)) {
       return existing;
     }
-    this.remoteHandles.delete(pluginId);
+    this.handles.delete(pluginId);
 
-    if (this.shouldIsolatePlugin(pluginPath)) {
-      if (!context) {
-        throw new Error(
-          `Plugin ${pluginId} is isolated and requires a context to load`
-        );
-      }
-      await this.assertRunnable(pluginId, pluginPath);
-      const plugin = this.loadedPlugins.get(pluginId)!;
-      const mainFile = path.join(
-        pluginPath,
-        plugin.manifest.main || 'index.js'
-      );
-      assertInsidePlugin(pluginPath, mainFile, 'main entry');
-      await fs.access(mainFile);
+    if (!context) throw new Error(`Plugin ${pluginId} is not running`);
+    const plugin = await this.getRunnable(pluginId, pluginPath);
+    const mainFile = path.join(pluginPath, plugin.manifest.main || 'index.js');
+    assertInsidePlugin(pluginPath, mainFile, 'main entry');
+    await fs.access(mainFile);
 
-      const handle = await pluginHostManager.spawn({
-        pluginId,
-        pluginPath,
-        mainFile,
-        permissions: plugin.manifest.permissions || [],
-        context,
-      });
-      this.remoteHandles.set(pluginId, handle);
-      return handle;
-    }
-
-    const local = this.localHandles.get(pluginId);
-    if (local) return local;
-    await this.assertRunnable(pluginId, pluginPath);
-    const moduleExports = await this.loadPluginCode(pluginId, pluginPath);
-    const handle = new LocalPluginModule(moduleExports);
-    this.localHandles.set(pluginId, handle);
+    const handle = await pluginHostManager.spawn({
+      pluginId,
+      pluginPath,
+      mainFile,
+      permissions: plugin.manifest.permissions || [],
+      context,
+    });
+    this.handles.set(pluginId, handle);
     return handle;
   }
 
-  /** Dispose any isolated host process and clear caches for a plugin. */
+  /** Ends the process of a plugin, if it has one. */
   releaseModuleHandle(pluginId: string): void {
-    this.localHandles.delete(pluginId);
-    const handle = this.remoteHandles.get(pluginId);
-    this.remoteHandles.delete(pluginId);
-    handle?.dispose();
+    this.handles.delete(pluginId);
     pluginHostManager.disposePlugin(pluginId);
   }
 
@@ -362,7 +269,6 @@ export class PluginLoader {
   }
 
   unregisterPlugin(pluginId: string): void {
-    this.localHandles.delete(pluginId);
     this.loadedPlugins.delete(pluginId);
   }
 

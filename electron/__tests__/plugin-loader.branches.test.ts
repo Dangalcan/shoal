@@ -1,13 +1,13 @@
 /**
  * PluginLoader branches the other suites leave out: a plugin directory that
  * cannot be loaded during discovery, manifests without `main` or
- * `permissions`, an isolated plugin that was never registered, and failures
- * that must not escape shouldIsolatePlugin.
+ * `permissions`, and a plugin that was never registered.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'path';
 import type { Dirent } from 'fs';
-import type { Plugin, PluginContext } from '../types/plugin-types';
+import type { AppPluginContext } from '../services/plugins/plugin-context';
+import type { Plugin } from '../types/plugin-types';
 
 const mocks = vi.hoisted(() => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
     resolvePluginPath: vi.fn(),
   },
   hostManager: {
-    isSupported: vi.fn(),
     isRunning: vi.fn(),
     spawn: vi.fn(),
     disposePlugin: vi.fn(),
@@ -77,25 +76,19 @@ const bareManifestPlugin = (id: string): Plugin =>
     installedAt: '2026-01-01T00:00:00.000Z',
   }) as Plugin;
 
-const context = { pluginId: 'p1' } as unknown as PluginContext;
+const context = { pluginId: 'p1' } as unknown as AppPluginContext;
 
 describe('PluginLoader branches', () => {
   let loader: PluginLoader;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv('PLUGIN_ISOLATION', '');
     mocks.pathService.getDiscoveryDirectories.mockReturnValue([BUNDLED, USER]);
     mocks.pathService.getBundledPluginsDir.mockReturnValue(BUNDLED);
     mocks.pathService.getUserPluginsDir.mockReturnValue(USER);
-    mocks.hostManager.isSupported.mockReturnValue(true);
     mocks.hostManager.isRunning.mockReturnValue(false);
     mocks.fs.access.mockResolvedValue(undefined);
     loader = new PluginLoader();
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
   });
 
   it('skips a plugin directory that cannot be loaded during discovery', async () => {
@@ -118,32 +111,7 @@ describe('PluginLoader branches', () => {
     );
   });
 
-  it('runs index.js when the manifest names no main entry', async () => {
-    loader.registerPlugin(bareManifestPlugin('p1'));
-    const pluginPath = path.join(BUNDLED, 'p1');
-    mocks.fs.readFile.mockResolvedValue('exports.ping = () => "pong";');
-
-    const exports = await loader.loadPluginCode('p1', pluginPath);
-
-    expect(mocks.fs.access).toHaveBeenCalledWith(
-      path.join(pluginPath, 'index.js')
-    );
-    expect(mocks.fs.readFile).toHaveBeenCalledWith(
-      path.join(pluginPath, 'index.js'),
-      'utf8'
-    );
-    expect((exports.ping as () => string)()).toBe('pong');
-  });
-
-  it('runs a plugin in-process when the user plugins directory is unknown', () => {
-    mocks.pathService.getUserPluginsDir.mockImplementation(() => {
-      throw new Error('userData unavailable');
-    });
-
-    expect(loader.shouldIsolatePlugin(path.join(USER, 'p1'))).toBe(false);
-  });
-
-  describe('isolated plugins', () => {
+  describe('acquireModuleHandle', () => {
     it('refuses to spawn a plugin that was never registered', async () => {
       await expect(
         loader.acquireModuleHandle('ghost', path.join(USER, 'ghost'), context)
@@ -153,7 +121,7 @@ describe('PluginLoader branches', () => {
 
     it('spawns index.js with no permissions when the manifest names neither', async () => {
       loader.registerPlugin(bareManifestPlugin('p1'));
-      const handle = { isRemote: true, has: vi.fn(), invoke: vi.fn() };
+      const handle = { has: vi.fn(), invoke: vi.fn() };
       mocks.hostManager.spawn.mockResolvedValue(handle);
       const pluginPath = path.join(USER, 'p1');
 

@@ -9,16 +9,15 @@ import type {
   Plugin,
   PluginConfigProblem,
   PluginConfig,
-  PluginContext,
 } from '../../types/plugin-types';
-import { INVOKE_TIMEOUT_MS } from './host/module-handle';
-import type { PluginModuleHandle } from './host/module-handle';
 import log from '../../logger';
 import { getErrorMessage } from '../../utils/error-utils';
 import { pluginLoader } from './plugin-loader';
 import { pluginRegistry } from './plugin-registry';
 import { createPluginContext, disposePluginContext } from './plugin-context';
+import type { AppPluginContext } from './plugin-context';
 import { pluginHostManager } from './host/plugin-host-manager';
+import type { PluginModuleHandle } from './host/plugin-host-manager';
 import {
   getAllPluginExtensions,
   clearPluginExtensions,
@@ -39,28 +38,19 @@ import fs from 'fs';
 import path from 'path';
 
 /**
- * Upper bound for one lifecycle hook of an in-process (bundled) plugin. A
- * hook that has not returned by then fails the activation, which is rolled
- * back and reported, so Enable, Reload and start-up never hang on it; the
- * hook itself cannot be interrupted and keeps running in the background.
- * Isolated plugins have the host's own timeouts (plugin-host-manager.ts).
+ * Calls a lifecycle hook through a plugin module handle if it exists. One that
+ * does not return fails after the time of any call (INVOKE_TIMEOUT_MS), so
+ * Enable, Reload and start-up never hang on it.
  */
-export const HOOK_TIMEOUT_MS = 30_000;
-
-/** Calls a lifecycle hook through a plugin module handle if it exists. */
 async function callHookIfExists(
   handle: PluginModuleHandle,
   hookName: string,
   pluginId: string,
-  context?: PluginContext
+  withContext: boolean
 ): Promise<void> {
   if (!handle.has(hookName)) return;
   log.info(`[PluginManager] Executing ${hookName} for ${pluginId}`);
-  await handle.invoke(
-    hookName,
-    { withContext: context !== undefined, timeoutMs: HOOK_TIMEOUT_MS },
-    context
-  );
+  await handle.invoke(hookName, { withContext });
 }
 
 /** Throws the reason a plugin was refused at discovery; its code never runs. */
@@ -200,11 +190,14 @@ export class PluginManager {
 
   /**
    * Lets go of everything a plugin holds while it runs, whatever its hooks did:
-   * its subscriptions and watches, its process or its instance, what it added
+   * its subscriptions and watches, its process, what it added
    * to the window, and its context. The only place that does it, so what a
    * plugin comes to hold tomorrow is let go of here.
    */
-  private tearDown(pluginId: string, context: PluginContext | undefined): void {
+  private tearDown(
+    pluginId: string,
+    context: AppPluginContext | undefined
+  ): void {
     disposePluginContext(context);
     pluginLoader.releaseModuleHandle(pluginId);
     clearPluginExtensions(pluginId);
@@ -212,7 +205,7 @@ export class PluginManager {
   }
 
   /**
-   * The utility process of an enabled plugin ended on its own. The plugin is
+   * The process of an enabled plugin ended on its own. The plugin is
    * not running any more, so its card says so instead of "Enabled", and Enable
    * starts it again.
    */
@@ -221,7 +214,7 @@ export class PluginManager {
 
     this.tearDown(
       pluginId,
-      pluginRegistry.getPluginContext(pluginId) as PluginContext | undefined
+      pluginRegistry.getPluginContext(pluginId) as AppPluginContext | undefined
     );
     pluginLoader.updatePluginState(
       pluginId,
@@ -540,7 +533,7 @@ export class PluginManager {
     pluginId: string,
     pluginPath: string,
     plugin: Plugin,
-    context: PluginContext
+    context: AppPluginContext
   ): Promise<void> {
     await storageService.migrateFromJson(pluginId);
 
@@ -573,13 +566,13 @@ export class PluginManager {
       context
     );
     try {
-      await callHookIfExists(handle, 'beforeActivate', pluginId, context);
-      await callHookIfExists(handle, 'activate', pluginId, context);
-      await callHookIfExists(handle, 'afterActivate', pluginId, context);
+      await callHookIfExists(handle, 'beforeActivate', pluginId, true);
+      await callHookIfExists(handle, 'activate', pluginId, true);
+      await callHookIfExists(handle, 'afterActivate', pluginId, true);
     } catch (error: unknown) {
       // Rollback: clean up any extensions registered during partial activation
       try {
-        await callHookIfExists(handle, 'deactivate', pluginId);
+        await callHookIfExists(handle, 'deactivate', pluginId, false);
       } catch {
         // Best-effort rollback; the original activation error is rethrown below
       }
@@ -595,9 +588,9 @@ export class PluginManager {
     pluginId: string,
     // The context activate() received. The registry only holds it once an
     // activation has completed, so a plugin stopped mid-activation passes it.
-    context: PluginContext | undefined = pluginRegistry.getPluginContext(
+    context: AppPluginContext | undefined = pluginRegistry.getPluginContext(
       pluginId
-    ) as PluginContext | undefined
+    ) as AppPluginContext | undefined
   ): Promise<void> {
     try {
       const entry = pluginRegistry.getPlugin(pluginId);
@@ -630,14 +623,12 @@ export class PluginManager {
   }
 
   /**
-   * Runs the deactivation hooks through the module handle: the running utility
-   * process of an isolated plugin, the vm instance activate() ran in for an
-   * in-process one. A plugin whose folder is gone has nothing to run, and
-   * stops all the same.
+   * Runs the deactivation hooks in the plugin's process. A plugin whose folder
+   * is gone has nothing to run, and stops all the same.
    */
   private async runDeactivationHooks(
     pluginId: string,
-    context: PluginContext | undefined
+    context: AppPluginContext | undefined
   ): Promise<void> {
     try {
       const pluginPath = await pluginLoader.getPluginPath(pluginId);
@@ -652,9 +643,9 @@ export class PluginManager {
         pluginPath,
         context
       );
-      await callHookIfExists(handle, 'beforeDeactivate', pluginId, context);
-      await callHookIfExists(handle, 'deactivate', pluginId);
-      await callHookIfExists(handle, 'afterDeactivate', pluginId);
+      await callHookIfExists(handle, 'beforeDeactivate', pluginId, true);
+      await callHookIfExists(handle, 'deactivate', pluginId, false);
+      await callHookIfExists(handle, 'afterDeactivate', pluginId, false);
     } catch (error) {
       // Plugin might not be loaded, that's okay
       log.warn(
@@ -720,10 +711,8 @@ export class PluginManager {
       throw new Error(`Plugin path not found for ${pluginId}`);
     }
 
-    // Get a module handle (running utility process for isolated plugins,
-    // the activated vm instance for in-process plugins)
     const context = pluginRegistry.getPluginContext(pluginId) as
-      PluginContext | undefined;
+      AppPluginContext | undefined;
     const handle = await pluginLoader.acquireModuleHandle(
       pluginId,
       pluginPath,
@@ -734,14 +723,7 @@ export class PluginManager {
     if (!handle.has(actionId)) {
       throw new Error(`Action ${actionId} not found in plugin ${pluginId}`);
     }
-    // Bounded for in-process plugins too: an action that never answers used
-    // to leave its caller (a button, a page waiting to draw) waiting forever.
-    // The host of an isolated plugin applies the same limit by itself.
-    return await handle.invoke(
-      actionId,
-      { args: [args], timeoutMs: INVOKE_TIMEOUT_MS },
-      context
-    );
+    return await handle.invoke(actionId, { args: [args] });
   }
 
   /**

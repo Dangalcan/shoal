@@ -9,7 +9,7 @@ import { createRequire } from 'module';
 import path from 'path';
 import {
   PluginHostManager,
-  type RemotePluginModule,
+  type PluginModuleHandle,
   type UtilityProcessLike,
 } from '../services/plugins/host/plugin-host-manager';
 import { hostEnvironment } from '../services/plugins/host/host-environment';
@@ -18,7 +18,7 @@ import type {
   HostToMainMessage,
   MainToHostMessage,
 } from '../services/plugins/host/host-protocol';
-import type { PluginContext } from '../types/plugin-types';
+import type { AppPluginContext } from '../services/plugins/plugin-context';
 import log from '../logger';
 
 vi.mock('../logger', () => ({
@@ -97,12 +97,12 @@ function withElectron<T>(electronExports: unknown, run: () => T): T {
 describe('PluginHostManager branches', () => {
   let child: FakeChild;
   let manager: PluginHostManager;
-  let context: PluginContext;
+  let context: AppPluginContext;
   let fork: ReturnType<typeof vi.fn<(m: string, s: string) => FakeChild>>;
 
   const spawn = async (
     exports: string[] = ['activate', 'myAction']
-  ): Promise<RemotePluginModule> => {
+  ): Promise<PluginModuleHandle> => {
     const promise = manager.spawn({ ...SPAWN_OPTIONS, context });
     child.emitHostMessage({ type: 'loaded', exports });
     return promise;
@@ -120,8 +120,8 @@ describe('PluginHostManager branches', () => {
       ui: {},
       storage: { get: vi.fn() },
       logger: {},
-      events: { offBroadcast: vi.fn() },
-    } as unknown as PluginContext;
+      events: {},
+    } as unknown as AppPluginContext;
   });
 
   afterEach(() => {
@@ -378,14 +378,13 @@ describe('PluginHostManager branches', () => {
       module.dispose();
 
       expect(offSpy).not.toHaveBeenCalled();
-      expect(context.events.offBroadcast).not.toHaveBeenCalled();
       expect(log.warn).not.toHaveBeenCalled();
       offSpy.mockRestore();
     });
   });
 
   describe('subscription cleanups that throw', () => {
-    const subscribeWatch = async (): Promise<RemotePluginModule> => {
+    const subscribeWatch = async (): Promise<PluginModuleHandle> => {
       vi.mocked(context.kubernetes.watchResources).mockReturnValue(() => {
         throw new Error('cleanup boom');
       });
@@ -430,7 +429,6 @@ describe('PluginHostManager branches', () => {
         { utilityProcess: { fork: electronFork } },
         () => {
           const real = new PluginHostManager();
-          expect(real.isSupported()).toBe(true);
           return real.spawn({ ...SPAWN_OPTIONS, context });
         }
       );
@@ -442,19 +440,6 @@ describe('PluginHostManager branches', () => {
         stdio: 'pipe',
         env: hostEnvironment(process.env),
       });
-    });
-
-    it('reports isolation as unsupported when Electron cannot be loaded', () => {
-      const unsupported = withElectron(
-        {
-          get utilityProcess(): never {
-            throw new Error('not running in Electron main');
-          },
-        },
-        () => new PluginHostManager().isSupported()
-      );
-
-      expect(unsupported).toBe(false);
     });
   });
 });

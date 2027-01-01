@@ -168,6 +168,9 @@ All notable changes to Shoal are documented here. The format follows
   ever when something held the resource, such as a volume in use.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
+- The two plugins that come with Shoal run in a process each, as the ones that you
+  install already did. One that hangs or fails no longer stops Shoal or the other
+  one: its card says that it stopped, and **Enable** starts it again.
 - Plugins get the Tailwind classes that the
   [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
   The guide already said not to rely on the rest: they were there only because

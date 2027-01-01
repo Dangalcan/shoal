@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  HOOK_TIMEOUT_MS,
   PluginManager,
   STARTUP_ACTIVATION_WAIT_MS,
   settledWithin,
@@ -37,7 +36,6 @@ vi.mock('../services/plugins/plugin-loader', () => ({
   pluginLoader: {
     getPlugins: vi.fn(),
     getPluginPath: vi.fn(),
-    loadPluginCode: vi.fn(),
     acquireModuleHandle: vi.fn(),
     releaseModuleHandle: vi.fn(),
     registerPlugin: vi.fn(),
@@ -161,10 +159,7 @@ vi.mock('fs', async (importOriginal) => {
   };
 });
 
-import {
-  INVOKE_TIMEOUT_MS,
-  LocalPluginModule,
-} from '../services/plugins/host/module-handle';
+import { fakeModule } from './plugin-process-kit';
 import { createPluginContext } from '../services/plugins/plugin-context';
 import {
   clearPluginExtensions,
@@ -175,6 +170,9 @@ import { dependencyResolver } from '../services/plugins/dependency-resolver';
 import { dataLoader } from '../services/plugins/data-loader';
 import fs from 'fs';
 
+/** What index.js of the plugin exports; every test gives its own. */
+const loadExports = vi.fn<() => Promise<Record<string, unknown>>>();
+
 describe('PluginManager', () => {
   let pluginManager: PluginManager;
 
@@ -184,14 +182,9 @@ describe('PluginManager', () => {
     // Set safe defaults
     vi.mocked(licenseManager.checkLicense).mockReturnValue({ valid: true });
     vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-    vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
-    // Route module handles through loadPluginCode so per-test module mocks
-    // keep driving the hooks exactly as before the handle abstraction.
-    vi.mocked(pluginLoader.acquireModuleHandle).mockImplementation(
-      async (pluginId: string, pluginPath: string) =>
-        new LocalPluginModule(
-          await pluginLoader.loadPluginCode(pluginId, pluginPath)
-        )
+    loadExports.mockResolvedValue({});
+    vi.mocked(pluginLoader.acquireModuleHandle).mockImplementation(async () =>
+      fakeModule(await loadExports())
     );
     vi.mocked(dependencyResolver.validateDependencies).mockReturnValue({
       valid: true,
@@ -212,7 +205,7 @@ describe('PluginManager', () => {
       } as any);
       vi.mocked(licenseManager.checkLicense).mockReturnValue({ valid: true });
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
+      loadExports.mockResolvedValue({});
 
       await pluginManager.enablePlugin(pluginId);
       expect(pluginRegistry.enablePlugin).toHaveBeenCalledWith(pluginId);
@@ -251,7 +244,7 @@ describe('PluginManager', () => {
         activate: vi.fn(),
         afterActivate: vi.fn(),
       };
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue(mockModule);
+      loadExports.mockResolvedValue(mockModule);
 
       await pluginManager.enablePlugin(pluginId);
 
@@ -284,7 +277,7 @@ describe('PluginManager', () => {
       vi.mocked(pluginRegistry.getPlugin).mockReturnValue({} as any);
       vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({
+      loadExports.mockResolvedValue({
         myAction: vi.fn().mockResolvedValue('result'),
       });
 
@@ -324,58 +317,11 @@ describe('PluginManager', () => {
       vi.mocked(pluginRegistry.getPlugin).mockReturnValue({} as any);
       vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
+      loadExports.mockResolvedValue({});
 
       await expect(
         pluginManager.executePluginAction('p1', 'missing')
       ).rejects.toThrow('not found in plugin');
-    });
-
-    describe('an action that takes its time', () => {
-      function actionsOf(module: Record<string, unknown>) {
-        vi.mocked(pluginRegistry.getPlugin).mockReturnValue({} as any);
-        vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
-        vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-        vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue(module);
-      }
-
-      beforeEach(() => {
-        vi.useFakeTimers();
-      });
-
-      afterEach(() => {
-        vi.useRealTimers();
-      });
-
-      it('fails once the time an action may take is over, not before', async () => {
-        actionsOf({ stuck: () => new Promise(() => {}) });
-        let outcome: unknown = 'pending';
-        void pluginManager.executePluginAction('p1', 'stuck').then(
-          (value) => (outcome = value),
-          (error: unknown) => (outcome = error)
-        );
-
-        await vi.advanceTimersByTimeAsync(INVOKE_TIMEOUT_MS - 1);
-        expect(outcome).toBe('pending');
-
-        await vi.advanceTimersByTimeAsync(1);
-        expect(outcome).toEqual(
-          new Error(`stuck() timed out after ${INVOKE_TIMEOUT_MS} ms`)
-        );
-      });
-
-      it('answers with what a slow action returns, and leaves no timer', async () => {
-        actionsOf({
-          slow: () =>
-            new Promise((resolve) => setTimeout(() => resolve('late'), 5_000)),
-        });
-
-        const answer = pluginManager.executePluginAction('p1', 'slow');
-        await vi.advanceTimersByTimeAsync(5_000);
-
-        expect(await answer).toBe('late');
-        expect(vi.getTimerCount()).toBe(0);
-      });
     });
   });
 
@@ -406,7 +352,7 @@ describe('PluginManager', () => {
       vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
       vi.mocked(pluginRegistry.getPlugin).mockReturnValue({} as any);
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
+      loadExports.mockResolvedValue({});
 
       await pluginManager.disablePlugin('p1');
       expect(pluginRegistry.disablePlugin).toHaveBeenCalledWith('p1');
@@ -423,7 +369,7 @@ describe('PluginManager', () => {
         deactivate: vi.fn(),
         afterDeactivate: vi.fn(),
       };
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue(mockModule);
+      loadExports.mockResolvedValue(mockModule);
 
       await pluginManager.disablePlugin(pluginId);
 
@@ -459,7 +405,7 @@ describe('PluginManager', () => {
       );
 
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
+      loadExports.mockResolvedValue({});
 
       const disableSpy = vi.spyOn(pluginManager, 'disablePlugin');
       vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
@@ -479,7 +425,7 @@ describe('PluginManager', () => {
         plugin: { manifest: { id: pluginId } },
       } as any);
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
+      loadExports.mockResolvedValue({});
 
       await pluginManager.reloadPlugin(pluginId);
       expect(pluginLoader.releaseModuleHandle).toHaveBeenCalledWith(pluginId);
@@ -671,7 +617,7 @@ describe('PluginManager', () => {
       });
       vi.mocked(licenseManager.checkLicense).mockReturnValue({ valid: true });
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
+      loadExports.mockResolvedValue({});
 
       const enableSpy = vi.spyOn(pluginManager, 'enablePlugin');
       await pluginManager.enablePlugin(pluginId);
@@ -874,7 +820,7 @@ describe('PluginManager', () => {
         config: { enabled: true },
       } as any);
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
-      vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
+      loadExports.mockResolvedValue({});
 
       // Mock createPluginContext to return a context with storage
       const mockContext = { storage: {} };
@@ -941,9 +887,7 @@ describe('PluginManager', () => {
       } as any);
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue('/path');
 
-      vi.mocked(pluginLoader.loadPluginCode).mockRejectedValue(
-        new Error('Hook fail')
-      );
+      loadExports.mockRejectedValue(new Error('Hook fail'));
       const consoleSpy = vi.spyOn(console, 'warn');
 
       await pluginManager.disablePlugin(pluginId);
@@ -1126,88 +1070,59 @@ function stubActivatablePlugin(pluginId: string): void {
   vi.mocked(storageService.migrateFromJson).mockResolvedValue(undefined);
   vi.mocked(pluginRegistry.enablePlugin).mockResolvedValue(undefined);
   vi.mocked(pluginRegistry.disablePlugin).mockResolvedValue(undefined);
-  vi.mocked(pluginLoader.acquireModuleHandle).mockImplementation(
-    async (id: string, pluginPath: string) =>
-      new LocalPluginModule(await pluginLoader.loadPluginCode(id, pluginPath))
+  vi.mocked(pluginLoader.acquireModuleHandle).mockImplementation(async () =>
+    fakeModule(await loadExports())
   );
 }
 
-describe('lifecycle hook budget', () => {
+// How long a hook may take is the plugin host's (plugin-host-manager.ts).
+describe('a hook that does not return in its time', () => {
   const pluginId = 'hanging';
+  const tooLate = (hook: string) =>
+    new Error(`Plugin ${pluginId}: "${hook}" timed out after 30000ms`);
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.useFakeTimers();
     stubActivatablePlugin(pluginId);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('marks a plugin whose activate() never returns as errored and rolls back', async () => {
+  it('marks the plugin as errored and rolls back when it is activate()', async () => {
     const mod = {
-      activate: vi.fn(() => new Promise<void>(() => {})),
+      activate: vi.fn().mockRejectedValue(tooLate('activate')),
       deactivate: vi.fn(),
     };
-    vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue(mod);
+    loadExports.mockResolvedValue(mod);
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const manager = new PluginManager();
 
-    const outcome = manager.enablePlugin(pluginId).catch((e: Error) => e);
-    await vi.advanceTimersByTimeAsync(HOOK_TIMEOUT_MS + 1);
-
-    expect(await outcome).toEqual(
-      new Error(`activate() timed out after ${HOOK_TIMEOUT_MS} ms`)
+    await expect(manager.enablePlugin(pluginId)).rejects.toThrow(
+      tooLate('activate')
     );
+
     expect(mod.deactivate).toHaveBeenCalled();
     expect(clearPluginExtensions).toHaveBeenCalledWith(pluginId);
     expect(pluginLoader.releaseModuleHandle).toHaveBeenCalledWith(pluginId);
     expect(pluginLoader.updatePluginState).toHaveBeenCalledWith(
       pluginId,
       'error',
-      `activate() timed out after ${HOOK_TIMEOUT_MS} ms`
+      tooLate('activate').message
     );
     expect(pluginEventBus.emitPluginActivated).not.toHaveBeenCalled();
     error.mockRestore();
   });
 
-  it('activates a plugin whose hooks finish within the budget', async () => {
-    const mod = {
-      activate: vi.fn(
-        () => new Promise<void>((resolve) => setTimeout(resolve, 1_000))
-      ),
-    };
-    vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue(mod);
-    const manager = new PluginManager();
-
-    const enabling = manager.enablePlugin(pluginId);
-    await vi.advanceTimersByTimeAsync(1_001);
-    await enabling;
-
-    expect(pluginLoader.updatePluginState).toHaveBeenCalledWith(
-      pluginId,
-      'enabled'
-    );
-    expect(pluginEventBus.emitPluginActivated).toHaveBeenCalledWith(pluginId);
-  });
-
-  it('does not let a hanging deactivate() block disabling', async () => {
-    vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({
-      deactivate: vi.fn(() => new Promise<void>(() => {})),
+  it('disables the plugin all the same when it is deactivate()', async () => {
+    loadExports.mockResolvedValue({
+      deactivate: vi.fn().mockRejectedValue(tooLate('deactivate')),
     });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const manager = new PluginManager();
 
-    const disabling = manager.disablePlugin(pluginId);
-    await vi.advanceTimersByTimeAsync(HOOK_TIMEOUT_MS + 1);
-    await disabling;
+    await manager.disablePlugin(pluginId);
 
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('Could not execute deactivation hooks'),
-      expect.objectContaining({
-        message: `deactivate() timed out after ${HOOK_TIMEOUT_MS} ms`,
-      })
+      tooLate('deactivate')
     );
     expect(pluginLoader.updatePluginState).toHaveBeenCalledWith(
       pluginId,
