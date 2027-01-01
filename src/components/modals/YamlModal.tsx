@@ -75,7 +75,7 @@ function YamlDialog({
   };
 
   const headerActions = (
-    <div className="flex gap-2">
+    <>
       <button
         onClick={handleSaveToDb}
         disabled={!yaml || saveLoading}
@@ -102,7 +102,7 @@ function YamlDialog({
         )}
         {copied ? 'Copied!' : 'Copy'}
       </button>
-    </div>
+    </>
   );
 
   const footerContent = (

@@ -26,8 +26,8 @@ export function Card({
     <div className={cn('ui-card', className)}>
       {(title || headerAction || icon) && (
         <div className="ui-card-header">
-          <div className="flex items-center gap-2">
-            {icon && <span className="text-slate-400">{icon}</span>}
+          <div className="ui-card-heading">
+            {icon && <span className="ui-card-icon">{icon}</span>}
             {title && (
               <div>
                 <h3 className="ui-card-title">{title}</h3>

@@ -33,23 +33,20 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   const variantMap = {
     danger: {
-      iconColor: 'text-red-500',
       bgClass: 'confirm-bg-red',
       btnVariant: 'destructive' as const,
     },
     warning: {
-      iconColor: 'text-amber-500',
       bgClass: 'confirm-bg-amber',
       btnVariant: 'primary' as const,
     },
     info: {
-      iconColor: 'text-blue-500',
       bgClass: 'confirm-bg-blue',
       btnVariant: 'primary' as const,
     },
   };
 
-  const { iconColor, bgClass, btnVariant } = variantMap[variant];
+  const { bgClass, btnVariant } = variantMap[variant];
   const id = useId();
 
   return (
@@ -63,7 +60,7 @@ export function ConfirmModal({
       <div className="confirm-modal-body">
         <div className="confirm-modal-header">
           <div className={`confirm-modal-icon-wrapper ${bgClass}`}>
-            <AlertTriangle className={iconColor} size={24} />
+            <AlertTriangle size={24} />
           </div>
           <div className="confirm-modal-content">
             <h3 id={`${id}-title`} className="confirm-modal-title">

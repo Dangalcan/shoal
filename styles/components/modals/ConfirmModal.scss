@@ -54,15 +54,15 @@
   border-top: 1px solid var(--border-color);
 }
 
-/* Variant Backgrounds */
+/* The circle and the icon of each variant */
 .confirm-bg-red {
   background-color: var(--color-error-bg);
-  color: var(--badge-error-text);
+  color: var(--color-error);
 }
 
 .confirm-bg-amber {
   background-color: var(--color-warning-bg);
-  color: var(--badge-warning-text);
+  color: var(--color-warning);
 }
 
 .confirm-bg-blue {

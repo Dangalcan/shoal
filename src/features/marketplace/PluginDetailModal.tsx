@@ -150,7 +150,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
           {purchasing ? (
             <div className="plugin-detail-modal__purchase-row">
               <button className="btn btn--primary btn--full" disabled>
-                <Loader2 size={16} className="animate-spin" />
+                <Loader2 size={16} className="icon-spin" />
                 {awaitingPayment ? 'Waiting for payment...' : 'Purchasing...'}
               </button>
               {awaitingPayment && (
@@ -196,7 +196,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
             >
               {installing ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" /> Installing...
+                  <Loader2 size={16} className="icon-spin" /> Installing...
                 </>
               ) : (
                 <>
@@ -253,7 +253,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
             >
               {installing ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" /> Installing...
+                  <Loader2 size={16} className="icon-spin" /> Installing...
                 </>
               ) : (
                 <>

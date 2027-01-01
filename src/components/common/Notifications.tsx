@@ -43,7 +43,7 @@ export function Notifications() {
       richColors
       toastOptions={{
         // The reasons of kubectl are one per line.
-        classNames: { description: 'whitespace-pre-line' },
+        classNames: { description: 'notification__description' },
       }}
     />,
     document.body
