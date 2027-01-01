@@ -912,10 +912,14 @@ Two features have no spec on purpose:
 
 Prefer selectors in this order:
 
-1. **CSS class** scoped to a parent — `clusterCard.locator('.delete-cluster-button')`
-2. **Role + exact name** — `getByRole('columnheader', { name: 'Name', exact: true })`
-3. **`filter({ hasText: /regex/ })`** — `locator('.settings-item-button').filter({ hasText: /^Jobs$/ })`
+1. **Role + what it is called** — `getByRole('button', { name: 'Cancel', exact: true })`, `getByRole('heading', { name: 'Terminal' })`
+2. **What can be read** — `getByText('No active port forwards')`, or `filter({ hasText: /^Jobs$/ })`
+3. **CSS class** of a block, to look inside it — `window.locator('.cluster-card', { hasText: name })`
 4. **`title` attribute** — `locator('button[title="Display Settings"]')`
+
+Do not give a component a class only for a test. The tests of each release also
+run on the code of the next one, so a name that they look for, and that has no
+styles, has to stay in the page until that next one is published.
 
 Avoid `hasText` with plain strings when the text is a substring of another element's label (e.g. `'Name'` matches `'Namespace'`, `'Jobs'` matches `'CronJobs'`, `'Pods'` matches `'PodSecurityAdmission'`, `'api'` matches `'apiVersion'`). Use exact-match roles or anchor regexes (`/^Jobs$/`) instead.
 
