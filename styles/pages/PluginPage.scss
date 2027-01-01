@@ -16,7 +16,7 @@
 .plugin-page-title {
   flex: none;
   padding: var(--spacing-md) var(--spacing-xl);
-  font-size: 1.125rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-primary);

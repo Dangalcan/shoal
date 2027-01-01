@@ -15,7 +15,7 @@
 .marketplace-sidebar {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: var(--border-radius-xl);
   padding: var(--spacing-lg);
   position: sticky;
   top: var(--spacing-lg);
@@ -44,12 +44,12 @@
     justify-content: space-between;
     align-items: center;
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: var(--border-radius-sm);
     background: transparent;
     border: none;
     cursor: pointer;
     color: var(--text-secondary);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     font-weight: 500;
     @include smooth-transition(all, 0.15s);
     text-align: left;
@@ -75,7 +75,7 @@
       background: var(--bg-tertiary);
       color: var(--text-muted);
       padding: 2px 7px;
-      border-radius: 20px;
+      border-radius: var(--border-radius-round);
       font-weight: 600;
       min-width: 24px;
       text-align: center;
@@ -99,7 +99,7 @@
   gap: var(--spacing-lg);
   background: var(--bg-secondary);
   padding: var(--spacing-md);
-  border-radius: 16px;
+  border-radius: var(--border-radius-xl);
   border: 1px solid var(--border-color);
 
   &__right {
@@ -121,7 +121,7 @@
     padding: 14px 16px 14px 52px;
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--border-radius-lg);
     color: var(--text-primary);
     font-size: var(--font-size-base);
     font-weight: 500;
@@ -163,11 +163,11 @@
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
     padding: 10px 36px 10px 32px;
-    border-radius: 12px;
+    border-radius: var(--border-radius-lg);
     color: var(--text-primary);
     font-weight: 600;
     cursor: pointer;
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     @include smooth-transition(all, 0.2s);
 
     &:hover {
@@ -182,11 +182,11 @@
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
   padding: 10px 36px 10px 32px;
-  border-radius: 12px;
+  border-radius: var(--border-radius-lg);
   color: var(--text-primary);
   font-weight: 600;
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--font-size-sm);
   @include smooth-transition(all, 0.2s);
 
   &:hover {
@@ -212,7 +212,7 @@
   &__count {
     font-weight: 400;
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
   }
 }
 

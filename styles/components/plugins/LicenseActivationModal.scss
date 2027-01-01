@@ -10,7 +10,7 @@
     gap: var(--spacing-sm);
     padding: var(--spacing-md);
     border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-md);
+    border-radius: var(--border-radius-sm);
     margin-bottom: var(--spacing-md);
     font-size: var(--font-size-sm);
 
@@ -41,7 +41,7 @@
     @include form-input-base();
     padding: var(--spacing-sm);
     background: var(--bg-secondary);
-    border-radius: var(--border-radius-md);
+    border-radius: var(--border-radius-sm);
     font-family: var(--font-mono);
     font-size: var(--font-size-base);
 
@@ -59,7 +59,7 @@
     margin-top: var(--spacing-lg);
     padding: var(--spacing-md);
     background: var(--bg-secondary);
-    border-radius: var(--border-radius-md);
+    border-radius: var(--border-radius-sm);
     display: flex;
     justify-content: center;
   }

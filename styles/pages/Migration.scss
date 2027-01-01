@@ -114,7 +114,7 @@
   flex-direction: column;
   gap: 10px;
   border: 1px solid var(--color-primary);
-  border-radius: 8px;
+  border-radius: var(--border-radius-sm);
   padding: 12px 16px;
   font-size: var(--font-size-sm);
 
@@ -179,7 +179,7 @@
 .migration-page__sources .ui-radio {
   padding: 12px 14px;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--border-radius-sm);
   background: var(--bg-secondary);
 
   &:hover,
@@ -194,7 +194,7 @@
 
 .migration-page__badge {
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--border-radius-xs);
   background: var(--color-info-bg);
   color: var(--color-info);
   font-size: var(--font-size-xs);
@@ -222,7 +222,7 @@
 
 .migration-page__warnings {
   border: 1px solid var(--color-warning, #d97706);
-  border-radius: 8px;
+  border-radius: var(--border-radius-sm);
   padding: 12px 16px;
   font-size: var(--font-size-sm);
   /* Some of its sentences have the path of a file. */
@@ -313,7 +313,7 @@
 
 .migration-page__manifest {
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--border-radius-sm);
   background: var(--bg-secondary);
   overflow: hidden;
 }
@@ -348,7 +348,7 @@
   color: var(--text-secondary);
   background: var(--bg-tertiary);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--border-radius-xs);
 }
 
 .migration-page__manifest-warnings {
@@ -356,7 +356,7 @@
   color: var(--badge-warning-text);
   border: 1px solid var(--color-warning);
   padding: 1px 8px;
-  border-radius: 4px;
+  border-radius: var(--border-radius-xs);
 }
 
 .migration-page__manifest-remove {
@@ -367,7 +367,7 @@
   background: none;
   color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--border-radius-xs);
 
   &:hover {
     color: var(--color-error);
@@ -416,7 +416,7 @@
 
 .migration-page__input {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--border-radius-sm);
   border: 1px solid var(--border-color);
   background: var(--bg-primary);
   color: var(--text-primary);

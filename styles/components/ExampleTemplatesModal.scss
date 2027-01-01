@@ -17,7 +17,7 @@
     padding: var(--spacing-md);
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 0.5rem;
+    border-radius: var(--border-radius-sm);
     text-align: left;
     cursor: pointer;
     @include smooth-transition(all, 150ms);

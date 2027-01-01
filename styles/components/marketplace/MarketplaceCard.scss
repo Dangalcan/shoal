@@ -7,7 +7,7 @@
     var(--plugin-glass-border, var(--border-color)),
     var(--plugin-glass-shadow, var(--shadow-md))
   );
-  border-radius: 20px;
+  border-radius: var(--border-radius-xl);
   padding: var(--spacing-xl);
   display: flex;
   flex-direction: column;
@@ -45,10 +45,10 @@
     position: absolute;
     top: 14px;
     right: 14px;
-    font-size: 0.68rem;
+    font-size: var(--font-size-xs);
     font-weight: 800;
     padding: 3px 9px;
-    border-radius: 20px;
+    border-radius: var(--border-radius-round);
     display: flex;
     align-items: center;
     gap: 4px;
@@ -111,7 +111,7 @@
     height: 64px;
     min-width: 64px;
     background: var(--bg-tertiary);
-    border-radius: 16px;
+    border-radius: var(--border-radius-xl);
     @include flex-center();
     overflow: hidden;
 
@@ -134,26 +134,26 @@
 
   &__title {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-title);
     font-weight: 700;
     color: var(--text-primary);
     line-height: 1.2;
   }
 
   &__version {
-    font-size: 0.78rem;
+    font-size: var(--font-size-xs);
     color: var(--text-muted);
     font-family: var(--font-mono);
     font-weight: 500;
   }
 
   &__category {
-    font-size: 0.68rem;
+    font-size: var(--font-size-xs);
     font-weight: 800;
     color: var(--badge-active-text);
     background: var(--badge-active-bg);
     padding: 3px 9px;
-    border-radius: 8px;
+    border-radius: var(--border-radius-sm);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     width: fit-content;
@@ -168,7 +168,7 @@
 
   &__description {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     color: var(--text-secondary);
     line-height: 1.6;
     display: -webkit-box;
@@ -188,13 +188,13 @@
   }
 
   &__author {
-    font-size: 0.82rem;
+    font-size: var(--font-size-code);
     color: var(--text-muted);
     font-weight: 500;
   }
 
   &__price {
-    font-size: 0.95rem;
+    font-size: var(--font-size-md);
     font-weight: 800;
     display: flex;
     align-items: center;
@@ -222,7 +222,7 @@
       display: flex;
       gap: 8px;
       height: 44px;
-      font-size: 0.95rem;
+      font-size: var(--font-size-md);
     }
   }
 }

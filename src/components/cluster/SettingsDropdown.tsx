@@ -47,6 +47,8 @@ export function SettingsDropdown() {
     return categories;
   }, [filteredResources]);
 
+  const tabName = ALL_TABS.find(({ id }) => id === activeTab)?.label;
+
   const toggleCategory = (category: string) => {
     setExpandedCategories((prev) => ({
       ...prev,
@@ -164,9 +166,9 @@ export function SettingsDropdown() {
             </div>
 
             <div className="settings-section-title settings-divider">
-              Columns for {activeTab}
+              Columns for {tabName}
             </div>
-            <div className="settings-section">
+            <div className="settings-category-items">
               {COLUMN_DEFINITIONS[activeTab].map((col) => (
                 <button
                   key={col.id}

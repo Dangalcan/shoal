@@ -55,10 +55,14 @@ $ease-bounce: cubic-bezier(
   --spacing-xl: 2rem;
   --spacing-2xl: 3rem;
 
-  /* Font Sizes */
+  /* Font Sizes: code is for code, logs and the small notes of a form, md for the
+     name of something in a list, title for the title of a card or of a compact page */
   --font-size-xs: 0.75rem;
+  --font-size-code: 0.8125rem;
   --font-size-sm: 0.875rem;
+  --font-size-md: 0.9375rem;
   --font-size-base: 1rem;
+  --font-size-title: 1.125rem;
   --font-size-lg: 1.25rem;
   --font-size-xl: 1.5rem;
   --font-size-2xl: 1.875rem;
@@ -71,11 +75,14 @@ $ease-bounce: cubic-bezier(
     ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas,
     'Liberation Mono', monospace;
 
-  /* Radius scale: controls, tabs and selects, cards, tables and stat cards */
+  /* Radius scale: what is inside a control (xs), controls (sm), a box inside a
+     card (lg), cards, dialogs and tables (xl), pills and circles (round) */
+  --border-radius-xs: 0.25rem;
   --border-radius-sm: 0.5rem;
-  --border-radius-md: 0.625rem;
+  --border-radius-md: var(--border-radius-sm); /* for the plugins that use it */
   --border-radius-lg: 0.75rem;
   --border-radius-xl: 1rem;
+  --border-radius-round: 9999px;
 
   /* Primary tint for selected rows and soft highlights */
   --color-primary-subtle: rgb(var(--color-primary-rgb) / 0.08);

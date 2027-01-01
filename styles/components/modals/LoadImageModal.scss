@@ -24,7 +24,7 @@
     max-height: 18rem;
     overflow-y: auto;
     border: 1px solid var(--border-color);
-    border-radius: 0.75rem;
+    border-radius: var(--border-radius-lg);
   }
 
   &__list .ui-radio-group {

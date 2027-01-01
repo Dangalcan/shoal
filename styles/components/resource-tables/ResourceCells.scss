@@ -48,7 +48,7 @@
     &-mono {
       font-family: var(--font-mono);
       color: var(--text-muted);
-      font-size: 0.8125rem;
+      font-size: var(--font-size-code);
     }
 
     &-muted {
@@ -76,7 +76,7 @@
   &:focus-visible {
     outline: 2px solid var(--color-info);
     outline-offset: -1px;
-    border-radius: 2px;
+    border-radius: var(--border-radius-xs);
   }
 }
 
@@ -96,7 +96,7 @@
   overflow-y: auto;
   padding: var(--spacing-xs) 0;
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   background-color: var(--card-bg);
   box-shadow: var(--shadow-lg);
   color: inherit;
@@ -144,7 +144,7 @@
 /* Action Buttons */
 .action-button {
   padding: 0.3125rem;
-  border-radius: 0.375rem;
+  border-radius: var(--border-radius-sm);
   color: var(--text-muted);
   @include smooth-transition(all, 150ms);
   background: transparent;

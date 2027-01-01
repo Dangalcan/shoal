@@ -7,7 +7,7 @@
   .ui-card {
     background-color: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 0.75rem;
+    border-radius: var(--border-radius-lg);
     box-shadow: var(--shadow-sm);
     overflow: hidden;
   }
@@ -22,7 +22,7 @@
 
     h3 {
       margin: 0;
-      font-size: 1.125rem;
+      font-size: var(--font-size-title);
       font-weight: 600;
       color: var(--text-primary);
     }

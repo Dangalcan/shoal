@@ -108,7 +108,7 @@ $log-levels: (
   }
   &::-webkit-scrollbar-thumb {
     background: $thumb;
-    border-radius: 20px;
+    border-radius: var(--border-radius-round);
     border: 2px solid transparent;
     background-clip: content-box;
 
@@ -147,9 +147,9 @@ $log-levels: (
 @mixin form-input-base() {
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   color: var(--text-primary);
-  font-size: var(--font-size-sm, 0.875rem);
+  font-size: var(--font-size-sm);
   font-family: inherit;
   width: 100%;
   @include smooth-transition(all, 0.2s);
@@ -207,7 +207,7 @@ $log-levels: (
 }
 
 @mixin stat-value() {
-  font-size: 1.125rem;
+  font-size: var(--font-size-title);
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.01em;
@@ -218,7 +218,7 @@ $log-levels: (
 
 @mixin icon-tile() {
   padding: 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
   flex-shrink: 0;
 }
 
@@ -226,7 +226,7 @@ $log-levels: (
 @mixin tab-pill() {
   @include flex-center(row, 0.5rem);
   padding: var(--spacing-sm) var(--spacing-md);
-  border-radius: 0.625rem;
+  border-radius: var(--border-radius-sm);
   font-size: var(--font-size-sm);
   font-weight: 600;
   @include smooth-transition(all, 200ms);
@@ -256,7 +256,7 @@ $log-levels: (
   width: 100%;
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 0.625rem;
+  border-radius: var(--border-radius-sm);
   font-size: var(--font-size-sm);
   color: var(--text-primary);
   outline: none;
@@ -290,5 +290,5 @@ $log-levels: (
   color: var(--text-secondary);
   background: var(--bg-secondary);
   border: 2px dashed var(--border-color);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
 }
