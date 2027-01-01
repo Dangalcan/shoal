@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '../utils';
+import { fireEvent, renderInApp, screen, waitFor, within } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { CreateCluster } from '../../pages/CreateCluster';
 import { mockToast } from '../mocks/toast-mock';
@@ -28,7 +28,7 @@ const versions = () =>
 
 /** The form, with the node images of kind already read. */
 async function open() {
-  render(<CreateCluster />, { api: mockApi });
+  await renderInApp(<CreateCluster />, { api: mockApi });
   await screen.findByRole('option', { name: /v1\.31\.0/ });
   type('Cluster Name', 'demo');
 }
@@ -183,7 +183,7 @@ describe('the options of a new cluster', () => {
         success: false,
         error: 'no Docker',
       });
-      render(<CreateCluster />, { api: mockApi });
+      await renderInApp(<CreateCluster />, { api: mockApi });
       await waitFor(() => expect(mockApi.getNodeImages).toHaveBeenCalled());
       expect(versions()).toEqual(['Default of kind', 'Another version...']);
       expect(mockToast.error).not.toHaveBeenCalled();

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '../../utils';
+import { renderInApp, screen, fireEvent, waitFor } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { LicenseActivationModal } from '../../../features/plugins/LicenseActivationModal';
 import { makePlugin } from './plugin-fixtures';
@@ -26,12 +26,12 @@ describe('LicenseActivationModal', () => {
   });
 
   const renderModal = (plugin = paid) =>
-    render(<LicenseActivationModal plugin={plugin} onClose={onClose} />, {
+    renderInApp(<LicenseActivationModal plugin={plugin} onClose={onClose} />, {
       api,
     });
 
-  it('upper-cases the key and explains the format of a bad one', () => {
-    renderModal();
+  it('upper-cases the key and explains the format of a bad one', async () => {
+    await renderModal();
     const input = screen.getByLabelText('License Key');
 
     expect(
@@ -47,8 +47,8 @@ describe('LicenseActivationModal', () => {
     ).toBeDisabled();
   });
 
-  it('does not submit an invalid key', () => {
-    renderModal();
+  it('does not submit an invalid key', async () => {
+    await renderModal();
     fireEvent.change(screen.getByLabelText('License Key'), {
       target: { value: 'nope' },
     });
@@ -60,7 +60,7 @@ describe('LicenseActivationModal', () => {
   });
 
   it('activates a valid key and closes shortly after', async () => {
-    renderModal();
+    await renderModal();
     fireEvent.change(screen.getByLabelText('License Key'), {
       target: { value: 'pro-ab12-cd34-ef56' },
     });
@@ -82,7 +82,7 @@ describe('LicenseActivationModal', () => {
     api.activatePluginLicense = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'Key revoked' });
-    renderModal();
+    await renderModal();
     fireEvent.change(screen.getByLabelText('License Key'), {
       target: { value: 'PRO-AB12-CD34' },
     });
@@ -93,7 +93,7 @@ describe('LicenseActivationModal', () => {
   });
 
   it('shows a one-time price and starts the free trial', async () => {
-    renderModal();
+    await renderModal();
     expect(screen.getByText('EUR 10 (One-time)')).toBeInTheDocument();
 
     fireEvent.click(
@@ -113,7 +113,7 @@ describe('LicenseActivationModal', () => {
     api.startPluginTrial = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'Trial already used' });
-    renderModal();
+    await renderModal();
 
     fireEvent.click(
       screen.getByRole('button', { name: /Start 14-Day Free Trial/ })
@@ -122,8 +122,8 @@ describe('LicenseActivationModal', () => {
     expect(await screen.findByText('Trial already used')).toBeInTheDocument();
   });
 
-  it('shows a recurring price and no trial once one was used', () => {
-    renderModal(
+  it('shows a recurring price and no trial once one was used', async () => {
+    await renderModal(
       makePlugin({
         licenseInfo: { isActive: false, trialEndsAt: '2026-01-01T00:00:00Z' },
         manifest: {

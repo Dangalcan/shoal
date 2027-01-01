@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Migration } from '../../pages/Migration';
 import { ContextSwitcher } from '../../components/common/ContextSwitcher';
-import { mockToast, render, screen, fireEvent, waitFor } from '../utils';
+import { mockToast, renderInApp, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import type { Result } from '../../types/result';
 
@@ -15,7 +15,7 @@ describe('Migrate when the active context changes', () => {
   /** The page with files converted, beside the menu of the sidebar. */
   const converted = async (current: Result<string>) => {
     api.getCurrentContext.mockResolvedValue(current);
-    render(
+    await renderInApp(
       <>
         <ContextSwitcher />
         <Migration />

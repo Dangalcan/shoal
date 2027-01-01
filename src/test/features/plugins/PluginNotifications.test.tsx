@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
-import { render } from '../../utils';
+import { renderInApp } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { mockElectronAPI } from '../../setup';
 import { mockToast } from '../../mocks/toast-mock';
@@ -47,13 +47,6 @@ describe('PluginNotifications', () => {
     });
   });
 
-  async function renderAndSettle() {
-    const view = render(<PluginNotifications />);
-    await waitFor(() => expect(mockElectronAPI.getPlugins).toHaveBeenCalled());
-    await waitFor(() => expect(listener).not.toBeNull());
-    return view;
-  }
-
   /** Lets every promise already under way finish, and React render after it. */
   async function settle() {
     await act(async () => {
@@ -73,7 +66,7 @@ describe('PluginNotifications', () => {
   }
 
   it('renders nothing and unsubscribes on unmount', async () => {
-    const { container, unmount } = await renderAndSettle();
+    const { container, unmount } = await renderInApp(<PluginNotifications />);
     expect(container).toBeEmptyDOMElement();
 
     unmount();
@@ -81,8 +74,7 @@ describe('PluginNotifications', () => {
   });
 
   it('maps each notification type to the matching toast', async () => {
-    await renderAndSettle();
-    await waitFor(() => expect(listener).not.toBeNull());
+    await renderInApp(<PluginNotifications />);
 
     notify({ message: 'all good', type: 'success' });
     notify({ message: 'broken', type: 'error' });
@@ -108,7 +100,7 @@ describe('PluginNotifications', () => {
         finishList = resolve;
       })
     );
-    render(<PluginNotifications />);
+    await renderInApp(<PluginNotifications />);
     await waitFor(() => expect(mockElectronAPI.getPlugins).toHaveBeenCalled());
     await settle();
 
@@ -132,8 +124,7 @@ describe('PluginNotifications', () => {
       success: false,
       error: 'no plugins today',
     });
-    render(<PluginNotifications />);
-    await waitFor(() => expect(listener).not.toBeNull());
+    await renderInApp(<PluginNotifications />);
 
     notify({ message: 'still shown', type: 'info' });
     expect(mockToast.info).toHaveBeenCalledWith('still shown', {
@@ -148,7 +139,7 @@ describe('PluginNotifications', () => {
         cb({ pluginId: 'namespace-watcher', state: 'enabled' });
       return () => {};
     });
-    await renderAndSettle();
+    await renderInApp(<PluginNotifications />);
 
     // A plugin changes state: the list is read again, with another name.
     mockElectronAPI.getPlugins.mockResolvedValue({
@@ -177,7 +168,7 @@ describe('PluginNotifications', () => {
   });
 
   it('falls back to the plugin id when the plugin is not installed', async () => {
-    await renderAndSettle();
+    await renderInApp(<PluginNotifications />);
 
     notify({ pluginId: 'ghost-plugin', message: 'boo', type: 'info' });
 
@@ -195,7 +186,7 @@ describe('PluginNotifications', () => {
       configurable: true,
     });
     try {
-      const { container } = render(<PluginNotifications />, { api });
+      const { container } = await renderInApp(<PluginNotifications />, { api });
       await waitFor(() => expect(api.getPlugins).toHaveBeenCalled());
 
       expect(container).toBeEmptyDOMElement();
