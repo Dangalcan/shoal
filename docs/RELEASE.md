@@ -75,7 +75,8 @@ newest **non** pre-release.
    (`scripts/check-mac-app.sh`) and runs the smoke specs on an Apple silicon
    and an Intel runner. It uploads nothing to the release: the files stay a
    7-day workflow artifact (`shoal-macos`). When macOS keeps a disk image busy
-   (`hdiutil: couldn't eject`), it packages once more by itself. Without
+   (`hdiutil: couldn't eject`), it packages once more by itself, and the smoke
+   job ejects again the one it installs from. Without
    `latest-mac.yml` in the release nothing on macOS looks for updates, and the
    macOS app does not check anyway (it is ad-hoc signed, see
    `docs/DEPLOYMENT.md`).

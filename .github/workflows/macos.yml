@@ -153,7 +153,10 @@ jobs:
           name: shoal-macos
           path: installers
 
-      # What a user does: open the .dmg and copy the app out of it.
+      # What a user does: open the .dmg and copy the app out of it. macOS can
+      # keep the image busy for some seconds after the copy ("couldn't eject",
+      # 1 January 2027), so only the eject is tried again. It goes by the disk:
+      # the mount point can be gone when the eject fails.
       - name: Install Shoal from the .dmg
         env:
           ARCH: ${{ matrix.arch }}
@@ -161,10 +164,21 @@ jobs:
           dmg="$(ls installers/Shoal-*-"$ARCH".dmg | head -n 1)"
           if [ -z "$dmg" ]; then echo "::error::no $ARCH .dmg among the artifacts"; exit 1; fi
           mount="$RUNNER_TEMP/shoal-dmg"
-          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          eject() {
+            for pause in 2 4 8 16; do
+              if hdiutil detach "$disk"; then return; fi
+              echo "::warning::macOS keeps the disk image busy: trying again in $pause s"
+              sleep "$pause"
+            done
+            hdiutil detach -force "$disk"
+          }
+
+          attached="$(hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg")"
+          echo "$attached"
+          disk="$(awk '/^\/dev\// { print $1; exit }' <<< "$attached")"
           mkdir -p "$RUNNER_TEMP/Applications"
           ditto "$mount/Shoal.app" "$RUNNER_TEMP/Applications/Shoal.app"
-          hdiutil detach "$mount"
+          eject
           app="$RUNNER_TEMP/Applications/Shoal.app"
           codesign --verify --deep --strict "$app"
           echo "SHOAL_E2E_EXECUTABLE=$app/Contents/MacOS/Shoal" >> "$GITHUB_ENV"
