@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '../../utils';
+import { renderInApp, screen, fireEvent, waitFor } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { mockToast } from '../../mocks/toast-mock';
 import { makePlugin } from './plugin-fixtures';
@@ -15,8 +15,8 @@ import Plugins from '../../../pages/Plugins';
 const KEPT = 'plugin-config.json.unreadable-20261223T113400Z';
 
 describe('PluginConfigNotice', () => {
-  it('says what was lost and where the file was kept', () => {
-    render(
+  it('says what was lost and where the file was kept', async () => {
+    await renderInApp(
       <PluginConfigNotice problem={{ keptAs: KEPT }} onDismiss={vi.fn()} />
     );
 
@@ -30,8 +30,8 @@ describe('PluginConfigNotice', () => {
     );
   });
 
-  it('says so when the file could not be kept', () => {
-    render(
+  it('says so when the file could not be kept', async () => {
+    await renderInApp(
       <PluginConfigNotice problem={{ keptAs: null }} onDismiss={vi.fn()} />
     );
 
@@ -40,9 +40,9 @@ describe('PluginConfigNotice', () => {
     );
   });
 
-  it('is dismissed from its button', () => {
+  it('is dismissed from its button', async () => {
     const onDismiss = vi.fn();
-    render(
+    await renderInApp(
       <PluginConfigNotice problem={{ keptAs: KEPT }} onDismiss={onDismiss} />
     );
 
@@ -66,7 +66,7 @@ describe('the Plugins page after settings that could not be read', () => {
   });
 
   it('says nothing when the settings were read', async () => {
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
     await screen.findByText('Watcher');
 
     expect(api.getPluginConfigProblem).toHaveBeenCalledTimes(1);
@@ -79,7 +79,7 @@ describe('the Plugins page after settings that could not be read', () => {
       success: true,
       data: { keptAs: KEPT },
     });
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
 
     const notice = await screen.findByRole('alert');
     expect(notice).toHaveTextContent(KEPT);
@@ -114,7 +114,7 @@ describe('the Plugins page after settings that could not be read', () => {
     ],
   ])('says nothing when %s', async (_what, answer) => {
     api.getPluginConfigProblem.mockImplementation(answer);
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
     await screen.findByText('Watcher');
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('the Plugins page after settings that could not be read', () => {
         answer = resolve;
       })
     );
-    const { unmount } = render(<Plugins />, { api });
+    const { unmount } = await renderInApp(<Plugins />, { api });
     unmount();
 
     answer({ success: true, data: { keptAs: KEPT } });
@@ -143,7 +143,7 @@ describe('the Plugins page after settings that could not be read', () => {
       ...api,
       getPluginConfigProblem: undefined,
     } as unknown as typeof api;
-    render(<Plugins />, { api: older });
+    await renderInApp(<Plugins />, { api: older });
 
     expect(await screen.findByText('Watcher')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

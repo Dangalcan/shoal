@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '../utils';
+import { renderInApp, screen, waitFor } from '../utils';
 import { Layout } from '../../layouts/Layout';
 import { Dashboard } from '../../pages/Dashboard';
 import { Clusters } from '../../pages/Clusters';
@@ -39,7 +39,7 @@ describe('App Navigation Integration', () => {
   it('should navigate through main pages and show active link states', async () => {
     const user = userEvent.setup();
 
-    render(<AppRoutes />, { initialEntries: ['/'] });
+    await renderInApp(<AppRoutes />, { initialEntries: ['/'] });
 
     // 1. Initially on Dashboard
     expect(
@@ -82,7 +82,7 @@ describe('App Navigation Integration', () => {
 
   it('should handle theme toggle successfully', async () => {
     const user = userEvent.setup();
-    render(<AppRoutes />, { initialEntries: ['/'] });
+    await renderInApp(<AppRoutes />, { initialEntries: ['/'] });
 
     // Initially says "Switch to dark mode"
     const themeToggle = screen.getByRole('button', { name: /mode/i });

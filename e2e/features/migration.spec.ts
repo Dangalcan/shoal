@@ -127,9 +127,9 @@ test.beforeAll(async () => {
     window.getByRole('button', { name: `Context: ${CONTEXT}` })
   ).toBeVisible();
   await window.getByRole('link', { name: 'Migrate' }).click();
-  await expect(window.locator('.migration-page__title-text')).toHaveText(
-    'Migrate to Kubernetes'
-  );
+  await expect(
+    window.getByRole('heading', { name: 'Migrate to Kubernetes' })
+  ).toBeVisible();
 });
 
 test.afterAll(async () => {
@@ -213,7 +213,9 @@ test('converts a compose file and imports the reviewed manifests @migrate-compos
 
   // The api image is built locally: the cluster could not pull it.
   await expect(
-    review.locator('.migration-page__warnings--images')
+    review.locator('.migration-page__warnings', {
+      hasText: 'Locally built images',
+    })
   ).toContainText('e2e/api:dev');
   await expect(review.locator('.migration-page__hint')).toContainText(CONTEXT);
 

@@ -123,7 +123,7 @@ export function SelectStep({
       <p className="migration-page__select-subtitle">{subtitle}</p>
       <Button onClick={onSelect} disabled={converting}>
         {converting ? (
-          <Loader2 size={14} className="animate-spin" />
+          <Loader2 size={14} className="icon-spin" />
         ) : (
           <FileUp size={14} />
         )}

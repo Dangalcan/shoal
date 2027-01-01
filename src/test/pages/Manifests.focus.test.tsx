@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Manifests } from '../../pages/Manifests';
 
@@ -11,7 +11,7 @@ describe('Manifests editor focus', () => {
   });
 
   it('focuses the name field when creating a manifest', async () => {
-    render(<Manifests />, { api });
+    await renderInApp(<Manifests />, { api });
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'New Manifest' })
@@ -23,7 +23,7 @@ describe('Manifests editor focus', () => {
   });
 
   it('never pulls focus back to the name field while the user types', async () => {
-    render(<Manifests />, { api });
+    await renderInApp(<Manifests />, { api });
     fireEvent.click(
       await screen.findByRole('button', { name: 'New Manifest' })
     );

@@ -116,6 +116,7 @@ export function createMockElectronAPI(
       data: { entries: [], cursor: null, reset: true, truncated: false },
     }),
     exportAppLogs: vi.fn().mockResolvedValue({ success: true, data: null }),
+    exportTable: vi.fn().mockResolvedValue({ success: true, data: null }),
     clearAppLogs: vi.fn().mockResolvedValue({ success: true, data: true }),
     getAutomaticUpdates: vi
       .fn()

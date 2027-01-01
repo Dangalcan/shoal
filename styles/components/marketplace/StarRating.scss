@@ -1,0 +1,12 @@
+/* StarRating.scss: the stars of a plugin, in its card and in its details */
+.star-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+
+  &__count {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-left: 5px;
+  }
+}

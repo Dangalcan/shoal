@@ -9,6 +9,13 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- **Copy** and **Export CSV** under the tables of a cluster and the list of View
+  Pods. They take every row, not only the ones on screen, with the search, the
+  order and the columns that the table has. What is copied can be pasted into a
+  spreadsheet.
+- The tables say which rows you see and how many there are, as in
+  `Rows 120–142 of 6,547`. That line and the header stay in sight while you
+  scroll.
 - Create Cluster shows the step kind or k3d is at while it creates a cluster,
   and says when it is downloading an image, which can take several minutes. You
   can leave the page: the creation goes on, and the page shows it again when you
@@ -86,8 +93,8 @@ All notable changes to Shoal are documented here. The format follows
 - A CronJob has a **Run Now** button, which creates a Job from it without waiting
   for its schedule. Shoal asks first and says the name of the Job. It works on a
   suspended CronJob too, which stays suspended.
-- The UI kit of the plugins (`window.K8sUI`) has `Checkbox` and `Notice`, a warning
-  with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
+- The UI kit of the plugins (`window.K8sUI`) has `Checkbox`, `RadioGroup` (one of a
+  few) and `Notice`, a warning with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
   line of the message on its own. The four `--plugin-gradient-*` tokens are now in
   the guide, and white text can be read on them.
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
@@ -143,11 +150,29 @@ All notable changes to Shoal are documented here. The format follows
 - The notifications open at the bottom right. At the top right they covered the
   buttons of the page and the search box of the tables for some seconds. They
   keep clear of the last buttons of a page, and of those of an open dialog.
+- Deleting a resource does not wait until it is gone. The cluster accepts the
+  deletion, and the row stays as **Terminating** until the resource goes, also for
+  the kinds that have no Status column. Before, the message stayed on loading, for
+  ever when something held the resource, such as a volume in use.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
+- Plugins get the Tailwind classes that the
+  [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
+  The guide already said not to rely on the rest: they were there only because
+  the app used them, and now it uses none.
+
+### Removed
+
+- `window.electron` in the page of a plugin, which was there for plugins written
+  before 0.9. They call `window.k8sPlugin`, which has the same methods, gives the
+  data itself and throws when a call fails. The
+  [guide](docs/PLUGINS_GUIDE.md#available-globals) says which method takes the
+  place of each one. The plugins that come with Shoal did not use it.
 
 ### Fixed
 
+- **Refresh** in a table of the cluster always asks the cluster. It could show a
+  list that was up to five seconds old, as if it had just been read.
 - The buttons of a row of the resource tables show when the keyboard reaches
   them. They got the focus and stayed invisible.
 - A column of the resource tables can be made narrower than its longest text,
@@ -339,7 +364,8 @@ All notable changes to Shoal are documented here. The format follows
 - Tables with thousands of rows no longer stop the window. With 6,500 pods it
   took 24 seconds to show them and 13 to sort them, and stopped again at every
   refresh, because every row was drawn, those out of sight too. Now only the
-  ones on screen are.
+  ones on screen are, also in the list of View Pods and in the tables of the
+  plugins.
 - A notification with a very long text (a plugin that lists thousands of pods)
   no longer covers the window: it takes a third of it at most and its text
   scrolls.

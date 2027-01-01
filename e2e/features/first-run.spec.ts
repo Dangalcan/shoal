@@ -128,12 +128,14 @@ test.describe('unreachable current context', () => {
     await expect(card).toBeVisible();
     await card.locator('.cluster-card-info').click();
 
-    const error = window.locator('.error-state');
+    const error = window
+      .getByRole('alert')
+      .filter({ hasText: 'Error Loading Resources' });
     await expect(error).toBeVisible({ timeout: 45_000 });
     // Longer than one auto-refresh interval (10 s): the panel must stay.
     await window.waitForTimeout(15_000);
     await expect(error).toBeVisible();
-    await expect(window.locator('.loading-state')).toHaveCount(0);
+    await expect(window.getByText('Loading pods...')).toHaveCount(0);
   });
 
   test('Namespace Watcher runs all the same, with its sidebar entry @kubeconfig-problems', async () => {

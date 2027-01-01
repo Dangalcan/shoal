@@ -4,6 +4,7 @@ import {
   ResourceType,
   COLUMN_DEFINITIONS,
 } from '../../lib/resources/resource-definitions';
+import { isDeletionUnsaid } from '../../lib/resources/resource-status';
 import type { K8sResource } from '../../types/k8s-types';
 import { renderCell } from './cell-renderers/renderCell';
 import { PluginResourceActions } from '../../features/plugins/PluginResourceActions';
@@ -87,6 +88,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
               key={col.id}
               name={item.metadata.name}
               onLogClick={activeTab === 'pods' ? actions.onLogs : undefined}
+              isTerminating={isDeletionUnsaid(item, activeTab, visibleColumns)}
               actions={actions}
               extraActions={
                 <PluginResourceActions

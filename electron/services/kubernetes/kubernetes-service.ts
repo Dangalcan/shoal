@@ -185,11 +185,15 @@ function manualJobName(cronJob: string): string {
 export class KubernetesService {
   /**
    * Get resources of a specific type
+   *
+   * @param options.fresh Ask the cluster, and not for the answer that somebody
+   *   got in the last seconds
    */
   async getResources(
     type: string,
     namespace: string,
-    contextName?: string
+    contextName?: string,
+    options: { fresh?: boolean } = {}
   ): Promise<K8sResource[]> {
     try {
       assertResourceType(type);
@@ -208,7 +212,8 @@ export class KubernetesService {
           );
           const data = JSON.parse(stdout) as Record<string, unknown>;
           return (data.items as K8sResource[]) || [];
-        }
+        },
+        options
       );
     } catch (caught: unknown) {
       const error =
@@ -287,15 +292,21 @@ export class KubernetesService {
   }
 
   /**
-   * Delete a resource. Forced, which only a pod can be, Kubernetes forgets it
-   * without waiting for its node to say that its containers stopped.
+   * Delete a resource.
+   *
+   * It ends when the object is gone, which something that holds it (a volume in
+   * use) can put off for ever. Without `wait` it ends when the cluster has
+   * accepted the deletion, which goes on there.
+   *
+   * Forced, which only a pod can be, Kubernetes forgets it without waiting for
+   * its node to say that its containers stopped.
    */
   async deleteResource(
     type: string,
     name: string,
     namespace: string,
     contextName?: string,
-    force = false
+    { force = false, wait = true }: { force?: boolean; wait?: boolean } = {}
   ): Promise<void> {
     try {
       assertResourceType(type);
@@ -308,6 +319,7 @@ export class KubernetesService {
         type,
         name,
         ...(force ? ['--grace-period=0', '--force'] : []),
+        ...(wait ? [] : ['--wait=false']),
         ...contextArgs(contextName),
         ...objectNamespaceArgs(namespace),
       ]);

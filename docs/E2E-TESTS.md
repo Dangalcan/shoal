@@ -869,9 +869,9 @@ directory as user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
-globals, write to `main.log` through electron-log's `__electronLog` and call the
-bridge beyond its permissions (`k8sPlugin` and the
-legacy `window.electron` shim). It prints one `name=outcome` line per probe
+globals and the app's own `window.electron`, write to `main.log` through
+electron-log's `__electronLog` and call `k8sPlugin` beyond its permissions. It
+prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
 violations and the host window to be the only window. `main.log` must not hold
@@ -928,10 +928,14 @@ Two features have no spec on purpose:
 
 Prefer selectors in this order:
 
-1. **CSS class** scoped to a parent — `clusterCard.locator('.delete-cluster-button')`
-2. **Role + exact name** — `getByRole('columnheader', { name: 'Name', exact: true })`
-3. **`filter({ hasText: /regex/ })`** — `locator('.settings-item-button').filter({ hasText: /^Jobs$/ })`
+1. **Role + what it is called** — `getByRole('button', { name: 'Cancel', exact: true })`, `getByRole('heading', { name: 'Terminal' })`
+2. **What can be read** — `getByText('No active port forwards')`, or `filter({ hasText: /^Jobs$/ })`
+3. **CSS class** of a block, to look inside it — `window.locator('.cluster-card', { hasText: name })`
 4. **`title` attribute** — `locator('button[title="Display Settings"]')`
+
+Do not give a component a class only for a test. The tests of each release also
+run on the code of the next one, so a name that they look for, and that has no
+styles, has to stay in the page until that next one is published.
 
 Avoid `hasText` with plain strings when the text is a substring of another element's label (e.g. `'Name'` matches `'Namespace'`, `'Jobs'` matches `'CronJobs'`, `'Pods'` matches `'PodSecurityAdmission'`, `'api'` matches `'apiVersion'`). Use exact-match roles or anchor regexes (`/^Jobs$/`) instead.
 
@@ -951,6 +955,10 @@ Other pitfalls the suite ran into:
   of a small dialog, and Sonner keeps a toast while the pointer is on it. A
   click there right after a toast can wait forever: move the pointer away and
   wait for the toasts to go first (`clearToasts()` in `e2e/fixtures/toasts.ts`).
+- Toasts move when a dialog opens or closes, so a pointer that was on one is
+  no longer on it, and their four seconds run. To keep several at the same time,
+  show them without a dialog in between (`manifests.spec.ts` does it with files
+  that cannot be imported).
 - Native dialogs and the system shell are main-process modules: replace them
   for one launch with `app.evaluate(({ dialog, shell }) => …)`.
 

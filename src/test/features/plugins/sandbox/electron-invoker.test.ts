@@ -53,6 +53,13 @@ describe('createElectronInvoker', () => {
     expect(fns.getResources).toHaveBeenCalledWith(arg);
   });
 
+  it('does not let a plugin skip the lists that are shared', async () => {
+    const { electron, fns } = mockElectron();
+    const invoke = createElectronInvoker(electron);
+    await invoke('kubernetes.getResources', [{ namespace: 'ns', fresh: true }]);
+    expect(fns.getResources).toHaveBeenCalledWith({ namespace: 'ns' });
+  });
+
   it('routes kubernetes.getPods with the context string', async () => {
     const { electron, fns } = mockElectron();
     const invoke = createElectronInvoker(electron);

@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { PackagePlus, RefreshCw } from 'lucide-react';
 import { ProgressNotice } from '../../components/common/ProgressNotice';
 import { BaseModal } from '../../components/modals/BaseModal';
-import { Button, Notice, SearchInput, Spinner } from '../../components/ui';
+import {
+  Button,
+  Notice,
+  RadioGroup,
+  SearchInput,
+  Spinner,
+} from '../../components/ui';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useApi } from '../../services/api-context';
 import type { ImageLoad, LocalImage } from '../../types.d';
@@ -65,33 +71,6 @@ function LoadProgress({ load }: { load: ImageLoad }) {
   );
 }
 
-function ImageOption({
-  image: { name, size, created },
-  selected,
-  onSelect,
-}: {
-  image: LocalImage;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <label className="load-image__option">
-      <input
-        type="radio"
-        name="local-image"
-        checked={selected}
-        // The one chosen from the start can be far down the list.
-        autoFocus={selected}
-        onChange={onSelect}
-      />
-      <span className="load-image__name">{name}</span>
-      <span className="load-image__detail">
-        {size} · {created}
-      </span>
-    </label>
-  );
-}
-
 interface ImagePickerProps {
   images: LocalImage[];
   /** The image it was opened for. */
@@ -134,19 +113,19 @@ function ImagePicker({ images, wanted, selected, onSelect }: ImagePickerProps) {
             onClear={() => setQuery('')}
             placeholder="Search images"
           />
-          <div
-            className="load-image__list"
-            role="radiogroup"
-            aria-label="Images of Docker"
-          >
-            {shown.map((image) => (
-              <ImageOption
-                key={image.name}
-                image={image}
-                selected={image.name === selected}
-                onSelect={() => onSelect(image.name)}
-              />
-            ))}
+          <div className="load-image__list">
+            <RadioGroup
+              value={selected}
+              onChange={onSelect}
+              ariaLabel="Images of Docker"
+              // The one chosen from the start can be far down the list.
+              autoFocus
+              options={shown.map(({ name, size, created }) => ({
+                value: name,
+                label: name,
+                hint: `${size} · ${created}`,
+              }))}
+            />
             {!images.some(matches) && (
               <p className="load-image__empty">No image matches the search.</p>
             )}

@@ -34,7 +34,6 @@ export function ClusterPowerButtons({
         <Button
           variant="ghost"
           size="icon"
-          className="stop-cluster-button"
           onClick={onStop}
           disabled={disabled}
           loading={change === 'stopping'}
@@ -46,7 +45,6 @@ export function ClusterPowerButtons({
         <Button
           variant="ghost"
           size="icon"
-          className="start-cluster-button"
           onClick={() => void startCluster(context)}
           disabled={disabled}
           loading={change === 'starting'}

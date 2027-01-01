@@ -8,6 +8,11 @@
   flex-direction: column;
   background-color: var(--bg-secondary);
 
+  /* A table scrolls inside the page, so that its header and its count stay */
+  &:has(.table-container) {
+    height: 100%;
+  }
+
   &-no-select {
     user-select: none;
   }
@@ -96,10 +101,16 @@
   flex-direction: column;
   overflow: hidden;
   min-height: 0;
+
+  /* In a low window the page scrolls too, and leaves room for some rows */
+  &:has(.table-container) {
+    min-height: 20rem;
+  }
 }
 
 /* Stale data: the table stays on screen while its refresh keeps failing. */
 .stale-notice {
+  flex-shrink: 0;
   margin-bottom: var(--spacing-md);
 
   /* What kubectl said. It can run to many lines: its `title` has them all. */

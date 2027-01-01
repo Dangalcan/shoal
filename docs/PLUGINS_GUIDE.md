@@ -114,7 +114,7 @@ The `plugin.json` file defines the identity and capabilities of your plugin.
 
   A manifest that names `network`, `filesystem` or `notifications` is rejected: they never gated anything (notifications are part of `ui`). Plugin frames have no network access; a gated network call is planned for 1.0.
 
-- **engines**: `{ "shoal": "<semver range>" }`, the Shoal versions the plugin runs on. Declare it when you use something a Shoal release added (the K8sUI page components and the utility contract arrived in 0.10; `Checkbox`, `Notice`, the `retrying` and `retryLabel` of `ErrorState` and the `--plugin-gradient-*` tokens of the guide, in 0.11). A packaged Shoal outside the range lists the plugin with the error `This plugin needs Shoal >=0.10.0; this is Shoal 0.9.3. Update Shoal to use it.`; a development build only logs a warning, because it keeps the version of the last release. A pre-release counts as its release (`0.10.0-rc.1` runs a plugin asking for `>=0.10.0`). Shoal 0.9 ignores the field, so a renderer that needs the new kit should also check for it: `if (!window.K8sUI.PageHeader) { /* show "needs Shoal 0.10 or later" */ }`. The marketplace honours it too: an installed Shoal shows a plugin it cannot run as `Needs Shoal >=0.10.0` and does not install it, and it is only offered updates it can run.
+- **engines**: `{ "shoal": "<semver range>" }`, the Shoal versions the plugin runs on. Declare it when you use something a Shoal release added (the K8sUI page components and the utility contract arrived in 0.10; `Checkbox`, `RadioGroup`, `Notice`, the `retrying` and `retryLabel` of `ErrorState` and the `--plugin-gradient-*` tokens of the guide, in 0.11). A packaged Shoal outside the range lists the plugin with the error `This plugin needs Shoal >=0.10.0; this is Shoal 0.9.3. Update Shoal to use it.`; a development build only logs a warning, because it keeps the version of the last release. A pre-release counts as its release (`0.10.0-rc.1` runs a plugin asking for `>=0.10.0`). Shoal 0.9 ignores the field, so a renderer that needs the new kit should also check for it: `if (!window.K8sUI.PageHeader) { /* show "needs Shoal 0.10 or later" */ }`. The marketplace honours it too: an installed Shoal shows a plugin it cannot run as `Needs Shoal >=0.10.0` and does not install it, and it is only offered updates it can run.
 - **styles**: Stylesheets (relative to the plugin root) loaded into the plugin's frames after Shoal's own CSS; see [Styling and Theming](#styling-and-theming).
 - **dependencies**: A map of plugin IDs and semver version constraints. Enabling a plugin enables the ones it needs, and disabling one disables the ones that need it. The marketplace installs the ones that are missing, or updates the ones whose version does not serve, together with the plugin: the user sees the list and the permissions of each one first. It installs nothing when one of them cannot be had, is a paid plugin the user does not have, or needs the plugin back: two plugins that need each other can never be enabled. A plugin imported from a folder brings no other: enabling it says which ones are missing.
 - **data**: An array of file paths (relative to plugin root) to be automatically loaded into `context.storage` on activation. The storage key is `data/` plus the path without its extension, with a leading `data/` folder collapsed: `data/default-presets.json` is read with `context.storage.get('data/default-presets')`.
@@ -281,10 +281,20 @@ Add `"renderer": "renderer.js"` to your `plugin.json`. This file is loaded autom
 `renderer.js` runs inside an isolated, opaque-origin iframe with no access to
 the host DOM or to the real IPC bridge. The following globals are injected;
 all host access goes through `window.k8sPlugin` (see API reference), which
-resolves with plain data and throws on failure. A `window.electron` shim that
-mirrors the old `{ success, data }` IPC surface still exists for plugins
-written before the sandbox, but it is legacy: new code and the bundled
-examples use `window.k8sPlugin`.
+resolves with plain data and throws on failure. There is no `window.electron`:
+Shoal 0.10 still gave one to plugins written before the sandbox, and 0.11 took
+it out. To move such a plugin, call the method of `window.k8sPlugin` that does
+the same and use what it gives instead of `result.data`:
+
+| Before (`window.electron`)                                                    | Now (`window.k8sPlugin`)                                          |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `getResources`, `getLogs`, `getCurrentContext`, `deleteResource` and the like | `kubernetes.` with the same name                                  |
+| `saveManifest(manifest)`, `applyManifest(id)`                                 | `manifests.save(manifest)`, `manifests.apply(id)`                 |
+| `helmInstall`, `helmUpgrade`, `helmRollback`, `helmUninstall`                 | `helm.install`, `helm.upgrade`, `helm.rollback`, `helm.uninstall` |
+| `helmRepoAdd`, `helmRepoList`                                                 | `helm.repoAdd`, `helm.repoList`                                   |
+| `getPluginSettings(id)`, `setPluginSettings(id, settings)`                    | `settings.get()`, `settings.set(settings)`                        |
+| `openExternal(url)`                                                           | `ui.openExternal(url)`                                            |
+| `if (!result.success) show(result.error)`                                     | `try { … } catch (error) { show(error.message) }`                 |
 
 | Global                    | Description                                                                       |
 | ------------------------- | --------------------------------------------------------------------------------- |
@@ -403,20 +413,24 @@ only when a token does not already cover it.
 
 **Use the K8sUI kit.** `window.K8sUI` holds the app's own components:
 
-| Component                                                                                                                            | Use it for                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Page({ padding })`                                                                                                                  | The outermost element of a page: 2rem padding on the page background. `padding: 'none'` gives a full-height column with no padding, for edge-to-edge layouts (a log viewer, a graph).                                                  |
-| `PageHeader({ title, subtitle, icon, tone, actions, compact })`                                                                      | The page title, like the Dashboard's. `icon` sits in a tile coloured by `tone` (the one place a plugin shows its own colour); `actions` go on the right; children (tabs, a toolbar) go under it. `compact` is a toolbar-height header. |
-| `Tabs({ items, value, onChange })`                                                                                                   | Pill tabs, like the cluster resource tabs; `items` are `{ id, label, icon?, count?, disabled? }`; arrow keys move between them.                                                                                                        |
-| `StatGrid({ columns, compact })`, `StatCard({ label, value, icon, tone, hint, onClick, selected, compact })`                         | Figures, like the Dashboard stat cards. `compact` drops the card surface, for widgets.                                                                                                                                                 |
-| `Toolbar({ end })`, `SearchInput`, `TextInput({ mono, invalid })`, `Select`, `TextArea({ mono })`, `Checkbox({ checked, onChange })` | Controls above a list and in forms: a search box with its icon, a text field, a select, a multi-line field (YAML, values), a checkbox with its text as children. `onChange` gets the new value, not the event.                         |
-| `Card({ title, subtitle, headerAction, padding })`                                                                                   | A surface. `padding: 'none'` for a table inside it.                                                                                                                                                                                    |
-| `DataTable({ columns, rows, rowKey, onRowClick, empty })`; `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td`                               | Tables like the resource tables. Columns are `{ key, header, align?, width?, mono?, muted?, strong?, render? }`.                                                                                                                       |
-| `EmptyState`, `ErrorState({ message, title, onRetry, retrying, retryLabel })`, `LoadingState`                                        | Nothing to show, a failure (with Retry), waiting for data. While the retry runs, keep `ErrorState` on screen with `retrying`.                                                                                                          |
-| `Notice({ title, action, role })`                                                                                                    | A warning about what is under it, which still works: a list that could not be refreshed. `action` is a button; `role: 'status'` or `'alert'` has it announced.                                                                         |
-| `Button`, `Badge`, `StatusBadge`, `Chip`, `Spinner`                                                                                  | Actions, statuses, tags. `Badge` variants: `success`, `warning`, `error`, `info`, `active`, `available`, `purple`, `neutral`.                                                                                                          |
-| `ModalLayout({ title, icon, footer, onClose })`                                                                                      | The inside of a modal, with the app's dialog header and footer.                                                                                                                                                                        |
-| `CodeBlock({ wrap, fill, maxHeight })`                                                                                               | Monospace text: YAML, logs, command output.                                                                                                                                                                                            |
+| Component                                                                                                                                                                                   | Use it for                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Page({ padding })`                                                                                                                                                                         | The outermost element of a page: 2rem padding on the page background. `padding: 'none'` gives a full-height column with no padding, for edge-to-edge layouts (a log viewer, a graph).                                                                                  |
+| `PageHeader({ title, subtitle, icon, tone, actions, compact })`                                                                                                                             | The page title, like the Dashboard's. `icon` sits in a tile coloured by `tone` (the one place a plugin shows its own colour); `actions` go on the right; children (tabs, a toolbar) go under it. `compact` is a toolbar-height header.                                 |
+| `Tabs({ items, value, onChange })`                                                                                                                                                          | Pill tabs, like the cluster resource tabs; `items` are `{ id, label, icon?, count?, disabled? }`; arrow keys move between them.                                                                                                                                        |
+| `StatGrid({ columns, compact })`, `StatCard({ label, value, icon, tone, hint, onClick, selected, compact })`                                                                                | Figures, like the Dashboard stat cards. `compact` drops the card surface, for widgets.                                                                                                                                                                                 |
+| `Toolbar({ end })`, `SearchInput`, `TextInput({ mono, invalid })`, `Select`, `TextArea({ mono })`, `Checkbox({ checked, onChange })`, `RadioGroup({ options, value, onChange, ariaLabel })` | Controls above a list and in forms: a search box with its icon, a text field, a select, a multi-line field (YAML, values), a checkbox with its text as children, one of a few (`options` are `{ value, label, hint? }`). `onChange` gets the new value, not the event. |
+| `Card({ title, subtitle, headerAction, padding })`                                                                                                                                          | A surface. `padding: 'none'` for a table inside it.                                                                                                                                                                                                                    |
+| `DataTable({ columns, rows, rowKey, onRowClick, empty })`; `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td`                                                                                      | Tables like the resource tables. Columns are `{ key, header, align?, width?, mono?, muted?, strong?, render? }`.                                                                                                                                                       |
+| `EmptyState`, `ErrorState({ message, title, onRetry, retrying, retryLabel })`, `LoadingState`                                                                                               | Nothing to show, a failure (with Retry), waiting for data. While the retry runs, keep `ErrorState` on screen with `retrying`.                                                                                                                                          |
+| `Notice({ title, action, role })`                                                                                                                                                           | A warning about what is under it, which still works: a list that could not be refreshed. `action` is a button; `role: 'status'` or `'alert'` has it announced.                                                                                                         |
+| `Button`, `Badge`, `StatusBadge`, `Chip`, `Spinner`                                                                                                                                         | Actions, statuses, tags. `Badge` variants: `success`, `warning`, `error`, `info`, `active`, `available`, `purple`, `neutral`.                                                                                                                                          |
+| `ModalLayout({ title, icon, footer, onClose })`                                                                                                                                             | The inside of a modal, with the app's dialog header and footer.                                                                                                                                                                                                        |
+| `CodeBlock({ wrap, fill, maxHeight })`                                                                                                                                                      | Monospace text: YAML, logs, command output.                                                                                                                                                                                                                            |
+
+A `DataTable` with more than 150 rows draws only the ones in sight. It scrolls in
+a box of its own, under its header, and says how many rows there are. Give it all
+your rows: it needs no pages.
 
 `tone` is one of `neutral`, `primary`, `success`, `warning`, `error`,
 `info`, `purple`. A typical page:
@@ -484,10 +498,10 @@ The full list is
 [`docs/plugin-utilities.txt`](plugin-utilities.txt); copy it into your
 repository to check your renderer against it.
 
-Any other Tailwind class (an arbitrary value such as `text-[10px]`,
-`font-black`, `text-slate-400`, `backdrop-blur`) is only there if the app
-happens to use it, and can disappear in any release: do not rely on it.
-Put anything else in your own `styles.css`.
+No other Tailwind class exists (an arbitrary value such as `text-[10px]`,
+`font-black`, `text-slate-400`, `backdrop-blur`). Up to 0.10, one could be
+there because the app happened to use it. Put anything else in your own
+`styles.css`.
 
 **Your own `styles.css`.** Prefix your classes with your plugin's initials
 (`hm-`, `la-`) and use the design tokens instead of colours:
@@ -548,6 +562,10 @@ refuse it, as Shoal does, because a namespace can be called `all`. For an object
 that has no namespace, such as a Node, give an empty string:
 `deleteResource('nodes', 'worker-1', '')`.
 
+`deleteResource` ends when the object is gone, so another with the same name can
+be created right after. Something that holds it, such as a pod that still uses a
+volume, can put that off for ever: do not block your page on it.
+
 Every other method talks to the kubeconfig's current context. Without one
 kubectl tries `localhost:8080`, so `getResources` fails as if a cluster were
 down. Code that reads the cluster on a timer asks `getCurrentContext()` first
@@ -604,6 +622,8 @@ The three resource events tell what was done **from Shoal** (its pages and the p
 | A workload was scaled                                                | updated | `{ type, name, namespace, replicas }`                                    |
 | A workload was restarted                                             | updated | `{ type, name, namespace }`                                              |
 | A resource was deleted                                               | deleted | `{ type, name, namespace }`                                              |
+
+A resource that the user deletes from a table is announced when the cluster accepts the deletion, and it can take a while to go: until then `getResources` still gives it, with a `metadata.deletionTimestamp`.
 
 Helm changes the cluster on its own, so installing, upgrading or removing a release fires none of them. A handler that throws only fails for its plugin: the others are still called, and the error goes to the log.
 
