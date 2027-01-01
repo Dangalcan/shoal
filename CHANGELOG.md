@@ -203,6 +203,9 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- The columns menu of a cluster names the kind as its tab does, as in **Columns
+  for ValidatingWebhooks**, and the columns start under their title. It had the
+  internal name, `validatingwebhookconfiguration`.
 - The tables of a cluster and **View Pods** always ask the cluster: when they
   open, when they refresh and when you press **Refresh**. They could show a list
   that was up to five seconds old, as if it had just been read.

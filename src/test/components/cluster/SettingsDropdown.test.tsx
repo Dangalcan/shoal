@@ -73,6 +73,16 @@ describe('SettingsDropdown', () => {
     expect(toggleResource).toHaveBeenCalledWith('pods');
   });
 
+  it('names the kind of the columns as its tab does', () => {
+    renderWithContext({
+      isSettingsOpen: true,
+      activeTab: 'validatingwebhookconfiguration',
+    });
+    expect(
+      screen.getByText('Columns for ValidatingWebhooks')
+    ).toBeInTheDocument();
+  });
+
   it('calls toggleColumn when a column button is clicked', () => {
     const toggleColumn = vi.fn();
     renderWithContext({ isSettingsOpen: true, toggleColumn });
