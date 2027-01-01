@@ -51,7 +51,7 @@ e2e/
 │   ├── cluster-lifecycle.spec.ts # Create (with options or a file too), stop, start, load an image into and delete a cluster end-to-end, with kind and with k3d
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
-│   ├── kubeconfig-contexts.spec.ts # What a kubeconfig says of its contexts: the namespace, and the context of a manifest
+│   ├── kubeconfig-contexts.spec.ts # What a kubeconfig says of its contexts: the namespace, and the context of a manifest and of a folder of them
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
 │   ├── manifest-editor.spec.ts   # The mouse and the keyboard in the manifest editor: nothing typed is lost
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI

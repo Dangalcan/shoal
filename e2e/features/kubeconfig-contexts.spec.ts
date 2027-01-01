@@ -184,3 +184,65 @@ test('a manifest goes to another context when the editor says so, and not before
   await update();
   await expect(card).toContainText('Context: asked when applied');
 });
+
+test('the manifests of a folder go to another context together, and then to its cluster @change-folder-context', async () => {
+  await window.getByRole('link', { name: 'Manifests' }).click();
+  await window.getByRole('button', { name: 'New Folder' }).click();
+  await window.getByLabel('Folder Name').fill('store');
+  await window.getByRole('button', { name: 'Create' }).click();
+  await window.locator('.folder-card', { hasText: 'store' }).click();
+
+  const editor = window.getByRole('dialog', { name: /Manifest$/ });
+  for (const [name, context] of [
+    ['front', SHOP],
+    ['back', OTHER],
+    ['shared', ''],
+  ]) {
+    await window.getByRole('button', { name: 'New Manifest' }).click();
+    await editor.getByLabel('Name').fill(name);
+    await editor
+      .getByLabel('YAML Configuration')
+      .fill(
+        `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ${name}\ndata: {}\n`
+      );
+    await editor.getByLabel('Context').selectOption(context);
+    await editor.getByRole('button', { name: 'Save Manifest' }).click();
+    await expect(editor).toHaveCount(0);
+  }
+  const cards = window.locator('.manifest-card');
+  await expect(cards).toHaveCount(3);
+
+  // Of two clusters, it is not applied: the message says what to use.
+  await window.getByRole('button', { name: 'Apply folder' }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', { hasText: 'with Change context' })
+  ).toBeVisible();
+
+  await window.getByRole('button', { name: 'Change context' }).click();
+  const dialog = window.getByRole('dialog', { name: 'Change Context' });
+  await expect(dialog.getByRole('listitem')).toHaveText([
+    `1 manifest of ${OTHER}`,
+    `1 manifest of ${SHOP}`,
+    '1 manifest without a context',
+  ]);
+  await dialog.getByLabel('Context to move to').selectOption({ label: AWAY });
+  await expect(dialog).toContainText(
+    `What you applied to ${OTHER} or ${SHOP} is still there`
+  );
+  await dialog.getByRole('button', { name: 'Move 3 manifests' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cards.filter({ hasText: `Context: ${AWAY}` })).toHaveCount(3);
+
+  // And now it is applied whole: kubectl looks for each one there.
+  await window.getByRole('button', { name: 'Apply folder' }).click();
+  const apply = window.getByRole('dialog', { name: 'Apply Folder' });
+  await expect(apply).toContainText(`store → ${AWAY}`);
+  await apply.getByRole('button', { name: 'Apply 3 manifests' }).click();
+  const results = apply
+    .getByRole('list', { name: 'Result of each manifest' })
+    .getByRole('listitem');
+  await expect(results.filter({ hasText: AWAY_ADDRESS })).toHaveCount(3, {
+    timeout: 60_000,
+  });
+  await apply.getByRole('button', { name: 'Done' }).click();
+});
