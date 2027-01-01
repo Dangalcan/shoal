@@ -1,7 +1,7 @@
 import { safeExec } from '../../utils/safe-exec';
 import { assertClusterName, assertContext } from '../../utils/k8s-validate';
 import { getErrorMessage } from '../../utils/error-utils';
-import type { Result } from '../../types/plugin-types';
+import type { Result } from '../../types/result';
 import { pluginEventBus } from '../plugins/plugin-events';
 import log from '../../logger';
 import { operate } from './cluster-operations';
@@ -91,7 +91,7 @@ export class ClusterManagementService {
       // Emit event
       pluginEventBus.emitClusterDisconnected({ name: contextName });
 
-      return { success: true };
+      return { success: true, data: undefined };
     } catch (error: unknown) {
       log.error(
         `[ClusterManager] Unexpected error during cluster deletion: ${getErrorMessage(error)}`

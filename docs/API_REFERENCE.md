@@ -1,6 +1,6 @@
 # API Reference 📚
 
-This document describes all IPC methods available to the renderer process via the `window.electron` API, as defined in `electron/preload.ts`.
+This document describes all IPC methods available to the renderer process via the `window.electron` API, as defined in `electron/preload.ts`. Their types are in `electron/types/electron-api.ts`, and those of the channels behind them in `electron/types/ipc-channels.ts`.
 
 All `invoke` methods return a `Promise<Result<T>>`. See the [Types](#types) section for the definition of `Result<T>`.
 
@@ -242,6 +242,12 @@ Returns the name of the current kubeconfig context. When the kubeconfig names no
 
 - **Returns**: `Promise<Result<string>>`
 
+### `getContextNamespaces()`
+
+Reads the namespace that the kubeconfig gives to each context. Not available to plugins.
+
+- **Returns**: `Promise<Result<Record<string, string>>>`, by context. A context without a namespace is not in it.
+
 ### `switchContext(contextName)`
 
 Switches the active kubeconfig context.
@@ -275,7 +281,9 @@ Fetches resources of a specific type from a namespace.
   - `contextName`: `string`
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
+  - `fresh`: `boolean` (optional) — ask the cluster, and not for an answer of the last 5 seconds. Plugins cannot set it
 - **Returns**: `Promise<Result<any[]>>`
+- **Shared reads**: who asks for the same list while it is being read, or in the 5 seconds after, gets the same answer. Any change made from Shoal forgets it. The tables set `fresh` when the user presses Refresh, after an action on a row, and while a deleted row is still there.
 - **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 The methods below that name one object (`getLogs`, `describeResource`,
@@ -344,7 +352,12 @@ Job, `<cronjob>-manual-<6 hexadecimal digits>`, cut to 63 characters.
 Deletes a specific resource. With `force: true`, which only a pod takes, it adds
 `--grace-period=0 --force`.
 
-- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`
+It ends when the object is gone, which something that holds it can put off for
+ever. With `wait: false` it ends when the cluster has accepted the deletion
+(`--wait=false`), as the tables do: the object stays in the lists with a
+`deletionTimestamp` until it goes. The `deleteResource` of plugins waits.
+
+- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`, `wait?: boolean`
 - **Returns**: `Promise<Result<void>>`
 
 ### `scaleResource(args)`
@@ -391,6 +404,13 @@ Asks where to save the log and writes it there: `main.old.log` and `main.log`, w
 
 - **Returns**: `Promise<Result<string | null>>`: the file, with the home folder as `~`, or `null` when the user cancels
 
+### `exportTable(table)`
+
+Asks where to save a table and writes it there, as UTF-8 with the mark that Excel needs to read it so. The name proposed is `name` with the date and the time, without what a file name cannot have.
+
+- **Arguments**: `{ name: string, csv: string }`
+- **Returns**: `Promise<Result<string | null>>`: the file, with the home folder as `~`, or `null` when the user cancels
+
 ### `clearAppLogs()`
 
 Empties `main.log`, deletes `main.old.log` and writes an entry that says so.
@@ -432,7 +452,8 @@ Runtime feature switches decided by the main process.
 - **Returns**: `Promise<Result<{ marketplace: boolean }>>`
 - `marketplace` is `true` only when the app runs with `MARKETPLACE_ENABLED=true`
   (`npm run dev` sets it). While it is `false`, `getMarketplacePlugins`,
-  `installPlugin`, `createCheckout`, `getCheckoutStatus`,
+  `preparePluginInstall`, `installPlugin`, `cancelPluginInstall`,
+  `createCheckout`, `getCheckoutStatus`,
   `activatePluginLicense` and `startPluginTrial` return
   `{ success: false, error: 'The marketplace is not available in this version' }`,
   and `checkForPluginUpdates` succeeds without contacting any server.
@@ -452,7 +473,7 @@ Sets `KUBECONFIG` for every kubectl call and saves it to `app-settings.json` in 
 
 ## Manifests
 
-Manifests are YAML/JSON Kubernetes resource definitions stored locally in SQLite, each with the cluster context it belongs to. They can be applied to that context directly from the UI.
+Manifests are YAML/JSON Kubernetes resource definitions stored locally in SQLite, each with the cluster context it belongs to, which is empty when it has none. They can be applied to that context directly from the UI.
 
 ### `getManifests(clusterContext?)`
 
@@ -477,13 +498,14 @@ Deletes a saved manifest by ID.
 
 ### `applyManifest(id, options?)`
 
-Applies a saved manifest with `kubectl apply --context <cluster_context>`, the context stored with the manifest (not necessarily the currently active one).
+Applies a saved manifest with `kubectl apply --context <cluster_context>`, the context stored with the manifest (not necessarily the currently active one). A manifest without one is refused unless `contextName` says where it goes.
 
 - **Parameters**:
   - `id`: `number`
   - `options` (optional):
     - `namespace`: `string`. Where the objects that name no namespace go (`kubectl apply -n`); not `'all'`. Without it the manifest is applied as written. A manifest with objects that name another namespace is refused before kubectl runs.
     - `createNamespace`: `boolean`. Creates `namespace` first when the cluster does not have it.
+    - `contextName`: `string`. The context to apply to, in place of the one of the manifest. What is stored does not change.
 - **Returns**: `Promise<Result<{ stdout: string; stderr: string }>>`
 
 ### `applyManifestFolder(folderId, options?)`
@@ -492,7 +514,7 @@ Applies every manifest directly inside a folder (not the ones of its subfolders)
 
 - **Parameters**:
   - `folderId`: `number`
-  - `options` (optional): as for `applyManifest`. With a `namespace`, nothing is applied when a manifest of the folder names another one, or when the namespace is not there and `createNamespace` is not set.
+  - `options` (optional): as for `applyManifest`. Manifests without a context go to the one of the others. With a `namespace`, nothing is applied when a manifest of the folder names another one, or when the namespace is not there and `createNamespace` is not set.
 - **Returns**: `Promise<Result<ManifestFolderApplyResult>>`: `{ context, outcomes }`, with one `{ id, name, applied, output }` per manifest in the order they were applied; `output` is what kubectl answered, or why the manifest was not applied. The call fails as a whole only when nothing could be tried: no such folder, no manifests in it, manifests of more than one context, or a refusal of the namespace.
 
 ### Manifest Folders
@@ -560,11 +582,13 @@ Says whether the saved plugin configuration (`plugin-config.json`) could not be 
 Reloads a plugin without restarting the application. Useful during plugin development.
 
 - **Parameters**: `pluginId`: `string`
-- **Returns**: `Promise<Result<boolean>>`
+- **Returns**: `Promise<Result<void>>`
 
 ### `uninstallPlugin(pluginId)`
 
-Removes a plugin from the plugins directory.
+Stops a plugin and removes everything of it: its files, its stored data, its
+settings and its license. The plugins that depend on it go first. A bundled
+plugin is refused.
 
 - **Parameters**: `pluginId`: `string`
 - **Returns**: `Promise<Result<boolean>>`
@@ -620,7 +644,7 @@ Opens a directory picker dialog to load an unpacked plugin from any local path.
 
 Checks the marketplace for available updates for installed plugins.
 
-- **Returns**: `Promise<Result<boolean>>`
+- **Returns**: `Promise<Result<void>>`
 
 ---
 
@@ -655,11 +679,42 @@ Fetches the list of plugins available in the marketplace.
 
 - **Returns**: `Promise<Result<MarketplaceEntry[]>>`
 
-### `installPlugin(pluginId)`
+### `preparePluginInstall(pluginId)`
 
-Downloads and installs a plugin from the marketplace.
+Downloads a plugin of the marketplace, or a newer version of one that is
+installed, and the plugins it needs: the ones that are not installed or whose
+version does not serve, and the ones that those need. It checks all of them and
+installs none, so that the user can see what comes and what each one can do.
 
 - **Parameters**: `pluginId`: `string`
+- **Returns**: `Promise<Result<PluginInstallPlan>>`: an `id` for the two calls
+  below, and `plugins` in the order they are installed, the one that was asked
+  for last. Each one has its name, its version, the version it replaces, its
+  permissions and the names of the plugins that need it.
+- **Fails**, with nothing left on the disk, when one of them cannot be had: the
+  marketplace does not have it, or not in a version that serves; it is a paid
+  plugin that is not installed; it does not run on this Shoal; the plugins need
+  each other; or its new version would break another plugin that works.
+
+Each plan ends in `installPlugin` or `cancelPluginInstall`. What was
+downloaded for one that was not answered is deleted the next time Shoal starts.
+
+### `installPlugin(planId)`
+
+Installs the plugins of a plan, the ones that others need first.
+
+- **Parameters**: `planId`: `string`, from `preparePluginInstall`
+- **Returns**: `Promise<Result<PluginInstallation>>`. `previousVersionsAt` has
+  the folders of the versions it replaced that could not be deleted. Shoal tries
+  again each time it starts.
+- When one fails it stops there. That one is left as it was, the ones before it
+  stay installed, and the error says which are which.
+
+### `cancelPluginInstall(planId)`
+
+Deletes what `preparePluginInstall` downloaded.
+
+- **Parameters**: `planId`: `string`
 - **Returns**: `Promise<Result<void>>`
 
 ### `createCheckout(pluginId)`
@@ -1192,7 +1247,7 @@ interface Plugin {
 interface Manifest {
   id: number;
   name: string;
-  cluster_context: string;
+  cluster_context: string; // '' when it has none
   content: string;
   folder_id: number | null;
   created_at: string; // ISO datetime, set by SQLite

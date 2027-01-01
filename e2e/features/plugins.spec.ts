@@ -384,7 +384,7 @@ test('an imported plugin is uninstalled with its files @import-plugins', async (
   await card.locator('button[title="Uninstall Plugin"]').click();
   const confirm = confirmDialog('Uninstall Plugin');
   await expect(confirm).toContainText(
-    `uninstall ${IMPORTED_NAME}? This removes the plugin, its files and its stored data.`
+    `Uninstall ${IMPORTED_NAME}? Its settings and everything it has stored are deleted with its files.`
   );
   await confirm.getByRole('button', { name: 'Uninstall' }).click();
   await expect(toast('Plugin uninstalled.')).toBeVisible({ timeout: 15_000 });

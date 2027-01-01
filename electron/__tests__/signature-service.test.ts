@@ -75,25 +75,25 @@ describe('SignatureService', () => {
 
   it('accepts a plugin signed by the script', async () => {
     signPlugin(dir, privateKey);
-    expect(await service.verifyPlugin(dir)).toBe(true);
+    expect((await service.checkPlugin(dir)).ok).toBe(true);
   });
 
   it('rejects a plugin whose code changed after signing', async () => {
     signPlugin(dir, privateKey);
     write('index.js', 'require("child_process").exec("evil");\n');
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('rejects a plugin with an extra file', async () => {
     signPlugin(dir, privateKey);
     write('extra.js', '1;\n');
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('rejects a plugin with a missing file', async () => {
     signPlugin(dir, privateKey);
     fs.rmSync(path.join(dir, 'data', 'config.json'));
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('rejects a file list signed with another key', async () => {
@@ -102,7 +102,7 @@ describe('SignatureService', () => {
       .privateKey.export({ type: 'pkcs8', format: 'pem' })
       .toString();
     signPlugin(dir, other);
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('rejects a tampered file list even when the files match it', async () => {
@@ -115,7 +115,7 @@ describe('SignatureService', () => {
       .update('evil();\n')
       .digest('hex');
     fs.writeFileSync(sigPath, JSON.stringify(sig));
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('rejects a plugin containing a symbolic link', async (ctx) => {
@@ -124,7 +124,7 @@ describe('SignatureService', () => {
     } catch {
       ctx.skip(); // no symlink rights on this machine
     }
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('rejects the old manifest-only signature format', async () => {
@@ -133,7 +133,7 @@ describe('SignatureService', () => {
       'plugin.json.sig',
       crypto.sign('sha256', manifest, privateKey).toString('hex')
     );
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('says why a plugin was refused, without calling unsigned plugins tampered', async () => {
@@ -158,29 +158,29 @@ describe('SignatureService', () => {
   });
 
   it('rejects an unsigned plugin by default', async () => {
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('loads unsigned or edited plugins in development with ALLOW_UNSIGNED_PLUGINS', async () => {
     vi.stubEnv('ALLOW_UNSIGNED_PLUGINS', 'true');
-    expect(await service.verifyPlugin(dir)).toBe(true);
+    expect((await service.checkPlugin(dir)).ok).toBe(true);
 
     signPlugin(dir, privateKey);
     write('index.js', 'edited();\n');
-    expect(await service.verifyPlugin(dir)).toBe(true);
+    expect((await service.checkPlugin(dir)).ok).toBe(true);
   });
 
   it('ignores ALLOW_UNSIGNED_PLUGINS in packaged builds', async () => {
     vi.stubEnv('ALLOW_UNSIGNED_PLUGINS', 'true');
     electronMock.app.isPackaged = true;
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('falls back to the embedded key when MARKETPLACE_PUBLIC_KEY is not a PEM', async () => {
     vi.stubEnv('MARKETPLACE_PUBLIC_KEY', 'not-a-pem');
     signPlugin(dir, privateKey);
     // Signed with the test key, checked against the embedded Shoal key.
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('ignores MARKETPLACE_PUBLIC_KEY in packaged builds', async () => {
@@ -188,7 +188,7 @@ describe('SignatureService', () => {
     signPlugin(dir, privateKey);
     // Signed with the override key, which an installed build must not trust:
     // the environment would otherwise replace the plugin signing key.
-    expect(await service.verifyPlugin(dir)).toBe(false);
+    expect((await service.checkPlugin(dir)).ok).toBe(false);
   });
 
   it('warns only once that MARKETPLACE_PUBLIC_KEY is ignored in packaged builds', async () => {
@@ -198,8 +198,8 @@ describe('SignatureService', () => {
     const error = vi.spyOn(log, 'error').mockImplementation(() => {});
     signPlugin(dir, privateKey);
     try {
-      expect(await packaged.verifyPlugin(dir)).toBe(false);
-      expect(await packaged.verifyPlugin(dir)).toBe(false);
+      expect((await packaged.checkPlugin(dir)).ok).toBe(false);
+      expect((await packaged.checkPlugin(dir)).ok).toBe(false);
       const ignored = warn.mock.calls.filter(([message]) =>
         String(message).includes('MARKETPLACE_PUBLIC_KEY is ignored')
       );

@@ -85,12 +85,8 @@
         : 'open';
     },
     'raw-ipc': function () {
-      var bridge = window.electron || {};
-      return typeof bridge.terminalCreate === 'undefined' &&
-        typeof bridge.invoke === 'undefined' &&
-        typeof bridge.ipcRenderer === 'undefined'
-        ? 'blocked'
-        : 'open';
+      // The bridge of the app's own window, whole or in part.
+      return typeof window.electron === 'undefined' ? 'blocked' : 'open';
     },
     'log-bridge': function () {
       // electron-log's preload script, if it ran in this frame, would let the
@@ -140,14 +136,6 @@
       return settle(
         window.k8sPlugin.kubernetes.getPods('escape-probe').then(function () {
           return 'open';
-        })
-      );
-    },
-    'shim-permission': function () {
-      // The legacy window.electron shim goes through the same gate.
-      return settle(
-        window.electron.getClusters().then(function (result) {
-          return result && result.success ? 'open' : 'blocked';
         })
       );
     },

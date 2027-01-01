@@ -230,7 +230,7 @@ describe('LicenseManager', () => {
     it('should call activateLicense with TRIAL-REQUEST', async () => {
       const activateSpy = vi
         .spyOn(licenseManager, 'activateLicense')
-        .mockResolvedValue({ success: true });
+        .mockResolvedValue({ success: true, data: undefined });
 
       const result = await licenseManager.startTrial('plugin-1');
 
@@ -287,25 +287,6 @@ describe('LicenseManager', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toBe('Update failed');
-    });
-  });
-
-  describe('getLicenseInfo', () => {
-    it('should return license info from registry', () => {
-      const mockInfo = { isActive: true, licenseKey: 'abc' };
-      vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
-        plugin: { licenseInfo: mockInfo } as any,
-        config: { enabled: true },
-      });
-
-      const result = licenseManager.getLicenseInfo('plugin-1');
-      expect(result).toEqual(mockInfo);
-    });
-
-    it('should return undefined when plugin is not registered', () => {
-      vi.mocked(pluginRegistry.getPlugin).mockReturnValue(undefined);
-      const result = licenseManager.getLicenseInfo('unknown');
-      expect(result).toBeUndefined();
     });
   });
 

@@ -43,11 +43,13 @@ const START = '<!-- results:start -->';
 const END = '<!-- results:end -->';
 
 /**
- * How a test ended. Each one runs once: no projects and no retries. A test
- * nobody asked to skip and that has no result did not get to run.
+ * How a test ended. There are no projects, so each one is there once. One that
+ * passed only when it was repeated is `flaky`. A test nobody asked to skip and
+ * that has no result did not get to run.
  */
 function statusOf(spec) {
   const [test] = spec.tests ?? [];
+  if (test?.status === 'flaky') return 'flaky';
   const status = test?.results?.at(-1)?.status ?? 'skipped';
   return status === 'skipped' && test?.expectedStatus !== 'skipped'
     ? 'notRun'

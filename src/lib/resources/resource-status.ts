@@ -21,7 +21,7 @@ import type { StatusVariant } from '../../components/ui/StatusBadge';
 import type { ResourceType } from './resource-definitions';
 
 const UNKNOWN = 'Unknown';
-const TERMINATING = 'Terminating';
+export const TERMINATING = 'Terminating';
 
 export function isConditionTrue(
   conditions: PodCondition[] | undefined,
@@ -181,6 +181,22 @@ export function getResourceStatus(
     default:
       return UNKNOWN;
   }
+}
+
+/**
+ * Whether something is being deleted and the cells of its row do not say it:
+ * most kinds have no status, and kubectl gives a finished pod the one it had.
+ */
+export function isDeletionUnsaid(
+  resource: K8sResource,
+  resourceType: ResourceType,
+  visibleColumns: string[]
+): boolean {
+  if (!resource.metadata.deletionTimestamp) return false;
+  return (
+    !visibleColumns.includes('status') ||
+    getResourceStatus(resource, resourceType) !== TERMINATING
+  );
 }
 
 /** Pods on their way up or down; any other status that is not healthy is a problem. */

@@ -57,6 +57,11 @@ describe('HelmService', () => {
       });
       await change();
       expect(clear).toHaveBeenCalledOnce();
+
+      // One that fails may have changed part of the cluster.
+      mockSafeExec.mockRejectedValue(new Error('timed out'));
+      await expect(change()).rejects.toThrow('timed out');
+      expect(clear).toHaveBeenCalledTimes(2);
       clear.mockRestore();
     }
   );

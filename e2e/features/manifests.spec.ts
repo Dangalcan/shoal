@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { clearToasts } from '../fixtures/toasts';
+import { unreachableKubeconfig, writeKubeconfig } from '../fixtures/kubeconfig';
+import type { KubeconfigFile } from '../fixtures/kubeconfig';
+import { startFakeCluster } from '../fixtures/fake-cluster';
+import type { FakeCluster } from '../fixtures/fake-cluster';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -11,20 +15,27 @@ import fs from 'fs';
  * template, folder management, moving a manifest between folders and
  * uploading YAML files, and the Apply dialogs of a manifest and of a folder
  * up to their Cancel. No cluster required (applying is covered by
- * cluster-workloads.spec.ts).
+ * cluster-workloads.spec.ts): the kubeconfig has one context, which a manifest
+ * needs to have somewhere to go, of a server of these tests.
  *
  * The app is launched with an isolated, throwaway userData directory (via the
  * Electron `--user-data-dir` switch) so the manifest SQLite database starts
  * empty every run. Manifests persist in that database, so without isolation
  * failed runs would leave rows behind that accumulate over time — bloating the
  * (unvirtualized) card grid until hovers and re-renders exceed their timeouts.
+ *
+ * Serial: the tests share one app and build on each other's state.
  */
+
+test.describe.configure({ mode: 'serial' });
 
 const RUN_ID = Date.now().toString(36);
 const MANIFEST_NAME = `e2e-manifest-${RUN_ID}`;
 const FOLDER_NAME = `e2e-folder-${RUN_ID}`;
 
 let userDataDir: string;
+let cluster: FakeCluster;
+let kubeconfig: KubeconfigFile;
 
 const SAMPLE_YAML = `apiVersion: v1
 kind: ConfigMap
@@ -39,7 +50,18 @@ let window: Page;
 
 test.beforeAll(async () => {
   userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-manifests-'));
-  app = await launchApp({ userDataDir });
+  cluster = await startFakeCluster();
+  kubeconfig = writeKubeconfig(
+    'manifests',
+    unreachableKubeconfig('e2e-manifests', { server: cluster.server })
+  );
+  app = await launchApp({
+    userDataDir,
+    env: {
+      KUBECONFIG: kubeconfig.file,
+      KUBECACHEDIR: path.join(kubeconfig.dir, 'cache'),
+    },
+  });
   window = await mainWindow(app);
 
   await window.getByRole('link', { name: 'Manifests' }).click();
@@ -49,8 +71,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app.close();
-  fs.rmSync(userDataDir, { recursive: true, force: true });
+  await app?.close();
+  cluster?.close();
+  for (const dir of [userDataDir, kubeconfig?.dir]) {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('creates a manifest through the editor modal @edit-manifests', async () => {
@@ -287,39 +312,107 @@ test('uploads YAML files and reports the ones it cannot import @import-manifests
   await expect(card).not.toBeVisible();
 });
 
-test('the other notifications go when one is closed @edit-manifests', async () => {
+test('the other notifications go when one is closed @import-manifests', async () => {
   await clearToasts(window);
   const toasts = window.locator('[data-sonner-toast]');
+  const [width, height] = await window.evaluate(() => [
+    innerWidth,
+    innerHeight,
+  ]);
+  // Each of these files is an error. No dialog opens for them: the
+  // notifications make room for one, and the pointer would be left behind.
   for (const name of ['first', 'second', 'third']) {
-    // Not with the pointer, which has another place to be.
-    await window
-      .getByRole('button', { name: 'New Manifest' })
-      .dispatchEvent('click');
-    await window.locator('#manifest-name').fill(`e2e-${name}-${RUN_ID}`);
-    await window.locator('#manifest-content').fill(SAMPLE_YAML);
-    await window
-      .getByRole('button', { name: 'Save Manifest' })
-      .dispatchEvent('click');
-    // They wait for the next one while the pointer is on them.
-    await toasts.first().hover();
+    await window.locator('input[type="file"]').setInputFiles({
+      name: `${name}.txt`,
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not a manifest'),
+    });
+    // They wait for the next one while the pointer is on them. `hover()` can
+    // take longer than they last on a slow machine, so the pointer is where
+    // they come, and it moves for the page to know.
+    let move = 0;
+    await expect
+      .poll(async () => {
+        await window.mouse.move(width - 200, height - 120 + (move++ % 2));
+        return toasts
+          .filter({ hasText: `${name}.txt` })
+          .getAttribute('data-expanded');
+      })
+      .toBe('true');
   }
   await expect(toasts).toHaveCount(3);
 
-  // The one at the bottom, so that nothing takes its place under the pointer.
+  // The one at the top, so that nothing takes its place under the pointer.
   await toasts.last().getByRole('button', { name: 'Close toast' }).click();
   await expect(toasts).toHaveCount(2);
   await clearToasts(window);
+});
 
-  for (const name of ['first', 'second', 'third']) {
-    const card = window.locator('.manifest-card', { hasText: `e2e-${name}-` });
-    await card.hover();
-    await card.locator('button[title="Delete"]').click();
-    await window
-      .getByRole('button', { name: 'Delete Manifest' })
-      .last()
-      .click();
-    await expect(card).not.toBeVisible();
+/** Whether a notification is over a button. A plugin may show one too. */
+const underToast = (button: Locator) =>
+  button.evaluate((element) => {
+    const toasts = [...document.querySelectorAll('[data-sonner-toast]')];
+    if (toasts.length === 0) return 'no notification';
+    const place = element.getBoundingClientRect();
+    return toasts
+      .map((toast) => toast.getBoundingClientRect())
+      .some(
+        (toast) =>
+          toast.bottom > place.top &&
+          toast.top < place.bottom &&
+          toast.left < place.right
+      )
+      ? 'covered'
+      : 'free';
+  });
+
+test('a notification leaves free the buttons of a dialog @edit-manifests', async () => {
+  const resize = (width: number, height: number) =>
+    app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()[0].setSize(size.width, size.height),
+      { width, height }
+    );
+  const [width, height] = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].getSize()
+  );
+  const dialog = window.getByRole('dialog');
+  // The smallest window, where they are closest.
+  await resize(960, 600);
+
+  // One that takes the whole height, and a small one.
+  for (const [open, action] of [
+    [
+      () => window.getByRole('button', { name: 'New Manifest' }).click(),
+      'Save Manifest',
+    ],
+    [
+      () =>
+        window
+          .locator('.manifest-card', { hasText: MANIFEST_NAME })
+          .locator('button[title="Apply to Cluster"]')
+          // Not with the pointer: the notification can be over the card.
+          .dispatchEvent('click'),
+      'Apply',
+    ],
+  ] as const) {
+    await clearToasts(window);
+    await window.getByRole('button', { name: 'New Manifest' }).click();
+    await window.locator('#manifest-name').fill(`e2e-${action}-${RUN_ID}`);
+    await window.locator('#manifest-content').fill(SAMPLE_YAML);
+    await window.getByRole('button', { name: 'Save Manifest' }).click();
+    await expect(window.locator('[data-sonner-toast]').first()).toBeVisible();
+    await open();
+    await expect
+      .poll(() =>
+        underToast(dialog.getByRole('button', { name: action, exact: true }))
+      )
+      .toBe('free');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
   }
+
+  await clearToasts(window);
+  await resize(width, height);
 });
 
 test('deletes the folder and the manifest @edit-manifests @manifest-folders', async () => {

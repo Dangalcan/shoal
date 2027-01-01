@@ -108,30 +108,32 @@ describe('StorageService', () => {
     );
   });
 
-  it('returns parseable values across plugins and skips malformed values', () => {
+  it('rewrites the file when it forgets a plugin, and not when it clears one', () => {
     const db = (storageService as any).db;
-    const prepareSpy = vi.spyOn(db, 'prepare');
-    const all = vi.fn().mockReturnValue([
-      { plugin_id: 'first', value: JSON.stringify({ enabled: true }) },
-      { plugin_id: 'broken', value: 'not-json' },
-      { plugin_id: 'second', value: JSON.stringify(['a', 'b']) },
-    ]);
-    prepareSpy.mockReturnValue({ all } as any);
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const execSpy = vi.spyOn(db, 'exec');
+    storageService.clear('test-id');
+    expect(execSpy).not.toHaveBeenCalledWith('VACUUM');
 
-    expect(storageService.getAllByKey('settings')).toEqual(
-      new Map([
-        ['first', { enabled: true }],
-        ['second', ['a', 'b']],
-      ])
-    );
+    const prepareSpy = vi.spyOn(db, 'prepare');
+    storageService.forget('test-id');
     expect(prepareSpy).toHaveBeenCalledWith(
-      expect.stringContaining('SELECT plugin_id, value')
+      expect.stringContaining('DELETE FROM plugin_kv WHERE plugin_id = ?')
     );
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to parse value')
+    expect(execSpy).toHaveBeenCalledWith('VACUUM');
+  });
+
+  it('forgets a plugin also when the file cannot be rewritten', () => {
+    const db = (storageService as any).db;
+    vi.spyOn(db, 'exec').mockImplementationOnce(() => {
+      throw new Error('database or disk is full');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    storageService.forget('test-id');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Could not rewrite'),
+      'database or disk is full'
     );
-    consoleSpy.mockRestore();
+    warn.mockRestore();
   });
 
   it('should handle JSON migration', async () => {

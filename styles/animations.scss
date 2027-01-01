@@ -144,6 +144,7 @@
 .animate-scale-in {
   animation: zoomIn $duration-zoom-in $ease-spring backwards;
 }
-.animate-spin {
+/* An icon that says that something is happening */
+.icon-spin {
   @include spin-animation();
 }

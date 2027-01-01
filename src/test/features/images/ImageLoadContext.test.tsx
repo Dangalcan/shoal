@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render as plainRender } from '@testing-library/react';
-import { act, fireEvent, render, screen, waitFor, within } from '../../utils';
+import {
+  act,
+  fireEvent,
+  renderInApp,
+  screen,
+  waitFor,
+  within,
+} from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { mockToast } from '../../mocks/toast-mock';
 import { Clusters } from '../../../pages/Clusters';
@@ -58,10 +65,11 @@ const clusterHas = (
 const dialog = () => within(screen.getByRole('dialog'));
 const button = (name: string) => dialog().getByRole('button', { name });
 
-/** Opens the dialog from the card of a cluster. */
+/** Opens the dialog from the card of a cluster, with what Docker answers. */
 async function openDialog(context = 'kind-dev') {
-  render(<Clusters />, { api });
-  fireEvent.click(await screen.findByTitle(`Load image into ${context}`));
+  await renderInApp(<Clusters />, { api });
+  const open = await screen.findByTitle(`Load image into ${context}`);
+  await act(async () => fireEvent.click(open));
 }
 
 /** Chooses the first image and starts to load it. */
@@ -109,7 +117,7 @@ describe('loading an image into a cluster', () => {
   afterEach(() => vi.useRealTimers());
 
   it('is offered on the kind and k3d clusters that run', async () => {
-    render(<Clusters />, { api });
+    await renderInApp(<Clusters />, { api });
     await screen.findByTitle('Load image into kind-dev');
     expect(
       screen.getAllByTitle(/^Load image into/).map((button) => button.title)
@@ -268,7 +276,7 @@ describe('loading an image into a cluster', () => {
       success: true,
       data: {},
     });
-    render(<Clusters />, { api });
+    await renderInApp(<Clusters />, { api });
     fireEvent.click(await screen.findByTitle('Loading api:dev into kind-dev'));
     fireEvent.click(button('Cancel Load'));
     expect(api.cancelImageLoad).toHaveBeenCalledTimes(1);
@@ -296,7 +304,7 @@ describe('loading an image into a cluster', () => {
       success: true,
       data: LOAD,
     });
-    render(<Clusters />, { api });
+    await renderInApp(<Clusters />, { api });
     fireEvent.click(await screen.findByTitle('Loading api:dev into kind-dev'));
     expect(button('Cancel Load')).toBeEnabled();
 
@@ -518,7 +526,7 @@ describe('loading an image into a cluster', () => {
         </button>
       );
     }
-    render(
+    await renderInApp(
       <>
         <Opener image="docker.io/library/api:dev" />
         <Opener image="cart:dev" />

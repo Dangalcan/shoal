@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { ApiProvider } from '../../../services/api-context';
+import { renderInApp, screen, fireEvent, waitFor } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { ApplyManifestModal } from '../../../features/manifests/ApplyManifestModal';
 import { namespaceProblem } from '../../../features/manifests/NamespaceChoice';
@@ -29,12 +27,8 @@ describe('ApplyManifestModal', () => {
   const onApply = vi.fn();
   const onClose = vi.fn();
 
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <ApiProvider api={api}>{children}</ApiProvider>
-  );
-
   function open(props: Partial<Parameters<typeof ApplyManifestModal>[0]> = {}) {
-    return render(
+    return renderInApp(
       <ApplyManifestModal
         manifest={manifest}
         recalled={NOTHING}
@@ -43,7 +37,7 @@ describe('ApplyManifestModal', () => {
         onApply={onApply}
         {...props}
       />,
-      { wrapper }
+      { api }
     );
   }
 
@@ -72,7 +66,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('says what is applied and where, and starts from "as written"', async () => {
-    open();
+    await open();
     await listed(2);
 
     expect(screen.getByRole('dialog')).toHaveTextContent('web → kind-dev');
@@ -86,7 +80,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('applies as written with no options', async () => {
-    open();
+    await open();
     await listed(2);
 
     fireEvent.click(applyButton());
@@ -95,7 +89,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('applies into the namespace typed, trimmed', async () => {
-    open();
+    await open();
     await listed(2);
     fireEvent.click(intoNamespace());
     type('  team-a ');
@@ -107,7 +101,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('asks for the namespace to be created only when the box is ticked', async () => {
-    open();
+    await open();
     await listed(2);
     fireEvent.click(intoNamespace());
     type('fresh');
@@ -125,7 +119,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('applies with Enter from the namespace field', async () => {
-    open();
+    await open();
     await listed(2);
     fireEvent.click(intoNamespace());
     type('team-a');
@@ -138,7 +132,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('does not apply into a namespace until one is typed', async () => {
-    open();
+    await open();
     await listed(2);
     fireEvent.click(intoNamespace());
 
@@ -154,7 +148,7 @@ describe('ApplyManifestModal', () => {
     ['a'.repeat(64), /at most 63 characters/],
     ['all', /"all" stands for every namespace/],
   ])('refuses %s as a namespace and says why', async (name, reason) => {
-    open();
+    await open();
     await listed(2);
     fireEvent.click(intoNamespace());
     type(name);
@@ -166,7 +160,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('goes back to "as written" with a wrong name still in the field', async () => {
-    open();
+    await open();
     await listed(2);
     fireEvent.click(intoNamespace());
     type('Not Valid');
@@ -179,7 +173,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('starts from the namespace this manifest went to last time', async () => {
-    open({ recalled: { chosen: 'team-a', suggested: 'other' } });
+    await open({ recalled: { chosen: 'team-a', suggested: 'other' } });
     await listed(2);
 
     expect(intoNamespace()).toBeChecked();
@@ -189,7 +183,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('offers the last namespace of the cluster without choosing it', async () => {
-    open({ recalled: { chosen: null, suggested: 'team-a' } });
+    await open({ recalled: { chosen: null, suggested: 'team-a' } });
     await listed(2);
 
     expect(asWritten()).toBeChecked();
@@ -211,7 +205,7 @@ describe('ApplyManifestModal', () => {
     'still takes a typed namespace when %s',
     async (_what, answer) => {
       api.getNamespaces = vi.fn(answer);
-      open();
+      await open();
       fireEvent.click(intoNamespace());
       type('team-b');
 
@@ -226,9 +220,9 @@ describe('ApplyManifestModal', () => {
     }
   );
 
-  it('says nothing about a name while the list is on its way', () => {
+  it('says nothing about a name while the list is on its way', async () => {
     api.getNamespaces = vi.fn(() => new Promise<never>(() => {}));
-    open();
+    await open();
     fireEvent.click(intoNamespace());
     type('fresh');
 
@@ -236,7 +230,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('locks its choices and its button while kubectl runs', async () => {
-    open({ running: true });
+    await open({ running: true });
     await listed(2);
 
     expect(screen.getByRole('button', { name: 'Applying…' })).toBeDisabled();
@@ -246,7 +240,7 @@ describe('ApplyManifestModal', () => {
   });
 
   it('closes from Cancel', async () => {
-    open();
+    await open();
     await listed(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -262,7 +256,7 @@ describe('ApplyManifestModal', () => {
           answer = resolve;
         })
     );
-    const { unmount } = open();
+    const { unmount } = await open();
     unmount();
 
     // A late answer must not write state on a dialog that is gone.
@@ -281,7 +275,7 @@ describe('ApplyManifestModal', () => {
           fail = reject;
         })
     );
-    const { unmount } = open();
+    const { unmount } = await open();
     unmount();
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});

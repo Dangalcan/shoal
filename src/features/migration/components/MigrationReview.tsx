@@ -280,7 +280,7 @@ function ImportForm({
         {startOver}
         <Button onClick={onImport} disabled={importing}>
           {importing ? (
-            <Loader2 size={14} className="animate-spin" />
+            <Loader2 size={14} className="icon-spin" />
           ) : (
             <Download size={14} />
           )}

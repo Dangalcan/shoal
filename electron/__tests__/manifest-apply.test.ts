@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -9,6 +9,7 @@ import path from 'path';
  */
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-apply-'));
+afterAll(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
 vi.mock('electron', () => ({
   app: { getPath: vi.fn(() => tempDir) },
@@ -29,6 +30,8 @@ import {
   objectsOfOtherNamespaces,
 } from '../services/manifests/manifest-apply';
 import { safeExec } from '../utils/safe-exec';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import { pluginEventBus } from '../services/plugins/plugin-events';
 
 const CONFIG_MAP = `apiVersion: v1
 kind: ConfigMap
@@ -649,5 +652,98 @@ describe('applyManifestsTogether', () => {
       applyManifestsTogether(folder, 'kind-test', { namespace: 'all' })
     ).rejects.toThrow('"all" cannot be the namespace of an apply');
     expect(safeExec).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the plugins hear of an apply', () => {
+  const created = vi.spyOn(pluginEventBus, 'emitResourceCreated');
+  const updated = vi.spyOn(pluginEventBus, 'emitResourceUpdated');
+  beforeEach(() => {
+    created.mockClear();
+    updated.mockClear();
+  });
+
+  const object = (kind: string, name: string, namespace?: string) => ({
+    apiVersion: 'v1',
+    kind,
+    metadata: { name, ...(namespace && { namespace }) },
+  });
+  const manifest = (...objects: object[]) =>
+    objects.map((o) => JSON.stringify(o)).join('\n---\n');
+
+  it('is told of each object that was created or changed, not of the rest', async () => {
+    vi.mocked(safeExec).mockResolvedValue({
+      stdout:
+        'namespace/shop created\r\ndeployment.apps/web configured\r\nservice/web unchanged\r\n',
+      stderr: '',
+    });
+    await applyManifestContent(
+      manifest(
+        object('Namespace', 'shop'),
+        object('Service', 'web', 'shop'),
+        object('Deployment', 'web', 'shop')
+      ),
+      'kind-dev'
+    );
+    expect(created.mock.calls).toEqual([[object('Namespace', 'shop')]]);
+    expect(updated.mock.calls).toEqual([[object('Deployment', 'web', 'shop')]]);
+  });
+
+  it('reads the cluster as it is now if it asks at once', async () => {
+    const key = 'namespaces';
+    await resourceReadCache.getOrFetch(key, async () => ['before']);
+    vi.mocked(safeExec).mockResolvedValue({
+      stdout: 'namespace/shop created\n',
+      stderr: '',
+    });
+    let seen: Promise<string[]> | undefined;
+    created.mockImplementationOnce(() => {
+      seen = resourceReadCache.getOrFetch(key, async () => ['after']);
+    });
+    await applyManifestContent(manifest(object('Namespace', 'shop')), 'dev');
+    expect(await seen).toEqual(['after']);
+  });
+
+  it('is told of both when two objects have the same kind and name', async () => {
+    vi.mocked(safeExec).mockResolvedValue({
+      stdout: 'secret/key created\nsecret/key created\n',
+      stderr: '',
+    });
+    await applyManifestContent(
+      manifest(object('Secret', 'key', 'a'), object('Secret', 'key', 'b')),
+      'kind-dev'
+    );
+    expect(created.mock.calls).toEqual([
+      [object('Secret', 'key', 'a')],
+      [object('Secret', 'key', 'b')],
+    ]);
+  });
+
+  it('is told of the items of a list, and of the namespace they went to', async () => {
+    vi.mocked(safeExec).mockResolvedValue({
+      stdout: 'configmap/a created\n',
+      stderr: '',
+    });
+    await applyManifestContent(
+      manifest({ kind: 'List', items: [object('ConfigMap', 'a')] }),
+      'kind-dev',
+      { namespace: 'team-a' }
+    );
+    expect(created.mock.calls).toEqual([[object('ConfigMap', 'a', 'team-a')]]);
+  });
+
+  it('is told of what was applied before the failure', async () => {
+    vi.mocked(safeExec).mockRejectedValue(
+      Object.assign(kubectlFails('no matches for kind "Widget"'), {
+        stdout: 'configmap/a created\n',
+      })
+    );
+    await expect(
+      applyManifestContent(
+        manifest(object('ConfigMap', 'a'), object('Widget', 'w')),
+        'kind-dev'
+      )
+    ).rejects.toThrow('Widget');
+    expect(created.mock.calls).toEqual([[object('ConfigMap', 'a')]]);
   });
 });

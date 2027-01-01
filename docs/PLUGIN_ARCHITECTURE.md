@@ -207,12 +207,11 @@ in this order:
 3. the plugin's `styles` from its manifest;
 
 and mirrors the host's `data-theme` on its `<html>`, then again on every
-toggle (`host:theme`). Tailwind only writes utilities it finds in the app's
-sources, and plugins are never scanned, so `styles/tailwind.css` lists the
-utilities plugins may use with `@source inline` (the plugin utility
-contract; `docs/plugin-utilities.txt` is the generated list and
-`src/test/styles/tailwind-contract.test.ts` keeps it) and maps the semantic
-colours onto the tokens with `@theme inline reference`. Cascade layers keep
+toggle (`host:theme`). Tailwind looks for classes nowhere, neither in the app
+nor in plugins: `styles/tailwind.css` lists the utilities plugins may use with
+`@source inline` (the plugin utility contract; `docs/plugin-utilities.txt` is
+the generated list and `src/test/styles/tailwind-contract.test.ts` keeps it)
+and maps the semantic colours onto the tokens with `@theme inline reference`. Cascade layers keep
 the order predictable: Tailwind's `theme`, `base`, `components` (the K8sUI
 kit styles) and `utilities` layers, then the unlayered app and plugin CSS,
 so a utility or a plugin rule overrides the kit without `!important`.
@@ -235,10 +234,11 @@ plugin guide.
 | `host/module-handle.ts`       | `PluginModuleHandle` abstraction — `LocalPluginModule` (in-process vm) and `RemotePluginModule` (utility process) behind one interface.                                                                                                                                                |
 | `host/host-protocol.ts`       | Typed message contract between main and plugin host processes.                                                                                                                                                                                                                         |
 | `plugin-registry.ts`          | Persists plugin state and settings in `plugin-config.json`: one save at a time, each replacing the file in one step (`utils/atomic-write.ts`); a file it cannot read is kept aside as `plugin-config.json.unreadable-<time>` and reported to the window (`get-plugin-config-problem`). |
+| `plugin-extensions.ts`        | What the running plugins add to the window (sidebar items, pages, resource actions). In memory: a plugin adds them again each time it starts.                                                                                                                                          |
 | `plugin-context.ts`           | Creates the scoped API surface (`kubernetes`, `ui`, `storage`, `logger`, `events`) injected into each plugin.                                                                                                                                                                          |
 | `plugin-log.ts`               | The only way to `main.log` for what a plugin causes (its logger, its process output, the lines its calls leave): 100 messages every 10 seconds per plugin, the rest counted in one line, 8,000 characters each.                                                                        |
 | `plugin-events.ts`            | Global event bus used by `context.events`. Supports `on`, `once`, `off`, `emit` and app-level events.                                                                                                                                                                                  |
-| `dependency-resolver.ts`      | Topological sort for activation order; detects circular dependencies; cascades disable to dependents.                                                                                                                                                                                  |
+| `dependency-resolver.ts`      | Checks that the dependencies of a plugin are there and in a version that serves; detects circular dependencies; finds the dependents that are disabled with a plugin. A plugin's dependencies are activated before it, by `plugin-manager.ts`.                                         |
 | `path-service.ts`             | Platform-aware path resolution for the plugins directory (`<userData>/plugins/`, i.e. `%APPDATA%\shoal\plugins\` on Windows and `~/.config/shoal/plugins/` on Linux) and the bundled plugins directory (`resources/plugins/` in packaged builds).                                      |
 | `storage-service.ts`          | Key-value storage scoped per plugin, one SQLite table (`plugin_kv` in `plugins_storage.db`) with JSON-serialised values.                                                                                                                                                               |
 | `data-loader.ts`              | Auto-loads files declared in the `data` manifest field into `context.storage`.                                                                                                                                                                                                         |
@@ -254,9 +254,11 @@ plugin guide.
 
 ### Marketplace Client (`electron/services/marketplace/`)
 
-| File                     | Description                                                                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `marketplace-service.ts` | HTTP client that fetches the plugin catalog from the marketplace backend and handles plugin installation (download + unzip). |
+| File                     | Description                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marketplace-service.ts` | HTTP client of the marketplace backend: the plugin catalog, its details and which installed plugins have a newer version. Keeps the installs that wait for the answer of the user.                                                                                                                                                                                              |
+| `install-plan.ts`        | Works out what has to be installed for a plugin to work: itself and the plugins it needs that are missing or in a version that does not serve, from the signed manifest of each one and not from the catalog. Refuses cycles and an update that would break another plugin.                                                                                                     |
+| `plugin-installer.ts`    | Installs or updates a plugin of the catalog, in two steps. The download, its checksum and its signature are checked in `<userData>/plugins-incoming/`; once the user accepts, the running plugin is stopped and its folder replaced, and a failure puts the old one back. An old version that cannot be deleted is told to the user, and Shoal deletes it when it starts again. |
 
 ### TypeScript Types (`electron/types/`)
 
@@ -266,11 +268,11 @@ plugin guide.
 
 ### Frontend (`src/features/plugins/`, `src/pages/`)
 
-| File                                      | Description                                                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `src/features/plugins/PluginProvider.tsx` | React context provider; fetches plugins from main process and exposes hooks.                      |
-| `src/pages/Plugins.tsx`                   | Plugin management page (installed plugins, enable/disable, license activation, trial, uninstall). |
-| `src/pages/PluginPage.tsx`                | Dynamic route that renders a plugin's custom UI via the `plugin-file://` protocol.                |
+| File                                      | Description                                                                                                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/plugins/PluginProvider.tsx` | React context provider; fetches plugins from main process and exposes hooks. Asks about the plugins that an install brings (`InstallPlanModal.tsx`). |
+| `src/pages/Plugins.tsx`                   | Plugin management page (installed plugins, enable/disable, license activation, trial, uninstall).                                                    |
+| `src/pages/PluginPage.tsx`                | Dynamic route that renders a plugin's custom UI via the `plugin-file://` protocol.                                                                   |
 
 ### IPC Bridge (`electron/preload.ts`)
 
@@ -284,12 +286,10 @@ All plugin-related IPC methods are exposed on `window.electron`. See [API_REFERE
 1. PathService resolves plugin directories
 2. PluginLoader scans directories for plugin.json manifests
 3. Manifests validated against schema (id, name, version, description, author, main, permissions, license)
-4. SignatureService verifies the signature and that every plugin file still matches its signed hash (a failure only warns in dev with ALLOW_UNSIGNED_PLUGINS)
-3. Manifests validated against schema (id, name, version, main, permissions)
 4. SignatureService verifies the signature and that every plugin file still matches its signed hash (a failure only warns in dev with ALLOW_UNSIGNED_PLUGINS). A plugin refused here, or in step 3, or kept in a folder not named after its id, stays listed in the error state (`loadFailed`) and never runs
-5. DependencyResolver sorts plugins by dependency graph
-6. PluginRegistry checks enabled/disabled state from plugin-config.json
-7. For enabled plugins: PluginContext created → the files are verified again → plugin.beforeActivate() → plugin.activate()
+5. PluginRegistry checks enabled/disabled state from plugin-config.json
+6. For each enabled plugin: DependencyResolver checks its dependencies, and those that are not running are activated first
+7. PluginContext created → the files are verified again → plugin.beforeActivate() → plugin.activate()
 8. UI extensions (sidebar items, pages) registered in extensions registry
 9. plugin.afterActivate() called
 ```
@@ -382,21 +382,21 @@ The marketplace is hidden during the beta (`MARKETPLACE_ENABLED`). It talks to a
 
 ### Phase 5 Feature Status
 
-| Feature                                                   | Status                                                               |
-| --------------------------------------------------------- | -------------------------------------------------------------------- |
-| Hot reloading (`reloadPlugin` IPC)                        | ✅ Implemented                                                       |
-| Dependency resolution (activation order, cascade disable) | ✅ Implemented                                                       |
-| Plugin scaffolding (`generatePlugin` IPC)                 | ✅ Implemented                                                       |
-| Import unpacked plugin (`importLocalPlugin` IPC)          | ✅ Implemented                                                       |
-| `watchResources` API                                      | ✅ (kubectl --watch, returns unsubscribe fn)                         |
-| Plugin modals (sandboxed)                                 | ✅ Implemented (`ui.showModal` → overlay frame)                      |
-| Resource-table actions (sandboxed)                        | ✅ Implemented (manifest `resourceActions`)                          |
-| Plugin storage in SQLite (one `plugin_kv` table)          | ✅ Implemented (key-value, JSON values)                              |
-| Cross-plugin events (`events.broadcast` / `onBroadcast`)  | ✅ Implemented                                                       |
-| Separate read, write, Helm and Secret permissions         | ✅ Implemented (`kubernetes`, `kubernetes:write`, `helm`, `secrets`) |
-| Network/filesystem permissions                            | ❌ Future                                                            |
-| Advanced sandboxing (worker_threads / isolated-vm)        | ❌ Future                                                            |
-| Remote plugins (npm / URL)                                | ❌ Future                                                            |
+| Feature                                                                                 | Status                                                               |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Hot reloading (`reloadPlugin` IPC)                                                      | ✅ Implemented                                                       |
+| Dependency resolution (activation order, cascade disable, install from the marketplace) | ✅ Implemented                                                       |
+| Plugin scaffolding (`generatePlugin` IPC)                                               | ✅ Implemented                                                       |
+| Import unpacked plugin (`importLocalPlugin` IPC)                                        | ✅ Implemented                                                       |
+| `watchResources` API                                                                    | ✅ (kubectl --watch, returns unsubscribe fn)                         |
+| Plugin modals (sandboxed)                                                               | ✅ Implemented (`ui.showModal` → overlay frame)                      |
+| Resource-table actions (sandboxed)                                                      | ✅ Implemented (manifest `resourceActions`)                          |
+| Plugin storage in SQLite (one `plugin_kv` table)                                        | ✅ Implemented (key-value, JSON values)                              |
+| Cross-plugin events (`events.broadcast` / `onBroadcast`)                                | ✅ Implemented                                                       |
+| Separate read, write, Helm and Secret permissions                                       | ✅ Implemented (`kubernetes`, `kubernetes:write`, `helm`, `secrets`) |
+| Network/filesystem permissions                                                          | ❌ Future                                                            |
+| Advanced sandboxing (worker_threads / isolated-vm)                                      | ❌ Future                                                            |
+| Remote plugins (npm / URL)                                                              | ❌ Future                                                            |
 
 ---
 
@@ -406,5 +406,5 @@ The marketplace is hidden during the beta (`MARKETPLACE_ENABLED`). It talks to a
 
 1. **Renderer UI is fully sandboxed**; **bundled main-process code is not a hard boundary**. Plugin `renderer.js` (all UI: pages, widgets, modals, actions) runs in an opaque-origin iframe with only the permission-gated `window.k8sPlugin`. **User-installed** plugins run their `index.js` in an Electron `utilityProcess` with an RPC-proxied context (see "Main-Process Isolation" above). **Bundled** plugins still run in-process in a `vm` sandbox with a built-in allowlist — that limits casual access but is **not** a security boundary against a determined plugin; run only signed/trusted bundled `index.js` (`PLUGIN_ISOLATION=all` forces isolation for everything).
 2. **Simple storage**: `StorageAPI` is a key-value table; there are no structured queries.
-3. **`watchResources` is basic**: it spawns `kubectl get <type> --watch` per subscription (no shared informer, no reconnect on failure) and is available to the Node context only, not the renderer SDK.
+3. **`watchResources` is basic**: it spawns `kubectl get <type> [-n <namespace> | -A] --watch` per subscription (no shared informer, no reconnect on failure) and is available to the Node context only, not the renderer SDK.
 4. **No file watcher**: editing a plugin's files does not reload it; use **Reload Plugin** on the Plugins page (`reloadPlugin` IPC).

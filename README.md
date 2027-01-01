@@ -101,6 +101,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 
 - 👁️ Browse the core resource kinds (Pods, Deployments, Services, ConfigMaps, Secrets, Ingresses, PVCs, RBAC, CRDs and more), with sortable columns and a per-tab column picker
 - 🔍 Search any table by name or label (`app=web`), and filter by namespace, with a default namespace in Settings
+- 📊 Copy a table into a spreadsheet, or export it to a CSV file
 - 🔁 Auto-refresh with a configurable interval
 - 📝 Describe, YAML and recent logs for any resource
 - 📡 Live log streaming (Follow, like `kubectl logs -f`) with a container picker and auto-scroll that pauses while you read
@@ -294,7 +295,7 @@ shoal/
 │   ├── utils/             # safe-exec, atomic file writes, path helpers, Windows and macOS PATH refresh
 │   ├── data/              # Sample marketplace catalog for development
 │   ├── __tests__/         # Main-process unit tests (Vitest)
-│   ├── types/             # Shared TypeScript types (plugin-types.ts, migration-types.ts, ...)
+│   ├── types/             # TypeScript types shared with the renderer (electron-api.ts, ipc-channels.ts, plugin-types.ts, ...)
 │   └── tsconfig.json      # Main process TS config
 ├── src/                    # ⚛️ Renderer Source (React)
 │   ├── components/        # Reusable UI components (tables, modals, sidebar, terminal)
@@ -313,7 +314,7 @@ shoal/
 ├── styles/                # 🎨 SCSS stylesheets (variables, animations, components)
 ├── e2e/                   # 🎭 Playwright end-to-end tests and the screenshot capture (npm run screenshots)
 ├── compatibility/         # 🤝 What the app does and what plugins may use, kept from one version to the next
-├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks)
+├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks, e2e summary)
 ├── docs/                  # 📚 Guides (user, plugins, API, release, testing)
 ├── .github/               # CI, release, macOS, gitleaks and CodeQL workflows, issue forms, Dependabot
 ├── dist-electron/          # 📦 Compiled Main Process (output)
@@ -331,7 +332,7 @@ shoal/
 - **Frontend**: [React 19](https://react.dev/)
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
 - **Build Tool**: [Vite](https://vitejs.dev/) + [electron-builder](https://www.electron.build/)
-- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) + SCSS
+- **Styling**: SCSS, and [Tailwind CSS v4](https://tailwindcss.com/) for plugins
 - **Icons**: [Lucide React](https://lucide.dev/)
 - **Routing**: [React Router v7](https://reactrouter.com/)
 - **Database**: [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) (manifests & plugin key-value storage)
@@ -460,6 +461,8 @@ npm run typecheck:test
 # UI mode
 npm run test:ui
 ```
+
+`npm run test:e2e` runs the end-to-end tests. They need `kubectl`, and end with what they checked, what they left out and how to install what is missing.
 
 For more information, see the [Testing Guide](docs/CONTRIBUTING_TESTS.md) and [E2E Tests](docs/E2E-TESTS.md).
 

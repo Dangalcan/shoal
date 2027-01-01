@@ -51,7 +51,11 @@ describe('PluginResourceActions (plugin list)', () => {
   it('renders nothing when no plugin offers an action for the type', () => {
     state.plugins = [withActions('p1', [inspect])];
     const { container } = render(
-      <PluginResourceActions resource={podResource} resourceType="services" />
+      <PluginResourceActions
+        onOpen={vi.fn()}
+        resource={podResource}
+        resourceType="services"
+      />
     );
     expect(container).toBeEmptyDOMElement();
   });
@@ -63,7 +67,11 @@ describe('PluginResourceActions (plugin list)', () => {
       withActions('on', [inspect]),
     ];
     render(
-      <PluginResourceActions resource={podResource} resourceType="pods" />
+      <PluginResourceActions
+        onOpen={vi.fn()}
+        resource={podResource}
+        resourceType="pods"
+      />
     );
 
     expect(screen.getAllByRole('button')).toHaveLength(1);
@@ -77,7 +85,11 @@ describe('PluginResourceActions (plugin list)', () => {
       withActions('typed', [inspect]),
     ];
     render(
-      <PluginResourceActions resource={podResource} resourceType="pods" />
+      <PluginResourceActions
+        onOpen={vi.fn()}
+        resource={podResource}
+        resourceType="pods"
+      />
     );
 
     expect(screen.getAllByRole('button')).toHaveLength(1);
@@ -88,7 +100,11 @@ describe('PluginResourceActions (plugin list)', () => {
   it('falls back to the puzzle icon for an icon name it does not know', () => {
     state.plugins = [withActions('p1', [{ ...inspect, icon: 'NotARealIcon' }])];
     render(
-      <PluginResourceActions resource={podResource} resourceType="pods" />
+      <PluginResourceActions
+        onOpen={vi.fn()}
+        resource={podResource}
+        resourceType="pods"
+      />
     );
 
     const button = screen.getByTitle('Inspect (P1)');

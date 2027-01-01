@@ -63,6 +63,12 @@ export function stderrOf(error: unknown): string {
   return typeof stderr === 'string' ? stderr : '';
 }
 
+/** What a tool printed before it failed, when `error` came from safeExec. */
+export function stdoutOf(error: unknown): string {
+  const stdout = (error as { stdout?: unknown } | null)?.stdout;
+  return typeof stdout === 'string' ? stdout : '';
+}
+
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
 
 /** They run the program that a kubeconfig names to sign in, and it can wait. */
@@ -130,7 +136,11 @@ export async function safeExec(
             Object.assign(error, { stderr }),
             maxBuffer
           );
-          reject(Object.assign(described, { stderr }));
+          Object.assign(described, { stderr });
+          // Not enumerable, so that no log prints it with the error: it can be
+          // the start of anything, a Secret included.
+          Object.defineProperty(described, 'stdout', { value: stdout });
+          reject(described);
         }
       )
     );

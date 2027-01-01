@@ -4,9 +4,9 @@ import {
   formatEntries,
   levelOf,
   listSources,
-  LOG_LEVELS,
   matchesOnlyDetails,
 } from '../../../features/app-logs/filter-entries';
+import { LOG_LEVELS } from '../../../lib/log-level';
 import type { AppLogEntry } from '../../../types.d';
 
 const entry = (overrides: Partial<AppLogEntry>): AppLogEntry => ({

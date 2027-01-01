@@ -8,7 +8,6 @@ import {
 import { pluginLoader } from '../services/plugins/plugin-loader';
 import { pluginRegistry } from '../services/plugins/plugin-registry';
 import { licenseManager } from '../services/security/license-manager';
-import { pluginWatcher } from '../services/plugins/plugin-watcher';
 import { storageService } from '../services/plugins/storage-service';
 
 vi.mock('../logger', () => ({
@@ -39,7 +38,6 @@ vi.mock('../services/plugins/plugin-loader', () => ({
     getPlugins: vi.fn(),
     getPluginPath: vi.fn(),
     loadPluginCode: vi.fn(),
-    unloadPluginCode: vi.fn(),
     acquireModuleHandle: vi.fn(),
     releaseModuleHandle: vi.fn(),
     registerPlugin: vi.fn(),
@@ -80,12 +78,6 @@ vi.mock('../services/security/license-manager', () => ({
   },
 }));
 
-vi.mock('../services/marketplace/marketplace-service', () => ({
-  marketplaceService: {
-    checkForUpdates: vi.fn(),
-  },
-}));
-
 vi.mock('../services/plugins/plugin-context', () => ({
   createPluginContext: vi.fn(),
   disposePluginContext: vi.fn(),
@@ -94,14 +86,6 @@ vi.mock('../services/plugins/plugin-context', () => ({
 vi.mock('../services/plugins/plugin-extensions', () => ({
   getAllPluginExtensions: vi.fn(),
   clearPluginExtensions: vi.fn(),
-}));
-
-vi.mock('../services/plugins/plugin-watcher', () => ({
-  pluginWatcher: {
-    watch: vi.fn(),
-    stop: vi.fn(),
-    stopAll: vi.fn(),
-  },
 }));
 
 vi.mock('../services/plugins/dependency-resolver', () => ({
@@ -146,7 +130,7 @@ vi.mock('../services/plugins/storage-service', () => ({
     get: vi.fn(),
     set: vi.fn(),
     delete: vi.fn(),
-    clear: vi.fn(),
+    forget: vi.fn(),
   },
 }));
 
@@ -177,7 +161,6 @@ vi.mock('fs', async (importOriginal) => {
   };
 });
 
-import { marketplaceService } from '../services/marketplace/marketplace-service';
 import {
   INVOKE_TIMEOUT_MS,
   LocalPluginModule,
@@ -291,54 +274,6 @@ describe('PluginManager', () => {
       await expect(pluginManager.enablePlugin(pluginId)).rejects.toThrow(
         'License validation failed: Invalid license'
       );
-    });
-  });
-
-  describe('checkForUpdates', () => {
-    beforeEach(() => {
-      vi.stubEnv('MARKETPLACE_ENABLED', 'true');
-    });
-
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
-
-    it('should not contact the marketplace when it is disabled', async () => {
-      vi.stubEnv('MARKETPLACE_ENABLED', '');
-
-      await pluginManager.checkForUpdates();
-
-      expect(marketplaceService.checkForUpdates).not.toHaveBeenCalled();
-    });
-
-    it('should check and apply updates', async () => {
-      const mockPlugins = [{ manifest: { id: 'p1', version: '1.0.0' } } as any];
-      vi.mocked(pluginRegistry.getAllPlugins).mockReturnValue(mockPlugins);
-      vi.mocked(marketplaceService.checkForUpdates).mockResolvedValue({
-        success: true,
-        data: [{ pluginId: 'p1', hasUpdate: true, latestVersion: '1.1.0' }],
-      });
-      vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
-        plugin: mockPlugins[0],
-      } as any);
-
-      await pluginManager.checkForUpdates();
-      expect(mockPlugins[0].hasUpdate).toBe(true);
-      expect(mockPlugins[0].latestVersion).toBe('1.1.0');
-    });
-
-    it('checkForUpdates should handle marketplace service failure', async () => {
-      const plugin = { manifest: { id: 'p1', version: '1.0.0' } } as any;
-      vi.mocked(pluginRegistry.getAllPlugins).mockReturnValue([plugin]);
-      vi.mocked(marketplaceService.checkForUpdates).mockResolvedValue({
-        success: false,
-        error: 'Network error',
-      });
-
-      await pluginManager.checkForUpdates();
-
-      expect(marketplaceService.checkForUpdates).toHaveBeenCalled();
-      expect(plugin).toEqual({ manifest: { id: 'p1', version: '1.0.0' } });
     });
   });
 
@@ -497,7 +432,7 @@ describe('PluginManager', () => {
       expect(mockModule.afterDeactivate).toHaveBeenCalled();
     });
 
-    it('disablePlugin should handle deactivation errors', async () => {
+    it('disablePlugin stops the plugin whatever keeps its hooks from running', async () => {
       vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
       vi.mocked(pluginRegistry.hasPlugin).mockReturnValue(true);
       vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
@@ -508,9 +443,10 @@ describe('PluginManager', () => {
         new Error('Deactivate failed')
       );
 
-      await expect(pluginManager.disablePlugin('p1')).rejects.toThrow(
-        'Deactivate failed'
-      );
+      await pluginManager.disablePlugin('p1');
+
+      expect(pluginRegistry.clearPluginContext).toHaveBeenCalledWith('p1');
+      expect(pluginRegistry.disablePlugin).toHaveBeenCalledWith('p1');
     });
 
     it('disablePlugin should perform cascading disable', async () => {
@@ -546,10 +482,7 @@ describe('PluginManager', () => {
       vi.mocked(pluginLoader.loadPluginCode).mockResolvedValue({});
 
       await pluginManager.reloadPlugin(pluginId);
-      expect(pluginLoader.unloadPluginCode).toHaveBeenCalledWith(
-        pluginId,
-        '/path'
-      );
+      expect(pluginLoader.releaseModuleHandle).toHaveBeenCalledWith(pluginId);
     });
   });
 
@@ -765,7 +698,7 @@ describe('PluginManager', () => {
         recursive: true,
         force: true,
       });
-      expect(storageService.clear).toHaveBeenCalledWith(pluginId);
+      expect(storageService.forget).toHaveBeenCalledWith(pluginId);
       expect(fs.promises.rm).toHaveBeenCalledWith(
         `/mock/user/data/plugin-storage/${pluginId}`,
         { recursive: true, force: true }
@@ -798,7 +731,10 @@ describe('PluginManager', () => {
 
       await pluginManager.uninstallPlugin(pluginId);
 
-      expect(fs.promises.rm).not.toHaveBeenCalled();
+      // Only what it stored.
+      expect(vi.mocked(fs.promises.rm).mock.calls.map(([dir]) => dir)).toEqual([
+        `/mock/user/data/plugin-storage/${pluginId}`,
+      ]);
     });
 
     it('importPlugin should validate and copy files', async () => {
@@ -907,23 +843,6 @@ describe('PluginManager', () => {
     });
   });
 
-  describe('Watcher', () => {
-    it('watchPlugin should call pluginWatcher.watch', async () => {
-      const pluginId = 'p1';
-      await pluginManager.watchPlugin(pluginId);
-      expect(pluginWatcher.watch).toHaveBeenCalledWith(
-        pluginId,
-        expect.any(Function)
-      );
-    });
-
-    it('stopWatcher should call pluginWatcher.stop', () => {
-      const pluginId = 'p1';
-      (pluginManager as any).stopWatcher(pluginId);
-      expect(pluginWatcher.stop).toHaveBeenCalledWith(pluginId);
-    });
-  });
-
   describe('Updated Activation Logic', () => {
     it('activatePlugin should report detailed dependency errors', async () => {
       const pluginId = 'p1';
@@ -998,25 +917,7 @@ describe('PluginManager', () => {
   });
 
   describe('Deactivation Edge Cases', () => {
-    it('deactivatePlugin should return early if plugin not found', async () => {
-      const pluginId = 'p1';
-      vi.mocked(pluginRegistry.hasPlugin).mockReturnValue(true);
-      vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
-      vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
-        manifest: { id: pluginId },
-      } as any);
-
-      // Mock getPluginPath to return null to trigger early return in deactivatePlugin
-      vi.mocked(pluginLoader.getPluginPath).mockResolvedValue(null);
-
-      await pluginManager.disablePlugin(pluginId);
-
-      // Should still call getPluginPath but not proceed to clearPluginContext
-      expect(pluginLoader.getPluginPath).toHaveBeenCalledWith(pluginId);
-      expect(pluginRegistry.clearPluginContext).not.toHaveBeenCalled();
-    });
-
-    it('deactivatePlugin should return early if path not found', async () => {
+    it('deactivatePlugin stops a plugin whose folder is gone, without its hooks', async () => {
       const pluginId = 'p1';
       vi.mocked(pluginRegistry.hasPlugin).mockReturnValue(true);
       vi.mocked(pluginRegistry.isPluginEnabled).mockReturnValue(true);
@@ -1026,7 +927,9 @@ describe('PluginManager', () => {
       vi.mocked(pluginLoader.getPluginPath).mockResolvedValue(null);
 
       await pluginManager.disablePlugin(pluginId);
-      expect(pluginRegistry.clearPluginContext).not.toHaveBeenCalled();
+      expect(pluginLoader.acquireModuleHandle).not.toHaveBeenCalled();
+      expect(pluginLoader.releaseModuleHandle).toHaveBeenCalledWith(pluginId);
+      expect(pluginRegistry.clearPluginContext).toHaveBeenCalledWith(pluginId);
     });
 
     it('deactivatePlugin should handle errors during hook execution', async () => {
@@ -1050,7 +953,7 @@ describe('PluginManager', () => {
         expect.any(Error)
       );
       // Should still proceed to unload
-      expect(pluginLoader.unloadPluginCode).toHaveBeenCalled();
+      expect(pluginLoader.releaseModuleHandle).toHaveBeenCalledWith(pluginId);
       consoleSpy.mockRestore();
     });
   });
@@ -1117,6 +1020,8 @@ describe('PluginManager', () => {
         expect.stringContaining('Failed to delete files'),
         'Delete fail'
       );
+      // Another plugin with its id would find what it left.
+      expect(storageService.forget).toHaveBeenCalledWith(pluginId);
       consoleSpy.mockRestore();
     });
   });
@@ -1221,7 +1126,6 @@ function stubActivatablePlugin(pluginId: string): void {
   vi.mocked(storageService.migrateFromJson).mockResolvedValue(undefined);
   vi.mocked(pluginRegistry.enablePlugin).mockResolvedValue(undefined);
   vi.mocked(pluginRegistry.disablePlugin).mockResolvedValue(undefined);
-  vi.mocked(pluginLoader.unloadPluginCode).mockResolvedValue(undefined);
   vi.mocked(pluginLoader.acquireModuleHandle).mockImplementation(
     async (id: string, pluginPath: string) =>
       new LocalPluginModule(await pluginLoader.loadPluginCode(id, pluginPath))

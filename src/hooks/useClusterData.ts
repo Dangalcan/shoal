@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { K8sResource } from '../types/k8s-types';
 import type { ResourceType } from '../lib/resources/resource-definitions';
 import { useAsyncData } from './useAsyncData';
@@ -11,6 +11,10 @@ interface UseClusterDataResult {
   error: string | null;
   /** When `items` was read (epoch milliseconds); null before the first answer. */
   updatedAt: number | null;
+  /**
+   * Reads the table again, from the cluster. Opening a table and its own
+   * refreshes may take a list that was read for somebody else seconds ago.
+   */
   fetchData: () => Promise<void>;
 }
 
@@ -30,13 +34,17 @@ export function useClusterData(
     10
   );
 
+  const isAsked = useRef(false);
   const fetchFn = useCallback(async () => {
+    const fresh = isAsked.current;
+    isAsked.current = false;
     if (!contextName) return [];
 
     return api.getResources({
       contextName,
       resourceType,
       namespace,
+      ...(fresh && { fresh }),
     });
   }, [api, contextName, resourceType, namespace]);
 
@@ -60,11 +68,16 @@ export function useClusterData(
     ],
   });
 
+  const fetchData = useCallback(() => {
+    isAsked.current = true;
+    return refetch();
+  }, [refetch]);
+
   return {
     items: (items || []) as K8sResource[],
     loading,
     error,
     updatedAt,
-    fetchData: refetch,
+    fetchData,
   };
 }

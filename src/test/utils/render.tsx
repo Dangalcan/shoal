@@ -1,109 +1,97 @@
-import React, { ReactElement } from 'react';
-import { render as rtlRender, RenderOptions } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import {
+  act,
+  render as rtlRender,
+  type RenderOptions,
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiProvider } from '../../services/api-context';
 import { ClusterProvider } from '../../features/clusters/ClusterContext';
 import { ImageLoadProvider } from '../../features/images/ImageLoadContext';
 import { PluginProvider } from '../../features/plugins/PluginProvider';
 
-/**
- * Custom render options with router support.
- */
-export interface CustomRenderOptions extends RenderOptions {
-  /** Initial route for MemoryRouter */
+export interface CustomRenderOptions extends Omit<RenderOptions, 'wrapper'> {
+  /** The address the app is at, with `path` for its parameters. */
   route?: string;
-  /** Path pattern for Route */
+  /** The route of the component, such as `/clusters/:name`. */
   path?: string;
-  /** Initial entries for MemoryRouter */
+  /** Every address the router has been at. */
   initialEntries?: string[];
-  /** Custom API mock (defaults to mockElectronAPI) */
+  /** The API (`mockElectronAPI` when it is not given). */
   api?: typeof window.electron;
 }
 
-/**
- * Provider wrapper for tests.
- */
-const AllTheProviders: React.FC<{
-  children: React.ReactNode;
-  initialEntries?: string[];
-  api?: typeof window.electron;
-}> = ({ children, initialEntries = ['/'], api }) => {
+function AppProviders({ children }: { children: ReactNode }) {
   return (
-    <ApiProvider api={api}>
-      <ClusterProvider>
-        <ImageLoadProvider>
-          <PluginProvider>
-            <MemoryRouter initialEntries={initialEntries}>
-              {children}
-            </MemoryRouter>
-          </PluginProvider>
-        </ImageLoadProvider>
-      </ClusterProvider>
-    </ApiProvider>
+    <ClusterProvider>
+      <ImageLoadProvider>
+        <PluginProvider>{children}</PluginProvider>
+      </ImageLoadProvider>
+    </ClusterProvider>
   );
-};
+}
 
-/**
- * Custom render function with router support.
- *
- * Wraps components in MemoryRouter for testing components that use routing.
- *
- * @param ui - Component to render
- * @param options - Render options including route configuration
- * @returns Render result from React Testing Library
- *
- * @example
- * ```typescript
- * // Simple render with router
- * render(<MyComponent />)
- *
- * // Render with specific route
- * render(<ClusterDetails />, {
- *   route: '/clusters/my-cluster',
- *   path: '/clusters/:name'
- * })
- * ```
- * @param ui
- * @param options
- */
-export function render(
+function renderInside(
+  Providers: (props: { children: ReactNode }) => ReactNode,
   ui: ReactElement,
-  options?: Omit<CustomRenderOptions, 'wrapper'>
+  {
+    route,
+    path,
+    initialEntries = [route ?? '/'],
+    api,
+    ...options
+  }: CustomRenderOptions = {}
 ) {
-  const { route, path, initialEntries, api, ...renderOptions } = options || {};
-
-  if (path && route) {
-    return rtlRender(
-      <ApiProvider api={api}>
-        <ClusterProvider>
-          <ImageLoadProvider>
-            <PluginProvider>
-              <MemoryRouter initialEntries={[route]}>
-                <Routes>
-                  <Route path={path} element={ui} />
-                </Routes>
-              </MemoryRouter>
-            </PluginProvider>
-          </ImageLoadProvider>
-        </ClusterProvider>
-      </ApiProvider>,
-      renderOptions
-    );
-  }
-
   return rtlRender(ui, {
-    wrapper: (props) => (
-      <AllTheProviders {...props} initialEntries={initialEntries} api={api} />
+    wrapper: ({ children }) => (
+      <ApiProvider api={api}>
+        <Providers>
+          <MemoryRouter initialEntries={initialEntries}>
+            {path ? (
+              <Routes>
+                <Route path={path} element={children} />
+              </Routes>
+            ) : (
+              children
+            )}
+          </MemoryRouter>
+        </Providers>
+      </ApiProvider>
     ),
-    ...renderOptions,
+    ...options,
   });
 }
 
-// Re-export everything from RTL
+/**
+ * Renders a component with the API and the router, and nothing else. What the
+ * component asks for when it appears is for the test to wait for.
+ *
+ * @example
+ * render(<Button>Save</Button>);
+ */
+export function render(ui: ReactElement, options?: CustomRenderOptions) {
+  return renderInside(({ children }) => children, ui, options);
+}
+
+/**
+ * Renders a component inside the providers of the app too (clusters, images and
+ * plugins), for one that reads them. They ask for their data when they appear,
+ * and this waits for the answers, those of the component included. To see what
+ * is on the screen before an answer, mock it with a promise that the test ends.
+ *
+ * @example
+ * await renderInApp(<ClusterDetails />, {
+ *   route: '/clusters/my-cluster',
+ *   path: '/clusters/:name',
+ * });
+ */
+export async function renderInApp(
+  ui: ReactElement,
+  options?: CustomRenderOptions
+) {
+  return act(async () => renderInside(AppProviders, ui, options));
+}
+
+// Everything else of React Testing Library, and userEvent.
 export * from '@testing-library/react';
-
-// Override render with our custom version
-export { render as default };
-
-// Re-export userEvent for convenience
 export { default as userEvent } from '@testing-library/user-event';

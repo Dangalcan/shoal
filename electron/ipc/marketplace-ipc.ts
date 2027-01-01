@@ -6,41 +6,38 @@
  * (MARKETPLACE_ENABLED, see utils/env-utils.ts).
  */
 
-import { ipcMain } from 'electron';
 import { marketplaceService } from '../services/marketplace/marketplace-service';
-import { wrapIpcHandler } from './ipc-utils';
+import { handleIpc } from './ipc-utils';
 import { assertMarketplaceEnabled } from '../utils/env-utils';
 
 export function registerMarketplaceIpcHandlers(): void {
-  ipcMain.handle(
-    'get-marketplace-plugins',
-    wrapIpcHandler('get-marketplace-plugins', async () => {
-      assertMarketplaceEnabled();
-      return await marketplaceService.getMarketplacePlugins();
-    })
-  );
+  handleIpc('get-marketplace-plugins', async () => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.getMarketplacePlugins();
+  });
 
-  ipcMain.handle(
-    'install-plugin',
-    wrapIpcHandler('install-plugin', async (_event, pluginId: string) => {
-      assertMarketplaceEnabled();
-      return await marketplaceService.installPlugin(pluginId);
-    })
-  );
+  handleIpc('prepare-plugin-install', async (_event, pluginId: string) => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.prepareInstall(pluginId);
+  });
 
-  ipcMain.handle(
-    'create-checkout',
-    wrapIpcHandler('create-checkout', async (_event, pluginId: string) => {
-      assertMarketplaceEnabled();
-      return await marketplaceService.createCheckout(pluginId);
-    })
-  );
+  handleIpc('install-plugin', async (_event, planId: string) => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.installPlugins(planId);
+  });
 
-  ipcMain.handle(
-    'get-checkout-status',
-    wrapIpcHandler('get-checkout-status', async (_event, sessionId: string) => {
-      assertMarketplaceEnabled();
-      return await marketplaceService.getCheckoutStatus(sessionId);
-    })
-  );
+  handleIpc('cancel-plugin-install', async (_event, planId: string) => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.cancelInstall(planId);
+  });
+
+  handleIpc('create-checkout', async (_event, pluginId: string) => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.createCheckout(pluginId);
+  });
+
+  handleIpc('get-checkout-status', async (_event, sessionId: string) => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.getCheckoutStatus(sessionId);
+  });
 }

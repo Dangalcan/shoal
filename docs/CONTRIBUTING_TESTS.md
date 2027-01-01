@@ -30,7 +30,7 @@ src/test/
 ├── fixtures/         # Test data and builders
 ├── mocks/            # Shared module mocks (toast, ...)
 └── utils/            # Test infrastructure
-    ├── render.tsx    # Custom render with providers
+    ├── render.tsx    # render, and renderInApp with the app's providers
     └── mocks.ts      # createMockElectronAPI utility
 
 electron/__tests__/   # Main-process service and IPC tests (node environment)
@@ -81,7 +81,12 @@ re-signs it (`node scripts/sign-plugin.js plugins/<id>`);
 
 ## Writing Component & Hook Tests
 
-Use the custom `render` utility from `src/test/utils/render.tsx`. It automatically wraps your component in `ApiProvider`, `ClusterProvider`, and `MemoryRouter`.
+`src/test/utils/render.tsx` has two ways to render a component:
+
+- **`render`** gives it the API and a router, and nothing else. Most components need no more.
+- **`await renderInApp`** puts it inside the providers of the app too: clusters, images and plugins. It is for a component that reads them, and `render` says so: `useClusterContext must be used within a ClusterProvider`. They ask for their data when they appear, and it waits for the answers, those of the component included.
+
+To see what is on the screen before an answer comes, mock it with a promise that the test ends when it wants to.
 
 ### 1. Basic Component Test
 
@@ -105,7 +110,7 @@ it('should render children and handle clicks', async () => {
 Use `createMockElectronAPI` to mock Electron IPC calls.
 
 ```typescript
-import { render, screen, waitFor } from '../utils';
+import { renderInApp, screen } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { ClusterDetails } from '../../pages/ClusterDetails';
 
@@ -114,11 +119,13 @@ it('should display cluster data from API', async () => {
     getNamespaces: vi.fn().mockResolvedValue({ success: true, data: ['default'] }),
   });
 
-  render(<ClusterDetails />, { api: mockApi });
-
-  await waitFor(() => {
-    expect(screen.getByText('default')).toBeInTheDocument();
+  await renderInApp(<ClusterDetails />, {
+    api: mockApi,
+    route: '/cluster/kind-dev',
+    path: '/cluster/:name',
   });
+
+  expect(screen.getByText('default')).toBeInTheDocument();
 });
 ```
 
@@ -156,7 +163,9 @@ The default mock already resolves `terminalCreate`, `onTerminalOutput` and
 
 End-to-End tests run the **compiled app** (`dist/` and `dist-electron/`), or a
 packaged executable when `SHOAL_E2E_EXECUTABLE` is set (see
-[E2E-TESTS.md](E2E-TESTS.md)).
+[E2E-TESTS.md](E2E-TESTS.md)). `kubectl` is the only tool they must have: each
+run ends with what it checked, what it left out and how to install what is
+missing.
 
 ### 1. Test Location
 
@@ -254,6 +263,8 @@ The test config relaxes only `noUncheckedIndexedAccess` (tests index
 - **Use `screen.getByRole`**: It's the most robust way to query elements.
 - **Mock the entire `Result<T>` pattern**: Ensure your mocks return `{ success: true, data: ... }`.
 - **Know what is reset**: `src/test/setup.ts` unmounts everything and runs `vi.clearAllMocks()` after each test. That forgets the calls, not what a mock was told to return: set that again in a `beforeEach`.
+- **Read what React says**: a test fails when React writes a mistake on the console, such as a list without keys, an element where HTML does not allow it or a value that is `NaN` (`src/test/utils/react-mistakes.ts`). Fix the component. When the mistake is what the test is about, silence it there with `vi.spyOn(console, 'error').mockImplementation(() => {})`, and restore it at the end.
+- **Wait for what the test starts**: `An update to X inside a test was not wrapped in act(...)` also makes it fail. Something changed on the screen when the test was no longer waiting: an answer of the bridge that came after the last `expect`, for example. Wait for what it brings, with `await screen.findByText(...)`, or `await waitFor(...)` on the result of a hook. Checking that the bridge was called is not enough, because the answer comes later. What the main process sends by itself goes in `act(() => listener(...))`, and time that passes in `await act(async () => vi.advanceTimersByTimeAsync(1000))`. Do not put the rest inside `act` only to make the message go away.
 - **See what a passing test writes**: only the output of a failing test is printed, a `console.log` of yours included (`silent` in `vitest.config.mts`). Add `--silent=false` to see it: `npx vitest run <file> --silent=false`.
 
 ### ❌ DON'T

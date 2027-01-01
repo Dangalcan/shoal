@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, waitFor, userEvent } from '../../utils';
+import { renderInApp, screen, within, waitFor, userEvent } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { mockToast } from '../../mocks/toast-mock';
 import type { MarketplaceEntry } from '../../../types';
@@ -124,12 +124,12 @@ describe('MarketplaceList', () => {
     });
   });
 
-  const renderList = () => render(<MarketplaceList />, { api });
+  const renderList = () => renderInApp(<MarketplaceList />, { api });
 
   it('shows a loading state until the first list arrives', async () => {
     const pending = deferred<Result<MarketplaceEntry[]>>();
     api.getMarketplacePlugins.mockReturnValueOnce(pending.promise);
-    renderList();
+    await renderList();
 
     expect(screen.getByText('Loading marketplace...')).toBeInTheDocument();
     expect(screen.queryByText('Featured')).not.toBeInTheDocument();
@@ -145,7 +145,7 @@ describe('MarketplaceList', () => {
   });
 
   it('features the three most popular plugins and lists the rest under All Plugins', async () => {
-    renderList();
+    await renderList();
 
     await screen.findByRole('heading', { name: 'Featured' });
     expect(sectionCards('Featured')).toEqual([
@@ -161,7 +161,7 @@ describe('MarketplaceList', () => {
   });
 
   it('builds the category sidebar from the catalogue with counts', async () => {
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     const sidebar = screen.getByRole('complementary');
@@ -200,7 +200,7 @@ describe('MarketplaceList', () => {
     'orders the remaining plugins by the %s sort',
     async (_key, label, expected) => {
       const user = userEvent.setup();
-      renderList();
+      await renderList();
       await screen.findByRole('heading', { name: 'Featured' });
 
       // Pick another sort first so "Most Popular" is a real change too.
@@ -222,7 +222,7 @@ describe('MarketplaceList', () => {
 
   it('shows only the selected category, without the featured row', async () => {
     const user = userEvent.setup();
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     const sidebar = screen.getByRole('complementary');
@@ -247,7 +247,7 @@ describe('MarketplaceList', () => {
 
   it('heads search results with their count', async () => {
     const user = userEvent.setup();
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     await user.type(
@@ -265,7 +265,7 @@ describe('MarketplaceList', () => {
       success: true,
       data: [prometheus, vault, helm],
     });
-    renderList();
+    await renderList();
 
     await waitFor(() => expect(visibleCards()).toHaveLength(3));
     expect(
@@ -279,7 +279,7 @@ describe('MarketplaceList', () => {
 
   it('sorts search results, featured plugins included', async () => {
     const user = userEvent.setup();
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     // "tr" is in the descriptions of Net Inspector, Log Tailer and Theme
@@ -312,7 +312,7 @@ describe('MarketplaceList', () => {
     'searches case-insensitively by %s and hides the featured row',
     async (_what, query, expected) => {
       const user = userEvent.setup();
-      renderList();
+      await renderList();
       await screen.findByRole('heading', { name: 'Featured' });
 
       await user.type(
@@ -329,7 +329,7 @@ describe('MarketplaceList', () => {
 
   it('searches within the selected category only', async () => {
     const user = userEvent.setup();
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     await user.click(
@@ -348,7 +348,7 @@ describe('MarketplaceList', () => {
 
   it('says when a search matches nothing', async () => {
     const user = userEvent.setup();
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     await user.type(
@@ -364,7 +364,7 @@ describe('MarketplaceList', () => {
 
   it('shows an empty state for an empty marketplace', async () => {
     api.getMarketplacePlugins.mockResolvedValue({ success: true, data: [] });
-    renderList();
+    await renderList();
 
     expect(
       await screen.findByText('No plugins in this category yet.')
@@ -386,7 +386,7 @@ describe('MarketplaceList', () => {
       success: false,
       error: 'Marketplace unreachable',
     });
-    renderList();
+    await renderList();
 
     expect(
       await screen.findByText('Marketplace unreachable')
@@ -410,7 +410,7 @@ describe('MarketplaceList', () => {
 
   it('keeps the list on screen while a refresh loads, then shows the new list', async () => {
     const user = userEvent.setup();
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     const refreshed = deferred<Result<MarketplaceEntry[]>>();
@@ -449,7 +449,7 @@ describe('MarketplaceList', () => {
 
   it('opens the detail modal for a clicked card and closes it again', async () => {
     const user = userEvent.setup();
-    renderList();
+    await renderList();
     await screen.findByRole('heading', { name: 'Featured' });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

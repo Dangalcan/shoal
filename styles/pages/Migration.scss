@@ -175,60 +175,21 @@
   margin: 0 auto 8px;
 }
 
-.migration-page__source {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* Each source is a card: a click anywhere on it chooses it. */
+.migration-page__sources .ui-radio {
   padding: 12px 14px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: var(--bg-secondary);
-  cursor: pointer;
 
-  &:hover {
+  &:hover,
+  &:has(:checked) {
     border-color: var(--color-primary);
   }
 
-  // The radio button is the card: show where the focus is on the card.
-  &:focus-within {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+  &:has(:checked) {
+    box-shadow: inset 0 0 0 1px var(--color-primary);
   }
-}
-
-.migration-page__source--selected {
-  border-color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px var(--color-primary);
-}
-
-// The radio button covers the card, unseen: a click anywhere on the card is
-// a click on it.
-.migration-page__source-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-.migration-page__source-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  font-size: var(--font-size-sm);
-}
-
-.migration-page__source-description {
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
 }
 
 .migration-page__badge {

@@ -143,7 +143,7 @@ export function PluginCard({
         >
           {isLoading ? (
             <>
-              <Loader2 size={14} className="animate-spin" />
+              <Loader2 size={14} className="icon-spin" />
               {plugin.state === 'enabled' ? 'Disabling...' : 'Enabling...'}
             </>
           ) : (
@@ -202,7 +202,7 @@ export function PluginCard({
             disabled={isLoading}
             title="Reload Plugin"
           >
-            <RotateCcw size={15} className={isLoading ? 'animate-spin' : ''} />
+            <RotateCcw size={15} className={isLoading ? 'icon-spin' : ''} />
           </button>
         )}
 

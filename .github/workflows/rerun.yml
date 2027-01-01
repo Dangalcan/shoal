@@ -1,0 +1,49 @@
+name: Start again what never started
+
+# When a workflow ends red, this looks at why. A job that GitHub found no
+# machine for is started again, up to three attempts in all. One that started
+# and failed is not touched (scripts/rerun-unstarted.js).
+
+on:
+  workflow_run:
+    # Every other workflow of this folder; a test compares the two lists.
+    workflows:
+      - Build/Release
+      - CI
+      - CodeQL
+      - Compatibility
+      - macOS
+      - Secret scan
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: Look at why it ended red
+    # Without a machine the run ends as a failure. One that a newer push
+    # replaced, or that somebody stopped, ends cancelled.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    permissions:
+      # To start a job again. This token can write, and the run may come from
+      # a pull request: nothing of it is checked out or run here.
+      actions: write
+      # To read why a job did not start.
+      checks: read
+      contents: read
+    steps:
+      # On this event it is always the default branch.
+      - name: Check out the script of master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Start again the jobs that no machine took
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/rerun-unstarted.js

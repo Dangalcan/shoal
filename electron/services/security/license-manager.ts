@@ -8,7 +8,8 @@
 import { randomUUID } from 'crypto';
 import { machineIdSync } from 'node-machine-id';
 import { pluginRegistry } from '../plugins/plugin-registry';
-import type { Result, PluginLicenseInfo } from '../../types/plugin-types';
+import type { PluginLicenseInfo } from '../../types/plugin-types';
+import type { Result } from '../../types/result';
 import { getErrorMessage } from '../../utils/error-utils';
 import { isProduction } from '../../utils/env-utils';
 import log from '../../logger';
@@ -188,7 +189,7 @@ export class LicenseManager {
       });
 
       log.info(`[LicenseManager] License activated for ${pluginId}`);
-      return { success: true };
+      return { success: true, data: undefined };
     } catch (error: unknown) {
       log.error('[LicenseManager] Activation failed:', error);
       return {
@@ -226,17 +227,13 @@ export class LicenseManager {
         licenseInfo: updatedInfo,
       });
 
-      return { success: true };
+      return { success: true, data: undefined };
     } catch (error: unknown) {
       return {
         success: false,
         error: getErrorMessage(error),
       };
     }
-  }
-
-  getLicenseInfo(pluginId: string): PluginLicenseInfo | undefined {
-    return pluginRegistry.getPlugin(pluginId)?.plugin.licenseInfo;
   }
 }
 

@@ -14,7 +14,7 @@ type Actions = ReturnType<typeof useResourceActions>;
 type Channel =
   'deleteResource' | 'rolloutRestart' | 'scaleResource' | 'runCronJob';
 
-const ACTIONS: [Channel, (actions: Actions) => Promise<void>][] = [
+const ACTIONS: [Channel, (actions: Actions) => Promise<unknown>][] = [
   ['deleteResource', (a) => a.handleDelete('web', 'shop', 'deployments')],
   ['rolloutRestart', (a) => a.handleRestart('web', 'shop', 'deployments')],
   ['scaleResource', (a) => a.handleScale('web', 'shop', 'deployments', 3)],

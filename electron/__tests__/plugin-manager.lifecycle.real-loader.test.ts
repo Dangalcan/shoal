@@ -343,10 +343,76 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     await manager.disablePlugin(PLUGIN_ID);
 
     expect(pluginLoader['localHandles'].has(PLUGIN_ID)).toBe(false);
-    expect(pluginLoader['sandboxCaches'].has(PLUGIN_ID)).toBe(false);
     await expect(
       manager.executePluginAction(PLUGIN_ID, 'localActivations')
     ).rejects.toThrow('not enabled');
+  });
+
+  it('a plugin whose folder was deleted stops all the same', async () => {
+    await manager.initialize();
+    await manager.enablePlugin(PLUGIN_ID);
+    const stopped = vi.fn();
+    pluginEventBus.once('plugin:deactivated', stopped);
+    fs.rmSync(pluginDir, { recursive: true, force: true, maxRetries: 3 });
+
+    await manager.disablePlugin(PLUGIN_ID);
+
+    expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('disabled');
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(pluginLoader['localHandles'].has(PLUGIN_ID)).toBe(false);
+    expect(pluginRegistry.getPluginContext(PLUGIN_ID)).toBeUndefined();
+    // Its subscriptions went too.
+    pluginEventBus.emitClusterConnected({ name: 'kind-dev' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(probe('connections')).toBe(0);
+  });
+
+  describe('replacePlugin', () => {
+    const newVersion = async () => {
+      fs.writeFileSync(
+        path.join(pluginDir, 'plugin.json'),
+        JSON.stringify({ ...MANIFEST, version: '2.0.0' })
+      );
+    };
+
+    it('stops a running plugin, changes its files and starts the new one', async () => {
+      await manager.initialize();
+      await manager.enablePlugin(PLUGIN_ID);
+      const replaceFiles = vi.fn(async () => {
+        expect(probe('deactivations')).toBe(1);
+        await newVersion();
+      });
+
+      await manager.replacePlugin(PLUGIN_ID, replaceFiles);
+
+      expect(replaceFiles).toHaveBeenCalledTimes(1);
+      expect(manager.getPlugin(PLUGIN_ID)?.manifest.version).toBe('2.0.0');
+      expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('enabled');
+      expect(probe('activations')).toBe(2);
+      await vi.advanceTimersByTimeAsync(TICK_MS);
+      expect(probe('ticks')).toBe(1);
+    });
+
+    it('does not start one that was disabled', async () => {
+      await manager.initialize();
+      await manager.replacePlugin(PLUGIN_ID, newVersion);
+      expect(manager.getPlugin(PLUGIN_ID)?.manifest.version).toBe('2.0.0');
+      expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('disabled');
+      expect(probe('activations')).toBe(0);
+    });
+
+    it('starts the old one again when the files cannot be changed', async () => {
+      await manager.initialize();
+      await manager.enablePlugin(PLUGIN_ID);
+      await expect(
+        manager.replacePlugin(PLUGIN_ID, () =>
+          Promise.reject(new Error('disk full'))
+        )
+      ).rejects.toThrow('disk full');
+      expect(manager.getPlugin(PLUGIN_ID)?.manifest.version).toBe('1.0.0');
+      expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('enabled');
+      expect(probe('activations')).toBe(2);
+    });
   });
 
   it('an action that never answers fails after its time, and the plugin goes on', async () => {
@@ -473,6 +539,25 @@ describe('PluginManager with the real PluginLoader (in-process plugin)', () => {
     expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('disabled');
     await vi.advanceTimersByTimeAsync(TICK_MS * 3);
     expect(probe('ticks')).toBe(0);
+  });
+
+  // Nothing could stop it afterwards: the registry no longer had it.
+  it('uninstalling a plugin that is still activating stops it too', async () => {
+    vi.spyOn(pathService, 'isBundledPluginId').mockResolvedValueOnce(false);
+    const { startup, cluster } = await startWithActivationInFlight(manager);
+
+    const uninstalled = manager.uninstallPlugin(PLUGIN_ID);
+    cluster.resolve([]);
+    await startup;
+    await uninstalled;
+
+    expect(pluginRegistry.hasPlugin(PLUGIN_ID)).toBe(false);
+    await vi.advanceTimersByTimeAsync(TICK_MS * 3);
+    pluginEventBus.emitClusterConnected('kind-dev');
+    await vi.advanceTimersByTimeAsync(TICK_MS);
+    for (const key of ['activations', 'ticks', 'connections']) {
+      expect(probe(key)).toBe(0);
+    }
   });
 
   // The signature is only a boundary if nothing starts what discovery refused:

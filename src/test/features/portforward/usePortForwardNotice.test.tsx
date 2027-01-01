@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
-import { act, createMockElectronAPI, render, screen } from '../../utils';
+import { act, createMockElectronAPI, renderInApp, screen } from '../../utils';
 import { mockToast } from '../../mocks/toast-mock';
 import { Layout } from '../../../layouts/Layout';
 import { PortForwards } from '../../../pages/PortForwards';
@@ -24,7 +24,7 @@ const forward: PortForwardInfo = {
   startedAt: '2026-12-30T10:00:00.000Z',
 };
 
-function openShoal(route: string) {
+async function openShoal(route: string) {
   const api = createMockElectronAPI();
   const listeners = new Set<ClosedListener>();
   api.portForwardList.mockResolvedValue({ success: true, data: [forward] });
@@ -32,7 +32,7 @@ function openShoal(route: string) {
     listeners.add(listener);
     return () => listeners.delete(listener);
   });
-  const { unmount } = render(
+  const { unmount } = await renderInApp(
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<p>Dashboard page</p>} />
@@ -44,8 +44,10 @@ function openShoal(route: string) {
   return {
     listeners,
     unmount,
-    close: (error?: string) =>
-      act(() => listeners.forEach((listener) => listener(forward, error))),
+    close: (error?: string) => {
+      api.portForwardList.mockResolvedValue({ success: true, data: [] });
+      act(() => listeners.forEach((listener) => listener(forward, error)));
+    },
   };
 }
 
@@ -55,7 +57,7 @@ describe('a tunnel that closes by itself', () => {
   });
 
   it('is told on a page that does not show the tunnels', async () => {
-    const { close, listeners, unmount } = openShoal('/');
+    const { close, listeners, unmount } = await openShoal('/');
     await screen.findByText('Dashboard page');
 
     close('error: lost connection to pod');
@@ -73,10 +75,11 @@ describe('a tunnel that closes by itself', () => {
   });
 
   it('is told once on the page of the tunnels', async () => {
-    const { close } = openShoal('/port-forwards');
+    const { close } = await openShoal('/port-forwards');
     await screen.findByText('service/web');
 
     close('error: lost connection to pod');
+    await screen.findByText('No active port forwards');
 
     expect(mockToast.warning).toHaveBeenCalledTimes(1);
   });

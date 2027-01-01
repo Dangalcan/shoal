@@ -38,6 +38,10 @@ export class StorageService {
       )
     `);
 
+    // Up to 0.10 the menu items of a plugin were kept here, among its own
+    // data (now in plugin-extensions.ts).
+    this.db.exec("DELETE FROM plugin_kv WHERE key = '__extensions__'");
+
     log.info(
       '[StorageService] Plugin storage database initialized at',
       tildify(dbPath)
@@ -97,24 +101,22 @@ export class StorageService {
   }
 
   /**
-   * Get a specific key across all plugins (returns a Map of pluginId -> value)
+   * Leaves nothing of an uninstalled plugin. SQLite only marks what it deletes
+   * as free, and a token would stay readable in the file; rewriting the file
+   * leaves that out.
    */
-  getAllByKey(key: string): Map<string, unknown> {
-    const rows = this.db!.prepare(
-      'SELECT plugin_id, value FROM plugin_kv WHERE key = ?'
-    ).all(key) as { plugin_id: string; value: string }[];
-
-    const result = new Map<string, unknown>();
-    for (const row of rows) {
-      try {
-        result.set(row.plugin_id, JSON.parse(row.value));
-      } catch {
-        log.error(
-          `[StorageService] Failed to parse value for ${row.plugin_id}:${key}`
-        );
-      }
+  forget(pluginId: string): void {
+    this.clear(pluginId);
+    try {
+      this.db!.exec('VACUUM');
+    } catch (error: unknown) {
+      // No room on the disk, or another program has the file. The rows are
+      // gone, and the rest of the uninstall goes on.
+      log.warn(
+        '[StorageService] Could not rewrite the storage file:',
+        getErrorMessage(error)
+      );
     }
-    return result;
   }
 
   /**

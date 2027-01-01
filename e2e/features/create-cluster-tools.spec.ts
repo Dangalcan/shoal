@@ -84,7 +84,7 @@ test('kind missing: the form says so and cannot be submitted @cluster-tools', as
   await window
     .locator('input.form-input[placeholder="my-cluster"]')
     .fill('never-created');
-  const submit = window.locator('.create-cluster-form .submit-button');
+  const submit = window.getByRole('button', { name: 'Create Cluster' });
   await expect(submit).toBeDisabled();
   await expect(submit).toHaveAttribute('title', 'Install kind first');
 
@@ -111,7 +111,7 @@ test('switching to k3d probes k3d instead @cluster-tools', async () => {
   await expect(panel('Docker is not running')).toContainText(
     'k3d runs the cluster nodes'
   );
-  const submit = window.locator('.create-cluster-form .submit-button');
+  const submit = window.getByRole('button', { name: 'Create Cluster' });
   await expect(submit).toHaveAttribute('title', 'Install k3d first');
 
   await k3d.getByRole('button', { name: 'Install instructions' }).click();
@@ -133,7 +133,7 @@ test('"Check again" finds kind once it is installed @cluster-tools', async () =>
   stubs.remove('kind');
   await kind.getByRole('button', { name: 'Check again' }).click();
   await expect(kind).toHaveCount(0, { timeout: 30_000 });
-  const submit = window.locator('.create-cluster-form .submit-button');
+  const submit = window.getByRole('button', { name: 'Create Cluster' });
   await expect(submit).toBeEnabled();
   // Docker is still down, and the form keeps saying so.
   await expect(panel('Docker is not running')).toBeVisible();

@@ -9,8 +9,7 @@
 
 import { randomUUID } from 'crypto';
 import path from 'path';
-import { ipcMain } from 'electron';
-import { wrapIpcHandler, assertContext } from './ipc-utils';
+import { handleIpc, assertContext } from './ipc-utils';
 import { pickFiles } from './pick-files';
 import { migrationService } from '../services/migration/migration-service';
 import { manifestDb } from '../database';
@@ -163,93 +162,75 @@ function assertManifestEntries(
 }
 
 export function registerMigrationIpcHandlers(): void {
-  ipcMain.handle(
-    'migration:select-files',
-    wrapIpcHandler(
-      'migration:select-files',
-      async (_event, source: unknown) => {
-        assertSource(source);
-        const filePaths = await pickFiles(migrationService.picker(source));
-        return filePaths && rememberSelection(selections, source, filePaths);
-      }
-    )
-  );
+  handleIpc('migration:select-files', async (_event, source: unknown) => {
+    assertSource(source);
+    const filePaths = await pickFiles(migrationService.picker(source));
+    return filePaths && rememberSelection(selections, source, filePaths);
+  });
 
-  ipcMain.handle(
+  handleIpc(
     'migration:select-variable-files',
-    wrapIpcHandler(
-      'migration:select-variable-files',
-      async (_event, source: unknown, addTo: unknown) => {
-        assertSource(source);
-        const picker = migrationService.variablesPicker(source);
-        if (!picker) throw new Error('This source takes no variable files');
-        // The files picked before, which the new ones come after: their
-        // order is the order they are applied in, and a later one wins.
-        const earlier = variableFilesOf(addTo, source) ?? [];
-        const picked = await pickFiles(picker);
-        if (!picked) return null;
-        // The dialog hands a multiple selection over in no order one can
-        // count on: by name, so the same pick always gives the same result.
-        const added = [...picked].sort((a, b) =>
-          path.basename(a).localeCompare(path.basename(b))
-        );
-        return rememberSelection(variableSelections, source, [
-          ...new Set([...earlier, ...added]),
-        ]);
-      }
-    )
+    async (_event, source: unknown, addTo: unknown) => {
+      assertSource(source);
+      const picker = migrationService.variablesPicker(source);
+      if (!picker) throw new Error('This source takes no variable files');
+      // The files picked before, which the new ones come after: their
+      // order is the order they are applied in, and a later one wins.
+      const earlier = variableFilesOf(addTo, source) ?? [];
+      const picked = await pickFiles(picker);
+      if (!picked) return null;
+      // The dialog hands a multiple selection over in no order one can
+      // count on: by name, so the same pick always gives the same result.
+      const added = [...picked].sort((a, b) =>
+        path.basename(a).localeCompare(path.basename(b))
+      );
+      return rememberSelection(variableSelections, source, [
+        ...new Set([...earlier, ...added]),
+      ]);
+    }
   );
 
-  ipcMain.handle(
+  handleIpc(
     'migration:convert',
-    wrapIpcHandler(
-      'migration:convert',
-      async (
-        _event,
-        token: unknown,
-        variablesToken: unknown,
-        typedValues: unknown
-      ) => {
-        if (typeof token !== 'string' || !token.trim()) {
-          throw new Error('Selection token is required');
-        }
-        const selection = selections.get(token);
-        if (!selection) {
-          throw new Error('File selection expired: pick the file again');
-        }
-        const variableFiles = variableFilesOf(variablesToken, selection.source);
-        const variableValues = variableValuesOf(typedValues, selection.source);
-        return await migrationService.convert(
-          selection.source,
-          selection.filePaths,
-          {
-            ...(variableFiles ? { variableFiles } : {}),
-            ...(variableValues.length > 0 ? { variableValues } : {}),
-          }
-        );
+    async (
+      _event,
+      token: unknown,
+      variablesToken: unknown,
+      typedValues: unknown
+    ) => {
+      if (typeof token !== 'string' || !token.trim()) {
+        throw new Error('Selection token is required');
       }
-    )
+      const selection = selections.get(token);
+      if (!selection) {
+        throw new Error('File selection expired: pick the file again');
+      }
+      const variableFiles = variableFilesOf(variablesToken, selection.source);
+      const variableValues = variableValuesOf(typedValues, selection.source);
+      return await migrationService.convert(
+        selection.source,
+        selection.filePaths,
+        {
+          ...(variableFiles ? { variableFiles } : {}),
+          ...(variableValues.length > 0 ? { variableValues } : {}),
+        }
+      );
+    }
   );
 
-  ipcMain.handle(
-    'migration:import',
-    wrapIpcHandler(
-      'migration:import',
-      async (_event, args: MigrationImportArgs) => {
-        assertProjectName(args?.projectName);
-        assertContext(args.contextName);
-        assertManifestEntries(args.manifests);
+  handleIpc('migration:import', async (_event, args: MigrationImportArgs) => {
+    assertProjectName(args?.projectName);
+    assertContext(args.contextName);
+    assertManifestEntries(args.manifests);
 
-        const result: MigrationImportResult = manifestDb.importFolder(
-          args.projectName.trim(),
-          args.manifests.map((manifest) => ({
-            name: manifest.name.trim(),
-            cluster_context: args.contextName,
-            content: manifest.content,
-          }))
-        );
-        return result;
-      }
-    )
-  );
+    const result: MigrationImportResult = manifestDb.importFolder(
+      args.projectName.trim(),
+      args.manifests.map((manifest) => ({
+        name: manifest.name.trim(),
+        cluster_context: args.contextName,
+        content: manifest.content,
+      }))
+    );
+    return result;
+  });
 }

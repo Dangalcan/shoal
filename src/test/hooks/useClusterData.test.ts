@@ -1,5 +1,5 @@
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { useClusterData } from '../../hooks/useClusterData';
 import { useApi } from '../../services/api-context';
 
@@ -63,7 +63,36 @@ describe('useClusterData', () => {
     expect(result.current.items).toEqual([{ metadata: { name: 'pod1' } }]);
   });
 
-  it('should not set autoRefreshInterval if autoRefresh is false', async () => {
+  it('wants a fresh list when it is asked for, and not by itself', async () => {
+    mockApi.getResources.mockResolvedValue([]);
+    const { result } = renderHook(() =>
+      useClusterData('my-context', 'pods', 'default')
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const wasFresh = () =>
+      mockApi.getResources.mock.calls.map(([args]) => args.fresh);
+    expect(wasFresh()).toEqual([undefined]);
+
+    await act(() => result.current.fetchData());
+    expect(wasFresh()).toEqual([undefined, true]);
+
+    vi.useFakeTimers();
+    try {
+      const { unmount } = renderHook(() =>
+        useClusterData('my-context', 'pods', 'default')
+      );
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(wasFresh()).toEqual([undefined, true, undefined, undefined]);
+  });
+
+  it('asks once when the refresh is off', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    mockApi.getResources.mockResolvedValue([]);
     const { useLocalStorage } = await import('../../hooks/useLocalStorage');
     vi.mocked(useLocalStorage).mockImplementation(
       (key: string, initialValue: any) => {
@@ -73,9 +102,8 @@ describe('useClusterData', () => {
       }
     );
 
-    const { result } = renderHook(() =>
-      useClusterData('my-context', 'pods', 'default')
-    );
-    expect(result.current.loading).toBe(true);
+    renderHook(() => useClusterData('my-context', 'pods', 'default'));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(mockApi.getResources).toHaveBeenCalledTimes(1);
   });
 });

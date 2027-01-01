@@ -15,7 +15,7 @@ const CHANNELS = fs
   .flatMap((file) => [
     ...fs
       .readFileSync(path.join(IPC_DIR, file), 'utf8')
-      .matchAll(/ipcMain\.handle\(\s*'([^']+)'/g),
+      .matchAll(/handleIpc\(\s*'([^']+)'/g),
   ])
   .map((match) => match[1]);
 

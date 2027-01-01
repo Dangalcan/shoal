@@ -342,7 +342,7 @@ describe('resource-monitor renderer', () => {
     });
 
     it('draws a flat line when the cluster uses no CPU', async () => {
-      sdk.kubernetes.getPodMetrics.mockResolvedValue(null);
+      sdk.kubernetes.getPodMetrics.mockResolvedValue([{ cpuMillicores: 0 }]);
       const { container } = renderWidget();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(15_000);
@@ -353,16 +353,24 @@ describe('resource-monitor renderer', () => {
       expect(screen.getByTitle('Cluster CPU: 0m')).toBeInTheDocument();
     });
 
-    it('keeps the counts without metrics-server, and no alarm when none is unhealthy', async () => {
-      sdk.kubernetes.getPods.mockResolvedValue([PODS[0]]);
-      sdk.kubernetes.getPodMetrics.mockRejectedValue(new Error('no metrics'));
-      const { container } = renderWidget();
+    it.each([
+      ['an empty list', () => Promise.resolve([])],
+      ['an error', () => Promise.reject(new Error('no metrics'))],
+    ])(
+      'keeps the counts without metrics-server (%s), and no alarm when none is unhealthy',
+      async (_case, metrics) => {
+        sdk.kubernetes.getPods.mockResolvedValue([PODS[0]]);
+        sdk.kubernetes.getPodMetrics.mockImplementation(metrics);
+        const { container } = renderWidget();
 
-      await waitFor(() => expect(stat('Running')).toBe('1 / 1'));
-      expect(stat('Unhealthy')).toBe('0');
-      expect(container.querySelector('.ui-tone-error')).toBeNull();
-      expect(screen.queryByText('Cluster CPU')).not.toBeInTheDocument();
-    });
+        await waitFor(() => expect(stat('Running')).toBe('1 / 1'));
+        expect(stat('Unhealthy')).toBe('0');
+        expect(container.querySelector('.ui-tone-error')).toBeNull();
+        // Not a CPU of zero, which is another thing.
+        await act(async () => {});
+        expect(screen.queryByText('Cluster CPU')).not.toBeInTheDocument();
+      }
+    );
 
     it('treats an answer that is not a list as no pods', async () => {
       sdk.kubernetes.getPods.mockResolvedValue(undefined);
@@ -371,18 +379,51 @@ describe('resource-monitor renderer', () => {
       expect(stat('Running')).toBe('0 / 0');
     });
 
-    it('logs a failed update and keeps the last counts', async () => {
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-      sdk.kubernetes.getCurrentContext.mockRejectedValue(new Error('down'));
+    it('shows no figures before the pods are read', () => {
+      sdk.kubernetes.getPods.mockReturnValue(new Promise(() => {}));
       renderWidget();
 
-      await waitFor(() =>
-        expect(error).toHaveBeenCalledWith(
-          '[Resource Monitor] widget update failed:',
-          expect.any(Error)
-        )
+      expect(stat('Running')).toBe('–');
+      expect(stat('Unhealthy')).toBe('–');
+    });
+
+    it('says why it has no figures in place of the last ones, until it can read again', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      sdk.kubernetes.getPods
+        .mockResolvedValueOnce(PODS)
+        .mockRejectedValueOnce(new Error('kubectl: connection refused'));
+      renderWidget();
+      await waitFor(() => expect(stat('Running')).toBe('1 / 4'));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Could not read the pods: kubectl: connection refused'
       );
-      expect(stat('Running')).toBe('0 / 0');
+      expect(screen.queryByText('Running')).not.toBeInTheDocument();
+      expect(error).toHaveBeenCalledWith(
+        '[Resource Monitor] widget update failed:',
+        expect.any(Error)
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(stat('Running')).toBe('1 / 4');
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('says that no context is active', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      sdk.kubernetes.getCurrentContext.mockRejectedValue(
+        new Error('kubectl: error: current-context is not set')
+      );
+      renderWidget();
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /^No active context$/
+      );
     });
 
     it('stops updating once removed', async () => {

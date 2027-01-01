@@ -14,6 +14,7 @@ import {
 import { PodViewerModal } from '../components/modals/PodViewerModal';
 import { ClusterBadges } from '../features/clusters/ClusterBadges';
 import { useClusterContext } from '../features/clusters/ClusterContext';
+import { clusterPath } from '../features/clusters/cluster-path';
 import { Button, Badge, Card, Animate } from '../components/ui';
 import { useApi } from '../services/api-context';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -126,8 +127,7 @@ export function Dashboard() {
   const navigate = useNavigate();
   // Under the HashRouter navigate() returns nothing; the promise in its type
   // belongs to the data routers.
-  const openCluster = (cluster: string) =>
-    void navigate(`/cluster/${encodeURIComponent(cluster)}`);
+  const openCluster = (cluster: string) => void navigate(clusterPath(cluster));
   const api = useApi();
   const {
     clusters,
@@ -220,7 +220,7 @@ export function Dashboard() {
               <Button
                 onClick={() => navigate('/create-cluster')}
                 variant="primary"
-                className="w-full"
+                className="btn--full"
                 icon={<Plus size={18} />}
               >
                 Create New Cluster
@@ -228,7 +228,7 @@ export function Dashboard() {
               <div className="divider-text">or</div>
               <Button
                 variant="secondary"
-                className="w-full"
+                className="btn--full"
                 onClick={() => navigate('/clusters')}
               >
                 Manage Existing Clusters

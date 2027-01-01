@@ -1,14 +1,7 @@
 import { existsSync, statSync } from 'fs';
 import os from 'os';
 import path from 'path';
-
-export type ShellFamily = 'windows' | 'unix';
-
-export interface LocalShellInfo {
-  id: string;
-  label: string;
-  family: ShellFamily;
-}
+import type { LocalShellInfo } from '../../types/terminal-types';
 
 export interface ResolvedLocalShell extends LocalShellInfo {
   file: string;

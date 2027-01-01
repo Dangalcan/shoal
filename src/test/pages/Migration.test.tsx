@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Migration } from '../../pages/Migration';
-import { render, screen, fireEvent, waitFor } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { NOMAD_WARNINGS_URL } from '../../features/migration/sources';
@@ -44,7 +44,7 @@ describe('Migration Page', () => {
   });
 
   it('renders the page header', async () => {
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('Migrate to Kubernetes')).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe('Migration Page', () => {
       data: { tool: 'kompose', installed: false },
     });
 
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('kompose not found')).toBeInTheDocument();
@@ -72,12 +72,12 @@ describe('Migration Page', () => {
   });
 
   it('offers Docker Compose first, and Nomad beside it', async () => {
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
 
     expect(
       await screen.findByRole('radio', { name: 'Docker Compose' })
     ).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Nomad' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Nomad Beta' })).not.toBeChecked();
     expect(mockApi.getToolStatus).toHaveBeenCalledWith('kompose');
     expect(mockApi.getToolStatus).not.toHaveBeenCalledWith('nomad');
   });
@@ -93,7 +93,7 @@ describe('Migration Page', () => {
         success: true,
         data: { tool: 'kompose', installed: true, version: '1.38.0' },
       });
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
 
     fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
 
@@ -102,7 +102,7 @@ describe('Migration Page', () => {
   });
 
   it('shows the select step when kompose is available', async () => {
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('Select compose file')).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('Migration Page', () => {
   });
 
   it('shows manifests, warnings and local image hints after conversion', async () => {
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
     await waitFor(() => {
       expect(screen.getByText('Select compose file')).toBeInTheDocument();
     });
@@ -132,7 +132,7 @@ describe('Migration Page', () => {
   });
 
   it('imports the manifests and shows the done step', async () => {
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
     await waitFor(() => {
       expect(screen.getByText('Select compose file')).toBeInTheDocument();
     });
@@ -157,7 +157,7 @@ describe('Migration Page', () => {
 
   it('shows the conversion in progress on the select button', async () => {
     mockApi.migrationConvert = vi.fn(() => new Promise<never>(() => {}));
-    render(<Migration />, { api: mockApi });
+    await renderInApp(<Migration />, { api: mockApi });
 
     fireEvent.click(await screen.findByText('Select compose file'));
 
@@ -225,12 +225,12 @@ describe('Migration Page', () => {
     });
 
     const chooseNomad = async () => {
-      fireEvent.click(await screen.findByRole('radio', { name: 'Nomad' }));
+      fireEvent.click(await screen.findByRole('radio', { name: 'Nomad Beta' }));
       return await screen.findByRole('button', { name: 'Select job files' });
     };
 
     it('converts the picked job files and shows what the converter says', async () => {
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
 
       fireEvent.click(await chooseNomad());
 
@@ -262,7 +262,7 @@ describe('Migration Page', () => {
         success: true,
         data: { ...nomad, variableFiles: ['prod.vars.hcl'] },
       });
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
       const selectJobs = await chooseNomad();
 
       fireEvent.click(
@@ -316,7 +316,7 @@ describe('Migration Page', () => {
             typedVariables: ['image', 'replicas'],
           },
         });
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
 
       fireEvent.click(await chooseNomad());
 
@@ -358,7 +358,7 @@ describe('Migration Page', () => {
     });
 
     it('has no variable files for Docker Compose', async () => {
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
 
       expect(
         await screen.findByRole('button', { name: 'Select compose file' })
@@ -369,7 +369,7 @@ describe('Migration Page', () => {
     });
 
     it('imports into a folder named after the source', async () => {
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
       fireEvent.click(await chooseNomad());
 
       fireEvent.click(await screen.findByText('Import 2 manifests'));
@@ -383,12 +383,14 @@ describe('Migration Page', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Migrate another project' })
       );
-      expect(await screen.findByRole('radio', { name: 'Nomad' })).toBeChecked();
+      expect(
+        await screen.findByRole('radio', { name: 'Nomad Beta' })
+      ).toBeChecked();
     });
 
     it('works without the nomad CLI, and says what the CLI is for', async () => {
       mockApi.getToolStatus = without('nomad');
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
 
       const select = await chooseNomad();
 
@@ -402,7 +404,7 @@ describe('Migration Page', () => {
     });
 
     it('says nothing about a nomad CLI that is there', async () => {
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
 
       await chooseNomad();
 
@@ -415,7 +417,7 @@ describe('Migration Page', () => {
 
     it('does not need kompose', async () => {
       mockApi.getToolStatus = without('kompose');
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
       expect(await screen.findByText('kompose not found')).toBeInTheDocument();
       expect(screen.queryByText('Select compose file')).not.toBeInTheDocument();
 
@@ -426,7 +428,7 @@ describe('Migration Page', () => {
 
     it('keeps the source while a conversion runs', async () => {
       mockApi.migrationConvert = vi.fn(() => new Promise<never>(() => {}));
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
 
       fireEvent.click(await chooseNomad());
 
@@ -434,12 +436,12 @@ describe('Migration Page', () => {
       expect(
         screen.getByRole('radio', { name: 'Docker Compose' })
       ).toBeDisabled();
-      expect(screen.getByRole('radio', { name: 'Nomad' })).toBeDisabled();
+      expect(screen.getByRole('radio', { name: 'Nomad Beta' })).toBeDisabled();
     });
   });
 
   it('opens the Manifests page from the done step', async () => {
-    render(
+    await renderInApp(
       <Routes>
         <Route path="/migration" element={<Migration />} />
         <Route path="*" element={<CurrentPath />} />
@@ -473,7 +475,7 @@ describe('Migration Page', () => {
         success: true,
         data: { ...conversion, locallyBuiltImages: ['api:dev'] },
       });
-      render(<Migration />, { api: mockApi });
+      await renderInApp(<Migration />, { api: mockApi });
       fireEvent.click(await screen.findByText('Select compose file'));
       await screen.findByText('Locally built images');
     };

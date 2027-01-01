@@ -45,7 +45,7 @@ export function PortForwards() {
             disabled={loading}
             title="Refresh"
           >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={14} className={loading ? 'icon-spin' : ''} />
             Refresh
           </Button>
         }

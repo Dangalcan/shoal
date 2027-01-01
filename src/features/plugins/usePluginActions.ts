@@ -10,12 +10,22 @@ import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
 import type {
   Plugin,
+  PluginInstallPlan,
   PluginScaffoldOptions,
 } from '../../../electron/types/plugin-types';
 
+/** A plugin that is here and checked, with the ones it needs. */
+export interface PreparedInstall {
+  install: () => Promise<void>;
+  /** Deletes what was brought. */
+  cancel: () => Promise<void>;
+}
+
 export function usePluginActions(
   plugins: Plugin[],
-  refreshPlugins: () => Promise<void>
+  refreshPlugins: () => Promise<void>,
+  /** Asks the user about the plugins that one brings with it. */
+  acceptPlan: (plan: PluginInstallPlan) => Promise<boolean>
 ) {
   const api = useApi();
 
@@ -40,8 +50,7 @@ export function usePluginActions(
     const result = await api.enablePlugin(pluginId);
     if (!result.success)
       throw new Error(result.error || 'Failed to enable plugin');
-    const autoDeps: string[] = Array.isArray(result.data) ? result.data : [];
-    const depNames = autoDeps.map(
+    const depNames = result.data.map(
       (id) => plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     );
     await refreshPlugins();
@@ -56,8 +65,8 @@ export function usePluginActions(
     const result = await api.disablePlugin(pluginId);
     if (!result.success)
       throw new Error(result.error || 'Failed to disable plugin');
-    const cascaded = result.data ?? [];
-    const cascadeNames = (cascaded as string[]).map(
+    // One that needs several of them comes once for each.
+    const cascadeNames = [...new Set(result.data)].map(
       (id) => plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     );
     await refreshPlugins();
@@ -97,11 +106,49 @@ export function usePluginActions(
       'Failed to deactivate license'
     );
 
-  const installPlugin = (pluginId: string) =>
-    handleActionResult(
-      () => api.installPlugin(pluginId),
-      'Failed to install plugin'
-    );
+  const installPlan = async (plan: PluginInstallPlan): Promise<void> => {
+    const result = await api.installPlugin(plan.id);
+    // Also when it failed: the ones before it are installed.
+    await refreshPlugins();
+    if (!result.success)
+      throw new Error(result.error || 'Failed to install plugin');
+    const { previousVersionsAt } = result.data;
+    if (previousVersionsAt.length > 0) {
+      toast.warning('The previous version is still on the disk', {
+        description: `The new one is installed, but Shoal could not delete the old one, perhaps because another program is using it. It tries again each time it starts. It is in ${previousVersionsAt.join(' and ')}`,
+        duration: 20_000,
+      });
+    }
+  };
+
+  /**
+   * Brings a plugin of the marketplace and the ones it needs, without
+   * installing them, and asks the user when there are others. Null when they
+   * do not want them. The caller has to install it or cancel it.
+   */
+  const prepareInstall = async (
+    pluginId: string
+  ): Promise<PreparedInstall | null> => {
+    const result = await api.preparePluginInstall(pluginId);
+    if (!result.success)
+      throw new Error(result.error || 'Failed to install plugin');
+    const plan = result.data;
+    const cancel = async () => {
+      await api.cancelPluginInstall(plan.id);
+    };
+    if (plan.plugins.length > 1 && !(await acceptPlan(plan))) {
+      await cancel();
+      return null;
+    }
+    return { install: () => installPlan(plan), cancel };
+  };
+
+  /** False when the user did not want the other plugins it needs. */
+  const installPlugin = async (pluginId: string): Promise<boolean> => {
+    const prepared = await prepareInstall(pluginId);
+    await prepared?.install();
+    return prepared !== null;
+  };
 
   const saveSettings = async (
     pluginId: string,
@@ -205,6 +252,7 @@ export function usePluginActions(
     activateLicense,
     startTrial,
     deactivateLicense,
+    prepareInstall,
     installPlugin,
     saveSettings,
     generatePlugin,

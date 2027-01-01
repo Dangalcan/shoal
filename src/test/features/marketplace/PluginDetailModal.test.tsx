@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { render, screen, within, waitFor, userEvent } from '../../utils';
+import { renderInApp, screen, within, waitFor, userEvent } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { mockToast } from '../../mocks/toast-mock';
 import type { MarketplaceEntry } from '../../../types';
-import type { Result } from '../../../types/result';
 import type {
   Plugin,
   PluginManifest,
@@ -58,7 +57,7 @@ describe('PluginDetailModal', () => {
   });
 
   const renderModal = (entry: MarketplaceEntry = paidEntry) =>
-    render(<PluginDetailModal entry={entry} onClose={onClose} />, { api });
+    renderInApp(<PluginDetailModal entry={entry} onClose={onClose} />, { api });
 
   /** Installs `plugin` locally, then renders and waits for it to load. */
   async function renderOwned(
@@ -66,13 +65,13 @@ describe('PluginDetailModal', () => {
     entry: MarketplaceEntry = paidEntry
   ) {
     api.getPlugins.mockResolvedValue({ success: true, data: [plugin] });
-    renderModal(entry);
+    await renderModal(entry);
     await waitFor(() => expect(api.getPlugins).toHaveBeenCalled());
   }
 
   describe('header and details', () => {
-    it('titles the dialog with the plugin name, author and version', () => {
-      renderModal();
+    it('titles the dialog with the plugin name, author and version', async () => {
+      await renderModal();
 
       const dialog = screen.getByRole('dialog', { name: 'Helm Manager' });
       expect(
@@ -80,8 +79,8 @@ describe('PluginDetailModal', () => {
       ).toBeInTheDocument();
     });
 
-    it('shows the plugin icon when the entry has one', () => {
-      renderModal({ ...paidEntry, icon: '/icons/helm.svg' });
+    it('shows the plugin icon when the entry has one', async () => {
+      await renderModal({ ...paidEntry, icon: '/icons/helm.svg' });
 
       expect(screen.getByRole('img', { name: 'Helm Manager' })).toHaveAttribute(
         'src',
@@ -89,21 +88,22 @@ describe('PluginDetailModal', () => {
       );
     });
 
-    it('falls back to a generic icon without an entry icon', () => {
-      renderModal();
+    it('falls back to a generic icon without an entry icon', async () => {
+      await renderModal();
 
       expect(
         screen.queryByRole('img', { name: 'Helm Manager' })
       ).not.toBeInTheDocument();
     });
 
-    it('shows the category in its colour, rating and price of a paid plugin', () => {
-      renderModal({ ...paidEntry, rating: 4.5, reviews: 12 });
+    it('shows the category in its colour, rating and price of a paid plugin', async () => {
+      await renderModal({ ...paidEntry, rating: 4.5, reviews: 12 });
 
       const badge = screen.getByText('DevTools');
-      expect(badge).toHaveStyle({
-        color: 'rgb(217, 119, 6)',
-      });
+      // Half of it is the text of the theme, or it could not be read.
+      expect(badge.style.color).toBe(
+        'color-mix(in srgb, #d97706 50%, var(--text-primary))'
+      );
       expect(badge.style.background).toBe(
         'color-mix(in srgb, rgb(217, 119, 6) 13%, transparent 87%)'
       );
@@ -116,11 +116,13 @@ describe('PluginDetailModal', () => {
       expect(screen.queryByText('Free')).not.toBeInTheDocument();
     });
 
-    it('uses the theme colour for an unknown category and says Free without a rating', () => {
-      renderModal({ ...freeEntry, category: 'FinOps' });
+    it('uses the theme colour for an unknown category and says Free without a rating', async () => {
+      await renderModal({ ...freeEntry, category: 'FinOps' });
 
       const badge = screen.getByText('FinOps');
-      expect(badge.style.color).toBe('var(--color-primary)');
+      expect(badge.style.color).toBe(
+        'color-mix(in srgb, var(--color-primary) 50%, var(--text-primary))'
+      );
       expect(badge.style.background).toBe(
         'color-mix(in srgb, var(--color-primary) 13%, transparent)'
       );
@@ -136,8 +138,8 @@ describe('PluginDetailModal', () => {
       expect(screen.getByText('Free')).toBeInTheDocument();
     });
 
-    it('prefers the long description and shows tags and the changelog', () => {
-      renderModal({
+    it('prefers the long description and shows tags and the changelog', async () => {
+      await renderModal({
         ...paidEntry,
         longDescription: 'Install, upgrade and roll back Helm releases.',
         tags: ['helm', 'charts'],
@@ -159,8 +161,8 @@ describe('PluginDetailModal', () => {
       expect(screen.getByText('2.0.1: fixed rollback')).toBeInTheDocument();
     });
 
-    it('falls back to the short description and leaves out empty sections', () => {
-      renderModal({ ...paidEntry, longDescription: '' });
+    it('falls back to the short description and leaves out empty sections', async () => {
+      await renderModal({ ...paidEntry, longDescription: '' });
 
       expect(
         screen.getByRole('heading', { name: 'About' })
@@ -177,16 +179,16 @@ describe('PluginDetailModal', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('leaves out the permissions section for an empty permission list', () => {
-      renderModal({ ...paidEntry, manifest: { permissions: [] } });
+    it('leaves out the permissions section for an empty permission list', async () => {
+      await renderModal({ ...paidEntry, manifest: { permissions: [] } });
 
       expect(
         screen.queryByRole('heading', { name: 'Permissions' })
       ).not.toBeInTheDocument();
     });
 
-    it('explains known permissions and shows unknown ones by name', () => {
-      renderModal({
+    it('explains known permissions and shows unknown ones by name', async () => {
+      await renderModal({
         ...paidEntry,
         manifest: { permissions: ['kubernetes', 'helm', 'telemetry'] },
       });
@@ -212,7 +214,7 @@ describe('PluginDetailModal', () => {
 
     it('closes from the close button', async () => {
       const user = userEvent.setup();
-      renderModal();
+      await renderModal();
 
       await user.click(screen.getByRole('button', { name: 'Close modal' }));
 
@@ -221,16 +223,16 @@ describe('PluginDetailModal', () => {
   });
 
   describe('screenshot gallery', () => {
-    it('has no gallery without screenshots', () => {
-      renderModal();
+    it('has no gallery without screenshots', async () => {
+      await renderModal();
 
       expect(
         screen.queryByRole('img', { name: /screenshot/i })
       ).not.toBeInTheDocument();
     });
 
-    it('shows a single screenshot without navigation or thumbnails', () => {
-      renderModal({ ...paidEntry, screenshots: ['/shots/one.png'] });
+    it('shows a single screenshot without navigation or thumbnails', async () => {
+      await renderModal({ ...paidEntry, screenshots: ['/shots/one.png'] });
 
       expect(
         screen.getByRole('img', { name: 'Helm Manager screenshot 1' })
@@ -248,7 +250,7 @@ describe('PluginDetailModal', () => {
 
     it('steps through several screenshots with wrap-around and thumbnails', async () => {
       const user = userEvent.setup();
-      renderModal({
+      await renderModal({
         ...paidEntry,
         screenshots: ['/shots/one.png', '/shots/two.png', '/shots/three.png'],
       });
@@ -290,13 +292,13 @@ describe('PluginDetailModal', () => {
   describe('install and ownership actions', () => {
     it('installs a free plugin, showing progress until it is installed', async () => {
       const user = userEvent.setup();
-      const install = deferred<Result<void>>();
+      const install = deferred<Awaited<ReturnType<typeof api.installPlugin>>>();
       api.installPlugin.mockReturnValueOnce(install.promise);
-      renderModal(freeEntry);
+      await renderModal(freeEntry);
 
       await user.click(screen.getByRole('button', { name: 'Install' }));
 
-      expect(api.installPlugin).toHaveBeenCalledWith('helm-manager');
+      expect(api.installPlugin).toHaveBeenCalledWith('plan-helm-manager');
       expect(
         screen.getByRole('button', { name: 'Installing...' })
       ).toBeDisabled();
@@ -305,7 +307,7 @@ describe('PluginDetailModal', () => {
         success: true,
         data: [installedPlugin()],
       });
-      install.resolve({ success: true, data: undefined });
+      install.resolve({ success: true, data: { previousVersionsAt: [] } });
 
       expect(
         await screen.findByRole('button', { name: 'Installed' })
@@ -345,7 +347,7 @@ describe('PluginDetailModal', () => {
         ).not.toBeInTheDocument();
         await user.click(update);
 
-        expect(api.installPlugin).toHaveBeenCalledWith('helm-manager');
+        expect(api.installPlugin).toHaveBeenCalledWith('plan-helm-manager');
         await waitFor(() =>
           expect(mockToast.success).toHaveBeenCalledWith(
             'Helm Manager installed successfully!',
@@ -365,7 +367,7 @@ describe('PluginDetailModal', () => {
         });
         return { success: true, data: undefined };
       });
-      renderModal();
+      await renderModal();
 
       await user.click(
         screen.getByRole('button', { name: 'Buy & Install — $19' })
@@ -380,7 +382,7 @@ describe('PluginDetailModal', () => {
         'helm-manager',
         'LIC-MOCK'
       );
-      expect(api.installPlugin).toHaveBeenCalledWith('helm-manager');
+      expect(api.installPlugin).toHaveBeenCalledWith('plan-helm-manager');
       expect(mockToast.success).toHaveBeenCalledWith(
         'Helm Manager purchased and installed!',
         expect.objectContaining({ id: expect.anything() })
@@ -392,7 +394,7 @@ describe('PluginDetailModal', () => {
       const checkout =
         deferred<Awaited<ReturnType<typeof api.createCheckout>>>();
       api.createCheckout.mockReturnValueOnce(checkout.promise);
-      renderModal();
+      await renderModal();
 
       await user.click(
         screen.getByRole('button', { name: 'Buy & Install — $19' })
@@ -423,7 +425,7 @@ describe('PluginDetailModal', () => {
         success: true,
         data: { status: 'pending' },
       });
-      renderModal();
+      await renderModal();
 
       await user.click(
         screen.getByRole('button', { name: 'Buy & Install — $19' })
@@ -547,10 +549,10 @@ describe('PluginDetailModal', () => {
   });
 
   describe('a plugin this Shoal cannot run', () => {
-    it('explains why and offers no install', () => {
+    it('explains why and offers no install', async () => {
       const incompatible =
         'This plugin needs Shoal >=0.10.0; this is Shoal 0.9.3. Update Shoal to use it.';
-      renderModal({
+      await renderModal({
         ...paidEntry,
         engines: { shoal: '>=0.10.0' },
         incompatible,

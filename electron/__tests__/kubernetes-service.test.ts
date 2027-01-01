@@ -313,7 +313,9 @@ describe('KubernetesService', () => {
     it('forces the deletion of a pod, and of nothing else', async () => {
       execResolves('deleted');
 
-      await service.deleteResource('pods', 'p1', 'default', 'dev', true);
+      await service.deleteResource('pods', 'p1', 'default', 'dev', {
+        force: true,
+      });
       expect(lastArgs()).toEqual([
         ...['delete', 'pods', 'p1', '--grace-period=0', '--force'],
         ...['--context', 'dev', '-n', 'default'],
@@ -321,9 +323,23 @@ describe('KubernetesService', () => {
 
       mockSafeExec.mockClear();
       await expect(
-        service.deleteResource('statefulsets', 'db', 'default', 'dev', true)
+        service.deleteResource('statefulsets', 'db', 'default', 'dev', {
+          force: true,
+        })
       ).rejects.toThrow('Only the deletion of a pod can be forced');
       expect(mockSafeExec).not.toHaveBeenCalled();
+    });
+
+    it('does not wait for it to be gone when it is told so', async () => {
+      execResolves('deleted');
+
+      await service.deleteResource('pods', 'p1', 'default', 'dev', {
+        wait: false,
+      });
+      expect(lastArgs()).toEqual([
+        ...['delete', 'pods', 'p1', '--wait=false'],
+        ...['--context', 'dev', '-n', 'default'],
+      ]);
     });
 
     it('never deletes through a read alias', async () => {
@@ -509,6 +525,22 @@ describe('pod metrics', () => {
     await expect(svc.getCurrentContext()).rejects.toThrow(
       'kubectl is not installed'
     );
+  });
+
+  it('getContextNamespaces lists the contexts that have a namespace', async () => {
+    const svc = new KubernetesService();
+    mockSafeExec.mockResolvedValue({
+      stdout: 'kind-dev\t\njane+dev=x@y (EU)\tteam-a\r\n',
+      stderr: '',
+    });
+
+    await expect(svc.getContextNamespaces()).resolves.toEqual({
+      'jane+dev=x@y (EU)': 'team-a',
+    });
+
+    // With no kubeconfig at all kubectl prints nothing and exits 0.
+    mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
+    await expect(svc.getContextNamespaces()).resolves.toEqual({});
   });
 
   it('getPodMetrics runs kubectl top and parses output', async () => {

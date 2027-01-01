@@ -151,6 +151,7 @@ export function createResourceModalTests(
   it('should handle close button', async () => {
     const onClose = vi.fn();
     render(<Component {...defaultProps} onClose={onClose} />);
+    await screen.findByText(contentMatcher);
 
     const closeBtn = screen.getByText('Close');
     fireEvent.click(closeBtn);

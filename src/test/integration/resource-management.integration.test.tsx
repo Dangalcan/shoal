@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '../utils';
+import { renderInApp, screen, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Layout } from '../../layouts/Layout';
 import { ClusterDetails } from '../../pages/ClusterDetails';
@@ -62,7 +62,7 @@ describe('Resource Management Integration', () => {
           return { success: true, data: [] };
         });
 
-      render(<AppRoutes />, {
+      await renderInApp(<AppRoutes />, {
         initialEntries: ['/cluster/integration-cluster'],
         api: mockApi,
       });

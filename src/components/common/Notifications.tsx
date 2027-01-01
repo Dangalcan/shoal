@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Toaster } from 'sonner';
 
 /**
@@ -25,21 +26,26 @@ function endHover({ target }: MouseEvent) {
   );
 }
 
-/** The notifications of the app, at the top right. */
+/**
+ * The notifications of the app, at the bottom right. How far from the bottom is
+ * in Notifications.scss: it depends on the dialog that is open, and CSS only
+ * finds one that comes before in the document, so they are the last thing in it.
+ */
 export function Notifications() {
   useEffect(() => {
     document.addEventListener('mouseover', endHover);
     return () => document.removeEventListener('mouseover', endHover);
   }, []);
-  return (
+  return createPortal(
     <Toaster
-      position="top-right"
+      position="bottom-right"
       closeButton
       richColors
       toastOptions={{
         // The reasons of kubectl are one per line.
-        classNames: { description: 'whitespace-pre-line' },
+        classNames: { description: 'notification__description' },
       }}
-    />
+    />,
+    document.body
   );
 }

@@ -6,25 +6,37 @@
  */
 
 import path from 'path';
-import fs from 'fs/promises';
-import { createWriteStream } from 'fs';
 import { randomUUID } from 'crypto';
-import { pipeline } from 'stream/promises';
+import fs from 'fs/promises';
 import { app } from 'electron';
 import semver from 'semver';
-import { Result, MarketplaceEntry } from '../../types/plugin-types';
-import {
-  cleanupTempFile,
-  extractZipSafe,
-  verifyFileChecksum,
-} from '../../utils/fs-utils';
+import type {
+  MarketplaceEntry,
+  PluginInstallPlan,
+  PluginInstallation,
+} from '../../types/plugin-types';
+import type { Result } from '../../types/result';
 import { getErrorMessage } from '../../utils/error-utils';
-import { isProduction } from '../../utils/env-utils';
+import { isMarketplaceEnabled, isProduction } from '../../utils/env-utils';
 import { pluginManager } from '../plugins/plugin-manager';
 import { assertValidPluginId, checkEngine } from '../plugins/plugin-validator';
 import { pathService } from '../plugins/path-service';
+import { planInstall } from './install-plan';
+import {
+  discardStaged,
+  installStaged,
+  stagePlugin,
+  type StagedPlugin,
+} from './plugin-installer';
 import { machineIdSync } from 'node-machine-id';
 import log from '../../logger';
+
+/** A plugin that has a newer version in the catalog. */
+interface PluginUpdate {
+  pluginId: string;
+  hasUpdate: boolean;
+  latestVersion: string;
+}
 
 export interface CheckoutSession {
   sessionId: string;
@@ -51,6 +63,25 @@ export function withCompatibility(entry: MarketplaceEntry): MarketplaceEntry {
   if (!isProduction()) return entry;
   const problem = checkEngine(entry, appVersion());
   return problem ? { ...entry, incompatible: problem } : entry;
+}
+
+/** Why an install stopped, and how each plugin of it was left. */
+function describeFailure(
+  reason: string,
+  plan: StagedPlugin[],
+  installed: string[]
+): string {
+  const [failed, ...rest] = plan
+    .slice(installed.length)
+    .map(({ manifest }) => manifest.name);
+  if (plan.length === 1) return reason;
+  return [
+    `${failed} could not be installed: ${reason.replace(/\.$/, '')}.`,
+    installed.length > 0 && `Installed: ${installed.join(', ')}.`,
+    rest.length > 0 && `Not installed: ${rest.join(', ')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export class MarketplaceService {
@@ -161,11 +192,33 @@ export class MarketplaceService {
   }
 
   /**
+   * Marks the installed plugins that have a newer version. Does nothing while
+   * the marketplace is disabled, so no request leaves the app.
+   */
+  async markUpdates(): Promise<void> {
+    if (!isMarketplaceEnabled()) return;
+    const result = await this.checkForUpdates(
+      pluginManager.getPlugins().map(({ manifest }) => ({
+        id: manifest.id,
+        version: manifest.version,
+      }))
+    );
+    if (!result.success) return;
+    for (const { pluginId, hasUpdate, latestVersion } of result.data) {
+      const plugin = pluginManager.getPlugin(pluginId);
+      if (plugin && hasUpdate) {
+        plugin.hasUpdate = true;
+        plugin.latestVersion = latestVersion;
+      }
+    }
+  }
+
+  /**
    * Check for updates for a list of installed plugins.
    */
   async checkForUpdates(
     installedPlugins: { id: string; version: string }[]
-  ): Promise<Result<unknown[]>> {
+  ): Promise<Result<PluginUpdate[]>> {
     if (installedPlugins.length === 0) return { success: true, data: [] };
 
     try {
@@ -175,7 +228,7 @@ export class MarketplaceService {
       // (their engines.shoal); older backends ignore it.
       const url = `${this.BACKEND_URL}/plugins/check-updates?ids=${encodeURIComponent(ids)}&versions=${encodeURIComponent(versions)}&appVersion=${encodeURIComponent(appVersion())}`;
 
-      const updates = await this.fetchJson<unknown[]>(url);
+      const updates = await this.fetchJson<PluginUpdate[]>(url);
       return { success: true, data: updates };
     } catch (error: unknown) {
       if (isProduction()) {
@@ -194,7 +247,7 @@ export class MarketplaceService {
       if (!fallback.success || !fallback.data)
         return { success: false, error: fallback.error };
 
-      const updates: unknown[] = [];
+      const updates: PluginUpdate[] = [];
       for (const installed of installedPlugins) {
         const latest = fallback.data.find((p) => p.id === installed.id);
         if (latest && this.isNewer(latest.version, installed.version)) {
@@ -209,129 +262,126 @@ export class MarketplaceService {
     }
   }
 
+  /** The plans that were shown to the user and have no answer yet. */
+  private readonly plans = new Map<string, StagedPlugin[]>();
+
   /**
-   * Install/Update a plugin from the marketplace.
+   * Brings a plugin of the marketplace, or its newer version, and the ones it
+   * needs. Nothing is installed until `installPlugins`.
    */
-  async installPlugin(pluginId: string): Promise<Result<void>> {
+  async prepareInstall(pluginId: string): Promise<Result<PluginInstallPlan>> {
     try {
-      // Guard against path traversal: pluginId becomes a directory name below.
-      assertValidPluginId(pluginId);
-
-      // 1. Get metadata
-      const detailsResult = await this.getPluginDetails(pluginId);
-      if (!detailsResult.success || !detailsResult.data) {
-        throw new Error(
-          detailsResult.error || 'Could not find plugin in marketplace'
-        );
-      }
-
-      const plugin = detailsResult.data;
-      if (plugin.incompatible) {
-        throw new Error(plugin.incompatible);
-      }
-      log.info(
-        `[MarketplaceService] Installing ${plugin.name} v${plugin.version}...`
+      const planned = await planInstall(pluginId, {
+        installed: pluginManager.getPlugins(),
+        bring: (id, range) => this.bring(id, range),
+        discard: discardStaged,
+      });
+      const id = randomUUID();
+      this.plans.set(
+        id,
+        planned.map(({ plugin }) => plugin)
       );
+      return {
+        success: true,
+        data: {
+          id,
+          plugins: planned.map(({ plugin: { manifest }, neededBy }) => ({
+            id: manifest.id,
+            name: manifest.name,
+            version: manifest.version,
+            installedVersion: pluginManager.getPlugin(manifest.id)?.manifest
+              .version,
+            permissions: manifest.permissions ?? [],
+            neededBy,
+          })),
+        },
+      };
+    } catch (error: unknown) {
+      log.error(`[MarketplaceService] ${pluginId} cannot be installed:`, error);
+      return { success: false, error: getErrorMessage(error) };
+    }
+  }
 
-      // 2. Prepare install directory
-      const pluginsDir = path.join(app.getPath('userData'), 'plugins');
-      const pluginDir = path.join(pluginsDir, pluginId);
-      await fs.rm(pluginDir, { recursive: true, force: true });
+  /**
+   * One plugin of a plan. With `range` it is one that another needs, and one
+   * that serves; without it, the one the user asked for.
+   */
+  private async bring(pluginId: string, range?: string): Promise<StagedPlugin> {
+    // Guard against path traversal: pluginId becomes a directory name.
+    assertValidPluginId(pluginId);
 
-      if (plugin.downloadUrl.startsWith('local://')) {
-        // Bundled plugin shipped with the app
-        const sourcePath = path.join(
-          pathService.getBundledPluginsDir(),
-          pluginId
-        );
-        log.info(
-          `[MarketplaceService] Installing "${pluginId}" from bundled source: ${sourcePath}`
-        );
+    const details = await this.getPluginDetails(pluginId);
+    if (!details.success) throw new Error(details.error);
+    const entry = details.data;
+    if (!entry) throw new Error('Could not find plugin in marketplace');
+    // The entry is what gets installed, and its id is the one that names the
+    // folder: it has to be the one that was asked for and checked above.
+    if (entry.id !== pluginId) {
+      throw new Error(
+        `The marketplace answered with another plugin than "${pluginId}"`
+      );
+    }
+    if (entry.incompatible) throw new Error(entry.incompatible);
+    if (range !== undefined) this.assertServes(entry, range);
+    log.info(
+      `[MarketplaceService] Bringing ${entry.name} v${entry.version}...`
+    );
+    return stagePlugin(entry);
+  }
 
-        try {
-          await fs.access(sourcePath);
-        } catch {
-          throw new Error(
-            `Bundled plugin source not found at: ${sourcePath}. ` +
-              'Ensure the plugin is included in the application bundle.'
-          );
-        }
+  /** @throws when the catalog has the plugin, and not for this case */
+  private assertServes(entry: MarketplaceEntry, range: string): void {
+    const present = pluginManager.getPlugin(entry.id);
+    if (present?.bundled) {
+      // A copy of the marketplace is never read before the one of Shoal.
+      throw new Error(
+        `the version ${range} is needed, and this Shoal comes with ${present.manifest.version}`
+      );
+    }
+    if (!semver.satisfies(entry.version, range)) {
+      throw new Error(
+        `the version ${range} is needed, and the marketplace has ${entry.version}`
+      );
+    }
+    if (entry.price > 0 && !present) {
+      throw new Error('it is a paid plugin. Get that one first');
+    }
+  }
 
-        await fs.mkdir(pluginDir, { recursive: true });
-        await fs.cp(sourcePath, pluginDir, { recursive: true });
-        log.info(
-          `[MarketplaceService] Copied bundled plugin "${pluginId}" to ${pluginDir}`
-        );
-      } else if (
-        plugin.downloadUrl.startsWith('http://') ||
-        plugin.downloadUrl.startsWith('https://')
-      ) {
-        // Full download from backend
-        log.info(
-          `[MarketplaceService] Downloading ${plugin.name} from ${plugin.downloadUrl}`
-        );
-        const response = await fetch(plugin.downloadUrl, {
-          signal: AbortSignal.timeout(60_000),
-        });
-        if (!response.ok || !response.body) {
-          throw new Error(
-            `Download failed: ${response.status} ${response.statusText}`
-          );
-        }
-
-        // Nothing from the catalog in the name but the validated id: its
-        // version could carry path segments out of the temp folder.
-        const zipPath = path.join(
-          app.getPath('temp'),
-          `${pluginId}-${randomUUID()}.zip`
-        );
-        const fileStream = createWriteStream(zipPath);
-        // A web ReadableStream is async-iterable in Node, which is what
-        // pipeline() accepts as a source.
-        await pipeline(response.body, fileStream);
-
-        try {
-          // Verify archive integrity before touching it. A checksum is
-          // required in production; in dev a missing checksum is allowed
-          // (local backend may not provide one yet).
-          if (plugin.checksum) {
-            await verifyFileChecksum(zipPath, plugin.checksum);
-            log.info(
-              `[MarketplaceService] Checksum verified for "${pluginId}"`
-            );
-          } else if (isProduction()) {
-            throw new Error(
-              `Refusing to install "${pluginId}": marketplace entry has no checksum.`
-            );
-          } else {
-            log.warn(
-              `[MarketplaceService] No checksum for "${pluginId}" (dev only) — skipping integrity check.`
-            );
-          }
-
-          await fs.mkdir(pluginDir, { recursive: true });
-          // Zip-slip-safe extraction (validates entries stay within pluginDir).
-          await extractZipSafe(zipPath, pluginDir);
-          log.info(`[MarketplaceService] Extracted plugin to ${pluginDir}`);
-        } finally {
-          await cleanupTempFile(zipPath, '[MarketplaceService] plugin zip');
-        }
-      } else {
-        throw new Error(
-          `Unsupported download URL scheme for plugin "${pluginId}". Expected local:// or http(s)://`
-        );
+  /** Installs what `prepareInstall` brought, in order. */
+  async installPlugins(planId: string): Promise<Result<PluginInstallation>> {
+    const plan = this.takePlan(planId);
+    const installed: string[] = [];
+    const previousVersionsAt: string[] = [];
+    try {
+      for (const plugin of plan) {
+        const previous = await installStaged(plugin);
+        if (previous) previousVersionsAt.push(previous);
+        installed.push(plugin.manifest.name);
       }
-
-      // 3. Refresh discovery to register the new plugin
-      await pluginManager.refreshDiscovery(pluginId);
-      return { success: true };
+      return { success: true, data: { previousVersionsAt } };
     } catch (error: unknown) {
       log.error('[MarketplaceService] Installation failed:', error);
       return {
         success: false,
-        error: getErrorMessage(error),
+        error: describeFailure(getErrorMessage(error), plan, installed),
       };
+    } finally {
+      await Promise.all(plan.map(discardStaged));
     }
+  }
+
+  /** Deletes what `prepareInstall` brought. */
+  async cancelInstall(planId: string): Promise<Result<void>> {
+    await Promise.all(this.takePlan(planId).map(discardStaged));
+    return { success: true, data: undefined };
+  }
+
+  private takePlan(planId: string): StagedPlugin[] {
+    const plan = this.plans.get(planId);
+    if (!plan) throw new Error('This install was cancelled or done already');
+    this.plans.delete(planId);
+    return plan;
   }
 
   /**

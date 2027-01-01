@@ -32,6 +32,13 @@
       display: flex;
       align-items: center;
       gap: var(--spacing-sm);
+
+      /* No taller than the name, so that the row keeps its height */
+      .status-badge {
+        flex-shrink: 0;
+        padding-block: 0;
+        letter-spacing: normal;
+      }
     }
   }
 
@@ -47,6 +54,57 @@
     &-muted {
       color: var(--text-muted);
     }
+  }
+}
+
+/* The addresses of an Ingress. The list of all of them is in the top layer,
+   under its cell or over it, and touches it: the mouse goes from one to the
+   other without leaving. */
+.address-cell {
+  anchor-name: --address-cell;
+  anchor-scope: --address-cell;
+}
+
+.address-link {
+  color: var(--color-info);
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-info);
+    outline-offset: -1px;
+    border-radius: 2px;
+  }
+}
+
+.address-cell-list {
+  position-anchor: --address-cell;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  /* It goes with its cell when the table scrolls it out of sight */
+  position-visibility: anchors-visible;
+  inset: auto;
+  margin: 0;
+  max-width: 32rem;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: var(--spacing-xs) 0;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  background-color: var(--card-bg);
+  box-shadow: var(--shadow-lg);
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  li {
+    padding: var(--spacing-xs) var(--spacing-lg);
   }
 }
 

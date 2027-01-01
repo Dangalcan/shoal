@@ -1,4 +1,4 @@
-import { cn } from '../../../lib/utils';
+import { RadioGroup } from '../../../components/ui';
 import { MIGRATION_SOURCES, MIGRATION_SOURCE_ORDER } from '../sources';
 import type { MigrationSource } from '../../../types';
 
@@ -11,41 +11,26 @@ export interface SourcePickerProps {
 /** What to migrate from: one radio button per source. */
 export function SourcePicker({ value, onChange, disabled }: SourcePickerProps) {
   return (
-    <div
+    <RadioGroup
+      value={value}
+      onChange={(source) => onChange(source as MigrationSource)}
+      disabled={disabled}
       className="migration-page__sources"
-      role="radiogroup"
-      aria-label="Migrate from"
-    >
-      {MIGRATION_SOURCE_ORDER.map((source) => {
-        const info = MIGRATION_SOURCES[source];
-        return (
-          <label
-            key={source}
-            className={cn(
-              'migration-page__source',
-              value === source && 'migration-page__source--selected'
-            )}
-          >
-            <input
-              type="radio"
-              className="migration-page__source-input"
-              name="migration-source"
-              value={source}
-              checked={value === source}
-              disabled={disabled}
-              onChange={() => onChange(source)}
-              aria-label={info.label}
-            />
-            <span className="migration-page__source-name">
-              {info.label}
-              {info.beta && <span className="migration-page__badge">Beta</span>}
-            </span>
-            <span className="migration-page__source-description">
-              {info.description}
-            </span>
-          </label>
-        );
+      ariaLabel="Migrate from"
+      options={MIGRATION_SOURCE_ORDER.map((source) => {
+        const { label, beta, description } = MIGRATION_SOURCES[source];
+        return {
+          value: source,
+          label: beta ? (
+            <>
+              {label} <span className="migration-page__badge">Beta</span>
+            </>
+          ) : (
+            label
+          ),
+          hint: description,
+        };
       })}
-    </div>
+    />
   );
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '../utils';
-import { createMockElectronAPI } from '../utils/mocks';
+import { renderInApp, screen, fireEvent, waitFor, within } from '../utils';
+import { createMockElectronAPI, plannedPlugin } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
 import { makePlugin } from '../features/plugins/plugin-fixtures';
 import Plugins from '../../pages/Plugins';
@@ -57,7 +57,7 @@ describe('Plugins page actions', () => {
     api.getPlugins = vi
       .fn()
       .mockResolvedValue({ success: true, data: plugins });
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
     await screen.findByText(
       plugins[0]?.manifest.name ?? 'No plugins installed.'
     );
@@ -172,7 +172,10 @@ describe('Plugins page actions', () => {
     ).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
 
-    await waitFor(() => expect(api.installPlugin).toHaveBeenCalledWith('helm'));
+    await waitFor(() =>
+      expect(api.installPlugin).toHaveBeenCalledWith('plan-helm')
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(mockToast.success).toHaveBeenCalledWith(
         'Plugin updated successfully.',
@@ -181,7 +184,48 @@ describe('Plugins page actions', () => {
     );
   });
 
-  it('disables an enabled plugin before uninstalling it', async () => {
+  it('does not update a plugin when the user does not want what it needs', async () => {
+    api.preparePluginInstall.mockResolvedValueOnce({
+      success: true,
+      data: {
+        id: 'some-plan',
+        plugins: [
+          plannedPlugin({ id: 'charts', name: 'Charts' }),
+          plannedPlugin({
+            id: 'helm',
+            name: 'Helm Manager',
+            installedVersion: '1.0.0',
+          }),
+        ],
+      },
+    });
+    await renderPage();
+
+    fireEvent.click(
+      within(card('Helm Manager')).getByRole('button', { name: 'Update' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Update' })
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole('dialog', {
+          name: 'Update Helm Manager and what it needs?',
+        })
+      ).getByRole('button', { name: 'Cancel' })
+    );
+
+    await waitFor(() =>
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'Helm Manager was not updated.',
+        expect.anything()
+      )
+    );
+    expect(api.cancelPluginInstall).toHaveBeenCalledWith('some-plan');
+    expect(api.installPlugin).not.toHaveBeenCalled();
+  });
+
+  it('uninstalls an enabled plugin without a word about disabling', async () => {
     await renderPage();
 
     fireEvent.click(within(card('Watcher')).getByTitle('Uninstall Plugin'));
@@ -194,7 +238,8 @@ describe('Plugins page actions', () => {
     await waitFor(() =>
       expect(api.uninstallPlugin).toHaveBeenCalledWith('watcher')
     );
-    expect(api.disablePlugin).toHaveBeenCalledWith('watcher');
+    // The main process stops it, and the ones that need it.
+    expect(api.disablePlugin).not.toHaveBeenCalled();
   });
 
   it('uninstalls a disabled plugin directly', async () => {
@@ -214,6 +259,84 @@ describe('Plugins page actions', () => {
     );
     expect(api.disablePlugin).not.toHaveBeenCalled();
   });
+
+  it('names the plugins that go with the one that is uninstalled', async () => {
+    const needs = (id: string, ...ids: string[]) =>
+      makePlugin({
+        manifest: {
+          id,
+          name: `The ${id}`,
+          dependencies: Object.fromEntries(ids.map((dep) => [dep, '^1.0.0'])),
+        },
+      });
+    // The last one needs the first through the second, and they need each other.
+    await renderPage([
+      watcher,
+      needs('charts', 'watcher', 'alerts'),
+      { ...needs('alerts', 'charts'), licenseInfo: { isActive: true } },
+      helm,
+    ]);
+
+    fireEvent.click(within(card('Watcher')).getByTitle('Uninstall Plugin'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'deleted in the same way: The charts, The alerts (and its license).'
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    );
+
+    fireEvent.click(
+      within(card('Helm Manager')).getByTitle('Uninstall Plugin')
+    );
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      /starts from nothing\.(?! The)/
+    );
+  });
+
+  it.each([
+    [
+      'with a license',
+      { isActive: true, licenseKey: 'KEY-1' },
+      'Its settings, its license and everything it has stored are deleted',
+    ],
+    [
+      'with a license that cannot be read',
+      { isActive: false, licenseKey: '' },
+      'Its settings, its license and everything it has stored are deleted',
+    ],
+    [
+      'whose license was deactivated',
+      { isActive: false, licenseKey: undefined },
+      'Its settings and everything it has stored are deleted',
+    ],
+    [
+      // The key is saved, and goes too.
+      'with a license that has expired',
+      { isActive: false, licenseKey: 'KEY-1' },
+      'Its settings, its license and everything it has stored are deleted',
+    ],
+    [
+      'without one',
+      undefined,
+      'Its settings and everything it has stored are deleted',
+    ],
+  ])(
+    'says what is deleted before uninstalling a plugin %s',
+    async (_name, licenseInfo, deleted) => {
+      await renderPage([{ ...watcher, licenseInfo }]);
+
+      fireEvent.click(within(card('Watcher')).getByTitle('Uninstall Plugin'));
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText(deleted)).toHaveProperty(
+        'tagName',
+        'STRONG'
+      );
+      expect(dialog).toHaveTextContent(
+        `Uninstall Watcher? ${deleted} with its files. If you install it again, it starts from nothing.`
+      );
+    }
+  );
 
   it('closes the uninstall confirmation without uninstalling', async () => {
     await renderPage();
@@ -357,7 +480,7 @@ describe('Plugins page actions', () => {
     api.getPlugins = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'IPC down' });
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
 
     expect(await screen.findByText('IPC down')).toBeInTheDocument();
     const calls = vi.mocked(api.getPlugins).mock.calls.length;
@@ -368,9 +491,9 @@ describe('Plugins page actions', () => {
     );
   });
 
-  it('shows a spinner while plugins load', () => {
+  it('shows a spinner while plugins load', async () => {
     api.getPlugins = vi.fn(() => new Promise(() => {}));
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
 
     expect(screen.getByText('Loading plugins...')).toBeInTheDocument();
   });

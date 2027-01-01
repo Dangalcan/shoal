@@ -18,6 +18,8 @@
   width: 95%;
   max-width: 900px;
   max-height: 90vh;
+  /* The notifications keep clear of its buttons (Notifications.scss) */
+  anchor-name: --dialog;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -190,7 +192,23 @@
   background-color: var(--bg-primary);
   border-radius: 0.75rem;
   border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
+}
+
+/* The rows scroll, and not the dialog with its header and its count */
+.base-modal-content:has(> .modal-table-container) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-table-scroll {
+  min-height: 0;
+  overflow: auto;
+  @include scrollbar();
 }
 
 .modal-table {
@@ -201,6 +219,7 @@
 
 .modal-table-head {
   @include table-head-base();
+  @include table-head-in-sight();
 
   th {
     padding: var(--spacing-md);

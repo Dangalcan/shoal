@@ -11,6 +11,7 @@
  */
 
 import type { ElectronAPI } from '../../../types.d';
+import type { RoutedMethod } from './protocol';
 
 interface ResultLike {
   success: boolean;
@@ -34,8 +35,13 @@ function unwrap(res: unknown): unknown {
 export function createElectronInvoker(
   electron: ElectronAPI
 ): (method: string, args: unknown[]) => Promise<unknown> {
-  const routes: Record<string, (args: unknown[]) => Promise<unknown>> = {
-    'kubernetes.getResources': (a) => electron.getResources(a[0] as never),
+  type Route = (args: unknown[]) => Promise<unknown>;
+  type ListArgs = Parameters<ElectronAPI['getResources']>[0];
+  // Every method of the table and nothing else, or this does not compile.
+  const routed: Record<RoutedMethod, Route> = {
+    // Never `fresh`: what several plugins poll is read once for all of them.
+    'kubernetes.getResources': (a) =>
+      electron.getResources({ ...(a[0] as ListArgs), fresh: undefined }),
     'kubernetes.getPods': (a) => electron.getPods(a[0] as string),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
     'kubernetes.getLogs': (a) => electron.getLogs(a[0] as never),
@@ -63,6 +69,8 @@ export function createElectronInvoker(
       ),
     'ui.openExternal': (a) => electron.openExternal(a[0] as string),
   };
+
+  const routes: Record<string, Route> = routed;
 
   return async (method: string, args: unknown[]): Promise<unknown> => {
     const route = Object.prototype.hasOwnProperty.call(routes, method)

@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useState,
   useRef,
   useCallback,
@@ -25,6 +26,7 @@ import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
 import { withoutTerminalCodes } from '../../lib/terminal-codes';
 import { useApi } from '../../services/api-context';
+import { blocksOf, LogLines } from '../../features/logs/LogLines';
 import {
   appendLogLines,
   EMPTY_LOG_BUFFER,
@@ -68,7 +70,7 @@ function footerStatusText(
   } else {
     text = 'Connecting to the log stream...';
   }
-  if (buffer.truncated) {
+  if (buffer.dropped > 0) {
     text += ` (last ${MAX_BUFFERED_LINES.toLocaleString('en-US')} lines kept)`;
   }
   return text;
@@ -185,7 +187,7 @@ function LogViewerDialog({
             lines: withoutTerminalCodes(result.data || 'No logs found.').split(
               '\n'
             ),
-            truncated: false,
+            dropped: 0,
             source: 'snapshot',
           });
         } else {
@@ -226,18 +228,19 @@ function LogViewerDialog({
     };
   }, [isOpen, autoRefresh, follow, fetchLogs]);
 
-  const filteredLines = searchQuery
-    ? buffer.lines.filter((line) =>
-        line.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : buffer.lines;
-  const filteredLogs = filteredLines.join('\n');
+  const blocks = useMemo(
+    () => blocksOf(buffer, searchQuery),
+    [buffer, searchQuery]
+  );
+  const shownText = () => blocks.flatMap(({ lines }) => lines).join('\n');
+  // One line that is empty is what a pod that wrote nothing gives.
+  const nothing = blocks.length < 2 && !shownText();
 
   // Keep the newest line in view unless the user scrolled up to read.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el && pinnedRef.current) el.scrollTop = el.scrollHeight;
-  }, [filteredLogs]);
+  }, [blocks]);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -262,7 +265,7 @@ function LogViewerDialog({
 
   const copyLogs = async () => {
     try {
-      await navigator.clipboard.writeText(filteredLogs);
+      await navigator.clipboard.writeText(shownText());
       toast.success('Logs copied to the clipboard');
     } catch {
       errorToast('Could not copy the logs');
@@ -418,7 +421,11 @@ function LogViewerDialog({
             className="log-content-text code-block"
             data-testid="log-content"
           >
-            {filteredLogs || emptyText(searchQuery, follow, stream)}
+            {nothing ? (
+              emptyText(searchQuery, follow, stream)
+            ) : (
+              <LogLines blocks={blocks} />
+            )}
           </div>
           {(follow || autoRefresh) && !pinned && (
             <button className="log-jump-latest" onClick={pinToBottom}>

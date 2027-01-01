@@ -59,10 +59,11 @@ describe('useAsyncData', () => {
       useAsyncData({ fetchFn, errorTitle: 'Load Failed' })
     );
     await waitFor(() => expect(result.current.error).toBe('down'));
-    await result.current.refetch(); // same error: no new toast
-    await result.current.refetch(); // different error: toast
-    await result.current.refetch(); // recovers
-    await result.current.refetch(); // fails again: toast
+    const refetch = () => act(() => result.current.refetch());
+    await refetch(); // same error: no new toast
+    await refetch(); // different error: toast
+    await refetch(); // recovers
+    await refetch(); // fails again: toast
 
     expect(mockedHandleError).toHaveBeenCalledTimes(3);
     const ids = mockedHandleError.mock.calls.map((c) => c[2]?.id);
@@ -82,10 +83,10 @@ describe('useAsyncData', () => {
       useAsyncData({ fetchFn, errorTitle: 'Load Failed' })
     );
     await waitFor(() => expect(result.current.error).toContain('16:26:10'));
-    await result.current.refetch();
+    await act(() => result.current.refetch());
 
     // The text on screen follows the failure; the toast does not come back.
-    await waitFor(() => expect(result.current.error).toContain('16:26:20'));
+    expect(result.current.error).toContain('16:26:20');
     expect(mockedHandleError).toHaveBeenCalledTimes(1);
   });
 
@@ -385,11 +386,10 @@ describe('useAsyncData', () => {
     it('refetches on the auto-refresh interval', async () => {
       const fetchFn = vi.fn().mockResolvedValue({ success: true, data: 1 });
       renderHook(() => useAsyncData({ fetchFn, autoRefreshInterval: 1000 }));
-      // initial fetch
-      await vi.advanceTimersByTimeAsync(0);
-      const initial = fetchFn.mock.calls.length;
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(fetchFn.mock.calls.length).toBeGreaterThan(initial);
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(fetchFn).toHaveBeenCalledTimes(2);
     });
 
     it('does not refresh while the fetch is switched off', async () => {

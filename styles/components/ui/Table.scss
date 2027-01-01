@@ -17,6 +17,28 @@
     box-shadow: var(--shadow-sm);
   }
 
+  /* More rows than it draws: they scroll between the header and the count. In
+     rem, because the frame of a widget is as tall as what is in it. */
+  .ui-table-wrap--long {
+    display: flex;
+    flex-direction: column;
+    max-height: 36rem;
+    overflow: hidden;
+
+    .ui-table__head {
+      @include table-head-in-sight();
+    }
+  }
+
+  .ui-table-scroll {
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .ui-table-foot {
+    @include table-foot();
+  }
+
   .ui-table {
     width: 100%;
     border-collapse: collapse;
