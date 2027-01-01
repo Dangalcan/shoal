@@ -131,7 +131,9 @@ All notable changes to Shoal are documented here. The format follows
   opened with all of them, which an account of one namespace may not read. To see
   all of them always, choose **All Namespaces** there.
 - A manifest that you edit stays in its context. It moved to the active one, even
-  if that was another cluster.
+  if that was another cluster. To move it, choose another **Context** in the
+  editor, which also lets you choose the one of a new manifest. What you had
+  applied stays in the old cluster, and the editor says so.
 - A manifest that you write or import while no context is active is stored without
   one, and Shoal asks for the context when you apply it. It was stored for a
   context called `default`, which is the name that k3s gives to its own. Shoal

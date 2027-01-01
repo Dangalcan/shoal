@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { userEvent } from '@testing-library/user-event';
-import { act, render, screen } from '@testing-library/react';
+import { act, renderInApp, screen } from '../../utils';
+import { createMockElectronAPI } from '../../utils/mocks';
 import { ManifestEditorModal } from '../../../features/manifests/ManifestEditorModal';
 import { DiscardChangesModal } from '../../../features/manifests/DiscardChangesModal';
 import { useManifestEditor } from '../../../features/manifests/useManifestEditor';
@@ -11,7 +12,11 @@ import type { Result } from '../../../types/result';
 const save = vi.fn<() => Promise<Result<unknown>>>();
 
 function Editor() {
-  const editor = useManifestEditor({ save, onSaved: vi.fn() });
+  const editor = useManifestEditor({
+    activeContext: 'kind-dev',
+    save,
+    onSaved: vi.fn(),
+  });
   return (
     <>
       <button onClick={editor.create}>New</button>
@@ -25,7 +30,7 @@ function Editor() {
       >
         Template
       </button>
-      <ManifestEditorModal editor={editor} />
+      <ManifestEditorModal editor={editor} folderContexts={[]} />
       <DiscardChangesModal editor={editor} />
     </>
   );
@@ -39,9 +44,15 @@ const editor = () =>
   screen.queryByRole('dialog', { name: 'Create New Manifest' });
 
 describe('the manifest editor', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     save.mockResolvedValue({ success: true, data: 1 });
-    render(<Editor />);
+    await renderInApp(<Editor />, {
+      api: createMockElectronAPI({
+        getClusters: vi
+          .fn()
+          .mockResolvedValue({ success: true, data: ['kind-dev', 'prod'] }),
+      }),
+    });
   });
 
   it.each([
@@ -86,6 +97,21 @@ describe('the manifest editor', () => {
       expect(editor()).toBeNull();
     }
   );
+
+  it('asks before it loses the context that was chosen', async () => {
+    await press('Template');
+    const context = screen.getByLabelText('Context');
+    await userEvent.selectOptions(context, 'prod');
+    await userEvent.keyboard('{Escape}');
+    expect(question()).toBeInTheDocument();
+
+    // Back to the one it had: there is nothing to lose.
+    await press('Keep editing');
+    await userEvent.selectOptions(context, 'kind-dev');
+    await userEvent.keyboard('{Escape}');
+    expect(question()).toBeNull();
+    expect(editor()).toBeNull();
+  });
 
   it('does not ask after Cancel, and opens empty the next time', async () => {
     await press('New');

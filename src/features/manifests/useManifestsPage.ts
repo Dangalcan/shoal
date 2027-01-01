@@ -3,6 +3,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { useApi } from '../../services/api-context';
 import { useClusterContext } from '../clusters/ClusterContext';
 import type { Manifest, ManifestFolder } from '../../types.d';
+import { contextsOf } from './ContextChoice';
 import { useManifestFolders } from './useManifestFolders';
 import { useManifestEditor } from './useManifestEditor';
 import { useManifestImport } from './useManifestImport';
@@ -28,6 +29,19 @@ function countFolderItems(
     }
   }
   return counts;
+}
+
+/**
+ * The contexts of the manifests that are applied together with the one in the
+ * editor, which is always in the folder on the page. The root is not a folder.
+ */
+function contextsBeside(
+  visible: Manifest[],
+  editingId: number | null,
+  folderId: number | null
+): string[] {
+  if (folderId === null) return [];
+  return contextsOf(visible.filter(({ id }) => id !== editingId));
 }
 
 /**
@@ -71,15 +85,13 @@ export function useManifestsPage() {
   const { currentContext: activeContext } = useClusterContext();
 
   const editor = useManifestEditor({
-    save: (editingId, form) =>
+    activeContext,
+    save: (editingId, form, context) =>
       api.saveManifest({
         id: editingId || undefined,
         name: form.name,
         content: form.content,
-        // One that is edited stays in its cluster, whichever is active.
-        cluster_context:
-          manifests.find(({ id }) => id === editingId)?.cluster_context ??
-          activeContext,
+        cluster_context: context,
         // Only new manifests land in the current folder; edits keep their location.
         ...(editingId ? {} : { folder_id: currentFolderId }),
       }),
@@ -125,6 +137,11 @@ export function useManifestsPage() {
     folders,
     folderDialogs,
     editor,
+    folderContexts: contextsBeside(
+      visibleManifests,
+      editor.editingId,
+      currentFolderId
+    ),
     importer,
     actions,
     folderApply,

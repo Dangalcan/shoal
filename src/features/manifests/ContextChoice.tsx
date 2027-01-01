@@ -8,6 +8,13 @@ export const contextsOf = (manifests: Manifest[]): string[] => [
   ...new Set(manifests.map((m) => m.cluster_context).filter(Boolean)),
 ];
 
+/**
+ * Whether the kubeconfig no longer has the context of a manifest. With no
+ * list, because it failed or is on its way, nothing says so.
+ */
+export const isContextGone = (context: string, clusters: string[]): boolean =>
+  context !== '' && clusters.length > 0 && !clusters.includes(context);
+
 export interface ContextChoiceState {
   /** Where it goes; empty until one is chosen. */
   context: string;
@@ -31,12 +38,11 @@ export function useContextChoice(own: string): ContextChoiceState {
   // The one in use is the likely answer for a manifest of no cluster. It is
   // not for one that was written for another cluster.
   const [chosen, setContext] = useState(own ? '' : currentContext);
-  // With no list, because it failed or is on its way, nothing says it is gone.
-  const isGone = own !== '' && clusters.length > 0 && !clusters.includes(own);
 
   let question: string | null = null;
   if (!own) question = 'It belongs to no context.';
-  else if (isGone) question = `"${own}" is not in the kubeconfig any more.`;
+  else if (isContextGone(own, clusters))
+    question = `"${own}" is not in the kubeconfig any more.`;
 
   const applyTo = (options: ManifestApplyOptions | null) => {
     if (!question || !options) return options;

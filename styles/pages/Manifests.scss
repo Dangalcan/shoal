@@ -78,6 +78,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
+    min-width: 0;
 
     label {
       font-weight: 600;
@@ -86,7 +87,35 @@
     }
   }
 
-  input {
+  /* The name and the context, side by side: the text needs the height. What
+     there is to say of the context goes under both. */
+  &__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-sm) var(--spacing-md);
+  }
+
+  &__notes {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    font-size: var(--font-size-xs);
+    line-height: 1.4;
+    color: var(--text-secondary);
+
+    &:empty {
+      display: none;
+    }
+
+    p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  input,
+  select {
     background: var(--bg-tertiary);
     border: 1px solid var(--border-color);
     color: var(--text-primary);
@@ -102,6 +131,11 @@
       box-shadow: 0 0 0 3px rgb(var(--color-primary-rgb) / 0.1);
       outline: none;
     }
+  }
+
+  /* The browser adds 4px to the text of a select. */
+  select {
+    padding-inline-start: calc(var(--spacing-md) - 4px);
   }
 }
 
