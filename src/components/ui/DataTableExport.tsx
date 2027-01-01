@@ -6,9 +6,8 @@ import {
 import { toCsv, toTabs, type TextTable } from '../../lib/text-table';
 import { rowsInWords } from '../resource-tables/RowsInSight';
 import { TableExportButtons } from '../resource-tables/TableExportButtons';
-import { dataTableText } from './data-table-text';
+import { dataTableText, type TextColumn } from './data-table-text';
 import { hasFramePermission } from './frame-permissions';
-import type { DataTableColumn } from './Table';
 
 const MESSAGE_MS = 10_000;
 
@@ -23,14 +22,16 @@ function download(name: string, csv: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-/** Whether the plugin may do any of what the buttons do. */
-export const canExport = (): boolean =>
-  hasFramePermission('clipboard') || hasFramePermission('downloads');
+/** Whether there is something to take, and the plugin may do it. */
+export const canExport = (rows: unknown[]): boolean =>
+  rows.length > 0 &&
+  (hasFramePermission('clipboard') || hasFramePermission('downloads'));
 
-interface DataTableExportProps<Row> {
+interface TableExportProps<Row> {
   /** What the table has, for the name of the file. */
   name: string;
-  columns: Array<DataTableColumn<Row>>;
+  /** Those of a `DataTable`, of which only the text counts. */
+  columns: Array<TextColumn<Row>>;
   rows: Row[];
 }
 
@@ -42,7 +43,7 @@ export function DataTableExport<Row>({
   name,
   columns,
   rows,
-}: DataTableExportProps<Row>) {
+}: TableExportProps<Row>) {
   const [message, setMessage] = useState({ text: '' });
   useEffect(() => {
     if (!message.text) return;
@@ -89,5 +90,20 @@ export function DataTableExport<Row>({
       />
       <span role="status">{message.text}</span>
     </>
+  );
+}
+
+/**
+ * The line under a table with its count, Copy and Export CSV. A `DataTable` with
+ * an `exportName` has it already: this is for a `Table` that draws its own rows.
+ * Nothing without rows, or when the plugin may neither copy nor save.
+ */
+export function TableExport<Row>(props: TableExportProps<Row>) {
+  if (!canExport(props.rows)) return null;
+  return (
+    <div className="ui-table-foot">
+      <span className="row-count">{rowsInWords(props.rows.length)}</span>
+      <DataTableExport {...props} />
+    </div>
   );
 }

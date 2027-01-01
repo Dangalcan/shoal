@@ -1,6 +1,18 @@
 import type { ReactNode } from 'react';
 import type { TextTable } from '../../lib/text-table';
-import type { DataTableColumn } from './Table';
+
+/** A column of a table that can be copied and saved. */
+export interface TextColumn<Row> {
+  key: string;
+  header: ReactNode;
+  /** Cell content; defaults to `row[key]`. */
+  render?: (row: Row) => ReactNode;
+  /**
+   * The text of the cell in what is copied and saved. A `render` that gives an
+   * element needs it. Null leaves the column out: one of buttons, say.
+   */
+  text?: ((row: Row) => string) | null;
+}
 
 const written = (value: unknown): string =>
   value === undefined || value === null ? '' : String(value);
@@ -17,7 +29,7 @@ function shown(node: ReactNode): string | null {
  * can be what the element hides.
  */
 function columnText<Row>(
-  { key, text, render }: DataTableColumn<Row>,
+  { key, text, render }: TextColumn<Row>,
   rows: Row[]
 ): string[] | null {
   if (text) return rows.map((row) => written(text(row)));
@@ -33,11 +45,10 @@ function columnText<Row>(
  * because nothing says their text. Those with `text: null` are in neither.
  */
 export function dataTableText<Row>(
-  columns: Array<DataTableColumn<Row>>,
+  columns: Array<TextColumn<Row>>,
   rows: Row[]
 ): { table: TextTable; missing: string[] } {
-  const titleOf = ({ header, key }: DataTableColumn<Row>) =>
-    shown(header) || key;
+  const titleOf = ({ header, key }: TextColumn<Row>) => shown(header) || key;
   const asked = columns
     .filter(({ text }) => text !== null)
     .map((column) => ({

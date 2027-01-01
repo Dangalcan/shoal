@@ -1,12 +1,9 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/utils';
-import {
-  RowCount,
-  RowsInSight,
-  rowsInWords,
-} from '../resource-tables/RowsInSight';
+import { RowCount, RowsInSight } from '../resource-tables/RowsInSight';
 import { ALL_ROWS_UP_TO, useRowWindow } from '../resource-tables/useRowWindow';
-import { canExport, DataTableExport } from './DataTableExport';
+import type { TextColumn } from './data-table-text';
+import { canExport, DataTableExport, TableExport } from './DataTableExport';
 
 type Align = 'left' | 'center' | 'right';
 
@@ -145,21 +142,12 @@ export function Td({
   );
 }
 
-export interface DataTableColumn<Row> {
-  key: string;
-  header: React.ReactNode;
+export interface DataTableColumn<Row> extends TextColumn<Row> {
   align?: Align;
   width?: string;
   mono?: boolean;
   muted?: boolean;
   strong?: boolean;
-  /** Cell content; defaults to `row[key]`. */
-  render?: (row: Row) => React.ReactNode;
-  /**
-   * The text of the cell in what `exportName` copies and saves. A `render` that
-   * gives an element needs it. Null leaves the column out: one of buttons, say.
-   */
-  text?: ((row: Row) => string) | null;
 }
 
 interface DataTableProps<Row> {
@@ -212,7 +200,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
       </TBody>
     </>
   );
-  if (!exportName || !canExport()) {
+  if (!exportName) {
     return (
       <Table dense={dense} className={className}>
         {content}
@@ -226,12 +214,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
           {content}
         </table>
       </div>
-      {rows.length > 0 && (
-        <div className="ui-table-foot">
-          <span className="row-count">{rowsInWords(rows.length)}</span>
-          <DataTableExport name={exportName} columns={columns} rows={rows} />
-        </div>
-      )}
+      <TableExport name={exportName} columns={columns} rows={rows} />
     </div>
   );
 }
@@ -260,7 +243,7 @@ function LongDataTable<Row>(props: DataTableProps<Row>) {
       </div>
       <div className="ui-table-foot">
         <RowCount watcher={inSight.watcher} count={rows.length} />
-        {exportName && canExport() && rows.length > 0 && (
+        {exportName && canExport(rows) && (
           <DataTableExport name={exportName} columns={columns} rows={rows} />
         )}
       </div>

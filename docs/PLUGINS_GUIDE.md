@@ -421,7 +421,7 @@ only when a token does not already cover it.
 | `StatGrid({ columns, compact })`, `StatCard({ label, value, icon, tone, hint, onClick, selected, compact })`                                                                                | Figures, like the Dashboard stat cards. `compact` drops the card surface, for widgets.                                                                                                                                                                                 |
 | `Toolbar({ end })`, `SearchInput`, `TextInput({ mono, invalid })`, `Select`, `TextArea({ mono })`, `Checkbox({ checked, onChange })`, `RadioGroup({ options, value, onChange, ariaLabel })` | Controls above a list and in forms: a search box with its icon, a text field, a select, a multi-line field (YAML, values), a checkbox with its text as children, one of a few (`options` are `{ value, label, hint? }`). `onChange` gets the new value, not the event. |
 | `Card({ title, subtitle, headerAction, padding })`                                                                                                                                          | A surface. `padding: 'none'` for a table inside it.                                                                                                                                                                                                                    |
-| `DataTable({ columns, rows, rowKey, onRowClick, empty, exportName })`; `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td`                                                                          | Tables like the resource tables. Columns are `{ key, header, align?, width?, mono?, muted?, strong?, render?, text? }`.                                                                                                                                                |
+| `DataTable({ columns, rows, rowKey, onRowClick, empty, exportName })`; `Table`, `THead`, `TBody`, `Tr`, `Th`, `Td`; `TableExport({ name, columns, rows })`                                  | Tables like the resource tables. Columns are `{ key, header, align?, width?, mono?, muted?, strong?, render?, text? }`.                                                                                                                                                |
 | `EmptyState`, `ErrorState({ message, title, onRetry, retrying, retryLabel })`, `LoadingState`                                                                                               | Nothing to show, a failure (with Retry), waiting for data. While the retry runs, keep `ErrorState` on screen with `retrying`.                                                                                                                                          |
 | `Notice({ title, action, role })`                                                                                                                                                           | A warning about what is under it, which still works: a list that could not be refreshed. `action` is a button; `role: 'status'` or `'alert'` has it announced.                                                                                                         |
 | `Button`, `Badge`, `StatusBadge`, `Chip`, `Spinner`                                                                                                                                         | Actions, statuses, tags. `Badge` variants: `success`, `warning`, `error`, `info`, `active`, `available`, `purple`, `neutral`.                                                                                                                                          |
@@ -477,8 +477,31 @@ h(DataTable, {
 - **Formulas**: a value that a spreadsheet would run as a formula gets a `'` in
   front. Do not do it yourself.
 
-Shoal 0.10 ignores `exportName` and `text`: there the same plugin has the table
-without the buttons, so they are no reason to ask for `>=0.11.0`.
+A table that you draw with `Table`, because its rows open or have something else
+that `DataTable` does not, gets the same line with `TableExport`. Put both in a
+`Card` with `padding: 'none'`. Its `columns` are what is copied, and only their
+`key`, `header`, `render` and `text` count:
+
+```javascript
+h(
+  Card,
+  { padding: 'none' },
+  h(Table, null /* your rows */),
+  K8sUI.TableExport &&
+    h(K8sUI.TableExport, {
+      name: 'roles',
+      columns: [
+        { key: 'name', header: 'Name' },
+        { key: 'rules', header: 'Rules', text: (r) => String(r.rules.length) },
+      ],
+      rows: roles,
+    })
+);
+```
+
+Shoal 0.10 ignores `exportName` and `text`, and has no `TableExport`: look for it
+before you draw it, as here. Then the same plugin has its tables without the
+buttons there, and this is no reason to ask for `>=0.11.0`.
 
 `tone` is one of `neutral`, `primary`, `success`, `warning`, `error`,
 `info`, `purple`. A typical page:

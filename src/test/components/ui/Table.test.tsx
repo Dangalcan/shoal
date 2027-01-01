@@ -13,6 +13,7 @@ import {
   THead,
   Tr,
 } from '../../../components/ui/Table';
+import { TableExport } from '../../../components/ui/DataTableExport';
 
 interface Row {
   name: string;
@@ -394,6 +395,30 @@ describe('DataTable', () => {
       rerender(table([], { empty: <p>No releases</p> }));
       expect(screen.getByText('No releases')).toBeInTheDocument();
       expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('has them in a line of its own, for a table that draws its rows', async () => {
+      const columns = [
+        { key: 'name', header: 'Name' },
+        { key: 'rules', header: 'Rules', text: () => '-1+1' },
+      ];
+      const line = (rows: Row[]) => (
+        <TableExport name="roles" columns={columns} rows={rows} />
+      );
+      const { container, rerender } = render(line(ROWS));
+      expect(screen.getByText('2 rows')).toBeInTheDocument();
+      await press('Copy');
+      expect(writeText).toHaveBeenCalledWith(
+        "Name\tRules\nweb\t'-1+1\ndb\t'-1+1"
+      );
+      await press('Export CSV');
+      expect(saved[0]!.name).toMatch(/^roles-.*\.csv$/);
+
+      rerender(line([]));
+      expect(container).toBeEmptyDOMElement();
+      setFramePermissions(['ui']);
+      rerender(line(ROWS));
+      expect(container).toBeEmptyDOMElement();
     });
 
     it('takes the rows of a long table that are not drawn too', async () => {

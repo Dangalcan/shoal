@@ -18,6 +18,7 @@ export * from './Field';
 export * from './States';
 export * from './Notice';
 export * from './Table';
+export { TableExport } from './DataTableExport';
 export * from './Chip';
 export * from './ModalLayout';
 export * from './CodeBlock';
