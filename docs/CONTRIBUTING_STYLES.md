@@ -105,8 +105,31 @@ text token, or a new surface.
 ### Spacing & Typography
 
 - **Spacing**: `--spacing-xs` to `--spacing-2xl`.
-- **Typography**: `--font-size-xs` to `--font-size-2xl`; `--font-sans` and `--font-mono` (system fonts only: the CSP allows no web fonts).
-- **Radii and shadows**: `--border-radius-sm` to `--border-radius-xl`, `--card-shadow`, `--shadow-sm` to `--shadow-xl`.
+- **Typography**: `--font-sans` and `--font-mono` (system fonts only: the CSP allows no web fonts), and nine sizes:
+
+  | Token               | px  | For                                                     |
+  | ------------------- | --- | ------------------------------------------------------- |
+  | `--font-size-xs`    | 12  | Labels, hints, the header of a table                    |
+  | `--font-size-code`  | 13  | Code, logs, YAML and the small notes of a form          |
+  | `--font-size-sm`    | 14  | The text of buttons, fields and tables                  |
+  | `--font-size-md`    | 15  | The text of a question, the name of something in a list |
+  | `--font-size-base`  | 16  | Larger text, the title of a dialog                      |
+  | `--font-size-title` | 18  | The title of a card and of a compact page               |
+  | `--font-size-lg`    | 20  | The name of a card, the title of a question             |
+  | `--font-size-xl`    | 24  | The title over a cluster or the manifests, a figure     |
+  | `--font-size-2xl`   | 30  | The title of a page                                     |
+
+- **Radii**:
+
+  | Token                   | px    | For                                                    |
+  | ----------------------- | ----- | ------------------------------------------------------ |
+  | `--border-radius-xs`    | 4     | What is inside a control: a chip, the cross of a field |
+  | `--border-radius-sm`    | 8     | Controls: buttons, fields, tabs                        |
+  | `--border-radius-lg`    | 12    | A box or an icon inside a card                         |
+  | `--border-radius-xl`    | 16    | Cards, dialogs and tables                              |
+  | `--border-radius-round` | round | Pills and circles                                      |
+
+- **Shadows**: `--card-shadow`, `--shadow-sm` to `--shadow-xl`.
 - **Series**: `--series-1` to `--series-8`, categorical colours readable on both themes (charts, per-item colours).
 
 These tokens are also the public styling API of plugins (see the

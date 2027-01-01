@@ -40,7 +40,7 @@
     font: inherit;
     background-color: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 1rem;
+    border-radius: var(--border-radius-xl);
     box-shadow: var(--card-shadow);
 
     &__info {
@@ -57,7 +57,7 @@
 
     &__value {
       @include stat-value();
-      font-size: 1.5rem;
+      font-size: var(--font-size-xl);
       line-height: 1.2;
     }
 
@@ -106,7 +106,7 @@
       }
 
       .ui-stat-card__value {
-        font-size: 1.25rem;
+        font-size: var(--font-size-lg);
       }
 
       .ui-stat-card__icon {

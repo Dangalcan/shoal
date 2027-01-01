@@ -10,7 +10,7 @@
 
 .back-button {
   padding: var(--spacing-sm);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   @include smooth-transition(all, 150ms);
   color: var(--text-secondary);
 

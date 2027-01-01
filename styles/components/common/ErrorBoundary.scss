@@ -24,7 +24,7 @@
 .error-icon-bg {
   padding: 1.25rem;
   background-color: rgb(254 242 242);
-  border-radius: 9999px;
+  border-radius: var(--border-radius-round);
   color: rgb(220 38 38);
   box-shadow: 0 0 0 8px rgb(254 242 242 / 0.5);
 
@@ -63,9 +63,9 @@
   padding: 1.25rem;
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-code);
   color: var(--text-secondary);
   overflow-x: auto;
   white-space: pre-wrap;

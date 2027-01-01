@@ -39,7 +39,7 @@
   height: 16rem;
   color: var(--text-secondary);
   background-color: var(--card-bg);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
   border: 1px solid var(--border-color);
   box-shadow: var(--card-shadow);
 }
@@ -53,7 +53,7 @@
 .cluster-card {
   background-color: var(--card-bg);
   padding: var(--spacing-lg);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
   box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
   display: flex;
@@ -144,7 +144,7 @@
 }
 
 .cluster-provider {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-code);
   color: var(--text-secondary);
   font-family: var(--font-mono);
   text-transform: uppercase;
@@ -159,7 +159,7 @@
   height: 16rem;
   color: var(--text-secondary);
   background-color: var(--bg-secondary);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
   border: 2px dashed var(--border-color);
 
   &-icon {
@@ -174,7 +174,7 @@
   }
 
   &-subtitle {
-    font-size: 0.9375rem;
+    font-size: var(--font-size-md);
     margin-top: 0.25rem;
   }
 }

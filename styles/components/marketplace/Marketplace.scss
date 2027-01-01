@@ -15,7 +15,7 @@
 .marketplace-sidebar {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: var(--border-radius-xl);
   padding: var(--spacing-lg);
   position: sticky;
   top: var(--spacing-lg);
@@ -99,7 +99,7 @@
   gap: var(--spacing-lg);
   background: var(--bg-secondary);
   padding: var(--spacing-md);
-  border-radius: 16px;
+  border-radius: var(--border-radius-xl);
   border: 1px solid var(--border-color);
 
   &__right {
@@ -121,7 +121,7 @@
     padding: 14px 16px 14px 52px;
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--border-radius-lg);
     color: var(--text-primary);
     font-size: var(--font-size-base);
     font-weight: 500;
@@ -163,7 +163,7 @@
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
     padding: 10px 36px 10px 32px;
-    border-radius: 12px;
+    border-radius: var(--border-radius-lg);
     color: var(--text-primary);
     font-weight: 600;
     cursor: pointer;
@@ -182,7 +182,7 @@
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
   padding: 10px 36px 10px 32px;
-  border-radius: 12px;
+  border-radius: var(--border-radius-lg);
   color: var(--text-primary);
   font-weight: 600;
   cursor: pointer;

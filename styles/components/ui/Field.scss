@@ -83,7 +83,7 @@
   .ui-input {
     &--mono {
       font-family: var(--font-mono);
-      font-size: 0.8125rem;
+      font-size: var(--font-size-code);
       font-weight: 400;
     }
 
@@ -166,7 +166,7 @@
 
     &--mono {
       font-family: var(--font-mono);
-      font-size: 0.8125rem;
+      font-size: var(--font-size-code);
       font-weight: 400;
     }
 

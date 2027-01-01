@@ -44,7 +44,7 @@
   padding: 0.625rem;
   background-color: var(--bg-primary);
   color: var(--text-secondary);
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
   @include flex-center();
   flex-shrink: 0;
   border: 1px solid var(--border-color);
@@ -99,7 +99,7 @@
 .base-modal-close-button {
   padding: var(--spacing-sm);
   color: var(--text-secondary);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   @include smooth-transition(all, 150ms);
   background: transparent;
   border: none;
@@ -136,7 +136,7 @@
 .modal-action-button {
   padding: var(--spacing-sm) 0.75rem;
   color: var(--text-secondary);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   @include smooth-transition(all, 150ms);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
@@ -190,7 +190,7 @@
 /* Standardized Table within Modal */
 .modal-table-container {
   background-color: var(--bg-primary);
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
   border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
@@ -247,7 +247,7 @@
 
 .modal-mono-cell {
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-code);
   color: var(--text-secondary);
 }
 
@@ -256,8 +256,8 @@
   padding: var(--spacing-sm) 1.25rem;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-size: 0.8125rem;
-  border-radius: 0.5rem;
+  font-size: var(--font-size-code);
+  border-radius: var(--border-radius-sm);
   @include smooth-transition(all, 150ms);
   border: 1px solid var(--border-color);
   cursor: pointer;
@@ -273,7 +273,7 @@
 .base-modal-warning {
   margin-top: var(--spacing-sm);
   padding: var(--spacing-sm) var(--spacing-md);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   background: var(--color-error-bg);
   color: var(--badge-error-text);
   font-size: var(--font-size-sm);

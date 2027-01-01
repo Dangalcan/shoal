@@ -9,7 +9,7 @@
 .settings-button {
   padding: var(--spacing-sm);
   border: 1px solid;
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   @include smooth-transition(all, 150ms);
   @include flex-center();
 
@@ -45,7 +45,7 @@
   margin-top: 0.75rem;
   width: 20rem;
   background-color: var(--card-bg);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
   box-shadow: var(--shadow-xl);
   border: 1px solid var(--border-color);
   z-index: 100;
@@ -153,7 +153,7 @@
   align-items: center;
   gap: var(--spacing-sm);
   color: var(--text-primary);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-code);
   font-weight: 600;
 }
 
@@ -172,7 +172,7 @@
   @include flex-between();
   padding: var(--spacing-sm) 0.75rem;
   font-size: var(--font-size-sm);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   @include smooth-transition(all, 150ms);
   color: var(--text-secondary);
   border: none;

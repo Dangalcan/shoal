@@ -51,7 +51,7 @@
   padding: var(--spacing-sm);
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   color: var(--text-secondary);
   @include smooth-transition(all, 150ms);
 
@@ -70,7 +70,7 @@
   padding: var(--spacing-sm);
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   color: var(--color-error);
   @include smooth-transition(all, 150ms);
 

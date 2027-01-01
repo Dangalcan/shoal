@@ -44,7 +44,7 @@
       margin-right: -0.25rem;
       padding: 0.125rem;
       border: none;
-      border-radius: 0.25rem;
+      border-radius: var(--border-radius-xs);
       background: none;
       color: inherit;
       cursor: pointer;
@@ -75,7 +75,7 @@
     &__icon {
       display: flex;
       padding: 0.625rem;
-      border-radius: 0.75rem;
+      border-radius: var(--border-radius-lg);
       background-color: var(--bg-primary);
       color: var(--text-secondary);
     }
@@ -87,7 +87,7 @@
 
     &__title {
       margin: 0;
-      font-size: 1.125rem;
+      font-size: var(--font-size-title);
       font-weight: 700;
     }
 
@@ -101,7 +101,7 @@
       display: flex;
       padding: 0.5rem;
       border: none;
-      border-radius: 0.5rem;
+      border-radius: var(--border-radius-sm);
       background: none;
       color: var(--text-muted);
       cursor: pointer;
@@ -133,12 +133,12 @@
     padding: var(--spacing-md);
     overflow: auto;
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-code);
     line-height: 1.6;
     color: var(--text-primary);
     background-color: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 0.75rem;
+    border-radius: var(--border-radius-lg);
     white-space: pre;
 
     &--wrap {

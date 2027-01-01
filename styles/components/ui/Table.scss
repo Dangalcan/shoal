@@ -13,7 +13,7 @@
   :not(.ui-card-content) > .ui-table-wrap {
     background-color: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 1rem;
+    border-radius: var(--border-radius-xl);
     box-shadow: var(--shadow-sm);
   }
 
@@ -103,7 +103,7 @@
 
       &--mono {
         font-family: var(--font-mono);
-        font-size: 0.8125rem;
+        font-size: var(--font-size-code);
       }
     }
 

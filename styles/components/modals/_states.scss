@@ -20,18 +20,18 @@
 .error-title {
   font-weight: 700;
   color: var(--color-error);
-  font-size: 1.125rem;
+  font-size: var(--font-size-title);
 }
 
 .error-message {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-code);
   margin-top: var(--spacing-xs);
   text-align: center;
   padding: 1.25rem 2rem;
   color: var(--badge-error-text);
   font-family: var(--font-mono);
   background-color: var(--color-error-bg);
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
   border: 1px solid var(--border-color);
   max-width: 80%;
 }

@@ -21,7 +21,7 @@
   background: var(--bg-secondary);
   backdrop-filter: blur(10px);
   padding: var(--spacing-lg);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-md);
 
@@ -120,7 +120,7 @@
     border: 1px solid var(--border-color);
     color: var(--text-primary);
     padding: 0.75rem var(--spacing-md);
-    border-radius: 0.75rem;
+    border-radius: var(--border-radius-lg);
     @include smooth-transition(all, 0.2s);
     font-family: inherit;
     font-size: var(--font-size-sm);
@@ -141,7 +141,7 @@
 
 .textarea-wrapper {
   background: var(--bg-tertiary);
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
   border: 1px solid var(--border-color);
   overflow: hidden;
 
@@ -237,7 +237,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   border: none;
   cursor: pointer;
   @include smooth-transition(all, 0.2s);
@@ -293,7 +293,7 @@
   background: var(--bg-tertiary);
   color: var(--text-secondary);
   padding: var(--spacing-md);
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
   font-size: 0.8rem;
   font-family: var(--font-mono);
   max-height: 120px;
@@ -373,7 +373,7 @@
   padding: var(--spacing-sm) var(--spacing-md);
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 0.75rem;
+  border-radius: var(--border-radius-lg);
 
   &__path {
     display: flex;
@@ -393,7 +393,7 @@
     gap: var(--spacing-xs);
     padding: 0.35rem 0.75rem;
     border: 1px solid var(--color-primary);
-    border-radius: 0.5rem;
+    border-radius: var(--border-radius-sm);
     background: transparent;
     color: var(--color-info);
     font-size: var(--font-size-sm);
@@ -440,7 +440,7 @@
     gap: var(--spacing-xs);
     padding: 0.35rem 0.6rem;
     border: 1px solid transparent;
-    border-radius: 0.5rem;
+    border-radius: var(--border-radius-sm);
     background: transparent;
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
@@ -481,7 +481,7 @@
   padding: var(--spacing-md);
   background: var(--card-bg);
   border: 1px solid var(--border-color);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   @include smooth-transition(all, 0.2s);
@@ -509,7 +509,7 @@
     width: 44px;
     height: 44px;
     flex-shrink: 0;
-    border-radius: 0.75rem;
+    border-radius: var(--border-radius-lg);
     background: rgb(var(--color-primary-rgb) / 0.1);
     color: var(--color-primary);
   }
@@ -562,7 +562,7 @@
     width: 100%;
     padding: 0.6rem 1rem;
     border: 1px solid transparent;
-    border-radius: 0.5rem;
+    border-radius: var(--border-radius-sm);
     background: transparent;
     color: var(--text-secondary);
     font-size: var(--font-size-sm);

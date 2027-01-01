@@ -51,7 +51,7 @@
     text-align: center;
     background-color: var(--color-error-bg);
     border: 1px solid var(--badge-error-border);
-    border-radius: 1rem;
+    border-radius: var(--border-radius-xl);
 
     &__icon {
       color: var(--color-error);
@@ -67,7 +67,7 @@
 
     &__title {
       margin: 0;
-      font-size: 1.125rem;
+      font-size: var(--font-size-title);
       font-weight: 700;
       color: var(--text-primary);
     }
@@ -76,7 +76,7 @@
       margin: 0 0 var(--spacing-sm);
       max-width: 40rem;
       font-family: var(--font-mono);
-      font-size: 0.8125rem;
+      font-size: var(--font-size-code);
       color: var(--badge-error-text);
       /* kubectl gives a reason on each line */
       white-space: pre-line;

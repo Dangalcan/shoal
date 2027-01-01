@@ -4,7 +4,7 @@
 /* Table Container */
 .table-container {
   background-color: var(--card-bg);
-  border-radius: 1rem;
+  border-radius: var(--border-radius-xl);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-sm);
   display: flex;

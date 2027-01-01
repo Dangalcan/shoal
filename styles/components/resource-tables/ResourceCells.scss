@@ -48,7 +48,7 @@
     &-mono {
       font-family: var(--font-mono);
       color: var(--text-muted);
-      font-size: 0.8125rem;
+      font-size: var(--font-size-code);
     }
 
     &-muted {
@@ -96,7 +96,7 @@
   overflow-y: auto;
   padding: var(--spacing-xs) 0;
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
+  border-radius: var(--border-radius-sm);
   background-color: var(--card-bg);
   box-shadow: var(--shadow-lg);
   color: inherit;

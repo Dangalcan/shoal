@@ -166,7 +166,7 @@
     width: 90px;
     height: 56px;
     object-fit: cover;
-    border-radius: 12px;
+    border-radius: var(--border-radius-lg);
     cursor: pointer;
     border: 2px solid transparent;
     opacity: 0.5;
@@ -223,7 +223,7 @@
       font-size: 0.9rem;
       background: rgba(0, 0, 0, 0.02);
       border: 1px solid rgba(0, 0, 0, 0.08);
-      border-radius: 16px;
+      border-radius: var(--border-radius-xl);
       padding: var(--spacing-xl);
       white-space: pre-wrap;
       margin: 0;
@@ -376,7 +376,7 @@
     display: flex;
     flex-direction: column;
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--border-radius-lg);
     background: rgba(0, 0, 0, 0.02);
     border: 1px solid transparent;
     @include smooth-transition(all, 0.3s);
