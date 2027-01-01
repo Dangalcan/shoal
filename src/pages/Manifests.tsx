@@ -83,7 +83,10 @@ export function Manifests() {
         onApplyFolder={folderApply.request}
       />
 
-      <ManifestEditorModal editor={editor} />
+      <ManifestEditorModal
+        editor={editor}
+        folderContexts={page.folderContexts}
+      />
       <DiscardChangesModal editor={editor} />
 
       <ConfirmModal

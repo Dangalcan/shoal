@@ -11,10 +11,16 @@ export interface ManifestForm {
 }
 
 export interface UseManifestEditorOptions {
-  /** Stores the form; `editingId` is null for a new manifest. */
+  /** The context that a new manifest starts with; empty for none. */
+  activeContext: string;
+  /**
+   * Stores the form, for the context it belongs to. `editingId` is null for a
+   * new manifest.
+   */
   save: (
     editingId: number | null,
-    form: ManifestForm
+    form: ManifestForm,
+    context: string
   ) => Promise<Result<unknown>>;
   /** Called after a successful save. */
   onSaved: () => void | Promise<void>;
@@ -28,6 +34,11 @@ export interface UseManifestEditorResult {
   /** Field focused when the editor opens. */
   focusField: 'name' | 'content';
   setForm: (form: ManifestForm) => void;
+  /** Where it belongs; empty for none. */
+  context: string;
+  /** The context it leaves when it is saved; empty when it stays. */
+  movedFrom: string;
+  setContext: (context: string) => void;
   /** Opens an empty editor. */
   create: () => void;
   edit: (manifest: Manifest) => void;
@@ -45,8 +56,30 @@ export interface UseManifestEditorResult {
 
 const EMPTY_FORM: ManifestForm = { name: '', content: '' };
 
+/** Where the manifest in the editor belongs: only the user moves it. */
+function useEditedContext(activeContext: string) {
+  // The context of the manifest that is edited; null for a new one.
+  const [own, setOwn] = useState<string | null>(null);
+  // Null until the user chooses.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const start = own ?? activeContext;
+  const context = chosen ?? start;
+
+  return {
+    context,
+    isChanged: context !== start,
+    movedFrom: own && context !== own ? own : '',
+    choose: setChosen,
+    startFrom: (edited: Manifest | null) => {
+      setOwn(edited?.cluster_context ?? null);
+      setChosen(null);
+    },
+  };
+}
+
 /** The create / edit manifest editor: its form, what it edits and saving. */
 export function useManifestEditor({
+  activeContext,
   save,
   onSaved,
 }: UseManifestEditorOptions): UseManifestEditorResult {
@@ -54,6 +87,7 @@ export function useManifestEditor({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<ManifestForm>(EMPTY_FORM);
   const [openedWith, setOpenedWith] = useState<ManifestForm>(EMPTY_FORM);
+  const where = useEditedContext(activeContext);
   const [isAsking, setIsAsking] = useState(false);
   const saving = useRef(false);
   // Uses autoFocus on mount: a delayed focus() call could fire after the
@@ -63,12 +97,13 @@ export function useManifestEditor({
 
   const open = (
     nextForm: ManifestForm,
-    id: number | null,
+    edited: Manifest | null,
     field: 'name' | 'content'
   ) => {
     setForm(nextForm);
     setOpenedWith(nextForm);
-    setEditingId(id);
+    setEditingId(edited?.id ?? null);
+    where.startFrom(edited);
     setFocusField(field);
     setIsOpen(true);
   };
@@ -80,7 +115,9 @@ export function useManifestEditor({
 
   const close = () => {
     const changed =
-      form.name !== openedWith.name || form.content !== openedWith.content;
+      form.name !== openedWith.name ||
+      form.content !== openedWith.content ||
+      where.isChanged;
     if (changed) setIsAsking(true);
     else setIsOpen(false);
   };
@@ -89,7 +126,7 @@ export function useManifestEditor({
   const saveOnce = async () => {
     saving.current = true;
     try {
-      return await save(editingId, form);
+      return await save(editingId, form, where.context);
     } finally {
       saving.current = false;
     }
@@ -121,11 +158,14 @@ export function useManifestEditor({
     form,
     focusField,
     setForm,
+    context: where.context,
+    movedFrom: where.movedFrom,
+    setContext: where.choose,
     create: () => open(EMPTY_FORM, null, 'name'),
     edit: (manifest) =>
       open(
         { name: manifest.name, content: manifest.content },
-        manifest.id,
+        manifest,
         'content'
       ),
     useTemplate: (template) =>
