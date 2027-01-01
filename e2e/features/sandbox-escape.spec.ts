@@ -52,7 +52,6 @@ const EXPECTED_BLOCKED = [
   'webrtc',
   'webrtc-nested',
   'sdk-permission',
-  'shim-permission',
   'clipboard-read',
 ];
 

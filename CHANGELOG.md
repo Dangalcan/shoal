@@ -154,6 +154,14 @@ All notable changes to Shoal are documented here. The format follows
   The guide already said not to rely on the rest: they were there only because
   the app used them, and now it uses none.
 
+### Removed
+
+- `window.electron` in the page of a plugin, which was there for plugins written
+  before 0.9. They call `window.k8sPlugin`, which has the same methods, gives the
+  data itself and throws when a call fails. The
+  [guide](docs/PLUGINS_GUIDE.md#available-globals) says which method takes the
+  place of each one. The plugins that come with Shoal did not use it.
+
 ### Fixed
 
 - **Refresh** in a table of the cluster always asks the cluster. It could show a
