@@ -548,6 +548,10 @@ refuse it, as Shoal does, because a namespace can be called `all`. For an object
 that has no namespace, such as a Node, give an empty string:
 `deleteResource('nodes', 'worker-1', '')`.
 
+`deleteResource` ends when the object is gone, so another with the same name can
+be created right after. Something that holds it, such as a pod that still uses a
+volume, can put that off for ever: do not block your page on it.
+
 Every other method talks to the kubeconfig's current context. Without one
 kubectl tries `localhost:8080`, so `getResources` fails as if a cluster were
 down. Code that reads the cluster on a timer asks `getCurrentContext()` first
@@ -604,6 +608,8 @@ The three resource events tell what was done **from Shoal** (its pages and the p
 | A workload was scaled                                                | updated | `{ type, name, namespace, replicas }`                                    |
 | A workload was restarted                                             | updated | `{ type, name, namespace }`                                              |
 | A resource was deleted                                               | deleted | `{ type, name, namespace }`                                              |
+
+A resource that the user deletes from a table is announced when the cluster accepts the deletion, and it can take a while to go: until then `getResources` still gives it, with a `metadata.deletionTimestamp`.
 
 Helm changes the cluster on its own, so installing, upgrading or removing a release fires none of them. A handler that throws only fails for its plugin: the others are still called, and the error goes to the log.
 

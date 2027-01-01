@@ -439,7 +439,7 @@ describe('resource IPC handlers', () => {
       'web-1',
       'default',
       'kind-dev',
-      false
+      { force: false, wait: true }
     );
 
     const bad = await getHandler('delete-resource')(mockEvent, {
@@ -468,7 +468,7 @@ describe('resource IPC handlers', () => {
       'web-1',
       '',
       'kind-dev',
-      false
+      { force: false, wait: true }
     );
   });
 
@@ -488,7 +488,31 @@ describe('resource IPC handlers', () => {
     ]) {
       await getHandler('delete-resource')(mockEvent, { ...pod, force });
       expect(kubernetesService.deleteResource).toHaveBeenLastCalledWith(
-        ...['pods', 'web-1', 'shop', 'kind-dev', forced]
+        ...['pods', 'web-1', 'shop', 'kind-dev'],
+        { force: forced, wait: true }
+      );
+    }
+  });
+
+  it('delete-resource waits unless it is told not to', async () => {
+    vi.mocked(kubernetesService.deleteResource).mockResolvedValue(
+      undefined as never
+    );
+    const pod = {
+      contextName: 'kind-dev',
+      resourceType: 'pods',
+      resourceName: 'web-1',
+      namespace: 'shop',
+    };
+    // The frame of a plugin gives no `wait`: for it, deleted is gone.
+    for (const [wait, waits] of [
+      [false, false],
+      ['no', true],
+    ]) {
+      await getHandler('delete-resource')(mockEvent, { ...pod, wait });
+      expect(kubernetesService.deleteResource).toHaveBeenLastCalledWith(
+        ...['pods', 'web-1', 'shop', 'kind-dev'],
+        { force: false, wait: waits }
       );
     }
   });

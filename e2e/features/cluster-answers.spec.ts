@@ -139,6 +139,47 @@ test('of two pods with the same name, the one in the question is deleted @delete
   expect(cluster.deletions).toEqual(['/api/v1/namespaces/team-a/pods/web-1']);
 });
 
+test('what takes time to go stays as Terminating until it is gone, also without auto-refresh @delete-resource', async () => {
+  await clearToasts(window);
+  for (const [kind, tab, name, namespace] of [
+    ['pods', 'Pods', 'web-1', 'shop'],
+    // It has no Status column
+    ['clusterroles', 'ClusterRoles', 'admin', undefined],
+  ] as const) {
+    const object = cluster.objects[kind].find(
+      ({ metadata }) =>
+        metadata.name === name && metadata.namespace === namespace
+    )!;
+    object.metadata.finalizers = ['example.com/held'];
+    await window.evaluate(() =>
+      localStorage.setItem('k8s_desktop_auto_refresh', 'false')
+    );
+    await window.reload();
+    await open(PROD, tab);
+    const going = row(name, namespace ?? '');
+    await going.hover({ timeout: 30_000 });
+    await going.getByRole('button', { name: /^Delete/ }).click();
+    await window
+      .getByRole('dialog', { name: /^Delete/ })
+      .getByRole('button', { name: /^Delete/ })
+      .click();
+
+    await expect(going).toContainText('Terminating', { timeout: 15_000 });
+    await expect(
+      window.locator('[data-sonner-toast]', {
+        hasText: `Deletion of ${kind === 'pods' ? kind : 'clusterrole'}/${name} accepted`,
+      })
+    ).toContainText('Its row stays until it is gone.');
+
+    cluster.objects[kind] = cluster.objects[kind].filter((o) => o !== object);
+    await expect(going).toHaveCount(0, { timeout: 30_000 });
+  }
+  await window.evaluate(() =>
+    localStorage.removeItem('k8s_desktop_auto_refresh')
+  );
+  await window.reload();
+});
+
 test('the question before a deletion can be read and left with the keyboard @delete-resource', async () => {
   await clearToasts(window);
   await open(PROD, 'Pods');

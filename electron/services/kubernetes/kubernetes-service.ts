@@ -287,15 +287,21 @@ export class KubernetesService {
   }
 
   /**
-   * Delete a resource. Forced, which only a pod can be, Kubernetes forgets it
-   * without waiting for its node to say that its containers stopped.
+   * Delete a resource.
+   *
+   * It ends when the object is gone, which something that holds it (a volume in
+   * use) can put off for ever. Without `wait` it ends when the cluster has
+   * accepted the deletion, which goes on there.
+   *
+   * Forced, which only a pod can be, Kubernetes forgets it without waiting for
+   * its node to say that its containers stopped.
    */
   async deleteResource(
     type: string,
     name: string,
     namespace: string,
     contextName?: string,
-    force = false
+    { force = false, wait = true }: { force?: boolean; wait?: boolean } = {}
   ): Promise<void> {
     try {
       assertResourceType(type);
@@ -308,6 +314,7 @@ export class KubernetesService {
         type,
         name,
         ...(force ? ['--grace-period=0', '--force'] : []),
+        ...(wait ? [] : ['--wait=false']),
         ...contextArgs(contextName),
         ...objectNamespaceArgs(namespace),
       ]);

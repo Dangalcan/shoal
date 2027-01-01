@@ -172,6 +172,8 @@ export interface ElectronAPI {
     namespace: string;
     /** Only for a pod: do not wait for its containers to stop. */
     force?: boolean;
+    /** With false, it ends when the cluster accepts it, not when it is gone. */
+    wait?: boolean;
   }) => Promise<Result<void>>;
   scaleResource: (args: {
     contextName: string;

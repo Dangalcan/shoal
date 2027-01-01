@@ -350,7 +350,12 @@ Job, `<cronjob>-manual-<6 hexadecimal digits>`, cut to 63 characters.
 Deletes a specific resource. With `force: true`, which only a pod takes, it adds
 `--grace-period=0 --force`.
 
-- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`
+It ends when the object is gone, which something that holds it can put off for
+ever. With `wait: false` it ends when the cluster has accepted the deletion
+(`--wait=false`), as the tables do: the object stays in the lists with a
+`deletionTimestamp` until it goes. The `deleteResource` of plugins waits.
+
+- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`, `wait?: boolean`
 - **Returns**: `Promise<Result<void>>`
 
 ### `scaleResource(args)`
