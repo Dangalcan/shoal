@@ -448,6 +448,17 @@ describe('this repository', () => {
     expect(fs.readFileSync(file, 'utf8')).toContain(
       '| App | Update the app by itself | 0.10.0 | not run |'
     );
+
+    // Two reports of one version are the parts of one run.
+    script.main(['table', file, `1.35=${report}`, `1.35=${shared}`]);
+    const joined = fs.readFileSync(file, 'utf8');
+    expect(joined).toContain('| Since | Kubernetes 1.35 |\n');
+    expect(joined).toContain(
+      '| Terminal | Run a local shell | 0.10.0 | works |'
+    );
+    expect(joined).toContain(
+      '| App | Update the app by itself | 0.10.0 | works |'
+    );
   });
 
   it('copies the results into the README', () => {

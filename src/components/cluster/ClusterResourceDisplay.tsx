@@ -1,5 +1,6 @@
 import React from 'react';
-import { Loader2, AlertCircle, Box, SearchX } from 'lucide-react';
+import { Box, SearchX } from 'lucide-react';
+import { Button, EmptyState, ErrorState, LoadingState } from '../ui';
 import { ResourceTable } from '../resource-tables/ResourceTable';
 import { ResourceRow } from '../resource-tables/ResourceRows';
 import { StaleDataNotice } from './StaleDataNotice';
@@ -45,65 +46,6 @@ interface ClusterResourceDisplayProps {
   selectedNamespace: string;
 }
 
-/** A load that failed with nothing to show: the failure takes the page. */
-function LoadError({
-  error,
-  retrying,
-  onRetry,
-}: {
-  error: string;
-  retrying: boolean;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="error-state">
-      <AlertCircle size={48} className="error-icon" />
-      <h3 className="error-title">Error Loading Resources</h3>
-      <p className="error-message">{error}</p>
-      <button
-        onClick={onRetry}
-        className="error-retry-button"
-        disabled={retrying}
-      >
-        {retrying ? 'Retrying…' : 'Try Again'}
-      </button>
-    </div>
-  );
-}
-
-/** The first load, with nothing to show yet. */
-function Loading({ what }: { what: string }) {
-  return (
-    <div className="loading-state">
-      <Loader2 className="loading-spinner" size={40} />
-      <p className="loading-text">Loading {what}...</p>
-    </div>
-  );
-}
-
-/** There are rows, and the search leaves none of them. */
-function NoMatches({
-  what,
-  text,
-  onClear,
-}: {
-  what: string;
-  text: string;
-  onClear: () => void;
-}) {
-  return (
-    <div className="empty-state">
-      <SearchX size={48} className="empty-icon" />
-      <p className="empty-title">
-        No {what} match “{text}”
-      </p>
-      <button type="button" onClick={onClear} className="empty-action">
-        Show all
-      </button>
-    </div>
-  );
-}
-
 export function ClusterResourceDisplay(props: ClusterResourceDisplayProps) {
   const { openModal, modalNode } = usePluginModal();
   return (
@@ -141,11 +83,25 @@ const Resources: React.FC<ResourcesProps> = ({
   // attempt runs; once a table exists it stays too, under a notice that says
   // how old it is, so an unreachable cluster never flips between states.
   if (error && items.length === 0) {
-    return <LoadError error={error} retrying={loading} onRetry={onRetry} />;
+    return (
+      <ErrorState
+        className="page-error error-state"
+        title="Error Loading Resources"
+        message={error}
+        retrying={loading}
+        onRetry={onRetry}
+        retryLabel="Try Again"
+      />
+    );
   }
 
   if (loading && items.length === 0) {
-    return <Loading what={activeTab} />;
+    return (
+      <LoadingState
+        className="loading-state"
+        label={`Loading ${activeTab}...`}
+      />
+    );
   }
 
   if (items.length > 0) {
@@ -161,10 +117,20 @@ const Resources: React.FC<ResourcesProps> = ({
           />
         )}
         {sortedItems.length === 0 ? (
-          <NoMatches
-            what={activeTab}
-            text={nameSearch.applied}
-            onClear={() => nameSearch.setText('')}
+          // There are rows, and the search leaves none of them.
+          <EmptyState
+            className="empty-state"
+            icon={<SearchX size={32} />}
+            title={`No ${activeTab} match “${nameSearch.applied}”`}
+            action={
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => nameSearch.setText('')}
+              >
+                Show all
+              </Button>
+            }
           />
         ) : (
           <ResourceTable
@@ -200,10 +166,11 @@ const Resources: React.FC<ResourcesProps> = ({
   }
 
   return (
-    <div className="empty-state">
-      <Box size={48} className="empty-icon" />
-      <p className="empty-title">No {activeTab} found</p>
-      <p className="empty-subtitle">In namespace: {selectedNamespace}</p>
-    </div>
+    <EmptyState
+      className="empty-state"
+      icon={<Box size={32} />}
+      title={`No ${activeTab} found`}
+      description={`In namespace: ${selectedNamespace}`}
+    />
   );
 };

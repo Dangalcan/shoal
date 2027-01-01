@@ -48,6 +48,29 @@ describe('ErrorState', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it('stays while the retry runs, and says so in the button only', async () => {
+    const onRetry = vi.fn();
+    const { container, rerender } = render(
+      <ErrorState
+        className="of-the-page"
+        message={'refused\nforbidden'}
+        onRetry={onRetry}
+        retryLabel="Try Again"
+      />
+    );
+    expect(container.querySelector('.ui-error')).toHaveClass('of-the-page');
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    // Not the event of the click: a retry can take arguments of its own.
+    expect(onRetry).toHaveBeenCalledWith();
+
+    rerender(<ErrorState message="refused" onRetry={onRetry} retrying />);
+    const button = screen.getByRole('button', { name: 'Retrying…' });
+    expect(button).toBeDisabled();
+    // Inside it, each retry would have the whole error read again.
+    expect(screen.getByRole('alert')).not.toContainElement(button);
+    expect(screen.getByRole('alert')).toHaveTextContent('refused');
+  });
+
   it('takes a title and has no Retry without onRetry', () => {
     render(<ErrorState title="Scan failed" message="timeout" />);
     expect(screen.getByText('Scan failed')).toBeInTheDocument();

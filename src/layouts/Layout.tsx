@@ -4,10 +4,12 @@ import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { Notifications } from '../components/common/Notifications';
 import { AppUpdateNotifier } from '../features/updates/AppUpdateNotifier';
 import { useOpenAppLogs } from '../features/app-logs/useOpenAppLogs';
+import { usePortForwardNotice } from '../features/portforward/usePortForwardNotice';
 
 export function Layout() {
   const location = useLocation();
   useOpenAppLogs();
+  usePortForwardNotice();
   return (
     <div className="layout-container">
       <Notifications />

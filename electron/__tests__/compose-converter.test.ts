@@ -62,7 +62,7 @@ function mockFileOk(size = 512) {
     isFile: () => true,
     size,
   } as Awaited<ReturnType<typeof fs.stat>>);
-  vi.mocked(fs.readFile).mockResolvedValue(COMPOSE_FILE);
+  vi.mocked(fs.readFile).mockResolvedValue(Buffer.from(COMPOSE_FILE));
 }
 
 describe('ComposeConverter', () => {
@@ -149,7 +149,9 @@ describe('ComposeConverter', () => {
     it('prefers the image name for locally built services that set one', async () => {
       mockFileOk();
       vi.mocked(fs.readFile).mockResolvedValue(
-        'services:\n  api:\n    build: ./api\n    image: myco/api:1.0\n'
+        Buffer.from(
+          'services:\n  api:\n    build: ./api\n    image: myco/api:1.0\n'
+        )
       );
       vi.mocked(safeExec).mockResolvedValue({
         stdout: KOMPOSE_STDOUT,
@@ -164,9 +166,11 @@ describe('ComposeConverter', () => {
     it('follows YAML merge keys when looking for locally built services', async () => {
       mockFileOk();
       vi.mocked(fs.readFile).mockResolvedValue(
-        'x-api: &api\n  build: ./api\n  restart: always\n' +
-          'services:\n  web:\n    image: nginx:latest\n' +
-          '  worker:\n    <<: *api\n    command: work\n'
+        Buffer.from(
+          'x-api: &api\n  build: ./api\n  restart: always\n' +
+            'services:\n  web:\n    image: nginx:latest\n' +
+            '  worker:\n    <<: *api\n    command: work\n'
+        )
       );
       vi.mocked(safeExec).mockResolvedValue({
         stdout: KOMPOSE_STDOUT,
@@ -180,7 +184,7 @@ describe('ComposeConverter', () => {
 
     it('returns no local images for an empty compose file', async () => {
       mockFileOk();
-      vi.mocked(fs.readFile).mockResolvedValue('  \n');
+      vi.mocked(fs.readFile).mockResolvedValue(Buffer.from('  \n'));
       vi.mocked(safeExec).mockResolvedValue({
         stdout: KOMPOSE_STDOUT,
         stderr: '',

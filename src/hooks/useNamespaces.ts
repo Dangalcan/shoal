@@ -8,6 +8,8 @@ interface UseNamespacesResult {
   namespaces: string[];
   selectedNamespace: string;
   setSelectedNamespace: (ns: string) => void;
+  /** The user may not list the namespaces, and has to type one. */
+  mustType: boolean;
   loading: boolean;
   error: string | null;
 }
@@ -18,6 +20,9 @@ interface NamespaceChoice {
   defaultNamespace: string;
   namespace: string;
 }
+
+/** The user may not list the namespaces. */
+const isForbidden = (message: string) => /\bforbidden\b/i.test(message);
 
 export function useNamespaces(
   contextName: string | undefined
@@ -57,6 +62,9 @@ export function useNamespaces(
   } = useAsyncData({
     fetchFn,
     errorTitle: 'Namespaces Error',
+    // The field to type one takes the place of the list, and the notification
+    // would cover it.
+    shouldReport: (message) => !isForbidden(message),
     skipInitialFetch: !contextName,
     dependencies: [contextName],
   });
@@ -65,6 +73,7 @@ export function useNamespaces(
     namespaces: namespaces || [],
     selectedNamespace,
     setSelectedNamespace,
+    mustType: !namespaces?.length && isForbidden(error ?? ''),
     loading,
     error,
   };

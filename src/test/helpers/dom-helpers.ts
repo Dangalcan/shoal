@@ -5,31 +5,11 @@
  * These helpers make tests more readable and reduce duplication.
  */
 
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { expect } from 'vitest';
-import { TEST_TIMEOUTS } from '../constants';
 
-/**
- * Wait for text to appear in the document with a standard timeout
- *
- * @param text - Text to search for (string or regex)
- * @param timeout - Custom timeout (defaults to NETWORK_REQUEST)
- * @returns Promise that resolves when text is found
- *
- * @example
- * ```typescript
- * await expectTextToAppear('Loading complete')
- * await expectTextToAppear(/cluster-\d+/)
- * ```
- */
-export const expectTextToAppear = async (
-  text: string | RegExp,
-  timeout: number = TEST_TIMEOUTS.NETWORK_REQUEST
-) => {
-  const element = await screen.findByText(text, {}, { timeout });
-  expect(element).toBeInTheDocument();
-  return element;
-};
+/** For what arrives after a call to the main process: slow on a loaded machine. */
+export const CALL_TIMEOUT = 4000;
 
 /**
  * Find elements that appear multiple times and verify count
@@ -39,7 +19,7 @@ export const expectTextToAppear = async (
  *
  * @param text - Text to search for
  * @param minOccurrences - Minimum number of expected occurrences
- * @param timeout - Custom timeout (defaults to NETWORK_REQUEST)
+ * @param timeout - Custom timeout (defaults to CALL_TIMEOUT)
  * @returns Promise that resolves to array of elements
  *
  * @example
@@ -51,55 +31,11 @@ export const expectTextToAppear = async (
 export const expectMultipleOccurrences = async (
   text: string | RegExp,
   minOccurrences: number = 1,
-  timeout: number = TEST_TIMEOUTS.NETWORK_REQUEST
+  timeout: number = CALL_TIMEOUT
 ) => {
   const elements = await screen.findAllByText(text, {}, { timeout });
   expect(elements.length).toBeGreaterThanOrEqual(minOccurrences);
   return elements;
-};
-
-/**
- * Wait for loading spinner to disappear
- *
- * @param timeout - Custom timeout (defaults to ASYNC_OPERATION)
- *
- * @example
- * ```typescript
- * await waitForLoadingToFinish()
- * ```
- */
-export const waitForLoadingToFinish = async (
-  timeout: number = TEST_TIMEOUTS.ASYNC_OPERATION
-) => {
-  await waitFor(
-    () => {
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    },
-    { timeout }
-  );
-};
-
-/**
- * Wait for a specific element to disappear from the document
- *
- * @param queryFn - Function that queries for the element
- * @param timeout - Custom timeout (defaults to ASYNC_OPERATION)
- *
- * @example
- * ```typescript
- * await waitForElementToDisappear(() => screen.queryByTestId('modal'))
- * ```
- */
-export const waitForElementToDisappear = async (
-  queryFn: () => HTMLElement | null,
-  timeout: number = TEST_TIMEOUTS.ASYNC_OPERATION
-) => {
-  await waitFor(
-    () => {
-      expect(queryFn()).not.toBeInTheDocument();
-    },
-    { timeout }
-  );
 };
 
 /**
@@ -108,7 +44,7 @@ export const waitForElementToDisappear = async (
  * Wrapper around screen.findByText with standard timeout.
  *
  * @param text - Text to search for
- * @param timeout - Custom timeout (defaults to NETWORK_REQUEST)
+ * @param timeout - Custom timeout (defaults to CALL_TIMEOUT)
  * @returns Promise that resolves to the element
  *
  * @example
@@ -118,54 +54,7 @@ export const waitForElementToDisappear = async (
  */
 export const findByTextWithTimeout = async (
   text: string | RegExp,
-  timeout: number = TEST_TIMEOUTS.NETWORK_REQUEST
+  timeout: number = CALL_TIMEOUT
 ) => {
   return screen.findByText(text, {}, { timeout });
-};
-
-/**
- * Wait for an async operation to complete
- *
- * Generic helper for waiting with a standard timeout.
- *
- * @param assertion - Assertion function to wait for
- * @param timeout - Custom timeout (defaults to ASYNC_OPERATION)
- *
- * @example
- * ```typescript
- * await waitForAsyncOperation(() => {
- *   expect(mockFn).toHaveBeenCalled()
- * })
- * ```
- */
-export const waitForAsyncOperation = async (
-  assertion: () => void,
-  timeout: number = TEST_TIMEOUTS.ASYNC_OPERATION
-) => {
-  await waitFor(assertion, { timeout });
-};
-
-/**
- * Get all list items and find one containing specific text
- *
- * Useful for finding specific items in lists where the text might
- * be nested deep in the component tree.
- *
- * @param text - Text to search for within list items
- * @returns The list item element or undefined
- *
- * @example
- * ```typescript
- * const clusterItem = await findListItemByText('my-cluster')
- * expect(clusterItem).toHaveTextContent('Active')
- * ```
- */
-export const findListItemByText = async (text: string | RegExp) => {
-  const listItems = await screen.findAllByRole('listitem');
-  return listItems.find((item) => {
-    const textContent = item.textContent || '';
-    return typeof text === 'string'
-      ? textContent.includes(text)
-      : text.test(textContent);
-  });
 };

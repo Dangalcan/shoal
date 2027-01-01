@@ -4,7 +4,7 @@
  * and storage against a throwaway in-process plugin written to a temp
  * directory.
  *
- * plugin-manager.lifecycle.test.ts mocks the loader, which is how two bugs
+ * plugin-manager.test.ts mocks the loader, which is how two bugs
  * reached 0.9.0-rc.3 unseen: every module handle of an in-process plugin was
  * a fresh vm instance, so deactivate() cleared a timer that was never started
  * while the one activate() had started kept running; and a plugin that was

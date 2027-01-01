@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { app, ipcMain, shell } from 'electron';
+import { app, shell } from 'electron';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -42,14 +42,16 @@ vi.mock('../services/cluster/chosen-config-file', () => ({
 }));
 vi.mock('../ipc/pick-files', () => ({ pickFiles: vi.fn() }));
 vi.mock('../services/settings/app-settings', () => ({
-  appSettings: { update: vi.fn() },
+  appSettings: { get: vi.fn(() => ({})), update: vi.fn() },
   assertKubeconfigPath: vi.fn(),
+  missingKubeconfig: vi.fn(async () => null),
 }));
 
 import { registerClusterIpcHandlers } from '../ipc/cluster-ipc';
 import {
   appSettings,
   assertKubeconfigPath,
+  missingKubeconfig,
 } from '../services/settings/app-settings';
 import { safeExec } from '../utils/safe-exec';
 import log from '../logger';
@@ -62,21 +64,9 @@ import { nodeImages } from '../services/cluster/node-images';
 import { chooseConfigFile } from '../services/cluster/chosen-config-file';
 import { pickFiles } from '../ipc/pick-files';
 import type { ClusterCreation } from '../types/cluster-types';
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
+import { getHandler } from './ipc-handlers';
 
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 describe('cluster IPC handlers', () => {
   const originalKubeconfig = process.env.KUBECONFIG;
@@ -429,9 +419,19 @@ describe('cluster IPC handlers', () => {
       expect(result).toEqual({ success: true, data: ['kind-dev', 'k3d-test'] });
     });
 
+    it('says when the kubeconfig chosen in Settings is gone', async () => {
+      vi.mocked(missingKubeconfig).mockResolvedValueOnce('/usb/prod.yaml');
+
+      expect(await getHandler('get-clusters')(mockEvent)).toEqual({
+        success: false,
+        error: 'The kubeconfig chosen in Settings is not there: /usb/prod.yaml',
+      });
+      expect(safeExec).not.toHaveBeenCalled();
+    });
+
     it('reads the current context', async () => {
       vi.mocked(safeExec).mockResolvedValue({
-        stdout: 'kind-dev\n',
+        stdout: 'kind-dev\nkind-dev\n',
         stderr: '',
       });
 
@@ -453,7 +453,7 @@ describe('cluster IPC handlers', () => {
         'config',
         'view',
         '-o',
-        'jsonpath={.current-context}',
+        expect.stringContaining('{.current-context}'),
       ]);
       expect(log.error).not.toHaveBeenCalled();
     });

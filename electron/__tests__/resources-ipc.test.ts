@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain } from 'electron';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -37,21 +36,9 @@ import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { registerResourcesIpcHandlers } from '../ipc/resources-ipc';
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
+import { getHandler } from './ipc-handlers';
 
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 const READ_TIMEOUT = { timeout: 30_000 };
 
@@ -219,7 +206,7 @@ describe('resource IPC handlers', () => {
 
     const namespaces = await getHandler('get-namespaces')(
       mockEvent,
-      'bad context'
+      'bad;context'
     );
     expect(namespaces.success).toBe(false);
   });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Checkbox } from '../ui';
 import { ConfirmModal } from './ConfirmModal';
 import type { ResourceType } from '../../lib/resources/resource-definitions';
 
@@ -9,6 +10,9 @@ import type { ResourceType } from '../../lib/resources/resource-definitions';
 interface DeleteResourceModalProps {
   resourceType: ResourceType;
   resourceName: string;
+  /** Empty for what belongs to the whole cluster. */
+  namespace: string;
+  clusterName: string;
   onClose: () => void;
   onDelete: (force: boolean) => void;
 }
@@ -17,10 +21,15 @@ interface DeleteResourceModalProps {
 export function DeleteResourceModal({
   resourceType,
   resourceName,
+  namespace,
+  clusterName,
   onClose,
   onDelete,
 }: DeleteResourceModalProps) {
   const [force, setForce] = useState(false);
+  const where = namespace
+    ? `the namespace "${namespace}" of "${clusterName}"`
+    : `"${clusterName}"`;
 
   return (
     <ConfirmModal
@@ -31,25 +40,22 @@ export function DeleteResourceModal({
         onClose();
       }}
       title={`Delete ${resourceType}`}
-      message={`Are you sure you want to delete ${resourceType}/${resourceName}? This action cannot be undone.`}
+      message={`Are you sure you want to delete ${resourceType}/${resourceName} from ${where}? This action cannot be undone.`}
       confirmLabel={`Delete ${resourceType}`}
       variant="danger"
     >
       {resourceType === 'pods' && (
         <>
-          <label className="confirm-modal-option">
-            <input
-              type="checkbox"
-              checked={force}
-              onChange={(event) => setForce(event.target.checked)}
-            />
-            <span>
-              Force it, without waiting for the pod to stop. For a pod that
-              stays in Terminating.
-            </span>
-          </label>
+          <Checkbox
+            className="confirm-modal-option"
+            checked={force}
+            onChange={setForce}
+          >
+            Force it, without waiting for the pod to stop. For a pod that stays
+            in Terminating.
+          </Checkbox>
           {force && (
-            <p className="confirm-modal-warning">
+            <p className="base-modal-warning">
               Its containers may go on running on their node. If the pod is of a
               StatefulSet, there can be two copies of it at once, and they can
               damage the data they share.

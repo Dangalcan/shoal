@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain } from 'electron';
+
 import { registerMarketplaceIpcHandlers } from '../ipc/marketplace-ipc';
 import { marketplaceService } from '../services/marketplace/marketplace-service';
 import { MARKETPLACE_DISABLED_MESSAGE } from '../utils/env-utils';
+import { getHandler } from './ipc-handlers';
 
 vi.mock('../logger', () => ({
   default: {
@@ -28,20 +29,7 @@ vi.mock('../services/marketplace/marketplace-service', () => ({
   },
 }));
 
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 const CHANNELS: Array<[string, keyof typeof marketplaceService, unknown[]]> = [
   ['get-marketplace-plugins', 'getMarketplacePlugins', []],

@@ -246,6 +246,7 @@ function createWindow(): void {
     if (mainWindow.isDestroyed() || mainWindow.isVisible()) return;
     if (saved.windowMaximized) mainWindow.maximize();
     mainWindow.show();
+    tellAboutUnreadableSettings(mainWindow);
   };
   mainWindow.once('ready-to-show', show);
   // A renderer that never paints (a broken build, a page that crashed while
@@ -253,19 +254,23 @@ function createWindow(): void {
   const showFallback = setTimeout(show, READY_TO_SHOW_FALLBACK_MS);
   mainWindow.once('closed', () => clearTimeout(showFallback));
 
-  trackWindowState(mainWindow, (state) => {
-    appSettings
-      .update({
-        windowBounds: state.bounds,
-        windowMaximized: state.maximized,
-      })
-      .catch((error: unknown) =>
-        log.warn(
-          '[Main] Could not save the window state:',
-          getErrorMessage(error)
-        )
-      );
-  });
+  trackWindowState(
+    mainWindow,
+    (state) => {
+      appSettings
+        .update({
+          windowBounds: state.bounds,
+          windowMaximized: state.maximized,
+        })
+        .catch((error: unknown) =>
+          log.warn(
+            '[Main] Could not save the window state:',
+            getErrorMessage(error)
+          )
+        );
+    },
+    bounds
+  );
 
   offerReloadWhenRendererDies(mainWindow);
 
@@ -284,6 +289,27 @@ function createWindow(): void {
     if (win) sendEvent(win.webContents, 'update-status', status);
   });
   void updateService.checkOnStart(saved.automaticUpdates);
+}
+
+/**
+ * The settings of the user are back to the defaults, and only the log would
+ * say why the clusters are others and Shoal does not look for updates.
+ */
+function tellAboutUnreadableSettings(mainWindow: BrowserWindow): void {
+  const problem = appSettings.takeProblem();
+  if (!problem) return;
+  const { keptAs } = problem;
+  void dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title: 'Shoal',
+    message: 'Shoal could not read its settings.',
+    detail: [
+      'The kubeconfig is the default one again, and Shoal does not look for updates by itself. You can change both in Settings.',
+      keptAs
+        ? `The file was kept as ${keptAs} in Shoal's data folder, beside the logs folder.`
+        : 'The file could not be kept aside; the application log has the reason.',
+    ].join('\n\n'),
+  });
 }
 
 /**

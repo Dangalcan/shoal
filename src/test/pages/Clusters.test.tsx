@@ -200,24 +200,6 @@ describe('Clusters Page', () => {
     });
   });
 
-  it('should navigate to details on click', async () => {
-    renderClustersPage(['cluster-nav']);
-    await waitFor(() =>
-      expect(screen.getByText('cluster-nav')).toBeInTheDocument()
-    );
-
-    fireEvent.click(screen.getByText('cluster-nav'));
-  });
-
-  it('should open pod viewer modal', async () => {
-    renderClustersPage(['cluster-view']);
-    await waitFor(() =>
-      expect(screen.getByText('cluster-view')).toBeInTheDocument()
-    );
-
-    fireEvent.click(screen.getByTitle('View Pods'));
-  });
-
   it('should close the pod viewer modal', async () => {
     renderClustersPage(['cluster-view']);
     await waitFor(() =>
@@ -231,15 +213,6 @@ describe('Clusters Page', () => {
 
     fireEvent.click(screen.getByText('Close'));
     await waitFor(() => expect(screen.queryByTestId('pod-modal')).toBeNull());
-  });
-
-  it('should navigate to the create-cluster page', async () => {
-    renderClustersPage([]);
-    await waitFor(() =>
-      expect(screen.getByText(/No clusters found/i)).toBeInTheDocument()
-    );
-
-    fireEvent.click(screen.getByTitle('Create New Cluster'));
   });
 
   it('should switch the active context from a cluster card', async () => {

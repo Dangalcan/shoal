@@ -139,6 +139,10 @@ You can cancel the creation and load images as with any other cluster. Shoal doe
 
 If you have multiple clusters, you can switch between them with the context switcher at the top of the sidebar, or with the check mark on a cluster card. The active context determines which cluster's resources are displayed. **Clusters** and the **Dashboard** mark it with **Active context**, whether the cluster runs or not. Switching runs `kubectl config use-context`, so your terminal and every other tool that reads the same kubeconfig switch with it.
 
+### Signing In to a Cluster
+
+Some clusters (AKS, EKS with SSO, OpenShift behind a company login) ask you to sign in with a browser, through a program that the kubeconfig names. Shoal gives `kubectl` 30 seconds to read something, which may not be enough for that. The message then has what the program said, with the address and the code to type. If they no longer work, run any `kubectl` command in the [Terminal](#terminal) page, sign in, and go back to the cluster: the sign-in is kept for both.
+
 ### Stopping and Starting a Cluster
 
 A local cluster uses memory and CPU even when nobody works with it. The stop button on the card of a kind or k3d cluster stops its containers and gives both back; the start button brings the cluster back.
@@ -181,11 +185,11 @@ The trash icon on a cluster card deletes kind and k3d clusters (containers inclu
 
 Navigate to **"Clusters"** in the sidebar to see a list of your connected clusters. Each card shows the tool behind the context when its name tells (`kind-…` or `k3d-…`), or "kubeconfig context" for any other cluster. Click on any cluster to enter the **Cluster Details** view.
 
-- **Namespace Filter**: Use the dropdown at the top to filter resources by namespace (e.g., `default`, `kube-system`). The namespace selected on start comes from **Default Namespace** in Settings.
+- **Namespace Filter**: Use the dropdown at the top to filter resources by namespace (e.g., `default`, `kube-system`). The namespace selected on start comes from **Default Namespace** in Settings. If your account may not list the namespaces of the cluster, there is a field instead: type the name of the one you have and press Enter.
 - **Search by name**: Type in the box at the top right to leave only the rows whose name contains the text, in capitals or not. The number beside it says how many are left (`3 of 40`). It searches the rows of the selected namespace and tab, and the text stays when you change either, so you can follow one application from its Deployment to its pods and Services. Events have no name of their own to show, so they are searched by the **Object** column. Escape or the cross empties the box, and so does leaving the page of the cluster.
 - **Search by label**: Type `app=web` in the same box to leave the rows with that label. The value can be a part of it (`app=we`), and the key can go without its prefix (`name=web` for `app.kubernetes.io/name`). Put commas between several (`app=web,tier=back`) to leave the rows that have them all. A row is searched by its own labels, not by the ones of its pods.
 - **Resource Tabs**: Switch between the resource kinds: workloads (Pods, Deployments, ReplicaSets, DaemonSets, StatefulSets, Jobs, CronJobs), networking (Services, Ingresses, EndpointSlices, NetworkPolicies), configuration (ConfigMaps, Secrets, ServiceAccounts), storage (PVs, PVCs, StorageClasses), RBAC, cluster objects (Nodes, Events, CRDs) and more. The gear button lets you hide tabs and columns you do not use. The hidden-by-default **PodSecurityAdmission** tab lists namespaces with the Pod Security level each one enforces, audits and warns about (its `pod-security.kubernetes.io/*` labels); its rows can be described and viewed as YAML but not deleted, since each row is a namespace.
-- **Columns**: Click a header to sort by that column (again to reverse the order) and drag the handle on its right edge to change its width; Shoal remembers the widths. From the keyboard, Tab moves through the headers (Enter or Space sorts) and the resize handle that follows each one: Left and Right change the width by 10 px, by 50 px with Shift, and Home restores the default width.
+- **Columns**: Click a header to sort by that column (again to reverse the order) and drag the handle on its right edge to change its width; Shoal remembers the widths. From the keyboard, Tab moves through the headers (Enter or Space sorts) and the resize handle that follows each one: Left and Right change the width by 10 px, by 50 px with Shift, and Home restores the default width. A text that does not fit is cut, and complete in its tooltip.
 - **Addresses of an Ingress**: Click an address to open it in your browser. It opens with `https` when the Ingress has TLS for that address, and with `http` otherwise. When there are several, hold the mouse over the cell, or reach it with Tab, for the list of all of them; Escape closes it.
 - **Refresh**: Tables refresh on their own at the interval set in Settings (**Auto-Refresh Data**), or on demand with the refresh button. They pause while the window is minimized or hidden, and refresh once when it comes back. A refresh waits for the previous one to finish, so a cluster that answers slowly (or not at all) ends in its result or its error instead of a table that keeps loading.
 - **When a refresh fails**: If the cluster stops answering while its table is on screen, the rows stay and a notice above them says so: what could not be refreshed, the time the list was read, kubectl's error and a **Try again** button. What the table shows then (a pod as Running, for instance) is what the cluster last answered, not its state now. The notice goes away with the first refresh that works.
@@ -193,17 +197,17 @@ Navigate to **"Clusters"** in the sidebar to see a list of your connected cluste
 
 ### Resource Actions
 
-Hover a row to reveal its action buttons:
+Hover a row, or reach it with Tab, to reveal its action buttons at the end of the row:
 
 - **Describe** and **YAML**: Inspect the resource as `kubectl describe` and `kubectl get -o yaml` show it.
-- **Logs**: Show the last 200 lines of a pod's log, with a filter box, a container picker for pods with several containers (sidecars and init containers), auto-refresh and a copy button. Turn on **Follow** to stream new lines as the pod writes them (like `kubectl logs -f`):
+- **Logs**: Show the last 200 lines of a pod's log, with a filter box, a container picker for pods with several containers (sidecars and init containers), auto-refresh and a copy button. The colours that a program writes in its log are left out. Turn on **Follow** to stream new lines as the pod writes them (like `kubectl logs -f`):
   - The view scrolls with new lines while it is at the bottom. Scroll up to read and auto-scroll pauses; **Jump to latest** resumes it.
   - The viewer keeps the last 5,000 lines; older ones are dropped and the footer says so.
   - When the stream stops on its own (the container stopped, the pod was deleted, kubectl failed), a banner shows kubectl's reason and a **Reconnect** button.
   - Turning Follow off stops the stream and keeps its lines on screen. Closing the viewer, choosing another container or opening another pod stops it too.
 - **Rollout Restart**: Replace the pods of a Deployment, StatefulSet or DaemonSet, a few at a time.
 - **Run Now**: Run a CronJob without waiting for its schedule, after a confirmation. Shoal creates a Job named after it (`backup-manual-3f9a1c`), which starts at once, also when the CronJob is suspended or its last Job still runs. The schedule stays as it is. The Job counts in the history of the CronJob, so Kubernetes deletes it in time like the others. The **CronJobs** and **Jobs** tabs are hidden until you turn them on with the gear button.
-- **Delete**: Delete the resource, after a confirmation. For a pod, you can also **force** it: Kubernetes forgets the pod without waiting for its containers to stop (`kubectl delete --grace-period=0 --force`). It is for a pod that stays in Terminating, often because its node is gone. Do not force a pod of a StatefulSet unless you know that its node is off: Kubernetes starts another copy, and two of them on the same data can damage it. A pod that a finalizer holds stays, forced or not.
+- **Delete**: Delete the resource, after a confirmation that says its namespace and its cluster. For a pod, you can also **force** it: Kubernetes forgets the pod without waiting for its containers to stop (`kubectl delete --grace-period=0 --force`). It is for a pod that stays in Terminating, often because its node is gone. Do not force a pod of a StatefulSet unless you know that its node is off: Kubernetes starts another copy, and two of them on the same data can damage it. A pod that a finalizer holds stays, forced or not.
 - **Scale**: Set the replica count for Deployments and StatefulSets (0–1000).
 - **Open Shell**: Start a terminal session inside a pod (see [Terminal](#terminal)).
 - **Forward Port**: Open a `kubectl port-forward` tunnel to a pod or service (see [Port Forwarding](#port-forwarding)).
@@ -221,7 +225,9 @@ The **Manifests** page lets you store, edit, and apply Kubernetes resource manif
 3. Give it a name and paste or type your YAML content.
 4. Click **"Save"**. The manifest is persisted in the local SQLite database.
 
-You can also **drag and drop** a `.yaml` or `.json` file onto the editor, or use the file upload button to import from disk.
+The editor asks before it loses what you typed, except with **Cancel**.
+
+You can also **drag and drop** `.yaml`, `.yml` or `.json` files onto the page, or use the file upload button to import from disk.
 
 ### Starting from a Template
 
@@ -241,7 +247,7 @@ Click the **edit** icon next to any saved manifest to open it in the editor. Mak
 
 ### Applying a Manifest
 
-Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment.
+Every manifest belongs to a cluster context, shown on its card as **Context:**. Creating, uploading or editing a manifest stores it under the context the sidebar shows at that moment. When none is active, a manifest that you edit keeps its own, and a new one is stored under `default`.
 
 Click the **play** icon (▶) next to a manifest. A dialog names the manifest and **its context** and asks where it goes:
 
@@ -322,7 +328,7 @@ If you already applied the old manifests, delete those workloads from the cluste
 
 1. Choose **Nomad**. If your job files take their values from variable files (what you pass to `nomad job run` as `-var-file`), click **"Add variable files"** first: they apply to every job file you pick next, in the order listed, and a later file wins over an earlier one (**Add more** puts a file after the ones already there). Then click **"Select job files"** and pick one or several files, up to 50 at a time and 1 MiB each:
    - **Job files** (`.nomad.hcl`, `.hcl`, `.nomad`). Their language is Nomad's to read, so Shoal runs `nomad job run -output` on each one, which prints the job as JSON and stops: nothing is submitted and no Nomad server is contacted. The `nomad` CLI has to be on your `PATH` for these; the page says so when it is not.
-   - **Jobs exported as JSON** (`nomad job inspect web > web.json`). These need nothing installed.
+   - **Jobs exported as JSON** (`nomad job inspect web > web.json`, in any shell). These need nothing installed.
 2. Review the result:
    - **Files left out**, each with its reason (a file that is not a job, a job file Nomad does not accept...). The others are still converted.
    - **Type the values that are missing**: when a job file was left out because some of its variables have no value, the page lists them with a field each. Type what you would pass with `-var` and click **Convert again**; the same files are read once more, with no need to pick them again. Text does for a number or `true`, and a list or a map is typed as JSON (`["dc1", "dc2"]`). The values are used for that conversion only: Shoal does not save them.
@@ -386,7 +392,7 @@ Port forwarding opens a local tunnel to a pod or service in your cluster (`kubec
 
 ### Managing Tunnels
 
-Click **"Port Forwards"** in the sidebar to see every active tunnel, with its local and remote port, target, and start time. Stop any tunnel from there. If a tunnel dies on its own (for example the pod was deleted), you get a notification.
+Click **"Port Forwards"** in the sidebar to see every active tunnel, with its local and remote port, target, and start time. Stop any tunnel from there. If a tunnel dies on its own (for example the pod was deleted), you get a notification, on whichever page you are.
 
 ---
 
@@ -416,12 +422,14 @@ Uninstalling a plugin deletes its files, its settings, its license if it has one
 
 Click on **"Settings"** in the sidebar to customize your experience:
 
-- **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts.
-- **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context).
+- **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts. If it is not there any more, Shoal says so where the clusters go. Left empty, it is the one of your system: the files of `KUBECONFIG` if you have it, or `~/.kube/config`.
+- **Default Namespace**: The namespace the resource tables select when you open a cluster (`All Namespaces`, `default`, or any namespace of the active context). It is for every cluster, also one that does not have it. You type it when your account may not list them.
 - **Auto-Refresh Data** and **Refresh Interval**: Whether the UI polls for resource changes, and how often.
 - **About & Support**: Shows your Shoal version and platform, and lets you check for updates, turn the automatic ones off, view the application logs, open their folder, report a problem, or star Shoal on GitHub.
 
 The light or dark theme is switched with the sun or moon button at the bottom of the sidebar.
+
+If the file with the settings is damaged, Shoal says so when it starts, keeps the file beside a new one, and does not look for updates until you turn them on again.
 
 Shoal remembers the window's size, position and maximized state. Press **Alt** to show the menu bar: **View** has zoom (Ctrl +, Ctrl −, and Ctrl 0 to reset), full screen (F11) and reload; **Help** opens this guide, a new GitHub issue, the application logs, their folder and the About box.
 

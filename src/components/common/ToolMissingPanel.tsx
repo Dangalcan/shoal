@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, Download, RefreshCw } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { Button } from '../ui';
 
 export interface ToolMissingPanelProps {
   /** Heading, e.g. "kubectl not found". */
@@ -30,22 +31,14 @@ export function ToolMissingPanel({
       <p className="tool-missing__title">{title}</p>
       <div className="tool-missing__description">{description}</div>
       <div className="tool-missing__actions">
-        <button
-          type="button"
-          className="tool-missing__secondary-btn"
-          onClick={onOpenInstallDocs}
-        >
+        <Button variant="secondary" type="button" onClick={onOpenInstallDocs}>
           <Download size={14} />
           Install instructions
-        </button>
-        <button
-          type="button"
-          className="tool-missing__primary-btn"
-          onClick={onRecheck}
-        >
+        </Button>
+        <Button type="button" onClick={onRecheck}>
           <RefreshCw size={14} />
           Check again
-        </button>
+        </Button>
       </div>
     </div>
   );

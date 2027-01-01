@@ -131,9 +131,4 @@ export const mockReplicationControllers: GenericResource[] = [
     status: { replicas: 2, readyReplicas: 2 },
   },
 ];
-
-export const mockStatefulSet = mockStatefulSets[0]!;
-export const mockDaemonSet = mockDaemonSets[0]!;
 export const mockJob = mockJobs[0]!;
-export const mockCronJob = mockCronJobs[0]!;
-export const mockHpa = mockHPA[0]!;

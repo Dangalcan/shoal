@@ -8,8 +8,8 @@ import { usePortForwards } from '../../../features/portforward/usePortForwards';
 import type { PortForwardInfo } from '../../../types';
 
 /**
- * The port-forward manager hook: the list, the closed-tunnel warning with
- * its refresh, and the start and stop operations with their toasts.
+ * The port-forward manager hook: the list, its refresh when a tunnel closes,
+ * and the start and stop operations with their toasts.
  */
 
 const forward: PortForwardInfo = {
@@ -61,22 +61,14 @@ describe('usePortForwards', () => {
     expect(unsubscribe).toHaveBeenCalled();
   });
 
-  it('warns and refreshes when a tunnel closes in the backend', async () => {
+  it('refreshes when a tunnel closes in the backend', async () => {
     const { result } = renderHook(() => usePortForwards(), { wrapper });
     await waitFor(() => expect(result.current.forwards).toHaveLength(1));
     api.portForwardList.mockClear();
 
     act(() => onClosed!(forward, 'pod deleted'));
 
-    expect(mockToast.warning).toHaveBeenCalledWith(
-      'Port forward service/web (localhost:8080) closed: pod deleted'
-    );
     await waitFor(() => expect(api.portForwardList).toHaveBeenCalled());
-
-    act(() => onClosed!(forward));
-    expect(mockToast.warning).toHaveBeenLastCalledWith(
-      'Port forward service/web (localhost:8080) closed'
-    );
   });
 
   it('starts a forward and refreshes the list', async () => {

@@ -18,6 +18,7 @@ import { stripVTControlCharacters } from 'util';
 import { dump, load, loadAll, YAML11_SCHEMA } from 'js-yaml';
 import { safeExec, stderrOf } from '../../utils/safe-exec';
 import { getErrorMessage } from '../../utils/error-utils';
+import { decodeText } from '../../utils/decode-text';
 import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
 import type {
@@ -303,7 +304,7 @@ export class ComposeConverter implements MigrationSourceHandler {
     manifestImages: Map<unknown, string>
   ): Promise<string[]> {
     try {
-      const raw = await fs.readFile(filePath, 'utf-8');
+      const raw = decodeText(await fs.readFile(filePath));
       // Compose files often reuse service settings with `<<: *anchor`; the
       // YAML 1.1 schema keeps merge keys working. js-yaml 5 throws on an
       // empty document instead of returning undefined.

@@ -487,7 +487,7 @@ test('every kind of resource opens on this version of Kubernetes @browse-resourc
       timeout: 40_000,
     });
     if (await failure.isVisible()) {
-      failed[kind] = await failure.locator('.error-message').innerText();
+      failed[kind] = await failure.locator('.ui-error__message').innerText();
     } else if (await empty.isVisible()) {
       withoutRows.push(kind);
     }

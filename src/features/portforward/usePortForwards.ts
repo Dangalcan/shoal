@@ -1,5 +1,4 @@
 import { useCallback, useEffect } from 'react';
-import { toast } from 'sonner';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
@@ -35,8 +34,7 @@ export interface UsePortForwardsResult {
 
 /**
  * Active port-forward tunnels. Refreshes the list when a tunnel dies in
- * the backend (pod deleted, connection dropped) and surfaces that as a
- * warning toast.
+ * the backend (usePortForwardNotice tells the user).
  */
 export function usePortForwards(): UsePortForwardsResult {
   const api = useApi();
@@ -47,12 +45,7 @@ export function usePortForwards(): UsePortForwardsResult {
   });
 
   useEffect(() => {
-    const unsubscribe = api.onPortForwardClosed((info, closeError) => {
-      toast.warning(
-        `Port forward ${info.resourceType}/${info.resourceName} ` +
-          `(localhost:${info.localPort}) closed` +
-          (closeError ? `: ${closeError}` : '')
-      );
+    const unsubscribe = api.onPortForwardClosed(() => {
       // refetch reports its own failures (useAsyncData's error toast).
       void refetch();
     });

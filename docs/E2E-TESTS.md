@@ -22,6 +22,7 @@ e2e/
 │   ├── launch.ts                 # launchApp() + mainWindow(): dev build or packaged app
 │   ├── app.fixture.ts            # Shared Electron launch fixture (app + window)
 │   ├── kubeconfig.ts             # Throwaway kubeconfig files (empty, unreachable contexts)
+│   ├── fake-cluster.ts           # A Kubernetes server for the real kubectl, without Docker
 │   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
 │   ├── toasts.ts                 # Waits until no notification covers the page
 │   ├── kubernetes-version.ts     # The Kubernetes version a run asks for, and the one it got
@@ -35,6 +36,8 @@ e2e/
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
+│   ├── startup.spec.ts           # A second start, damaged files, a kubeconfig that is gone, a window that crashes
+│   ├── cluster-answers.spec.ts   # Names with a colon, no permissions, an expired login, 2,000 pods, no cluster
 │   ├── repeated-errors.spec.ts   # A cluster that is down: one readable error, one toast, one log entry
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
@@ -48,6 +51,7 @@ e2e/
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
+│   ├── manifest-editor.spec.ts   # The mouse and the keyboard in the manifest editor: nothing typed is lost
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
 │   ├── nomad-manifests.spec.ts   # The manifests the Nomad converter must give, put to a real API server (dry run)
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
@@ -73,7 +77,9 @@ Contains shared test setup. Always launch the app through `launch.ts`:
   another one: `upgrade.spec.ts` and the last release). Every launch gets a fresh temporary user data
   directory unless one is passed, so each test starts from a clean first run
   (bundled example plugins enabled, empty databases). On Linux the packaged app
-  gets `--no-sandbox` (Ubuntu 24.04 blocks Chromium's sandbox in CI). `args`
+  gets `--no-sandbox` (Ubuntu 24.04 blocks Chromium's sandbox in CI). The dev
+  build keeps the sandbox, which on Ubuntu 24.04 needs the `sysctl` at the end of
+  `.github/actions/e2e-setup/action.yml`. `args`
   adds command-line switches (`network.spec.ts` passes `--log-net-log`).
 - **`mainWindow(app)`** returns the main window once the app shell
   (`aside.sidebar`) is visible. Do not stop at `domcontentloaded`: the window
@@ -98,6 +104,16 @@ machine running it; a kind cluster created by the app then writes its context
 into that file too. Every spec that creates a kind cluster does this, and
 ends with a `kind delete cluster` in a `finally` block (or `afterAll`) so a
 failed run leaves no containers behind.
+
+`fake-cluster.ts` is a Kubernetes server in the test itself, for what a real
+cluster hardly ever does: `startFakeCluster()` gives its address for
+`unreachableKubeconfig(contexts, { server })`, `objects` holds what it lists, and
+`access` says what the user may do (`'all'`, `'expired'` or `{ onlyNamespace }`).
+The `kubectl` is the real one, so its messages are too. It needs no Docker and
+runs on Windows and macOS. It lists, reads and deletes a few kinds and checks
+nothing: what Kubernetes accepts is for the specs with a real cluster. Set
+`KUBECACHEDIR` to a temporary folder, or `kubectl` writes what it learnt about
+the server in the home folder.
 
 `tool-stubs.ts` makes the app see a CLI tool as missing (`stubTools({ kind:
 'missing', docker: 'stopped' })`): small stand-ins in a folder that goes
@@ -154,6 +170,9 @@ npm run test:e2e:interactive
 npm run test:e2e:report
 ```
 
+`SHOAL_E2E_NO_CLUSTER=1` leaves out the specs that create a kind cluster: for a
+computer without Docker, or to be done in a few minutes.
+
 Against a packaged app instead of the dev build (Git Bash; build it first with
 `npx electron-builder --win --dir --publish never`):
 
@@ -161,35 +180,31 @@ Against a packaged app instead of the dev build (Git Bash; build it first with
 SHOAL_E2E_EXECUTABLE="$PWD/release/win-unpacked/Shoal.exe" npx playwright test
 ```
 
-Pull requests run a slice of the suite on the dev build (`e2e.yml`):
-`navigation`, `network`, `cluster-details`, `create-cluster-tools`,
-`plugins`, `marketplace`, `app-logs`, `verbose-logging` and `sandbox-escape`. Three of them do things only a
-development build allows: the hostile-plugin probes of `sandbox-escape` and
-the import, license and uninstall steps of `plugins` need unsigned plugins,
-and `marketplace` needs the local catalogue fallback, so the pull request job
-is the only place CI runs them. It allows Chromium's sandbox through a sysctl
-instead of turning the sandbox off. `repeated-errors` runs there as well, and
-so do `migration` and `nomad-manifests`, with kompose and nomad installed (the
-versions and checksums of the Linux smoke job), so a change to the Migrate
-page converts a real compose file and a real Nomad job file before it is
-merged.
+Pull requests that change code run every spec on the dev build
+(`compatibility.yml`, see [Compatibility](#compatibility)). Some things only a
+development build allows, so no other job checks them: the hostile-plugin
+probes of `sandbox-escape` and the import, license and uninstall steps of
+`plugins` need unsigned plugins, and `marketplace` needs the local catalogue
+fallback. CI allows Chromium's sandbox through a sysctl instead of turning the
+sandbox off. kompose and nomad are installed (the versions and checksums of the
+Linux smoke job), so a change to the Migrate page converts a real compose file
+and a real Nomad job file before it is merged.
 
 On Linux CI the AppImage runs under `xvfb-run -a`, through its own FUSE mount
 as users start it (the runners have no libfuse2, and it must not need it), and
-runs every spec. The Windows smoke job lists the specs it runs (`build.yml`) and leaves
-out `cluster-lifecycle`, `cluster-details` and `cluster-workloads`: the
-runner cannot run Linux containers for kind. A new spec that needs no
-cluster must be added to that list. It installs `kubectl` (setup-kubectl) for the first-run
+runs every spec. The Windows smoke job sets `SHOAL_E2E_NO_CLUSTER`, which
+leaves out the specs that create a kind cluster (`NEEDS_A_CLUSTER` in
+`playwright.config.ts`): the runner cannot run Linux containers. Every other
+spec runs there, a new one too. It installs `kubectl` (setup-kubectl) for the first-run
 spec. The Linux smoke job installs kompose and nomad, so the migration spec
 converts a real compose file and a real Nomad job file there; the Windows one
 covers the "kompose not found" and "nomad not found" cases, and Nomad jobs
 exported as JSON, which need nothing installed.
 
-The macOS smoke jobs (`macos.yml`, on pull requests too) run the Windows
-list against the app copied out of each `.dmg`: Apple silicon on
+The macOS smoke jobs (`macos.yml`, on pull requests too) run the same specs as
+Windows against the app copied out of each `.dmg`: Apple silicon on
 `macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
-Docker either, so the kind specs stay out there as well. A new spec that needs
-no cluster goes into both lists.
+Docker either.
 
 ### Compatibility
 
@@ -198,7 +213,9 @@ on the dev build: on pull requests that change code, every Monday and on every
 release tag.
 
 - **Kubernetes 1.35 (oldest)** and **1.37 (newest)** run every spec with the
-  kubectl of that version. Every other job uses the version kind brings.
+  kubectl of that version, in two jobs each: `cluster-lifecycle`, which takes
+  as long as all the others, and everything else. A new spec needs no change
+  there. Every other job uses the version kind brings.
   `upgrade.spec.ts` only runs here: the job downloads the last release. So does
   the k3d half of `cluster-lifecycle`, on the k3s of that version.
 - **Update from the last release** packages this version twice, as 1000.0.1 and
@@ -872,7 +889,7 @@ Other pitfalls the suite ran into:
 - Toasts open at the top right, over buttons in a page header such as **Load
   Unpacked Plugin**, and Sonner keeps a toast while the pointer is on it. A
   click there right after a toast can wait forever: move the pointer away and
-  wait for the toasts to go first (`clearToasts()` in `plugins.spec.ts`).
+  wait for the toasts to go first (`clearToasts()` in `e2e/fixtures/toasts.ts`).
 - Native dialogs and the system shell are main-process modules: replace them
   for one launch with `app.evaluate(({ dialog, shell }) => …)`.
 
@@ -884,5 +901,5 @@ Other pitfalls the suite ran into:
 2. End the title of each test with the features it proves: `test('a pod opens a shell @pod-shell', …)`. They are in `compatibility/features.json`, and CI fails on a test without one ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 3. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
 4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
-5. A spec that needs no cluster goes into the Windows smoke list in `build.yml` and the macOS one in `macos.yml`; one that only a development build can run goes into the pull request list in `e2e.yml`.
+5. A spec that creates a kind cluster goes into `NEEDS_A_CLUSTER` in `playwright.config.ts`: Windows and macOS run every spec but those. One that only a development build can run skips itself when `SHOAL_E2E_EXECUTABLE` is set (see `marketplace.spec.ts`).
 6. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.

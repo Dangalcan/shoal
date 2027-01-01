@@ -32,6 +32,10 @@ CSS --font-size-lg
 CSS --font-size-sm
 CSS --font-size-xl
 CSS --font-size-xs
+CSS --plugin-gradient-disabled
+CSS --plugin-gradient-enabled
+CSS --plugin-gradient-error
+CSS --plugin-gradient-loading
 CSS --series-1
 CSS --series-2
 CSS --series-3
@@ -78,6 +82,12 @@ K8sUI.Card.icon?: ReactNode
 K8sUI.Card.padding?: "md" | "none" | "sm"
 K8sUI.Card.subtitle?: string
 K8sUI.Card.title?: string
+K8sUI.Checkbox
+K8sUI.Checkbox.checked: boolean
+K8sUI.Checkbox.children: ReactNode
+K8sUI.Checkbox.className?: string
+K8sUI.Checkbox.disabled?: boolean
+K8sUI.Checkbox.onChange(checked: boolean): void
 K8sUI.Chip
 K8sUI.Chip.children: ReactNode
 K8sUI.Chip.className?: string
@@ -119,6 +129,8 @@ K8sUI.ErrorState
 K8sUI.ErrorState.className?: string
 K8sUI.ErrorState.message: ReactNode
 K8sUI.ErrorState.onRetry?(): void
+K8sUI.ErrorState.retryLabel?: string
+K8sUI.ErrorState.retrying?: boolean
 K8sUI.ErrorState.title?: ReactNode
 K8sUI.LoadingState
 K8sUI.LoadingState.className?: string
@@ -130,6 +142,12 @@ K8sUI.ModalLayout.icon?: ReactNode
 K8sUI.ModalLayout.onClose?(): void
 K8sUI.ModalLayout.subtitle?: ReactNode
 K8sUI.ModalLayout.title: ReactNode
+K8sUI.Notice
+K8sUI.Notice.action?: ReactNode
+K8sUI.Notice.children: ReactNode
+K8sUI.Notice.className?: string
+K8sUI.Notice.role?: "alert" | "status"
+K8sUI.Notice.title?: ReactNode
 K8sUI.Page
 K8sUI.Page.children: ReactNode
 K8sUI.Page.className?: string

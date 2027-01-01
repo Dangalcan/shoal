@@ -85,8 +85,8 @@ describe('trackWindowState', () => {
     vi.useRealTimers();
   });
 
-  const track = () =>
-    trackWindowState(win as unknown as BrowserWindow, save, 500);
+  const track = (askedFor?: Rectangle) =>
+    trackWindowState(win as unknown as BrowserWindow, save, askedFor, 500);
 
   it('saves the bounds once the user stops resizing', () => {
     track();
@@ -151,6 +151,41 @@ describe('trackWindowState', () => {
     expect(save).toHaveBeenCalledWith({
       bounds: { x: 10, y: 20, width: 1200, height: 800 },
       maximized: true,
+    });
+  });
+
+  it('is no longer maximized once it is resized, with no unmaximize event', () => {
+    // A Mac whose screen is smaller than the first window of Shoal.
+    win.maximized = true;
+    win.bounds = { x: 0, y: 25, width: 1024, height: 684 };
+    track();
+
+    win.maximized = false;
+    win.bounds = { x: 24, y: 49, width: 980, height: 620 };
+    win.emit('resize');
+    win.emit('close');
+
+    expect(save).toHaveBeenLastCalledWith({
+      bounds: { x: 24, y: 49, width: 980, height: 620 },
+      maximized: false,
+    });
+  });
+
+  it('does not grow at every start on a screen that rounds up', () => {
+    // At 125 % Electron opens 1001 x 642 as 1008 x 649, and tells of a move.
+    const asked = { x: 10, y: 20, width: 1001, height: 642 };
+    win.bounds = { x: 10, y: 20, width: 1008, height: 649 };
+    track(asked);
+    win.emit('move');
+    win.emit('close');
+    expect(save).toHaveBeenLastCalledWith({ bounds: asked, maximized: false });
+
+    win.bounds = { x: 10, y: 20, width: 1100, height: 649 };
+    win.emit('resize');
+    win.emit('close');
+    expect(save).toHaveBeenLastCalledWith({
+      bounds: win.bounds,
+      maximized: false,
     });
   });
 

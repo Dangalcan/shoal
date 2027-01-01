@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { FileUp, Loader2 } from 'lucide-react';
+import { Button } from '../../../components/ui';
 import type { MigrationSource } from '../../../types';
 
 interface SelectTexts {
@@ -61,13 +62,9 @@ function VariableFiles({
           as <code>-var-file</code>)? Add them before you pick the jobs. A value
           no file sets can be typed afterwards.
         </p>
-        <button
-          className="migration-page__secondary-btn"
-          onClick={onAdd}
-          disabled={disabled}
-        >
+        <Button variant="secondary" onClick={onAdd} disabled={disabled}>
           Add variable files
-        </button>
+        </Button>
       </div>
     );
   }
@@ -92,20 +89,12 @@ function VariableFiles({
         </p>
       )}
       <div className="migration-page__actions">
-        <button
-          className="migration-page__secondary-btn"
-          onClick={onAdd}
-          disabled={disabled}
-        >
+        <Button variant="secondary" onClick={onAdd} disabled={disabled}>
           Add more
-        </button>
-        <button
-          className="migration-page__secondary-btn"
-          onClick={onClear}
-          disabled={disabled}
-        >
+        </Button>
+        <Button variant="secondary" onClick={onClear} disabled={disabled}>
           Remove all
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -132,18 +121,14 @@ export function SelectStep({
       <FileUp size={48} className="migration-page__select-icon" />
       <p className="migration-page__select-title">{title}</p>
       <p className="migration-page__select-subtitle">{subtitle}</p>
-      <button
-        className="migration-page__primary-btn"
-        onClick={onSelect}
-        disabled={converting}
-      >
+      <Button onClick={onSelect} disabled={converting}>
         {converting ? (
           <Loader2 size={14} className="animate-spin" />
         ) : (
           <FileUp size={14} />
         )}
         {converting ? 'Converting...' : button}
-      </button>
+      </Button>
       {variableFiles && (
         <VariableFiles {...variableFiles} disabled={converting} />
       )}

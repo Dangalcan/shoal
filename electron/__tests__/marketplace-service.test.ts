@@ -379,20 +379,6 @@ describe('MarketplaceService', () => {
     });
   });
 
-  describe('loadLocalMarketplaceData – packaged app path', () => {
-    it('should use resourcesPath when app is packaged', async () => {
-      // Simulate packaged app
-      (app as any).isPackaged = true;
-      vi.mocked(fs.readFile).mockResolvedValue('[]');
-
-      await service.getMarketplacePlugins();
-
-      // Should not call getAppPath for the data path when packaged
-      // (uses process.resourcesPath instead)
-      (app as any).isPackaged = false;
-    });
-  });
-
   describe('isNewer - additional cases', () => {
     it('should return false if coercion fails', () => {
       expect(service.isNewer('invalid', '1.0.0')).toBe(false);

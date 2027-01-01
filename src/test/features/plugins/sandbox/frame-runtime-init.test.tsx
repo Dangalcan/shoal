@@ -20,7 +20,7 @@ function dispatchInit(
   );
 }
 
-describe('frame-runtime bootstrap message handler', () => {
+describe('frame-runtime bootstrap message handler', { shuffle: false }, () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="root"></div>';
     document.head.innerHTML = '';
@@ -88,6 +88,8 @@ describe('frame-runtime bootstrap message handler', () => {
       'SearchInput',
       'DataTable',
       'EmptyState',
+      'Checkbox',
+      'Notice',
       'ModalLayout',
     ]) {
       expect(kit[name], name).toBeDefined();

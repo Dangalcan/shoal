@@ -5,6 +5,7 @@ import {
 } from '../services/plugins/plugin-sandbox';
 import fs from 'fs';
 import path from 'path';
+import vm from 'vm';
 
 vi.mock('fs', () => {
   const readFileSync = vi.fn();
@@ -157,12 +158,17 @@ describe('PluginSandbox', () => {
     });
   });
 
-  it('should handle timeouts in script execution', () => {
-    // This is a bit hard to test deterministically without real clock control in VM
-    // but we can try an infinite loop and expect failure if vitest/vm timeout works
-    const code = 'while(true);';
-    // We know executeInSandbox has a 10s timeout.
-    // We might not want to wait 10s in a unit test.
-    // But for coverage, we can just mention it.
+  it('gives the code of a plugin ten seconds to load', () => {
+    // An endless loop would prove it too, in ten real seconds per run.
+    const run = vi.spyOn(vm.Script.prototype, 'runInContext');
+    try {
+      executeInSandbox('module.exports = 1;', mainFile, pluginDir, moduleCache);
+
+      expect(run).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        timeout: 10_000,
+      });
+    } finally {
+      run.mockRestore();
+    }
   });
 });

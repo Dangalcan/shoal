@@ -18,11 +18,11 @@ export function ManifestEditorModal({ editor }: ManifestEditorModalProps) {
       maxWidth="800px"
       footer={
         <>
-          <button className="close-footer-button" onClick={editor.close}>
+          <button className="close-footer-button" onClick={editor.discard}>
             Cancel
           </button>
           <button
-            className="btn btn--primary btn--md add-btn"
+            className="btn btn--primary btn--md"
             onClick={editor.save}
             disabled={!form.name || !form.content}
           >

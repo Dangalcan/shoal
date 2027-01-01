@@ -12,21 +12,9 @@ vi.mock('../services/tools/tool-service', () => ({
 
 import { registerToolIpcHandlers } from '../ipc/tool-ipc';
 import { toolService } from '../services/tools/tool-service';
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
+import { getHandler } from './ipc-handlers';
 
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 describe('tool IPC handlers', () => {
   beforeEach(() => {

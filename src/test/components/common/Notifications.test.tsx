@@ -55,6 +55,12 @@ describe('Notifications', () => {
     expect(shown()).toEqual([]);
   });
 
+  it('show each reason on a line of its own', async () => {
+    toast.error('Failed to apply', { description: 'first\nsecond' });
+    await wait(100);
+    expect(screen.getByText(/first/)).toHaveClass('whitespace-pre-line');
+  });
+
   it('wait while the pointer is still on another one', async () => {
     await closeUnderPointer('one');
     fireEvent.mouseOver(screen.getByText('two'));

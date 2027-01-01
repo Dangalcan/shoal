@@ -341,11 +341,11 @@ describe('KubernetesService', () => {
       expect(lastArgs()).not.toContain('-n');
     });
 
-    it('should omit namespace flag when namespace is "all"', async () => {
-      execResolves('deleted');
-
-      await service.deleteResource('pods', 'p1', 'all');
-      expect(lastArgs()).not.toContain('-n');
+    it('should refuse a namespace called "all"', async () => {
+      await expect(service.deleteResource('pods', 'p1', 'all')).rejects.toThrow(
+        'give no namespace for an object that has none'
+      );
+      expect(mockSafeExec).not.toHaveBeenCalled();
     });
 
     it('should include context flag in deleteResource', async () => {
@@ -470,21 +470,34 @@ describe('pod metrics', () => {
 
   it('getCurrentContext reads the name from the kubeconfig', async () => {
     const svc = new KubernetesService();
-    mockSafeExec.mockResolvedValue({ stdout: 'kind-dev\n', stderr: '' });
+    mockSafeExec.mockResolvedValue({
+      stdout: 'kind-dev\nkind-dev\nprod\n',
+      stderr: '',
+    });
 
     await expect(svc.getCurrentContext()).resolves.toBe('kind-dev');
     expect(lastArgs()).toEqual([
       'config',
       'view',
       '-o',
-      'jsonpath={.current-context}',
+      expect.stringContaining('{.current-context}'),
     ]);
   });
 
   it('getCurrentContext is null when the kubeconfig names no current context', async () => {
     const svc = new KubernetesService();
-    // kubectl prints nothing and exits 0, with or without a kubeconfig.
-    mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
+    // kubectl exits 0, with or without a kubeconfig.
+    mockSafeExec.mockResolvedValue({ stdout: '\n', stderr: '' });
+    await expect(svc.getCurrentContext()).resolves.toBeNull();
+
+    mockSafeExec.mockResolvedValue({ stdout: '\nkind-dev\n', stderr: '' });
+    await expect(svc.getCurrentContext()).resolves.toBeNull();
+  });
+
+  it('getCurrentContext is null when the current context is one that was deleted', async () => {
+    const svc = new KubernetesService();
+    // `kubectl config delete-context prod` leaves the name behind.
+    mockSafeExec.mockResolvedValue({ stdout: 'prod\nkind-dev\n', stderr: '' });
 
     await expect(svc.getCurrentContext()).resolves.toBeNull();
   });
@@ -592,13 +605,13 @@ describe('scaleResource without a namespace', () => {
     resourceReadCache.clear();
   });
 
-  it.each(['', 'all'])('omits the namespace flag for %j', async (namespace) => {
+  it('omits the namespace flag', async () => {
     execResolves('');
 
     await new KubernetesService().scaleResource(
       'replicasets',
       'web-123',
-      namespace,
+      '',
       2
     );
 

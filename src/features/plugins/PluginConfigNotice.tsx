@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { Notice } from '../../components/ui';
 import type { PluginConfigProblem } from '../../../electron/types/plugin-types';
 
 interface PluginConfigNoticeProps {
@@ -17,38 +17,30 @@ export function PluginConfigNotice({
   onDismiss,
 }: PluginConfigNoticeProps) {
   return (
-    <div className="plugins-notice" role="alert">
-      <AlertTriangle
-        size={18}
-        className="plugins-notice__icon"
-        aria-hidden="true"
-      />
-      <div className="plugins-notice__text">
-        <p className="plugins-notice__title">
-          Plugin settings could not be read
-        </p>
-        <p className="plugins-notice__detail">
-          The file that holds them could not be used when Shoal started, so
-          every plugin is back to its defaults: which ones are enabled, what you
-          had set in them and their licenses.{' '}
-          {problem.keptAs ? (
-            <>
-              The file was kept as <code>{problem.keptAs}</code> in Shoal&apos;s
-              data folder, beside the <code>logs</code> folder, in case you need
-              something from it.
-            </>
-          ) : (
-            'The file could not be kept aside; the application log has the reason.'
-          )}
-        </p>
-      </div>
-      <button
-        type="button"
-        className="plugins-notice__dismiss"
-        onClick={onDismiss}
-      >
-        Dismiss
-      </button>
-    </div>
+    <Notice
+      className="plugins-notice"
+      role="alert"
+      title="Plugin settings could not be read"
+      action={
+        <button type="button" className="btn btn--warning" onClick={onDismiss}>
+          Dismiss
+        </button>
+      }
+    >
+      <p>
+        The file that holds them could not be used when Shoal started, so every
+        plugin is back to its defaults: which ones are enabled, what you had set
+        in them and their licenses.{' '}
+        {problem.keptAs ? (
+          <>
+            The file was kept as <code>{problem.keptAs}</code> in Shoal&apos;s
+            data folder, beside the <code>logs</code> folder, in case you need
+            something from it.
+          </>
+        ) : (
+          'The file could not be kept aside; the application log has the reason.'
+        )}
+      </p>
+    </Notice>
   );
 }

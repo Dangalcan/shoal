@@ -48,7 +48,7 @@ export function PluginPage() {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4 text-center p-8">
         <AlertTriangle size={48} className="text-warning" />
-        <h2>Plugin Not Active</h2>
+        <h2 className="text-xl font-semibold">Plugin Not Active</h2>
         <p>This plugin is either not installed or disabled.</p>
         <Button onClick={() => navigate('/plugins')}>Manage Plugins</Button>
       </div>

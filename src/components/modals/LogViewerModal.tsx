@@ -23,6 +23,7 @@ import { errorToast } from '../../lib/error-toast';
 import { BaseModal } from './BaseModal';
 import { Button } from '../ui/Button';
 import { cn } from '../../lib/utils';
+import { withoutTerminalCodes } from '../../lib/terminal-codes';
 import { useApi } from '../../services/api-context';
 import {
   appendLogLines,
@@ -181,7 +182,9 @@ function LogViewerDialog({
         if (followRef.current) return;
         if (result.success) {
           setBuffer({
-            lines: (result.data || 'No logs found.').split('\n'),
+            lines: withoutTerminalCodes(result.data || 'No logs found.').split(
+              '\n'
+            ),
             truncated: false,
             source: 'snapshot',
           });

@@ -10,6 +10,9 @@ name: macOS
 # macOS runners cannot run Docker, so kind is out, as on Windows.
 
 on:
+  # Every pull request that changes code: what breaks only on macOS has to be
+  # seen before the merge. GitHub has few Apple silicon runners, and a job that
+  # got none ends cancelled with no steps: start it again.
   pull_request:
     branches:
       - master
@@ -171,26 +174,11 @@ jobs:
         uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
 
       - name: Smoke tests on the installed app (no clusters)
-        # The Windows smoke list (build.yml): the specs that create kind
-        # clusters need Docker, which the macOS runners do not have.
-        run: >-
-          npx playwright test
-          e2e/features/navigation.spec.ts
-          e2e/features/first-run.spec.ts
-          e2e/features/repeated-errors.spec.ts
-          e2e/features/network.spec.ts
-          e2e/features/settings.spec.ts
-          e2e/features/app-logs.spec.ts
-          e2e/features/verbose-logging.spec.ts
-          e2e/features/context-switching.spec.ts
-          e2e/features/create-cluster-tools.spec.ts
-          e2e/features/terminal.spec.ts
-          e2e/features/manifests.spec.ts
-          e2e/features/migration.spec.ts
-          e2e/features/plugins.spec.ts
-          e2e/features/sandbox-widget.spec.ts
-          e2e/features/sandbox-theme.spec.ts
-          e2e/features/sandbox-escape.spec.ts
+        # As on Windows (build.yml): the specs that create kind clusters need
+        # Docker, which the macOS runners do not have.
+        env:
+          SHOAL_E2E_NO_CLUSTER: '1'
+        run: npx playwright test
 
       - name: Upload Playwright report
         if: always()

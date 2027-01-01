@@ -16,6 +16,10 @@ export default defineConfig({
       '**/.*/**',
     ],
     globals: true,
+    // Only what a failing test wrote is printed. A run that passes wrote 45,000
+    // lines, nearly all of them React's "not wrapped in act(...)" about the
+    // providers that every render mounts. `--silent=false` shows everything.
+    silent: 'passed-only',
     // One project per process. The main-process tests need only Node, so
     // they skip the jsdom boot (the largest cost of a run) and the renderer
     // setup file; their own setup file keeps the real `electron` package

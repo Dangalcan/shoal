@@ -104,30 +104,29 @@ vi.mock('../services/plugins/data-loader', () => ({
 
 vi.mock('../services/security/signature-service', () => ({
   signatureService: {
-    checkPlugin: vi.fn().mockResolvedValue({ ok: true }),
+    checkPlugin: vi.fn(async () => ({ ok: true })),
   },
   describeSignatureProblem: (problem: string) => `refused: ${problem}`,
 }));
 
 vi.mock('../services/plugins/path-service', () => ({
   pathService: {
-    getUserPluginsDir: vi.fn().mockReturnValue('/mock/user/plugins'),
-    getDiscoveryDirectories: vi
-      .fn()
-      .mockReturnValue(['/mock/app/plugins', '/mock/user/plugins']),
+    getUserPluginsDir: vi.fn(() => '/mock/user/plugins'),
+    getDiscoveryDirectories: vi.fn(() => [
+      '/mock/app/plugins',
+      '/mock/user/plugins',
+    ]),
     resolvePluginPath: vi.fn(),
-    isBundledPluginId: vi.fn().mockResolvedValue(false),
-    getPluginStorageDir: vi
-      .fn()
-      .mockImplementation(
-        (id: string) => `/mock/user/data/plugin-storage/${id}`
-      ),
+    isBundledPluginId: vi.fn(async () => false),
+    getPluginStorageDir: vi.fn(
+      (id: string) => `/mock/user/data/plugin-storage/${id}`
+    ),
   },
 }));
 
 vi.mock('../services/plugins/storage-service', () => ({
   storageService: {
-    migrateFromJson: vi.fn().mockResolvedValue(undefined),
+    migrateFromJson: vi.fn(async () => undefined),
     get: vi.fn(),
     set: vi.fn(),
     delete: vi.fn(),
@@ -180,7 +179,7 @@ describe('PluginManager', () => {
   let pluginManager: PluginManager;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     pluginManager = new PluginManager();
     // Set safe defaults
     vi.mocked(licenseManager.checkLicense).mockReturnValue({ valid: true });
@@ -626,6 +625,7 @@ describe('PluginManager', () => {
 
     it('activatePlugin should throw if validation fails (missing dependencies)', async () => {
       const pluginId = 'test-plugin';
+      vi.mocked(pluginRegistry.hasPlugin).mockReturnValue(true);
       vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
         plugin: { manifest: { id: pluginId } },
       } as any);
@@ -846,6 +846,7 @@ describe('PluginManager', () => {
   describe('Updated Activation Logic', () => {
     it('activatePlugin should report detailed dependency errors', async () => {
       const pluginId = 'p1';
+      vi.mocked(pluginRegistry.hasPlugin).mockReturnValue(true);
       vi.mocked(pluginRegistry.getPlugin).mockReturnValue({
         plugin: { manifest: { id: pluginId } },
       } as any);
@@ -884,7 +885,11 @@ describe('PluginManager', () => {
 
       await pluginManager.enablePlugin(pluginId);
 
-      expect(dataLoader.applyDataToStorage).toHaveBeenCalled();
+      expect(dataLoader.applyDataToStorage).toHaveBeenCalledExactlyOnceWith(
+        pluginId,
+        mockData,
+        mockContext.storage
+      );
     });
 
     it('activatePlugin should fail if data loading fails', async () => {

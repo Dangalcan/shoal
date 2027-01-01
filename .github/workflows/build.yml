@@ -258,26 +258,11 @@ jobs:
 
       - name: Smoke tests on the installed app (Windows, no clusters)
         if: runner.os == 'Windows'
-        # The Windows runner cannot run Linux containers, so the three specs
-        # that create kind clusters are left out.
-        run: >-
-          npx playwright test
-          e2e/features/navigation.spec.ts
-          e2e/features/first-run.spec.ts
-          e2e/features/repeated-errors.spec.ts
-          e2e/features/network.spec.ts
-          e2e/features/settings.spec.ts
-          e2e/features/app-logs.spec.ts
-          e2e/features/verbose-logging.spec.ts
-          e2e/features/context-switching.spec.ts
-          e2e/features/create-cluster-tools.spec.ts
-          e2e/features/terminal.spec.ts
-          e2e/features/manifests.spec.ts
-          e2e/features/migration.spec.ts
-          e2e/features/plugins.spec.ts
-          e2e/features/sandbox-widget.spec.ts
-          e2e/features/sandbox-theme.spec.ts
-          e2e/features/sandbox-escape.spec.ts
+        # The Windows runner cannot run Linux containers: every spec but the
+        # ones that create kind clusters (playwright.config.ts).
+        env:
+          SHOAL_E2E_NO_CLUSTER: '1'
+        run: npx playwright test
 
       - name: Smoke tests on the AppImage (Linux, with kind clusters)
         if: runner.os == 'Linux'

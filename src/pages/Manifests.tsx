@@ -5,6 +5,8 @@ import { ApplyManifestModal } from '../features/manifests/ApplyManifestModal';
 import { FolderBreadcrumbs } from '../features/manifests/FolderBreadcrumbs';
 import { ExampleTemplatesModal } from '../features/manifests/ExampleTemplatesModal';
 import { ManifestEditorModal } from '../features/manifests/ManifestEditorModal';
+import { DiscardChangesModal } from '../features/manifests/DiscardChangesModal';
+import { MANIFEST_FILES } from '../features/manifests/manifest-file-import';
 import { ManifestFolderDialogs } from '../features/manifests/ManifestFolderDialogs';
 import { ManifestsHeader } from '../features/manifests/ManifestsHeader';
 import { ManifestsGrid } from '../features/manifests/ManifestsGrid';
@@ -62,7 +64,7 @@ export function Manifests() {
         type="file"
         ref={fileInputRef}
         style={{ display: 'none' }}
-        accept=".yaml,.yml"
+        accept={MANIFEST_FILES}
         multiple
         onChange={importer.handleFileUpload}
       />
@@ -82,6 +84,7 @@ export function Manifests() {
       />
 
       <ManifestEditorModal editor={editor} />
+      <DiscardChangesModal editor={editor} />
 
       <ConfirmModal
         isOpen={!!actions.deletion.pendingId}

@@ -67,9 +67,9 @@
         filter: brightness(0.9);
       }
 
-      &-hover:hover {
+      &-hover:hover:not(:disabled) {
         background: var(--color-error-bg);
-        color: var(--color-error);
+        color: var(--badge-error-text);
         border-color: var(--color-error);
       }
     }
@@ -77,24 +77,27 @@
     &--success {
       background: var(--color-success-bg);
       border: 1px solid var(--color-success);
-      color: var(--color-success);
+      color: var(--badge-success-text);
 
+      &:hover:not(:disabled) {
+        background: var(--badge-success-border);
+      }
+
+      /* What is done already ("Installed"), so it has to be read. */
       &:disabled {
         opacity: 1;
-        background: var(--color-success);
-        color: white;
-        border: none;
+        background: var(--badge-success-bg);
+        border-color: var(--badge-success-border);
       }
     }
 
     &--warning {
       background: var(--color-warning-bg);
       border: 1px solid var(--color-warning);
-      color: var(--color-warning);
+      color: var(--badge-warning-text);
 
       &:hover:not(:disabled) {
-        background: var(--color-warning);
-        color: white;
+        background: var(--badge-warning-border);
       }
     }
 

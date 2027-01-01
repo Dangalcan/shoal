@@ -61,7 +61,7 @@ jobs:
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
 
   kubernetes:
-    name: Kubernetes ${{ matrix.kubernetes }} (${{ matrix.age }})
+    name: Kubernetes ${{ matrix.kubernetes }} (${{ matrix.age }}, ${{ matrix.part }})
     needs: last-release
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -69,7 +69,18 @@ jobs:
       # Each version answers for itself.
       fail-fast: false
       matrix:
+        age: [oldest, newest]
+        # The specs share one worker, so the one that creates and deletes most
+        # clusters (over half of the time) has a job of its own. A new spec is
+        # in the other part by itself.
+        part: [cluster lifecycle, everything else]
         include:
+          - part: cluster lifecycle
+            slug: lifecycle
+            specs: cluster-lifecycle.spec.ts
+          - part: everything else
+            slug: rest
+            specs: --grep-invert cluster-lifecycle.spec.ts
           - age: oldest
             kubernetes: '1.35'
             image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
@@ -101,9 +112,10 @@ jobs:
           echo "$PWD/e2e/fixtures/node-image" >> "$GITHUB_PATH"
           kubectl version --client | grep -F "$KUBECTL_VERSION"
 
-      # Unpacked, because an AppImage mounts itself and Playwright has to
-      # start the program inside.
+      # For upgrade.spec.ts. Unpacked, because an AppImage mounts itself and
+      # Playwright has to start the program inside.
       - name: Download the last release
+        if: ${{ matrix.slug == 'rest' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.last-release.outputs.tag }}
@@ -115,20 +127,22 @@ jobs:
           echo "SHOAL_PREVIOUS_EXECUTABLE=$PWD/squashfs-root/shoal" >> "$GITHUB_ENV"
           echo "SHOAL_PREVIOUS_VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
-      - name: Run every spec
+      - name: Run the specs
         env:
           SHOAL_E2E_NODE_IMAGE: ${{ matrix.image }}
           SHOAL_E2E_K3S_IMAGE: ${{ matrix.k3s }}
-          PLAYWRIGHT_JSON_OUTPUT_NAME: results-${{ matrix.kubernetes }}.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-${{ matrix.kubernetes }}-${{ matrix.slug }}.json
           PLAYWRIGHT_HTML_OUTPUT_DIR: e2e-report
           PLAYWRIGHT_HTML_OPEN: never
-        run: xvfb-run -a npx playwright test --reporter=list,html,json
+        run: >-
+          xvfb-run -a npx playwright test ${{ matrix.specs }}
+          --reporter=list,html,json
 
       - name: Upload the results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: results-${{ matrix.kubernetes }}
+          name: results-${{ matrix.kubernetes }}-${{ matrix.slug }}
           path: results-*.json
           if-no-files-found: error
           retention-days: 30
@@ -137,7 +151,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-report-kubernetes-${{ matrix.kubernetes }}
+          name: e2e-report-kubernetes-${{ matrix.kubernetes }}-${{ matrix.slug }}
           path: e2e-report
           retention-days: 7
 
@@ -265,9 +279,11 @@ jobs:
       - name: Write the table
         run: |
           runs=()
+          # results-1.35-rest.json is a part of the run on Kubernetes 1.35.
           for file in results-*.json; do
             version=${file#results-}
-            runs+=("${version%.json}=$file")
+            version=${version%.json}
+            runs+=("${version%%-*}=$file")
           done
           node scripts/compatibility.js table docs/COMPATIBILITY.md "${runs[@]}" >> "$GITHUB_STEP_SUMMARY"
 

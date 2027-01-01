@@ -257,7 +257,7 @@ describe('resource-monitor renderer', () => {
       expect(alert).toHaveTextContent('Failed to load pods');
       expect(alert).toHaveTextContent('forbidden');
 
-      await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
       expect(await screen.findByText('web-1')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       unmount();

@@ -1,6 +1,7 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 /**
  * Props for the BaseModal component.
@@ -10,8 +11,12 @@ export interface BaseModalProps {
   isOpen: boolean;
   /** Callback function to handle closing the modal (e.g., state updater) */
   onClose: () => void;
-  /** Main title displayed in the modal header */
+  /** Main title displayed in the modal header; empty when the content has it */
   title: string;
+  /** Id of the element that names the dialog, when it is not the title */
+  labelledBy?: string;
+  /** Id of the element read after the name when the dialog opens */
+  describedBy?: string;
   /** Optional subtitle text displayed below the title */
   subtitle?: string;
   /** Optional icon component to display next to the title */
@@ -34,7 +39,8 @@ export interface BaseModalProps {
 
 /**
  * A reusable modal component with consistent styling and behavior.
- * Handles backdrop clicks and Escape key press for closing.
+ * Handles backdrop clicks and Escape key press for closing, and keeps the
+ * keyboard in the dialog while it is open.
  *
  * @example
  * <BaseModal
@@ -45,10 +51,27 @@ export interface BaseModalProps {
  *   <p>Modal content</p>
  * </BaseModal>
  */
-export function BaseModal({
-  isOpen,
+export function BaseModal({ isOpen, ...props }: BaseModalProps) {
+  return isOpen ? <OpenModal {...props} /> : null;
+}
+
+/** Keeps Tab in the dialog: it takes the focus on the way out. */
+function FocusGuard({ onFocus }: { onFocus: () => void }) {
+  return (
+    <span
+      tabIndex={0}
+      aria-hidden="true"
+      onFocus={onFocus}
+      style={{ position: 'fixed', outline: 'none' }}
+    />
+  );
+}
+
+function OpenModal({
   onClose,
   title,
+  labelledBy,
+  describedBy,
   subtitle,
   icon,
   headerActions,
@@ -58,40 +81,53 @@ export function BaseModal({
   width,
   maxWidth,
   ...props
-}: BaseModalProps) {
+}: Omit<BaseModalProps, 'isOpen'>) {
   // Unique per modal instance, so aria-labelledby points at this title even
   // when two modals are mounted.
   const titleId = useId();
 
-  useCloseOnEscape(isOpen, onClose);
+  useCloseOnEscape(true, onClose);
+  const { dialogRef, focusFirst, focusLast } = useDialogFocus();
 
   useEffect(() => {
-    if (isOpen) document.body.style.overflow = 'hidden'; // Prevent background scrolling
+    document.body.style.overflow = 'hidden'; // Prevent background scrolling
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen]);
+  }, []);
 
-  // Handle click outside
+  // A click is of the backdrop too when the button went down in the dialog and
+  // up outside, as when selecting text: that one does not close.
+  const pressedInside = useRef(false);
+  const handleMouseDown = (e: React.MouseEvent) => {
+    pressedInside.current = e.target !== e.currentTarget;
+  };
   const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) onClose();
+    if (e.target === e.currentTarget && !pressedInside.current) onClose();
   };
 
-  if (!isOpen) return null;
-
   const style = {
+    outline: 'none', // The dialog takes the focus itself, and shows no ring.
     ...(width ? { width } : {}),
     ...(maxWidth ? { maxWidth } : {}),
   };
 
   return (
-    <div className="base-modal-overlay" onClick={handleBackdropClick}>
+    <div
+      className="base-modal-overlay"
+      onMouseDown={handleMouseDown}
+      onClick={handleBackdropClick}
+    >
+      <FocusGuard onFocus={focusLast} />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={`base-modal-container ${className}`}
         style={style}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={labelledBy ?? titleId}
+        aria-describedby={describedBy}
         {...props}
       >
         {/* Header */}
@@ -99,9 +135,11 @@ export function BaseModal({
           <div className="base-modal-header-content">
             {icon && <div className="base-modal-header-icon">{icon}</div>}
             <div className="base-modal-title-group">
-              <h3 id={titleId} className="base-modal-title">
-                {title}
-              </h3>
+              {title && (
+                <h3 id={titleId} className="base-modal-title">
+                  {title}
+                </h3>
+              )}
               {subtitle && <p className="base-modal-subtitle">{subtitle}</p>}
             </div>
           </div>
@@ -124,6 +162,7 @@ export function BaseModal({
         {/* Footer */}
         {footer && <div className="base-modal-footer">{footer}</div>}
       </div>
+      <FocusGuard onFocus={focusFirst} />
     </div>
   );
 }

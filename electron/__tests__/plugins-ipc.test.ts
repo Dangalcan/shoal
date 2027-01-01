@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain, dialog } from 'electron';
+import { dialog } from 'electron';
 import { EventEmitter } from 'events';
 import fs from 'fs';
 
@@ -61,21 +61,9 @@ vi.mock('../services/plugins/path-service', () => ({
 import { registerPluginsIpcHandlers } from '../ipc/plugins-ipc';
 import { pluginNotifications } from '../services/plugins/plugin-notifications';
 import { templateService } from '../services/plugins/template-service';
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
+import { getHandler } from './ipc-handlers';
 
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`${channel} is not registered`);
-  return call[1] as IpcHandler;
-}
 
 describe('plugins IPC handlers', () => {
   beforeEach(() => {

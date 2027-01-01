@@ -3,12 +3,23 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { useMigration } from '../../../features/migration/useMigration';
 import { useApi } from '../../../services/api-context';
+import { useClusterContext } from '../../../features/clusters/ClusterContext';
 import { createMockElectronAPI } from '../../utils/mocks';
 import type { ComposeConversion, NomadConversion } from '../../../types.d';
 
 vi.mock('../../../services/api-context', () => ({
   useApi: vi.fn(),
 }));
+
+vi.mock('../../../features/clusters/ClusterContext', () => ({
+  useClusterContext: vi.fn(),
+}));
+
+/** The active context of the sidebar, empty when there is none. */
+const activeContext = (currentContext: string) =>
+  vi.mocked(useClusterContext).mockReturnValue({
+    currentContext,
+  } as ReturnType<typeof useClusterContext>);
 
 vi.mock('../../../lib/async-operation-handler', () => ({
   handleAsyncOperation: vi.fn(
@@ -30,6 +41,7 @@ vi.mock('sonner', () => ({
     warning: vi.fn(),
     info: vi.fn(),
     loading: vi.fn(() => 'toast-1'),
+    dismiss: vi.fn(),
   },
 }));
 
@@ -58,10 +70,8 @@ describe('useMigration', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    activeContext('kind-test');
     mockApi = createMockElectronAPI({
-      getCurrentContext: vi
-        .fn()
-        .mockResolvedValue({ success: true, data: 'kind-test' }),
       migrationConvert: vi
         .fn()
         .mockResolvedValue({ success: true, data: conversion }),
@@ -389,6 +399,21 @@ describe('useMigration', () => {
       ]);
     });
 
+    it('takes away what the conversion before said, and nothing else', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      vi.mocked(toast.loading).mockReturnValueOnce('first');
+      await act(() => result.current.selectAndConvert());
+      vi.mocked(toast.dismiss).mockClear();
+
+      vi.mocked(toast.loading).mockReturnValueOnce('second');
+      await act(() => result.current.selectAndConvert());
+
+      expect(vi.mocked(toast.dismiss).mock.calls).toEqual([['first']]);
+      expect(vi.mocked(toast.dismiss).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(toast.loading).mock.invocationCallOrder[1]
+      );
+    });
+
     it('forgets what was typed with a new pick and on a start over', async () => {
       const { result } = renderHook(() => useMigration('nomad'));
       await act(() => result.current.selectAndConvert());
@@ -467,9 +492,7 @@ describe('useMigration', () => {
   });
 
   it('refuses to import when no cluster context is active', async () => {
-    mockApi.getCurrentContext = vi
-      .fn()
-      .mockResolvedValue({ success: true, data: 'None' });
+    activeContext('');
     const { result } = renderHook(() => useMigration('compose'));
     await act(() => result.current.selectAndConvert());
 

@@ -1,5 +1,4 @@
 /* PodTerminalModal.scss */
-@use '../../mixins' as *;
 
 .pod-terminal-modal__body {
   height: 500px;
@@ -31,23 +30,6 @@
   background: var(--bg-tertiary);
   color: var(--text-primary);
   cursor: pointer;
-}
-
-.pod-terminal-modal__reconnect-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: var(--font-size-xs);
-
-  &:hover {
-    background: var(--bg-primary);
-  }
 }
 
 .pod-terminal-modal__area {

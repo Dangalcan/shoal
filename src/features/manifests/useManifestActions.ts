@@ -59,7 +59,7 @@ export function useManifestActions(
     setApplying(null);
     if (!result.success) {
       // The dialog stays: the choice can be changed and tried again.
-      errorToast(`Error applying manifest: ${result.error}`);
+      errorToast('Error applying manifest', { description: result.error });
       return;
     }
     memory.remember(manifest, options.namespace);

@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain, dialog } from 'electron';
+import { dialog } from 'electron';
 import { registerMigrationIpcHandlers } from '../ipc/migration-ipc';
 import { migrationService } from '../services/migration/migration-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { manifestDb } from '../database';
+import { getHandler } from './ipc-handlers';
 
 vi.mock('../logger', () => ({
   default: {
@@ -43,25 +44,12 @@ vi.mock('../services/plugins/plugin-events', () => ({
 
 vi.mock('../database', () => ({
   manifestDb: {
-    saveFolder: vi.fn(),
+    importFolder: vi.fn(),
     saveManifest: vi.fn(),
   },
 }));
 
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 const composePicker = {
   title: 'Select Docker Compose File',
@@ -610,10 +598,10 @@ describe('migration-ipc handlers', () => {
 
   describe('migration:import', () => {
     it('creates a folder and saves every manifest into it', async () => {
-      vi.mocked(manifestDb.saveFolder).mockReturnValue(42);
-      vi.mocked(manifestDb.saveManifest)
-        .mockReturnValueOnce(7)
-        .mockReturnValueOnce(8);
+      vi.mocked(manifestDb.importFolder).mockReturnValue({
+        folderId: 42,
+        manifestIds: [7, 8],
+      });
 
       const result = await getHandler('migration:import')(
         mockEvent,
@@ -624,16 +612,16 @@ describe('migration-ipc handlers', () => {
         success: true,
         data: { folderId: 42, manifestIds: [7, 8] },
       });
-      expect(manifestDb.saveFolder).toHaveBeenCalledWith({
-        name: 'my-shop',
-        parent_id: null,
-      });
-      expect(manifestDb.saveManifest).toHaveBeenCalledWith({
-        name: 'web-deployment.yaml',
-        cluster_context: 'kind-test',
-        content: 'kind: Deployment',
-        folder_id: 42,
-      });
+      expect(manifestDb.importFolder).toHaveBeenCalledWith(
+        'my-shop',
+        expect.arrayContaining([
+          {
+            name: 'web-deployment.yaml',
+            cluster_context: 'kind-test',
+            content: 'kind: Deployment',
+          },
+        ])
+      );
     });
 
     it('rejects an empty project name', async () => {
@@ -644,7 +632,7 @@ describe('migration-ipc handlers', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/project name/i);
-      expect(manifestDb.saveFolder).not.toHaveBeenCalled();
+      expect(manifestDb.importFolder).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid context name', async () => {
@@ -655,7 +643,7 @@ describe('migration-ipc handlers', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/invalid context/i);
-      expect(manifestDb.saveFolder).not.toHaveBeenCalled();
+      expect(manifestDb.importFolder).not.toHaveBeenCalled();
     });
 
     it('rejects an empty manifest list', async () => {
@@ -666,7 +654,7 @@ describe('migration-ipc handlers', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/at least one manifest/i);
-      expect(manifestDb.saveFolder).not.toHaveBeenCalled();
+      expect(manifestDb.importFolder).not.toHaveBeenCalled();
     });
 
     it('rejects a project name over 100 characters', async () => {
@@ -677,7 +665,7 @@ describe('migration-ipc handlers', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/at most 100 characters/);
-      expect(manifestDb.saveFolder).not.toHaveBeenCalled();
+      expect(manifestDb.importFolder).not.toHaveBeenCalled();
     });
 
     it('rejects a manifest entry that is not an object', async () => {
@@ -704,7 +692,7 @@ describe('migration-ipc handlers', () => {
       });
       expect(long.success).toBe(false);
       expect(long.error).toMatch(/at most 200 characters/);
-      expect(manifestDb.saveFolder).not.toHaveBeenCalled();
+      expect(manifestDb.importFolder).not.toHaveBeenCalled();
     });
 
     it('rejects a manifest over 1 MiB', async () => {
@@ -715,7 +703,7 @@ describe('migration-ipc handlers', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/too large/);
-      expect(manifestDb.saveFolder).not.toHaveBeenCalled();
+      expect(manifestDb.importFolder).not.toHaveBeenCalled();
     });
 
     it('rejects a manifest without content', async () => {
@@ -726,7 +714,7 @@ describe('migration-ipc handlers', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/no content/i);
-      expect(manifestDb.saveFolder).not.toHaveBeenCalled();
+      expect(manifestDb.importFolder).not.toHaveBeenCalled();
     });
   });
 });

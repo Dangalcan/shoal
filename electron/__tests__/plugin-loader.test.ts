@@ -462,8 +462,9 @@ describe('PluginLoader', () => {
     });
 
     it('updatePluginState should do nothing if plugin not found', () => {
-      // Should not throw
       loader.updatePluginState('none', 'enabled');
+
+      expect(loader.getPlugin('none')).toBeUndefined();
     });
   });
 });

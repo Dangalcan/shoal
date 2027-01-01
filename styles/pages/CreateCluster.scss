@@ -1,11 +1,8 @@
 /* CreateCluster.scss */
 @use '../mixins' as *;
-@use '../variables' as *;
 
 .create-cluster-container {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: var(--spacing-xl);
+  @include page-column(44rem);
   background-color: var(--bg-primary);
 }
 
@@ -16,7 +13,7 @@
   gap: var(--spacing-lg);
 }
 
-.back-button {
+.create-cluster-back {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
@@ -95,7 +92,7 @@
   color: var(--text-secondary);
 
   &--error {
-    color: var(--color-error);
+    color: var(--badge-error-text);
   }
 }
 
@@ -191,10 +188,6 @@
 
 .create-cluster-check {
   margin-top: var(--spacing-md);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-primary);
 }
 
 .provider-grid {
@@ -287,43 +280,4 @@
   justify-content: flex-end;
   gap: var(--spacing-md);
   border-top: 1px solid var(--border-color);
-}
-
-.cancel-button {
-  padding: 0.75rem 1.25rem;
-  color: var(--text-secondary);
-  font-weight: 600;
-  border-radius: 0.625rem;
-  @include smooth-transition(all, 150ms);
-
-  &:hover:not(:disabled) {
-    background-color: var(--bg-secondary);
-    color: var(--text-primary);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-}
-
-.submit-button {
-  padding: 0.75rem var(--spacing-xl);
-  background-color: var(--color-primary);
-  color: white;
-  border-radius: 0.625rem;
-  font-weight: 600;
-  box-shadow: 0 10px 15px -3px var(--color-info-bg);
-  @include smooth-transition(all, 200ms);
-
-  &:hover:not(:disabled) {
-    background-color: var(--color-primary-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 12px 20px -5px var(--color-info-bg);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
 }

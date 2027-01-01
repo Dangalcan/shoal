@@ -15,23 +15,13 @@ vi.mock('../logger', () => ({
 }));
 
 // Mock better-sqlite3
-vi.mock('better-sqlite3', () => {
-  const mockDb = {
-    exec: vi.fn(),
-    prepare: vi.fn().mockReturnValue({
-      get: vi.fn(),
-      run: vi.fn(),
-    }),
-    close: vi.fn(),
-  };
-  return {
-    default: class {
-      constructor() {
-        return mockDb;
-      }
-    },
-  };
-});
+vi.mock('better-sqlite3', () => ({
+  default: class {
+    exec = vi.fn();
+    prepare = vi.fn(() => ({ get: vi.fn(), run: vi.fn() }));
+    close = vi.fn();
+  },
+}));
 
 vi.mock('electron', () => ({
   app: {

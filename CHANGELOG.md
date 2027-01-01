@@ -83,6 +83,10 @@ All notable changes to Shoal are documented here. The format follows
 - A CronJob has a **Run Now** button, which creates a Job from it without waiting
   for its schedule. Shoal asks first and says the name of the Job. It works on a
   suspended CronJob too, which stays suspended.
+- The UI kit of the plugins (`window.K8sUI`) has `Checkbox` and `Notice`, a warning
+  with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
+  line of the message on its own. The four `--plugin-gradient-*` tokens are now in
+  the guide, and white text can be read on them.
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
   dialog says what can go wrong: its containers may still run, and a StatefulSet
   can have two copies of it at once.
@@ -108,9 +112,41 @@ All notable changes to Shoal are documented here. The format follows
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
+- The buttons of a row of the resource tables show at the end of the row, over
+  the last columns, and stay in sight when the table scrolls to the side. They
+  were beside the name and took its room, also while they were hidden.
+- The grey of the secondary text (`--text-muted`) is darker in light and lighter
+  in dark. Plugins that use it get the new one.
 
 ### Fixed
 
+- The buttons of a row of the resource tables show when the keyboard reaches
+  them. They got the focus and stayed invisible.
+- A column of the resource tables can be made narrower than its longest text,
+  which is then cut and complete in its tooltip. One long name used to push the
+  other columns out of the window. **Name** is wider from the start, so that the
+  pods of a deployment can be told apart. Of the widths saved by 0.10.0, only the
+  ones wider than the new default count: there, to make a column narrow did
+  nothing that you could see.
+- The name of a context is whole in the context switcher and in the dialogs that
+  act on one, such as **Apply Manifest**. A long one was cut, and the names that
+  EKS and GKE give differ only at the end: two of them looked the same, and the
+  dialog did not say to which cluster the manifest was going.
+- Grey text, badges, some buttons and the links of the sidebar have enough
+  contrast to read in all the app, in light and in dark. Most of it was between 2.4
+  and 3.3, and the accessibility guidelines (WCAG AA) ask for 4.5.
+- In Migrate, the notification of a failed conversion goes away when another one
+  starts. It stayed beside the files of the new one, as if it were about them.
+- With the setting of the system that reduces motion, dialogs, cards and pages
+  appear without moving.
+- The icon that turns while a plugin is installed, activated or removed is round
+  again. It was a blue square.
+- The field of the **New Folder** and **Rename Folder** dialogs looks like the
+  other fields. The error of a plugin that failed, and the one of the Plugins page,
+  have their colours.
+- In a narrow window, the buttons of the Manifests page go to a second line, and
+  the lines of the Port Forwards table reach its end. In a wide one, the
+  background of Clusters, Create Cluster and Settings fills the page.
 - Sorting DaemonSets by **Current** orders them. It did nothing.
 - The **Data** column of ConfigMaps and Secrets counts the text keys and the binary
   ones, as kubectl does. It left the binary ones out when there were both.
@@ -164,6 +200,71 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- Describe, YAML and Delete work on objects with a colon or an at sign in their
+  name, such as the ClusterRole `system:node`. They said that the name was not
+  valid.
+- The manifest editor no longer closes when you select text and let the mouse go
+  outside of it, and neither does any other dialog. A click outside, Escape and
+  the cross ask before they lose what you typed, and two clicks on **Save** store
+  one manifest and not two.
+- If your account may not list the namespaces of a cluster, you can type the one
+  you have, in the page of the cluster and in **Settings → Default Namespace**.
+  There was only **All Namespaces**, which such an account may not read either.
+- The question before a deletion says the namespace and the cluster. All the
+  dialogs take the keyboard when they open, keep it, and give it back when they
+  close, and a screen reader says their name.
+- After the active context is removed, or with a kubeconfig that has no current
+  context, Shoal says that none is active. It went on showing the one before,
+  and stored new manifests for it. A manifest that you edit then keeps its own
+  context.
+- Migrate saves the manifests for the context that is active when you import them.
+  It used the one of when the page opened, so choosing another did nothing, also
+  after Shoal asked for one.
+- When kubectl, helm, kind or docker gives a warning and then fails, the message
+  has the reason of the failure and not the warning. When kubectl fails for
+  several objects, the message names up to three.
+- When kubectl or helm runs out of time, the message has what it was waiting for,
+  such as the code to type in the browser to sign in to the cluster. A context
+  whose user has no credentials says so at once, and not after 30 seconds.
+- Shoal works with the contexts whose name has a `#`, a `+`, spaces or accents,
+  such as the ones of OpenShift in IBM Cloud. It listed them and then said that
+  their name was not valid.
+- The logs of a pod that writes in colour no longer have the codes of the colours
+  between the words, and neither has what you copy or filter.
+- A port forward that closes by itself is told on any page, and not only on **Port
+  Forwards**.
+- **Settings → Default Namespace** shows a namespace that the active cluster does
+  not have. It said **All Namespaces** while the tables showed the other one.
+- Leaving the kubeconfig path empty in Settings goes back at once to the
+  `KUBECONFIG` of your system. Its clusters were missing until you started Shoal
+  again.
+- The Migrate page reads Nomad jobs and Compose files in UTF-16, which is what
+  `>` writes in the PowerShell that comes with Windows, and the ones that start
+  with a byte order mark. The same goes for the configuration files of kind and
+  k3d.
+- If the settings file is damaged, Shoal says so when it starts, keeps the file,
+  and leaves the automatic updates off. It used to replace the file without a
+  word, and to look for updates again even if you had turned that off.
+- If the kubeconfig that you chose in Settings is gone, Shoal says so instead of
+  **No clusters found**.
+- **Retry** in the Manifests page works when the library was locked while Shoal
+  started. An import from Migrate that fails halfway leaves no folder behind.
+- A `.json` file can be uploaded to the library of manifests, or dropped on it.
+- **Create the namespace if it does not exist** works for a namespace that is
+  there when your account may not create namespaces.
+- The window no longer grows some pixels at every start on Windows with the screen
+  at 125 %.
+- On a Mac with a small screen, the window opens where you left it and with that
+  size. If the first window did not fit on the screen, Shoal filled the screen at
+  every start, whatever you did with the window.
+- Closing Shoal while a port forward is starting stops it. Its `kubectl` went on
+  running.
+- What you do to an object of a namespace called `all` is refused. Shoal left the
+  namespace out, and kubectl acted on the object of the same name in the default
+  namespace. It is the same for plugins now: they get an error when they read,
+  delete or run a command in one object with the namespace `all`. For an object
+  that has no namespace, such as a Node, they give none. The lists still take
+  `all`.
 - The settings of your plugins are no longer lost when another program, such as an
   antivirus or a backup, has their file open while Shoal starts on Windows. Shoal
   waits for it. If it takes long, the plugins start with their defaults, Shoal
@@ -197,7 +298,6 @@ All notable changes to Shoal are documented here. The format follows
   one opens in your browser, by `https` when the Ingress has TLS for it. With
   several, the mouse or the Tab key over the cell brings up the list of all of
   them.
-- A port forward that is still connecting when you close Shoal is stopped with it.
 - Tables with thousands of rows no longer stop the window. With 6,500 pods it
   took 24 seconds to show them and 13 to sort them, and stopped again at every
   refresh, because every row was drawn, those out of sight too. Now only the
