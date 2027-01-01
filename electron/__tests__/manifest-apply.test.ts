@@ -41,8 +41,17 @@ data:
   key: value
 `;
 
-const kubectlFails = (stderr: string) =>
-  Object.assign(new Error(`kubectl: ${stderr}`), { stderr });
+const kubectlFails = (stderr: string, stdout = '') =>
+  Object.assign(new Error(`kubectl: ${stderr}`), { stderr, stdout });
+
+/** What the cluster is asked when an object names another namespace. */
+const WHICH_KINDS = [
+  'api-resources',
+  '--namespaced=false',
+  '--no-headers',
+  '--context',
+  'kind-test',
+];
 
 /** The kubectl calls so far, without the path of the temporary file. */
 const calls = () =>
@@ -281,7 +290,91 @@ metadata:
       'Service "web" is written for namespace "prod" (and 1 more of its objects name their own), so this manifest cannot go to "team-a". Apply it as written, or take the namespace out of the manifest.'
     );
     // Not even the namespace: nothing of a refused apply reaches the cluster.
-    expect(safeExec).not.toHaveBeenCalled();
+    expect(calls()).toEqual([WHICH_KINDS]);
+  });
+
+  describe('with a cluster-scoped object that names a namespace', () => {
+    /** As kubectl prints them: with and without a short name or a group. */
+    const CLUSTER_SCOPED = `namespaces          ns   v1                             false   Namespace
+clusterroles             rbac.authorization.k8s.io/v1   false   ClusterRole
+tenants             tn   example.com/v1alpha1           false   Tenant
+`;
+    const object = (apiVersion: string, kind: string) =>
+      `---\napiVersion: ${apiVersion}\nkind: ${kind}\nmetadata:\n  name: reader\n  namespace: tools\n`;
+    const applyIntoTeamA = (content: string) =>
+      applyManifestContent(content, 'kind-test', { namespace: 'team-a' });
+    const verbs = () => calls().map(([verb]) => verb);
+
+    beforeEach(() => {
+      vi.mocked(safeExec).mockImplementation(async (_tool, args) => ({
+        stdout: args[0] === 'api-resources' ? CLUSTER_SCOPED : 'ok',
+        stderr: '',
+      }));
+    });
+
+    it('applies it, as the kinds of the cluster say', async () => {
+      await applyIntoTeamA(
+        CONFIG_MAP +
+          object('rbac.authorization.k8s.io/v1', 'ClusterRole') +
+          // Discovery gives one version of each group; this is another.
+          object('example.com/v1', 'Tenant') +
+          object('v1', 'Namespace')
+      );
+      expect(calls()).toEqual([
+        WHICH_KINDS,
+        ['apply', '-f', '<file>', '--context', 'kind-test', '-n', 'team-a'],
+      ]);
+    });
+
+    it('still refuses an object beside it that has a namespace, and counts only those', async () => {
+      await expect(
+        applyIntoTeamA(
+          object('rbac.authorization.k8s.io/v1', 'ClusterRole') +
+            object('v1', 'Secret')
+        )
+      ).rejects.toThrow(
+        'Secret "reader" is written for namespace "tools", so this manifest cannot go to "team-a".'
+      );
+      expect(verbs()).toEqual(['api-resources']);
+    });
+
+    it('does not take a kind for one of another group with the same name', async () => {
+      await expect(
+        applyIntoTeamA(object('other.example.com/v1', 'Tenant'))
+      ).rejects.toThrow('Tenant "reader" is written for namespace "tools"');
+    });
+
+    it('refuses it when the cluster does not answer', async () => {
+      vi.mocked(safeExec).mockRejectedValue(kubectlFails('no connection'));
+      await expect(
+        applyIntoTeamA(object('rbac.authorization.k8s.io/v1', 'ClusterRole'))
+      ).rejects.toThrow('ClusterRole "reader" is written for namespace');
+      expect(verbs()).toEqual(['api-resources']);
+    });
+
+    it('goes by what the cluster did say when one API group is down', async () => {
+      vi.mocked(safeExec).mockRejectedValueOnce(
+        kubectlFails('metrics.k8s.io/v1beta1: unavailable', CLUSTER_SCOPED)
+      );
+      await applyIntoTeamA(
+        object('rbac.authorization.k8s.io/v1', 'ClusterRole')
+      );
+      expect(verbs()).toEqual(['api-resources', 'apply']);
+    });
+
+    it('asks once for a whole folder', async () => {
+      const role = object('rbac.authorization.k8s.io/v1', 'ClusterRole');
+      const outcomes = await applyManifestsTogether(
+        [
+          { id: 1, name: 'a.yaml', content: role },
+          { id: 2, name: 'b.yaml', content: role },
+        ],
+        'kind-test',
+        { namespace: 'team-a' }
+      );
+      expect(outcomes.map(({ applied }) => applied)).toEqual([true, true]);
+      expect(verbs()).toEqual(['api-resources', 'get', 'apply', 'apply']);
+    });
   });
 
   it('names a single object of another namespace without a count', async () => {
@@ -638,7 +731,7 @@ describe('applyManifestsTogether', () => {
     ).rejects.toThrow(
       'db.yaml: Secret "db" is written for namespace "data", so this manifest cannot go to "team-a".'
     );
-    expect(safeExec).not.toHaveBeenCalled();
+    expect(calls()).toEqual([WHICH_KINDS]);
   });
 
   it('refuses nothing to apply, a context or options that are not valid', async () => {
