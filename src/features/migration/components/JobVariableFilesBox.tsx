@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { FileCog, Loader2, RefreshCw } from 'lucide-react';
+import { ChevronRight, FileCog, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import type { MigrationFileFailure } from '../../../types';
 import { fileNameOf, VariableFileList } from './SelectStep';
@@ -29,12 +29,19 @@ interface JobVariableFilesBoxProps extends JobVariableFilesControl {
 
 function Row({
   name,
+  label = name,
   title,
   filePaths,
   onAdd,
   onClear,
   disabled,
-}: VariableFilesControl & { name: string; title?: string; disabled: boolean }) {
+}: VariableFilesControl & {
+  name: string;
+  /** The name inside a sentence. */
+  label?: string;
+  title?: string;
+  disabled: boolean;
+}) {
   return (
     <li className="migration-page__job-files-row">
       <span className="migration-page__job-files-name" title={title}>
@@ -43,7 +50,7 @@ function Row({
       {filePaths.length > 0 && (
         <VariableFileList
           filePaths={filePaths}
-          label={`Variable files of ${name}`}
+          label={`Variable files of ${label}`}
         />
       )}
       <span className="migration-page__job-files-actions">
@@ -51,7 +58,7 @@ function Row({
           variant="secondary"
           onClick={onAdd}
           disabled={disabled}
-          aria-label={`Add variable files to ${name}`}
+          aria-label={`Add variable files to ${label}`}
         >
           Add
         </Button>
@@ -60,7 +67,7 @@ function Row({
             variant="secondary"
             onClick={onClear}
             disabled={disabled}
-            aria-label={`Remove the variable files of ${name}`}
+            aria-label={`Remove the variable files of ${label}`}
           >
             Remove all
           </Button>
@@ -103,45 +110,57 @@ export function JobVariableFilesBox({
   return (
     <details className="migration-page__values" open={open}>
       <summary className="migration-page__values-title" id={id}>
+        <ChevronRight
+          size={14}
+          className="migration-page__values-chevron"
+          aria-hidden="true"
+        />
         <FileCog size={14} />
         Variable files of each job
       </summary>
-      <p className="migration-page__values-text">
-        The files for every job come first, then the ones of the job itself. A
-        later file wins over an earlier one.
-      </p>
-      <ul className="migration-page__job-files" aria-labelledby={id}>
-        <Row name="every job" {...shared} disabled={converting} />
-        {filePaths.map(
-          (filePath, file) =>
-            takesVariables(filePath) && (
-              <Row
-                key={filePath}
-                name={fileNameOf(filePath)}
-                title={filePath}
-                filePaths={own[file] ?? []}
-                onAdd={() => onAddOwn(file)}
-                onClear={() => onClearOwn(file)}
-                disabled={converting}
-              />
-            )
-        )}
-      </ul>
-      {hasManifests && (
-        <p className="migration-page__hint">
-          Converting again reads every file anew: changes made to the manifests
-          below are not kept.
+      <div className="migration-page__values-body">
+        <p className="migration-page__values-text">
+          The files for every job come first, then the ones of the job itself. A
+          later file wins over an earlier one.
         </p>
-      )}
-      <div className="migration-page__actions">
-        <Button onClick={onConvertAgain} disabled={converting || !changed}>
-          {converting ? (
-            <Loader2 size={14} className="icon-spin" />
-          ) : (
-            <RefreshCw size={14} />
+        <ul className="migration-page__job-files" aria-labelledby={id}>
+          <Row
+            name="Every job"
+            label="every job"
+            {...shared}
+            disabled={converting}
+          />
+          {filePaths.map(
+            (filePath, file) =>
+              takesVariables(filePath) && (
+                <Row
+                  key={filePath}
+                  name={fileNameOf(filePath)}
+                  title={filePath}
+                  filePaths={own[file] ?? []}
+                  onAdd={() => onAddOwn(file)}
+                  onClear={() => onClearOwn(file)}
+                  disabled={converting}
+                />
+              )
           )}
-          Convert with these files
-        </Button>
+        </ul>
+        {hasManifests && (
+          <p className="migration-page__hint">
+            Converting again reads every file anew: changes made to the
+            manifests below are not kept.
+          </p>
+        )}
+        <div className="migration-page__actions">
+          <Button onClick={onConvertAgain} disabled={converting || !changed}>
+            {converting ? (
+              <Loader2 size={14} className="icon-spin" />
+            ) : (
+              <RefreshCw size={14} />
+            )}
+            Convert with these files
+          </Button>
+        </div>
       </div>
     </details>
   );

@@ -133,8 +133,30 @@
   color: var(--color-info);
 }
 
+/* A box that opens: its parts are not children of a flex box, as the browser
+   wraps what a details holds. */
+details.migration-page__values {
+  display: block;
+
+  &[open] .migration-page__values-chevron {
+    transform: rotate(90deg);
+  }
+}
+
 summary.migration-page__values-title {
   cursor: pointer;
+}
+
+.migration-page__values-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+
+.migration-page__values-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .migration-page__job-files {

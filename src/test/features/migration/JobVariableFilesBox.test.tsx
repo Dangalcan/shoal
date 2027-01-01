@@ -78,6 +78,7 @@ describe('JobVariableFilesBox', () => {
       within(screen.getByRole('list', { name: list }))
         .getAllByRole('listitem')
         .map((item) => item.textContent);
+    expect(screen.getByText('Every job')).toBeTruthy();
     expect(names('Variable files of every job')).toEqual(['common.vars']);
     expect(names('Variable files of api.nomad.hcl')).toEqual([
       'b.vars',
