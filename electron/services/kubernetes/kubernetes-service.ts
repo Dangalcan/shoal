@@ -22,9 +22,11 @@ import {
 } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
+import { holdsValues } from '../../shared/values-of-resources';
 import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { resourceReadCache } from './resource-read-cache';
+import { parseListWithoutValues, WITHOUT_VALUES } from './list-without-values';
 import log from '../../logger';
 import type { K8sResource, PodMetrics } from '../../types/k8s-resource';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
@@ -188,28 +190,39 @@ export class KubernetesService {
    *
    * @param options.fresh Ask the cluster, and not for the answer that somebody
    *   got in the last seconds
+   * @param options.withoutValues Of Secrets and ConfigMaps, only what a table
+   *   shows: the keys they hold and not the values. Other kinds come whole
    */
   async getResources(
     type: string,
     namespace: string,
     contextName?: string,
-    options: { fresh?: boolean } = {}
+    options: { fresh?: boolean; withoutValues?: boolean } = {}
   ): Promise<K8sResource[]> {
     try {
       assertResourceType(type);
       // Validate eagerly so a cache hit can never bypass validation
       const ctx = contextArgs(contextName);
       const ns = namespaceArgs(namespace);
+      const isLight = options.withoutValues === true && holdsValues(type);
       // Identical list reads from plugins/widgets within the TTL window
       // collapse into one kubectl invocation.
       return await resourceReadCache.getOrFetch(
-        `${contextName ?? ''}|${type}|${namespace}`,
+        `${contextName ?? ''}|${type}|${namespace}${isLight ? '|light' : ''}`,
         async () => {
           const { stdout } = await safeExec(
             'kubectl',
-            ['get', kubectlReadType(type), ...ctx, ...ns, '-o', 'json'],
+            [
+              'get',
+              kubectlReadType(type),
+              ...ctx,
+              ...ns,
+              '-o',
+              isLight ? WITHOUT_VALUES : 'json',
+            ],
             { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
           );
+          if (isLight) return parseListWithoutValues(stdout);
           const data = JSON.parse(stdout) as Record<string, unknown>;
           return (data.items as K8sResource[]) || [];
         },

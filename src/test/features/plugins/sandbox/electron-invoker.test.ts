@@ -72,6 +72,18 @@ describe('createElectronInvoker', () => {
     expect(fns.getResources).toHaveBeenCalledWith({ fresh: false });
   });
 
+  it('does not give a plugin the lists without values of the tables', async () => {
+    const { electron, fns } = mockElectron();
+    const invoke = createElectronInvoker(electron);
+    await invoke('kubernetes.getResources', [
+      { namespace: 'ns', withoutValues: true },
+    ]);
+    expect(fns.getResources).toHaveBeenCalledWith({
+      namespace: 'ns',
+      fresh: false,
+    });
+  });
+
   it('routes kubernetes.getPods with the context string', async () => {
     const { electron, fns } = mockElectron();
     const invoke = createElectronInvoker(electron);

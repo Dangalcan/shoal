@@ -59,7 +59,7 @@ export function registerResourcesIpcHandlers(): void {
     async (
       _event,
       // Who does not say gets what is there now: only plugins take less.
-      { contextName, resourceType, namespace, fresh = true }
+      { contextName, resourceType, namespace, fresh = true, withoutValues }
     ) => {
       assertContext(contextName);
       assertResourceType(resourceType);
@@ -68,7 +68,7 @@ export function registerResourcesIpcHandlers(): void {
         resourceType,
         namespace,
         contextName,
-        { fresh }
+        { fresh, withoutValues }
       );
     }
   );

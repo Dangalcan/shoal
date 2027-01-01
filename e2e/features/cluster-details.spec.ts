@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { spawnSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
+import path from 'path';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
@@ -244,6 +245,47 @@ test('the search box narrows the tables by name @search-by-name', async () => {
   await expect(rows.filter({ hasNotText: 'coredns' })).toHaveCount(0);
   await expect(rows.first()).toBeVisible();
   await search.fill('');
+});
+
+test('ConfigMaps and Secrets show what they hold without reading it @browse-resources', async () => {
+  const kubectl = (...args: string[]) =>
+    execFileSync('kubectl', ['--kubeconfig', kubeconfig.file, ...args], {
+      encoding: 'utf8',
+    });
+  const named = (name: string) =>
+    window.locator('.table-row').filter({ hasText: name });
+  fs.writeFileSync(path.join(kubeconfig.dir, 'bytes'), Buffer.from([0, 255]));
+  kubectl(
+    ...['create', 'configmap', 'held-text', '-n', 'default'],
+    ...['--from-literal=a=1', '--from-literal=b=x&data=y'],
+    `--from-file=c=${path.join(kubeconfig.dir, 'bytes')}`
+  );
+  kubectl('label', 'configmap', 'held-text', '-n', 'default', 'kept=by-e2e');
+  kubectl(
+    ...['create', 'secret', 'generic', 'held-secret', '-n', 'default'],
+    ...['--type=example.com/held', '--from-literal=password=hunter2']
+  );
+
+  await tab('ConfigMaps').click();
+  await window.getByTitle('Refresh', { exact: true }).click();
+  await expect(named('held-text').getByRole('cell').nth(2)).toHaveText('3', {
+    timeout: 15_000,
+  });
+  const search = window.getByRole('searchbox', {
+    name: 'Search by name or label',
+  });
+  await search.fill('kept=by-e2e');
+  await expect(window.locator('.table-row')).toHaveCount(1);
+  await expect(named('held-text')).toBeVisible();
+  await search.fill('');
+
+  await tab('Secrets').click();
+  const cells = named('held-secret').getByRole('cell');
+  await expect(cells.nth(2)).toHaveText('example.com/held', {
+    timeout: 15_000,
+  });
+  await expect(cells.nth(3)).toHaveText('1');
+  await expect(cells.nth(4)).toHaveText(/^\d+[sm]/);
 });
 
 test('table sorts ascending and descending by Name column @sort-resources', async () => {

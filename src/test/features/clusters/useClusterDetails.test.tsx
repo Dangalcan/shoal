@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { ApiProvider } from '../../../services/api-context';
 import { ClusterProvider } from '../../../features/clusters/ClusterContext';
+import { PluginProvider } from '../../../features/plugins/PluginProvider';
 import { useClusterDetails } from '../../../features/clusters/useClusterDetails';
 import { createMockElectronAPI } from '../../utils/mocks';
 import type { K8sResource } from '../../../types/k8s-types';
@@ -18,11 +19,13 @@ describe('useClusterDetails', () => {
   let api: ReturnType<typeof createMockElectronAPI>;
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ApiProvider api={api}>
-      <ClusterProvider>
-        <MemoryRouter initialEntries={['/cluster/kind-dev']}>
-          {children}
-        </MemoryRouter>
-      </ClusterProvider>
+      <PluginProvider>
+        <ClusterProvider>
+          <MemoryRouter initialEntries={['/cluster/kind-dev']}>
+            {children}
+          </MemoryRouter>
+        </ClusterProvider>
+      </PluginProvider>
     </ApiProvider>
   );
   const renderDetails = () =>
@@ -31,6 +34,59 @@ describe('useClusterDetails', () => {
   beforeEach(() => {
     window.localStorage.clear();
     api = createMockElectronAPI();
+  });
+
+  const readsOf = async (tab: string) => {
+    window.localStorage.setItem('cluster-tab-kind-dev', JSON.stringify(tab));
+    const { result } = renderDetails();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.activeTab).toBe(tab);
+    return api.getResources.mock.calls.map(([args]) => args);
+  };
+
+  it.each(['secrets', 'configmap'])(
+    'reads %s without their values',
+    async (resourceType) => {
+      expect(await readsOf(resourceType)).toEqual([
+        {
+          contextName: 'kind-dev',
+          resourceType,
+          namespace: 'all',
+          withoutValues: true,
+        },
+      ]);
+    }
+  );
+
+  it('reads them whole when a plugin has a button on their rows', async () => {
+    api.getPlugins.mockResolvedValue({
+      success: true,
+      data: [
+        {
+          manifest: {
+            id: 'p1',
+            name: 'Plugin One',
+            version: '1.0.0',
+            description: '',
+            author: 'a',
+            license: { type: 'free', spdx: 'MIT' },
+            extensions: {
+              resourceActions: [
+                { id: 'open', label: 'Open', resourceTypes: ['configmap'] },
+              ],
+            },
+          },
+          state: 'enabled',
+          installedAt: '2026-12-24T10:00:00Z',
+          rendererEntry: '/plugins/p1/renderer.js',
+        },
+      ],
+    });
+    expect((await readsOf('configmap')).at(-1)).toEqual({
+      contextName: 'kind-dev',
+      resourceType: 'configmap',
+      namespace: 'all',
+    });
   });
 
   it('scales a row of the active kind in its namespace', async () => {

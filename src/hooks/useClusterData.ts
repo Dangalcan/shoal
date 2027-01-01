@@ -18,7 +18,9 @@ interface UseClusterDataResult {
 export function useClusterData(
   contextName: string | undefined,
   resourceType: ResourceType,
-  namespace: string
+  namespace: string,
+  /** Secrets and ConfigMaps come with their keys only. */
+  withoutValues = false
 ): UseClusterDataResult {
   const api = useApi();
 
@@ -34,8 +36,13 @@ export function useClusterData(
   const fetchFn = useCallback(async () => {
     if (!contextName) return [];
 
-    return api.getResources({ contextName, resourceType, namespace });
-  }, [api, contextName, resourceType, namespace]);
+    return api.getResources({
+      contextName,
+      resourceType,
+      namespace,
+      ...(withoutValues && { withoutValues }),
+    });
+  }, [api, contextName, resourceType, namespace, withoutValues]);
 
   const {
     data: items,
@@ -52,6 +59,7 @@ export function useClusterData(
       resourceType,
       contextName,
       namespace,
+      withoutValues,
       autoRefresh,
       refreshInterval,
     ],
