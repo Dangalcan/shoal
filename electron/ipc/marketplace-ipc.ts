@@ -16,9 +16,19 @@ export function registerMarketplaceIpcHandlers(): void {
     return await marketplaceService.getMarketplacePlugins();
   });
 
-  handleIpc('install-plugin', async (_event, pluginId: string) => {
+  handleIpc('prepare-plugin-install', async (_event, pluginId: string) => {
     assertMarketplaceEnabled();
-    return await marketplaceService.installPlugin(pluginId);
+    return await marketplaceService.prepareInstall(pluginId);
+  });
+
+  handleIpc('install-plugin', async (_event, planId: string) => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.installPlugins(planId);
+  });
+
+  handleIpc('cancel-plugin-install', async (_event, planId: string) => {
+    assertMarketplaceEnabled();
+    return await marketplaceService.cancelInstall(planId);
   });
 
   handleIpc('create-checkout', async (_event, pluginId: string) => {

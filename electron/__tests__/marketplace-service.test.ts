@@ -4,9 +4,17 @@ import path from 'path';
 import fs from 'fs/promises';
 import { app } from 'electron';
 import { isMarketplaceEnabled, isProduction } from '../utils/env-utils';
-import { installFromCatalog } from '../services/marketplace/plugin-installer';
+import {
+  discardStaged,
+  installStaged,
+  stagePlugin,
+} from '../services/marketplace/plugin-installer';
 import { pluginManager } from '../services/plugins/plugin-manager';
-import type { MarketplaceEntry, Plugin } from '../types/plugin-types';
+import type {
+  MarketplaceEntry,
+  Plugin,
+  PluginManifest,
+} from '../types/plugin-types';
 
 vi.mock('../utils/env-utils', () => ({
   isProduction: vi.fn(),
@@ -33,7 +41,9 @@ vi.mock('../services/plugins/plugin-manager', () => ({
   pluginManager: { getPlugins: vi.fn(), getPlugin: vi.fn() },
 }));
 vi.mock('../services/marketplace/plugin-installer', () => ({
-  installFromCatalog: vi.fn(),
+  stagePlugin: vi.fn(),
+  installStaged: vi.fn(),
+  discardStaged: vi.fn(),
 }));
 
 vi.mock('fs/promises', () => {
@@ -235,57 +245,260 @@ describe('MarketplaceService', () => {
     });
   });
 
-  describe('installPlugin', () => {
-    it('hands the entry of the catalog to the installer', async () => {
-      const entry = { id: 'p1', version: '1.0.0', downloadUrl: 'local://p1' };
-      vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify([entry]));
-      const installation = { previousVersionAt: '/plugins-incoming/p1/old' };
-      vi.mocked(installFromCatalog).mockResolvedValueOnce(installation);
+  describe('installing', () => {
+    /** The plugins of the catalog, with what the manifest of each one says. */
+    function catalog(
+      ...plugins: (Partial<PluginManifest> & { id: string; price?: number })[]
+    ) {
+      const manifests = plugins.map(({ price: _price, ...manifest }) => ({
+        name: manifest.id.toUpperCase(),
+        version: '1.0.0',
+        permissions: ['ui'],
+        ...manifest,
+      })) as PluginManifest[];
+      vi.mocked(fs.readFile).mockResolvedValue(
+        JSON.stringify(
+          manifests.map(({ id, name, version }, index) => ({
+            id,
+            name,
+            version,
+            price: plugins[index]!.price ?? 0,
+          }))
+        )
+      );
+      vi.mocked(stagePlugin).mockImplementation(async ({ id }) => ({
+        manifest: manifests.find((manifest) => manifest.id === id)!,
+        workDir: `/incoming/${id}`,
+      }));
+    }
 
-      expect(await service.installPlugin('p1')).toEqual({
-        success: true,
-        data: installation,
-      });
-      expect(installFromCatalog).toHaveBeenCalledWith(entry);
+    function installed(...plugins: Plugin[]) {
+      vi.mocked(pluginManager.getPlugins).mockReturnValue(plugins);
+      vi.mocked(pluginManager.getPlugin).mockImplementation((id) =>
+        plugins.find(({ manifest }) => manifest.id === id)
+      );
+    }
+    const there = (
+      manifest: Partial<PluginManifest>,
+      rest: Partial<Plugin> = {}
+    ) =>
+      ({
+        ...rest,
+        manifest: { name: manifest.id?.toUpperCase(), ...manifest },
+      }) as Plugin;
+
+    const discarded = () =>
+      vi.mocked(discardStaged).mock.calls.map(([{ workDir }]) => workDir);
+    const swapped = () =>
+      vi.mocked(installStaged).mock.calls.map(([plugin]) => plugin.manifest.id);
+
+    beforeEach(() => {
+      installed();
+      vi.mocked(installStaged).mockReset().mockResolvedValue(null);
     });
 
-    it('says why the installer could not', async () => {
-      vi.mocked(fs.readFile).mockResolvedValue(
-        JSON.stringify([{ id: 'p1', version: '1.0.0' }])
+    it('says what the plugin and the ones it needs are and can do, and installs nothing', async () => {
+      installed(there({ id: 'c', version: '1.0.0' }));
+      catalog(
+        { id: 'a', dependencies: { b: '^1.0.0', c: '^2.0.0' } },
+        { id: 'b', permissions: ['kubernetes', 'secrets'] },
+        { id: 'c', version: '2.1.0', permissions: undefined }
       );
-      vi.mocked(installFromCatalog).mockRejectedValueOnce(
+
+      const { data } = await service.prepareInstall('a');
+
+      expect(data).toEqual({
+        id: expect.any(String),
+        plugins: [
+          {
+            id: 'b',
+            name: 'B',
+            version: '1.0.0',
+            installedVersion: undefined,
+            permissions: ['kubernetes', 'secrets'],
+            neededBy: ['A'],
+          },
+          {
+            id: 'c',
+            name: 'C',
+            version: '2.1.0',
+            installedVersion: '1.0.0',
+            permissions: [],
+            neededBy: ['A'],
+          },
+          {
+            id: 'a',
+            name: 'A',
+            version: '1.0.0',
+            installedVersion: undefined,
+            permissions: ['ui'],
+            neededBy: [],
+          },
+        ],
+      });
+      expect(installStaged).not.toHaveBeenCalled();
+    });
+
+    it('installs what was brought, and only once', async () => {
+      catalog({ id: 'a', dependencies: { b: '*' } }, { id: 'b' });
+      vi.mocked(installStaged).mockResolvedValueOnce('/incoming/b/old');
+      const { data: plan } = await service.prepareInstall('a');
+
+      expect(await service.installPlugins(plan!.id)).toEqual({
+        success: true,
+        data: { previousVersionsAt: ['/incoming/b/old'] },
+      });
+      expect(swapped()).toEqual(['b', 'a']);
+      expect(stagePlugin).toHaveBeenCalledTimes(2);
+      await expect(service.installPlugins(plan!.id)).rejects.toThrow(
+        'cancelled or done'
+      );
+    });
+
+    it('deletes what was brought when the user does not want it', async () => {
+      catalog({ id: 'a', dependencies: { b: '*' } }, { id: 'b' });
+      const { data: plan } = await service.prepareInstall('a');
+
+      await service.cancelInstall(plan!.id);
+
+      expect(discarded()).toEqual(['/incoming/b', '/incoming/a']);
+      await expect(service.installPlugins(plan!.id)).rejects.toThrow(
+        'cancelled or done'
+      );
+      expect(installStaged).not.toHaveBeenCalled();
+    });
+
+    it('stops at the one that fails and says how each one was left', async () => {
+      catalog(
+        { id: 'a', dependencies: { b: '*', c: '*' } },
+        { id: 'b' },
+        { id: 'c' }
+      );
+      const { data: plan } = await service.prepareInstall('a');
+      vi.mocked(installStaged)
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error('disk full.'));
+
+      expect(await service.installPlugins(plan!.id)).toEqual({
+        success: false,
+        error:
+          'C could not be installed: disk full. Installed: B. Not installed: A.',
+      });
+      expect(swapped()).toEqual(['b', 'c']);
+      expect(discarded()).toContain('/incoming/a');
+    });
+
+    it.each([
+      [1, 'disk full'],
+      [2, 'B could not be installed: disk full. Not installed: A.'],
+    ])('says why the first of %i could not', async (count, error) => {
+      catalog(
+        { id: 'a', dependencies: count > 1 ? { b: '*' } : {} },
+        { id: 'b' }
+      );
+      const { data: plan } = await service.prepareInstall('a');
+      vi.mocked(installStaged).mockRejectedValueOnce(new Error('disk full'));
+
+      expect(await service.installPlugins(plan!.id)).toEqual({
+        success: false,
+        error,
+      });
+    });
+
+    describe('a plugin it needs that cannot be had', () => {
+      const needs = (range: string) => ({
+        id: 'a',
+        dependencies: { b: range },
+      });
+
+      it.each<[string, () => void, string]>([
+        [
+          'is not in the catalog',
+          () => catalog(needs('*')),
+          'Plugin "b" not found',
+        ],
+        [
+          'has another version there',
+          () => catalog(needs('^2.0.0'), { id: 'b' }),
+          'the version ^2.0.0 is needed, and the marketplace has 1.0.0',
+        ],
+        [
+          'comes with Shoal in another version',
+          () => {
+            installed(there({ id: 'b', version: '1.5.0' }, { bundled: true }));
+            catalog(needs('^2.0.0'), { id: 'b', version: '2.0.0' });
+          },
+          'the version ^2.0.0 is needed, and this Shoal comes with 1.5.0',
+        ],
+        [
+          'has to be paid',
+          () => catalog(needs('*'), { id: 'b', price: 5 }),
+          'it is a paid plugin. Get that one first',
+        ],
+      ])('%s', async (_what, setup, reason) => {
+        setup();
+
+        const result = await service.prepareInstall('a');
+
+        expect(result.success).toBe(false);
+        expect(result.error).toContain(
+          'A needs the plugin "b", which cannot be installed: '
+        );
+        expect(result.error).toContain(reason);
+        expect(discarded()).toEqual(['/incoming/a']);
+      });
+
+      it('updates a paid one that is already here', async () => {
+        installed(there({ id: 'b', version: '1.0.0' }));
+        catalog(needs('^2.0.0'), { id: 'b', version: '2.0.0', price: 5 });
+
+        const { data } = await service.prepareInstall('a');
+
+        expect(data!.plugins.map(({ id }) => id)).toEqual(['b', 'a']);
+      });
+    });
+
+    it('brings the paid plugin that was asked for', async () => {
+      catalog({ id: 'a', price: 5 });
+      expect((await service.prepareInstall('a')).success).toBe(true);
+    });
+
+    it('says why the plugin could not be brought', async () => {
+      catalog({ id: 'a' });
+      vi.mocked(stagePlugin).mockRejectedValueOnce(
         new Error('Checksum mismatch')
       );
-      const result = await service.installPlugin('p1');
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('Checksum mismatch');
+      expect(await service.prepareInstall('a')).toEqual({
+        success: false,
+        error: 'Checksum mismatch',
+      });
     });
 
     it.each(['p2', '../../elsewhere'])(
-      'does not install %j when it asked for another plugin',
+      'does not bring %j when it asked for another plugin',
       async (id) => {
         vi.spyOn(service, 'getPluginDetails').mockResolvedValue({
           success: true,
           data: { id, name: 'P', version: '1.0.0' } as MarketplaceEntry,
         });
-        const result = await service.installPlugin('p1');
+        const result = await service.prepareInstall('p1');
         expect(result.success).toBe(false);
         expect(result.error).toContain('another plugin than "p1"');
-        expect(installFromCatalog).not.toHaveBeenCalled();
+        expect(stagePlugin).not.toHaveBeenCalled();
       }
     );
 
     it.each([
       ['p1', 'Marketplace data missing'],
       ['../../evil', 'Invalid plugin ID'],
-    ])('does not install %j: %s', async (id, reason) => {
+    ])('does not bring %j: %s', async (id, reason) => {
       vi.mocked(fs.readFile).mockRejectedValue(
         new Error('Marketplace data missing')
       );
-      const result = await service.installPlugin(id);
+      const result = await service.prepareInstall(id);
       expect(result.success).toBe(false);
       expect(result.error).toContain(reason);
-      expect(installFromCatalog).not.toHaveBeenCalled();
+      expect(stagePlugin).not.toHaveBeenCalled();
     });
   });
 
@@ -480,7 +693,7 @@ describe('MarketplaceService', () => {
     });
   });
 
-  describe('installPlugin – empty details', () => {
+  describe('prepareInstall – empty details', () => {
     it('fails with a generic message when the backend returns no plugin', async () => {
       vi.mocked(global.fetch as any).mockResolvedValue({
         ok: true,
@@ -488,7 +701,7 @@ describe('MarketplaceService', () => {
         json: async () => null,
       });
 
-      const res = await service.installPlugin('test-plugin');
+      const res = await service.prepareInstall('test-plugin');
 
       expect(res).toEqual({
         success: false,

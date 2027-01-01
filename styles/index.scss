@@ -42,6 +42,7 @@
 @use 'components/modals/LoadImageModal';
 @use 'components/modals/ApplyManifestModal';
 @use 'components/plugins/LicenseActivationModal';
+@use 'components/plugins/InstallPlan';
 @use 'components/plugins/PluginConfigurationForm';
 @use 'components/plugins/PluginModalHost';
 @use 'components/resource-tables/ResourceCells';

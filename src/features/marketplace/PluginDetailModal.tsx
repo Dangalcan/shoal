@@ -18,57 +18,13 @@ import { useInstallPlugin } from './useInstallPlugin';
 import { usePurchasePlugin } from './usePurchasePlugin';
 import { getOwnershipState, formatExpiry } from './ownership';
 import { BaseModal } from '../../components/modals/BaseModal';
-import {
-  isPluginPermission,
-  type PluginPermission,
-} from '../../../electron/shared/plugin-permissions';
+import { permissionText } from '../plugins/permission-labels';
 import { CATEGORY_COLORS, categoryText, categoryTint } from './category-colors';
 
 interface PluginDetailModalProps {
   entry: MarketplaceEntry;
   onClose: () => void;
 }
-
-const PERMISSION_LABELS: Record<
-  PluginPermission,
-  { label: string; description: string }
-> = {
-  kubernetes: {
-    label: 'Read the cluster',
-    description:
-      'List and read resources, logs, metrics and events (Secrets without their data)',
-  },
-  'kubernetes:write': {
-    label: 'Change the cluster',
-    description:
-      'Create, update and delete resources, apply manifests, run commands in pods',
-  },
-  helm: {
-    label: 'Helm',
-    description:
-      'Install, upgrade, roll back and uninstall releases, manage repositories',
-  },
-  secrets: {
-    label: 'Secret data',
-    description: 'Read the contents of Secrets',
-  },
-  ui: {
-    label: 'UI Extensions',
-    description: 'Add sidebar items, pages, modals and notifications',
-  },
-  storage: {
-    label: 'Local Storage',
-    description: 'Store persistent data on this machine',
-  },
-  clipboard: {
-    label: 'Clipboard',
-    description: 'Copy text to your clipboard (never read it)',
-  },
-  downloads: {
-    label: 'Save files',
-    description: 'Save files it builds, after asking you where',
-  },
-};
 
 export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
   const { isInstalled, hasUpdate, installedPlugin, installing, handleInstall } =
@@ -342,9 +298,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
             <div className="plugin-detail-modal__permissions">
               <h4>Permissions</h4>
               {entry.manifest.permissions.map((perm) => {
-                const info = isPluginPermission(perm)
-                  ? PERMISSION_LABELS[perm]
-                  : { label: perm, description: '' };
+                const info = permissionText(perm);
                 return (
                   <div
                     key={perm}

@@ -293,7 +293,7 @@ context.kubernetes.getCurrentContext(): Promise<string | null>
 context.kubernetes.getPodMetrics(namespace: string): Promise<{ namespace: string; name: string; cpuMillicores: number; memoryMi: number; }[]>
 context.kubernetes.getResources(type: string, namespace: string): Promise<unknown[]>
 context.kubernetes.updateResource(type: string, name: string, manifest: unknown): Promise<void>
-context.kubernetes.watchResources(type: string, callback: (event: unknown) => void): () => void
+context.kubernetes.watchResources(type: string, callback: (event: unknown) => void, namespace?: string | undefined): () => void
 context.logger.debug(message: string, ...args: unknown[]): void
 context.logger.error(message: string, ...args: unknown[]): void
 context.logger.info(message: string, ...args: unknown[]): void
