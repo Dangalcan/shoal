@@ -301,6 +301,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "plugin-restarts",
+      "area": "Plugins",
+      "name": "Start a plugin again when its process stops",
+      "since": "unreleased"
+    },
+    {
       "id": "plugin-settings",
       "area": "Plugins",
       "name": "Change the settings of a plugin",

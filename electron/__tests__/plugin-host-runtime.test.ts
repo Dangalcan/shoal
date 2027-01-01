@@ -1,8 +1,20 @@
-import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterAll,
+  afterEach,
+} from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { PluginHostRuntime } from '../services/plugins/host/plugin-host';
+import { runInNewContext } from 'vm';
+import {
+  collectGarbage,
+  PluginHostRuntime,
+} from '../services/plugins/host/plugin-host';
 import type {
   HostToMainMessage,
   MainToHostMessage,
@@ -111,6 +123,13 @@ exports.localEvents = () => {
 exports.logSomething = () => {
   ctx.logger.info('hello', { detail: 1 });
   return true;
+};
+
+exports.logErrors = () => {
+  ctx.logger.error('Failed to read:', new TypeError('no such field'));
+  const withoutStack = new Error('only a message');
+  withoutStack.stack = undefined;
+  ctx.logger.warn('Again:', withoutStack);
 };
 
 exports.explode = () => {
@@ -234,7 +253,12 @@ describe('PluginHostRuntime', () => {
       const call = port.ofType('context-call').find((c) => !answered.has(c.id));
       if (!call) throw new Error('expected another context call');
       answered.add(call.id);
-      port.emit({ type: 'context-result', id: call.id, ok: true, result });
+      port.emit({
+        type: 'context-result',
+        id: call.id,
+        ok: true,
+        json: JSON.stringify(result),
+      });
     }
     await flush();
   };
@@ -291,7 +315,7 @@ describe('PluginHostRuntime', () => {
       type: 'context-result',
       id: calls[0].id,
       ok: true,
-      result: [{ name: 'pod-a' }],
+      json: '[{"name":"pod-a"}]',
     });
     await flush();
     expect(resultFor(2)).toMatchObject({
@@ -457,6 +481,23 @@ describe('PluginHostRuntime', () => {
     expect(logs[0].args).toEqual(['hello', { detail: 1 }]);
   });
 
+  it('logs an error with what it says and where it was', async () => {
+    init();
+    invoke(1, 'activate', true);
+    invoke(2, 'logErrors');
+    await flush();
+
+    const [first, second] = port.ofType('context-notify');
+    expect(first).toMatchObject({
+      path: 'logger.error',
+      args: [
+        'Failed to read:',
+        expect.stringMatching(/^TypeError: no such field\n.*index\.js:\d+/),
+      ],
+    });
+    expect(second.args).toEqual(['Again:', 'only a message']);
+  });
+
   it('exits on shutdown', () => {
     init();
     port.emit({ type: 'shutdown' });
@@ -486,10 +527,71 @@ describe('PluginHostRuntime', () => {
     });
   });
 
+  describe('after a large list', () => {
+    const cleanUp = vi.fn();
+    /** The answer to a read, which is of this many characters. */
+    const read = async (length: number) => {
+      invoke(length, 'fetchPods');
+      await vi.advanceTimersByTimeAsync(0);
+      port.emit({
+        type: 'context-result',
+        id: port.ofType('context-call').at(-1)!.id,
+        ok: true,
+        json: JSON.stringify(['x'.repeat(length - 4)]),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(resultFor(length)?.ok).toBe(true);
+    };
+
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      cleanUp.mockClear();
+      port = new FakePort();
+      runtime = new PluginHostRuntime(port, exit, cleanUp);
+      init();
+      invoke(1, 'activate', true);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('frees the memory in three seconds, once for all that arrived', async () => {
+      await read(5_000_001);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await read(5_000_002);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(cleanUp).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(cleanUp).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(cleanUp).toHaveBeenCalledTimes(1);
+
+      await read(5_000_003);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(cleanUp).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves it to itself after the others', async () => {
+      await read(5_000_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(cleanUp).not.toHaveBeenCalled();
+    });
+  });
+
+  it('frees what nobody uses, and gives no context the means to', async () => {
+    const gone = new WeakRef({ list: [] });
+    // A WeakRef holds what it points to until the end of the turn.
+    await flush();
+    collectGarbage();
+    expect(gone.deref()).toBeUndefined();
+    expect(runInNewContext('typeof gc')).toBe('undefined');
+  });
+
   it('ignores a context result nobody is waiting for', () => {
     init();
     expect(() =>
-      port.emit({ type: 'context-result', id: 999, ok: true, result: null })
+      port.emit({ type: 'context-result', id: 999, ok: true, json: 'null' })
     ).not.toThrow();
   });
 

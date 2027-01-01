@@ -112,7 +112,6 @@ export interface ElectronAPI {
   /** By context, the namespace that the kubeconfig gives it, if it does. */
   getContextNamespaces: () => Promise<Result<Record<string, string>>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
-  /** For the plugins: it can be an answer of the last seconds. */
   /** For the plugins: an answer of the last seconds, unless `fresh`. */
   getPods: (
     contextName: string,
@@ -212,6 +211,9 @@ export interface ElectronAPI {
   /** Null when this build never updates itself. */
   getAutomaticUpdates: () => Promise<Result<boolean | null>>;
   setAutomaticUpdates: (enabled: boolean) => Promise<Result<void>>;
+  /** Times in a row that a plugin whose process stops is started again. */
+  getPluginRestarts: () => Promise<Result<number>>;
+  setPluginRestarts: (count: number) => Promise<Result<void>>;
   /** Debug entries in the log. Off at every start. */
   getVerboseLogging: () => Promise<Result<boolean>>;
   setVerboseLogging: (enabled: boolean) => Promise<Result<boolean>>;

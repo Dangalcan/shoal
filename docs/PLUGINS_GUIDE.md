@@ -672,8 +672,8 @@ instead of resolving to `null`.
 | `registerPage(route, componentId)`        | Declare a page; `componentId` is a string naming the component registered in `renderer.js` (the manifest `extensions` do the same without code) |
 | `registerResourceAction(type, action)`    | Declare a resource-row action; its component is registered in `renderer.js` with the same id                                                    |
 
-> **Note:** This table is the **main-process** `context` (passed to
-> `activate(context)` in `index.js`). All **UI** — pages, widgets, modals, and
+> **Note:** This table is the `context` of `index.js` (passed to
+> `activate(context)`), which runs in a process of its own. All **UI** — pages, widgets, modals, and
 > resource actions — is registered in **`renderer.js`** via
 > `window.pluginUIRegistry` and opened via `window.k8sPlugin.ui` (see
 > [Renderer UI](#registering-a-page) above). The renderer runs sandboxed; it is
@@ -698,6 +698,8 @@ The `EventsAPI` provides a global event bus for the application.
 | `onResourceDeleted(handler)`     | Called when Shoal deletes a resource                    |
 
 Shoal drops these subscriptions and any running `watchResources` when the plugin is disabled, reloaded or fails to activate, so `deactivate` only has to clear what the plugin started itself, such as timers.
+
+If the process of your plugin ends by itself, as with an error that nothing catches, Shoal starts it again and calls `activate` in a new one, without having called `deactivate`. Keep in `context.storage` what has to outlive that. By default it does so twice in a row, and then the plugin stays stopped until the user enables it.
 
 The three resource events tell what was done **from Shoal** (its pages and the plugins that call `context.kubernetes`), not everything that happens in the cluster: for that, use `context.kubernetes.watchResources`. What the handler gets depends on what was done:
 

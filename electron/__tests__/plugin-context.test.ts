@@ -742,35 +742,6 @@ describe('Plugin Context', () => {
       consoleLogSpy.mockRestore();
     });
 
-    it('notifyOnce suppresses repeats within the cooldown window', () => {
-      const sendMock = vi.mocked(pluginNotifications.deliver);
-      vi.useFakeTimers();
-      try {
-        expect(context.ui.notifyOnce('k', 'First', 'warning', 60_000)).toBe(
-          true
-        );
-        expect(context.ui.notifyOnce('k', 'Repeat', 'warning', 60_000)).toBe(
-          false
-        );
-        expect(sendMock).toHaveBeenCalledTimes(1);
-
-        // A different key is independent
-        expect(context.ui.notifyOnce('other', 'Other', 'info', 60_000)).toBe(
-          true
-        );
-        expect(sendMock).toHaveBeenCalledTimes(2);
-
-        // After the cooldown elapses the same key fires again
-        vi.advanceTimersByTime(60_001);
-        expect(context.ui.notifyOnce('k', 'Again', 'warning', 60_000)).toBe(
-          true
-        );
-        expect(sendMock).toHaveBeenCalledTimes(3);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
     it('openModal should send IPC message', () => {
       const sendMock = vi.fn();
       mockWin = { webContents: { send: sendMock } };
@@ -967,26 +938,6 @@ describe('Plugin Context', () => {
   describe('Events API', () => {
     const context = createPluginContext(pluginId, pluginPath, []);
 
-    it('should handle standard events', () => {
-      const spy = vi.fn();
-      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-
-      context.events.on('e', spy);
-      context.events.emit('e', 1);
-      expect(spy).toHaveBeenCalledWith(1);
-
-      context.events.off('e', spy);
-      context.events.emit('e', 2);
-      expect(spy).toHaveBeenCalledTimes(1);
-
-      context.events.once('once', spy);
-      context.events.emit('once', 3);
-      context.events.emit('once', 4);
-      expect(spy).toHaveBeenCalledTimes(2);
-
-      consoleSpy.mockRestore();
-    });
-
     describe('disposePluginContext', () => {
       it('takes off every listener of the context, and only of that context', async () => {
         const { pluginEventBus } =
@@ -1062,24 +1013,6 @@ describe('Plugin Context', () => {
         // Nothing is left to stop.
         disposePluginContext(ctx);
         expect(kill).toHaveBeenCalledTimes(2);
-      });
-
-      it('forgets a broadcast handler the plugin already took off', async () => {
-        const { pluginEventBus } =
-          await import('../services/plugins/plugin-events');
-        const off = vi.mocked(pluginEventBus.off);
-        const ctx = createPluginContext(pluginId, pluginPath, []);
-        const handler = vi.fn();
-        const another = vi.fn();
-        ctx.events.onBroadcast('refresh', handler);
-        ctx.events.onBroadcast('refresh', another);
-
-        ctx.events.offBroadcast('refresh', handler);
-        off.mockClear();
-        disposePluginContext(ctx);
-
-        expect(off).toHaveBeenCalledTimes(1);
-        expect(off).toHaveBeenCalledWith('plugin-broadcast:refresh', another);
       });
 
       it('accepts a plugin that never got a context', () => {
@@ -1186,13 +1119,16 @@ describe('Plugin Context', () => {
         payload: [{ data: 123 }],
       });
 
-      context.events.onBroadcast('custom-event', handler);
+      const stop = context.events.onBroadcast(
+        'custom-event',
+        handler
+      ) as unknown as () => void;
       expect(onSpy).toHaveBeenCalledWith(
         'plugin-broadcast:custom-event',
         handler
       );
 
-      context.events.offBroadcast('custom-event', handler);
+      stop();
       expect(offSpy).toHaveBeenCalledWith(
         'plugin-broadcast:custom-event',
         handler

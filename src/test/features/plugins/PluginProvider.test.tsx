@@ -12,6 +12,7 @@ import {
 } from '../../../features/plugins/PluginProvider';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mockToast } from '../../mocks/toast-mock';
+import type { PluginStateChange } from '../../../../electron/types/plugin-types';
 
 // Help component to test the hook
 const TestComponent = () => {
@@ -94,9 +95,33 @@ describe('PluginProvider', () => {
     expect(mockApi.checkForPluginUpdates).toHaveBeenCalled();
   });
 
+  it('says that a plugin has stopped, and nothing about other changes', async () => {
+    let listener!: (change: PluginStateChange) => void;
+    mockApi.onPluginStateChanged.mockImplementation((cb: typeof listener) => {
+      listener = cb;
+      return () => {};
+    });
+    render(
+      <PluginProvider>
+        <TestComponent />
+      </PluginProvider>
+    );
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
+
+    const change = { pluginId: 'p', state: 'error', error: 'no' } as const;
+    await act(async () => listener(change));
+    expect(mockToast.error).not.toHaveBeenCalled();
+
+    await act(async () => listener({ ...change, stopped: 'Test Plugin' }));
+    expect(mockToast.error).toHaveBeenCalledExactlyOnceWith(
+      'Test Plugin has stopped',
+      { description: 'Enable it in Plugins to start it again.' }
+    );
+  });
+
   it('keeps the loaded list on screen while a state change refreshes it', async () => {
-    let listener: (() => void) | undefined;
-    mockApi.onPluginStateChanged.mockImplementation((cb: () => void) => {
+    let listener: ((change: object) => void) | undefined;
+    mockApi.onPluginStateChanged.mockImplementation((cb: typeof listener) => {
       listener = cb;
       return () => {};
     });
@@ -117,7 +142,7 @@ describe('PluginProvider', () => {
       })
     );
     const before = mockApi.getPlugins.mock.calls.length;
-    act(() => listener?.());
+    act(() => listener?.({}));
     await waitFor(() =>
       expect(mockApi.getPlugins.mock.calls.length).toBeGreaterThan(before)
     );

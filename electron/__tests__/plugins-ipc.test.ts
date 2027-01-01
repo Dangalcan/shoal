@@ -58,7 +58,12 @@ vi.mock('../services/plugins/path-service', () => ({
   },
 }));
 
+vi.mock('../services/settings/app-settings', () => ({
+  appSettings: { get: vi.fn(() => ({})), update: vi.fn() },
+}));
+
 import { registerPluginsIpcHandlers } from '../ipc/plugins-ipc';
+import { appSettings } from '../services/settings/app-settings';
 import { pluginNotifications } from '../services/plugins/plugin-notifications';
 import { templateService } from '../services/plugins/template-service';
 import { getHandler } from './ipc-handlers';
@@ -364,6 +369,41 @@ describe('plugins IPC handlers', () => {
       expect(action.success).toBe(false);
       expect(mocks.pluginManager.updatePluginSettings).not.toHaveBeenCalled();
       expect(mocks.pluginManager.executePluginAction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('how many times a plugin is started again', () => {
+    it.each([
+      ['two, without a saved answer', {}, 2],
+      ['the saved one', { pluginRestarts: 0 }, 0],
+      ['two, when a hand wrote something else', { pluginRestarts: 99 }, 2],
+      ['two, when it is no number', { pluginRestarts: 'many' as never }, 2],
+    ])('is %s', async (_what, saved, expected) => {
+      vi.mocked(appSettings.get).mockReturnValue(saved);
+      await expect(
+        getHandler('get-plugin-restarts')(mockEvent)
+      ).resolves.toEqual({ success: true, data: expected });
+    });
+
+    it.each([
+      [0, 0],
+      [10, 10],
+      [2, undefined],
+    ])('saves %s as %s', async (count, pluginRestarts) => {
+      const result = await getHandler('set-plugin-restarts')(mockEvent, count);
+      expect(result.success).toBe(true);
+      expect(appSettings.update).toHaveBeenCalledExactlyOnceWith({
+        pluginRestarts,
+      });
+    });
+
+    it.each([-1, 11, 1.5, '3', null])('refuses %s', async (count) => {
+      const result = await getHandler('set-plugin-restarts')(mockEvent, count);
+      expect(result).toMatchObject({
+        success: false,
+        error: 'The restarts of a plugin go from 0 to 10',
+      });
+      expect(appSettings.update).not.toHaveBeenCalled();
     });
   });
 });

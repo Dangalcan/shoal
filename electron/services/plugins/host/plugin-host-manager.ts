@@ -1,24 +1,20 @@
 /**
  * Plugin Host Manager (main-process side)
  *
- * Spawns one Electron utility process per isolated plugin and routes the RPC
+ * Spawns one Electron utility process per running plugin and routes the RPC
  * protocol defined in host-protocol.ts: context calls from the plugin are
- * executed against the real, permission-enforcing PluginContext here in main;
+ * executed against the real, permission-enforcing context here in main;
  * lifecycle hooks and actions are invoked in the utility process.
  */
 
 import path from 'path';
+import { toCloneable, toJson } from './host-protocol';
 import type {
   CallbackRef,
   HostToMainMessage,
   MainToHostMessage,
 } from './host-protocol';
-import type { PluginContext } from '../../../types/plugin-types';
-import { INVOKE_TIMEOUT_MS } from './module-handle';
-import type {
-  PluginModuleHandle,
-  PluginModuleInvokeOptions,
-} from './module-handle';
+import type { AppPluginContext } from '../plugin-context';
 import { getErrorMessage } from '../../../utils/error-utils';
 import log from '../../../logger';
 import { pluginLog } from '../plugin-log';
@@ -26,6 +22,36 @@ import type { PluginLog } from '../plugin-log';
 import { hostEnvironment } from './host-environment';
 
 const LOAD_TIMEOUT_MS = 15_000;
+
+/**
+ * The longest one call into a plugin may take: a lifecycle hook or an action.
+ * The caller then gets a rejection, and the call itself goes on in the
+ * plugin's process.
+ */
+export const INVOKE_TIMEOUT_MS = 30_000;
+
+export interface PluginModuleInvokeOptions {
+  /** Pass the plugin's context as the sole argument (lifecycle hooks). */
+  withContext?: boolean;
+  /** Positional arguments when withContext is false (actions). */
+  args?: unknown[];
+}
+
+/** The module of a running plugin, which is in another process. */
+export interface PluginModuleHandle {
+  /** True when the named export exists and is callable. */
+  has(name: string): boolean;
+  /** Call an exported function. */
+  invoke(name: string, options?: PluginModuleInvokeOptions): Promise<unknown>;
+  dispose(): void;
+}
+
+/** The process of a plugin ended without being asked to. */
+export class PluginProcessEndedError extends Error {
+  constructor(code: number) {
+    super(`The plugin's process stopped unexpectedly (exit code ${code})`);
+  }
+}
 
 /** The subset of Electron.UtilityProcess the manager needs (fake-able in tests). */
 export interface UtilityProcessLike {
@@ -74,15 +100,6 @@ const ALLOWED_CONTEXT_PATHS = new Set([
   'events.onResourceDeleted',
 ]);
 
-function toCloneable(value: unknown): unknown {
-  if (value === undefined || value === null) return null;
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch {
-    return String(value);
-  }
-}
-
 const MAX_LOGGED_OUTPUT = 2000;
 
 function clipOutput(data: Buffer): string {
@@ -106,12 +123,7 @@ function defaultFork(
   });
 }
 
-/**
- * Handle to a plugin module running in a utility process. Mirrors the shape
- * plugin-manager needs: existence checks, invocation, and teardown.
- */
-export class RemotePluginModule implements PluginModuleHandle {
-  readonly isRemote = true;
+class RemotePluginModule implements PluginModuleHandle {
   private exportNames: Set<string>;
   private host: PluginHostHandle;
 
@@ -140,7 +152,7 @@ export class RemotePluginModule implements PluginModuleHandle {
 class PluginHostHandle {
   readonly pluginId: string;
   private child: UtilityProcessLike;
-  private context: PluginContext;
+  private context: AppPluginContext;
   private nextInvokeId = 1;
   private pendingInvokes = new Map<
     number,
@@ -153,19 +165,22 @@ class PluginHostHandle {
   /** Cleanup functions for live subscriptions, keyed by host cbId. */
   private subscriptionCleanups = new Map<number, () => void>();
   private disposed = false;
+  /** Why what was in flight failed: it was stopped, or it ended by itself. */
+  endReason: Error;
   private onGone: (pluginId: string) => void;
-  private onCrash: (pluginId: string, code: number) => void;
+  private onCrash: (error: PluginProcessEndedError) => void;
   /** For what the plugin causes; the manager's own lines use `log`. */
   private pluginLog: PluginLog;
 
   constructor(
     pluginId: string,
     child: UtilityProcessLike,
-    context: PluginContext,
+    context: AppPluginContext,
     onGone: (pluginId: string) => void,
-    onCrash: (pluginId: string, code: number) => void
+    onCrash: (error: PluginProcessEndedError) => void
   ) {
     this.pluginId = pluginId;
+    this.endReason = new Error(`Plugin host for ${pluginId} terminated`);
     this.child = child;
     this.context = context;
     this.onGone = onGone;
@@ -239,10 +254,12 @@ class PluginHostHandle {
           `[PluginHostManager] Host for ${this.pluginId} exited unexpectedly (code ${code})`
         );
       }
+      const error = new PluginProcessEndedError(code);
+      this.endReason = error;
       this.disposed = true;
       this.teardown();
       this.onGone(this.pluginId);
-      this.onCrash(this.pluginId, code);
+      this.onCrash(error);
     }
   }
 
@@ -261,7 +278,7 @@ class PluginHostHandle {
     this.subscriptionCleanups.clear();
     for (const [, pending] of this.pendingInvokes) {
       clearTimeout(pending.timer);
-      pending.reject(new Error(`Plugin host for ${this.pluginId} terminated`));
+      pending.reject(this.endReason);
     }
     this.pendingInvokes.clear();
   }
@@ -312,18 +329,26 @@ class PluginHostHandle {
   private async handleContextCall(
     message: Extract<HostToMainMessage, { type: 'context-call' }>
   ): Promise<void> {
-    const reply = (ok: boolean, result?: unknown, error?: string): void => {
-      this.send({ type: 'context-result', id: message.id, ok, result, error });
-    };
+    const { id } = message;
     try {
-      const result = this.callContextMethod(
+      const result = await this.callContextMethod(
         message.path,
         message.args,
         message.callbacks
       );
-      reply(true, toCloneable(await Promise.resolve(result)));
+      this.send({
+        type: 'context-result',
+        id,
+        ok: true,
+        json: toJson(result),
+      });
     } catch (error: unknown) {
-      reply(false, undefined, getErrorMessage(error));
+      this.send({
+        type: 'context-result',
+        id,
+        ok: false,
+        error: getErrorMessage(error),
+      });
     }
   }
 
@@ -340,7 +365,7 @@ class PluginHostHandle {
       throw new Error(`Context method not allowed: ${contextPath}`);
     }
     const [apiName, methodName] = contextPath.split('.') as [
-      keyof PluginContext,
+      keyof AppPluginContext,
       string,
     ];
     const api = this.context[apiName] as unknown as Record<string, unknown>;
@@ -388,21 +413,13 @@ class PluginHostHandle {
 export class PluginHostManager {
   private fork: ForkFn;
   private hosts = new Map<string, PluginHostHandle>();
-  private unexpectedExitListener?: (pluginId: string, code: number) => void;
+  private unexpectedExitListener?: (
+    pluginId: string,
+    error: PluginProcessEndedError
+  ) => void;
 
   constructor(fork: ForkFn = defaultFork) {
     this.fork = fork;
-  }
-
-  /** Whether utility-process isolation can be used in this runtime. */
-  isSupported(): boolean {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const electron = require('electron') as typeof import('electron');
-      return typeof electron.utilityProcess?.fork === 'function';
-    } catch {
-      return false;
-    }
   }
 
   isRunning(pluginId: string): boolean {
@@ -410,7 +427,9 @@ export class PluginHostManager {
   }
 
   /** Calls `listener` when a host process ends without being asked to. */
-  onUnexpectedExit(listener: (pluginId: string, code: number) => void): void {
+  onUnexpectedExit(
+    listener: (pluginId: string, error: PluginProcessEndedError) => void
+  ): void {
     this.unexpectedExitListener = listener;
   }
 
@@ -423,9 +442,9 @@ export class PluginHostManager {
     pluginPath: string;
     mainFile: string;
     permissions: string[];
-    context: PluginContext;
+    context: AppPluginContext;
     hostModulePath?: string;
-  }): Promise<RemotePluginModule> {
+  }): Promise<PluginModuleHandle> {
     const existing = this.hosts.get(options.pluginId);
     if (existing) existing.dispose();
 
@@ -437,7 +456,7 @@ export class PluginHostManager {
       child,
       options.context,
       (pluginId) => this.hosts.delete(pluginId),
-      (pluginId, code) => this.unexpectedExitListener?.(pluginId, code)
+      (error) => this.unexpectedExitListener?.(options.pluginId, error)
     );
     this.hosts.set(options.pluginId, handle);
 
@@ -459,13 +478,10 @@ export class PluginHostManager {
           reject(new Error(message.error));
         }
       });
-      child.on('exit', (code) => {
+      // The handle, which listens from before, already knows why.
+      child.on('exit', () => {
         clearTimeout(timer);
-        reject(
-          new Error(
-            `Plugin host for ${options.pluginId} exited before loading (code ${code})`
-          )
-        );
+        reject(handle.endReason);
       });
     });
 
@@ -480,7 +496,7 @@ export class PluginHostManager {
     try {
       const exportNames = await loaded;
       log.info(
-        `[PluginHostManager] Plugin ${options.pluginId} loaded in utility process`
+        `[PluginHostManager] Plugin ${options.pluginId} loaded in its process`
       );
       return new RemotePluginModule(exportNames, handle);
     } catch (error: unknown) {

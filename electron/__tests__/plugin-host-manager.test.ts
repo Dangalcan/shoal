@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   PluginHostManager,
-  RemotePluginModule,
+  PluginProcessEndedError,
+  type PluginModuleHandle,
   type UtilityProcessLike,
 } from '../services/plugins/host/plugin-host-manager';
 import { pluginEventBus } from '../services/plugins/plugin-events';
@@ -9,7 +10,7 @@ import type {
   HostToMainMessage,
   MainToHostMessage,
 } from '../services/plugins/host/host-protocol';
-import type { PluginContext } from '../types/plugin-types';
+import type { AppPluginContext } from '../services/plugins/plugin-context';
 
 vi.mock('../logger', () => ({
   default: {
@@ -64,11 +65,11 @@ describe('PluginHostManager', () => {
   let child: FakeChild;
   let manager: PluginHostManager;
   let watchCleanup: ReturnType<typeof vi.fn>;
-  let context: PluginContext;
+  let context: AppPluginContext;
 
   const spawn = async (
     exports: string[] = ['activate', 'deactivate', 'myAction']
-  ): Promise<RemotePluginModule> => {
+  ): Promise<PluginModuleHandle> => {
     const promise = manager.spawn({
       pluginId: 'p1',
       pluginPath: '/plugins/p1',
@@ -110,7 +111,7 @@ describe('PluginHostManager', () => {
         broadcast: vi.fn(),
         onResourceCreated: vi.fn(),
       },
-    } as unknown as PluginContext;
+    } as unknown as AppPluginContext;
   });
 
   it('spawns a host, sends init, and resolves with the export list', async () => {
@@ -122,7 +123,6 @@ describe('PluginHostManager', () => {
     });
     expect(module.has('activate')).toBe(true);
     expect(module.has('nope')).toBe(false);
-    expect(module.isRemote).toBe(true);
     expect(manager.isRunning('p1')).toBe(true);
   });
 
@@ -151,7 +151,26 @@ describe('PluginHostManager', () => {
       hostModulePath: '/host/plugin-host.js',
     });
     child.emit('exit', 9);
-    await expect(promise).rejects.toThrow('exited before loading');
+    await expect(promise).rejects.toThrow(
+      "The plugin's process stopped unexpectedly (exit code 9)"
+    );
+  });
+
+  it('a process that is stopped while it loads did not end by itself', async () => {
+    const listener = vi.fn();
+    manager.onUnexpectedExit(listener);
+    const loading = manager.spawn({
+      pluginId: 'p1',
+      pluginPath: '/plugins/p1',
+      mainFile: '/plugins/p1/index.js',
+      permissions: [],
+      context,
+      hostModulePath: '/host/plugin-host.js',
+    });
+    manager.disposePlugin('p1');
+    child.emit('exit', 0);
+    await expect(loading).rejects.toThrow('Plugin host for p1 terminated');
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it('invokes exports and resolves with the host result', async () => {
@@ -198,7 +217,7 @@ describe('PluginHostManager', () => {
     expect(child.ofType('context-result')[0]).toMatchObject({
       id: 5,
       ok: true,
-      result: 'stored-value',
+      json: '"stored-value"',
     });
   });
 
@@ -215,7 +234,7 @@ describe('PluginHostManager', () => {
     expect(child.ofType('context-result')[0]).toMatchObject({
       id: 8,
       ok: true,
-      result: null,
+      json: 'null',
     });
   });
 
@@ -278,7 +297,7 @@ describe('PluginHostManager', () => {
     expect(child.ofType('context-result')[0]).toMatchObject({
       id: 8,
       ok: true,
-      result: null,
+      json: 'null',
     });
 
     const forwarder = watchMock.mock.calls[0][1];
@@ -358,7 +377,10 @@ describe('PluginHostManager', () => {
 
     const crashed = await spawn();
     child.emit('exit', 3);
-    expect(listener).toHaveBeenCalledWith('p1', 3);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      'p1',
+      new PluginProcessEndedError(3)
+    );
     expect(crashed).toBeDefined();
 
     listener.mockClear();
@@ -381,7 +403,7 @@ describe('PluginHostManager', () => {
 
     const pending = module.invoke('myAction');
     child.emit('exit', 1);
-    await expect(pending).rejects.toThrow('terminated');
+    await expect(pending).rejects.toThrow(new PluginProcessEndedError(1));
     expect(watchCleanup).toHaveBeenCalled();
     expect(manager.isRunning('p1')).toBe(false);
 

@@ -1,6 +1,6 @@
 /**
- * Permission gate for the Node-side plugin API, shared by the in-process
- * PluginContext (the enforcing side) and the plugin host process (which
+ * Permission gate for the Node-side plugin API, shared by the context of the
+ * app (plugin-context.ts, the enforcing side) and the plugin host process (which
  * mirrors it so a plugin gets a local error without a round trip).
  */
 

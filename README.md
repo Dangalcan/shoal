@@ -387,7 +387,7 @@ This produces the distribution files in `dist/` and `dist-electron/`.
 
 ## 🔌 Plugin System
 
-Shoal has a plugin system that lets developers extend the app. A plugin is a Node entry (`index.js`, run in a sandbox or in its own utility process) plus an optional UI (`renderer.js`, run in a sandboxed iframe behind the permission-gated `window.k8sPlugin` API).
+Shoal has a plugin system that lets developers extend the app. A plugin is a Node entry (`index.js`, run in a process of its own) plus an optional UI (`renderer.js`, run in a sandboxed iframe behind the permission-gated `window.k8sPlugin` API).
 
 During the beta, installed builds only run plugins signed with the Shoal key, which means the two bundled examples. Third-party plugins load in development builds (`npm run dev`); signing them through the marketplace arrives with 1.0.
 

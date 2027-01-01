@@ -114,7 +114,7 @@ vi.mock('fs', async (importOriginal) => {
 });
 
 import { PluginManager } from '../services/plugins/plugin-manager';
-import { LocalPluginModule } from '../services/plugins/host/module-handle';
+import { fakeModule } from './plugin-process-kit';
 
 const CONTEXT = { pluginId: 'p1' } as unknown as PluginContext;
 
@@ -190,9 +190,7 @@ describe('PluginManager branches', () => {
     });
     mocks.license.checkLicense.mockReturnValue({ valid: true });
     mocks.loader.getPluginPath.mockResolvedValue('/plugins/p1');
-    mocks.loader.acquireModuleHandle.mockResolvedValue(
-      new LocalPluginModule({})
-    );
+    mocks.loader.acquireModuleHandle.mockResolvedValue(fakeModule({}));
     mocks.storage.migrateFromJson.mockResolvedValue(undefined);
     mocks.dataLoader.loadPluginData.mockResolvedValue([]);
     mocks.createPluginContext.mockReturnValue(CONTEXT);
@@ -214,9 +212,7 @@ describe('PluginManager branches', () => {
         activate: vi.fn(() => gate.promise),
         deactivate: vi.fn(),
       };
-      mocks.loader.acquireModuleHandle.mockResolvedValue(
-        new LocalPluginModule(hooks)
-      );
+      mocks.loader.acquireModuleHandle.mockResolvedValue(fakeModule(hooks));
       seedRegistry(entry);
       const enabling = manager.enablePlugin('p1');
       await vi.waitFor(() => expect(hooks.activate).toHaveBeenCalled());

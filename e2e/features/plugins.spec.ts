@@ -204,6 +204,103 @@ test('Reload Plugin restarts an enabled plugin @manage-plugins', async () => {
   await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
 });
 
+/** The process of a plugin, or none when it does not run. */
+const processOf = async (id: string): Promise<number | undefined> => {
+  const isRunning = (pid: number) => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  // One that has just ended, as a reload leaves, can still be in the list of
+  // Electron.
+  const pids = await app.evaluate(
+    ({ app: shoal }, name) =>
+      shoal
+        .getAppMetrics()
+        .filter((metric) => metric.name === name)
+        .map(({ pid }) => pid),
+    `plugin-${id}`
+  );
+  return pids.find(isRunning);
+};
+
+/** Kills the process of Resource Monitor, and gives its id. */
+const endProcess = async (): Promise<number> => {
+  const pid = await processOf('resource-monitor');
+  expect(pid).toBeDefined();
+  process.kill(pid!);
+  return pid!;
+};
+
+test('a plugin whose process ends is started again twice, and then says that it stopped @plugin-restarts', async () => {
+  const card = pluginCard();
+  const state = card.locator('.plugin-state');
+  const stopped = toast('Resource Monitor has stopped');
+  const other = await processOf('namespace-watcher');
+  expect(other).toBeDefined();
+
+  const seen = new Set<number>();
+  for (let restarts = 0; restarts < 2; restarts++) {
+    seen.add(await endProcess());
+    // For a moment the one that was killed is still there.
+    await expect
+      .poll(
+        async () => {
+          const pid = await processOf('resource-monitor');
+          return pid !== undefined && !seen.has(pid);
+        },
+        { timeout: 20_000 }
+      )
+      .toBe(true);
+    await expect(state).toHaveText('Enabled', { timeout: 20_000 });
+    await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
+    await expect(stopped).toHaveCount(0);
+  }
+
+  await endProcess();
+  await expect(stopped).toBeVisible();
+  await expect(state).toHaveText('Error');
+  await expect(card.locator('.plugin-card__error')).toContainText(
+    'Shoal tried to start it again 2 times. Enable it to start it again.'
+  );
+  await expect(sidebarEntry()).not.toBeVisible();
+  await expect(pluginCard(SETTINGS_PLUGIN).locator('.plugin-state')).toHaveText(
+    'Enabled'
+  );
+  expect(await processOf('namespace-watcher')).toBe(other);
+
+  await card.getByRole('button', { name: 'Enable', exact: true }).click();
+  await expect(state).toHaveText('Enabled', { timeout: 20_000 });
+  await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
+  expect(await processOf('resource-monitor')).toBeDefined();
+});
+
+test('with no restarts in Settings, a plugin stays stopped the first time @plugin-restarts', async () => {
+  const restarts = window.getByLabel('Restart Plugins That Stop');
+  const card = pluginCard();
+  await window.getByRole('link', { name: 'Settings' }).click();
+  await expect(restarts).toHaveValue('2');
+  await restarts.selectOption('Never');
+  await expect(restarts).toHaveValue('0');
+  await clearToasts(window);
+
+  await endProcess();
+  // It is told wherever the user is.
+  await expect(toast('Resource Monitor has stopped')).toBeVisible();
+
+  await restarts.selectOption('2');
+  await window.getByRole('link', { name: 'Plugins' }).click();
+  await expect(card.locator('.plugin-card__error')).toContainText(
+    /\(exit code -?\d+\)\. Enable it to start it again\.$/
+  );
+  await card.getByRole('button', { name: 'Enable', exact: true }).click();
+  await expect(card.locator('.plugin-state')).toHaveText('Enabled', {
+    timeout: 20_000,
+  });
+});
+
 test('plugin settings are validated, saved and shown again after a reload @plugin-settings', async () => {
   const settings = modal(`Settings: ${SETTINGS_PLUGIN}`);
   const interval = settings.getByLabel('Refresh Interval (seconds)');

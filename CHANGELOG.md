@@ -169,6 +169,13 @@ All notable changes to Shoal are documented here. The format follows
   ever when something held the resource, such as a volume in use.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
+- The two plugins that come with Shoal run in a process each, as the ones that you
+  install already did. One that hangs or fails no longer stops Shoal or the other
+  one.
+- A plugin whose process stops is started again a moment later, up to two times
+  in a row. Then a message says that it stopped, and **Enable** starts it. Before,
+  it stayed stopped the first time. **Restart Plugins That Stop**, in Settings,
+  changes how many times, or turns it off.
 - Plugins get the Tailwind classes that the
   [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
   The guide already said not to rely on the rest: they were there only because
@@ -361,6 +368,8 @@ All notable changes to Shoal are documented here. The format follows
   a moment ago. It went back to the ones it had when Shoal started.
 - Disabling a plugin whose folder is gone stops it. It went on running and
   showed as disabled.
+- An error that a plugin writes to Shoal's log is there with its text. It was an
+  empty object.
 - `watchResources` of the plugin API gives every object. One with a brace in a
   text, or with an accented letter where the output of kubectl is cut, was lost
   with those after it, and large objects took more and more time.

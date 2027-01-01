@@ -70,6 +70,8 @@ export interface IpcChannels {
   'app-logs:clear': ElectronAPI['clearAppLogs'];
   'get-automatic-updates': ElectronAPI['getAutomaticUpdates'];
   'set-automatic-updates': ElectronAPI['setAutomaticUpdates'];
+  'get-plugin-restarts': ElectronAPI['getPluginRestarts'];
+  'set-plugin-restarts': ElectronAPI['setPluginRestarts'];
   'app-logs:get-verbose': ElectronAPI['getVerboseLogging'];
   'app-logs:set-verbose': ElectronAPI['setVerboseLogging'];
   'log-shown-error': ElectronAPI['logShownError'];

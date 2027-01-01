@@ -121,6 +121,10 @@ export function createMockElectronAPI(
     getAutomaticUpdates: vi
       .fn()
       .mockResolvedValue({ success: true, data: true }),
+    getPluginRestarts: vi.fn().mockResolvedValue({ success: true, data: 2 }),
+    setPluginRestarts: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: undefined }),
     setAutomaticUpdates: vi
       .fn()
       .mockResolvedValue({ success: true, data: undefined }),
