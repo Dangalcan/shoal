@@ -311,22 +311,26 @@ test('uploads YAML files and reports the ones it cannot import @import-manifests
 test('the other notifications go when one is closed @edit-manifests', async () => {
   await clearToasts(window);
   const toasts = window.locator('[data-sonner-toast]');
+  // They wait while the window is hidden, which gives time to have three. The
+  // pointer on them does it too, but they move when the editor opens.
+  const setHidden = (hidden: boolean) =>
+    window.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await setHidden(true);
   for (const name of ['first', 'second', 'third']) {
-    // Not with the pointer, which has another place to be.
-    await window
-      .getByRole('button', { name: 'New Manifest' })
-      .dispatchEvent('click');
+    await window.getByRole('button', { name: 'New Manifest' }).click();
     await window.locator('#manifest-name').fill(`e2e-${name}-${RUN_ID}`);
     await window.locator('#manifest-content').fill(SAMPLE_YAML);
-    await window
-      .getByRole('button', { name: 'Save Manifest' })
-      .dispatchEvent('click');
-    // They wait for the next one while the pointer is on them.
-    await toasts.first().hover();
+    await window.getByRole('button', { name: 'Save Manifest' }).click();
+    await expect(window.getByRole('dialog')).toHaveCount(0);
   }
   await expect(toasts).toHaveCount(3);
+  await toasts.first().hover();
+  await setHidden(false);
 
-  // The one at the bottom, so that nothing takes its place under the pointer.
+  // The one at the top, so that nothing takes its place under the pointer.
   await toasts.last().getByRole('button', { name: 'Close toast' }).click();
   await expect(toasts).toHaveCount(2);
   await clearToasts(window);
