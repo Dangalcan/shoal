@@ -19,7 +19,7 @@ export function folderApplyProblem(manifests: Manifest[]): string | null {
   if (manifests.length === 0) return 'This folder has no manifests to apply';
   const contexts = contextsOf(manifests);
   return contexts.length > 1
-    ? `This folder has manifests of ${contexts.length} clusters (${contexts.join(', ')}). A folder is applied to one cluster: apply them one by one.`
+    ? `This folder has manifests of ${contexts.length} clusters (${contexts.join(', ')}). A folder is applied to one cluster: apply them one by one, or edit them to give them the same context.`
     : null;
 }
 

@@ -1,13 +1,19 @@
 import { Plus, Save, Edit2 } from 'lucide-react';
 import { BaseModal } from '../../components/modals/BaseModal';
+import { ManifestContextField } from './ManifestContextField';
 import type { UseManifestEditorResult } from './useManifestEditor';
 
 interface ManifestEditorModalProps {
   editor: UseManifestEditorResult;
+  /** The contexts of the other manifests of the folder it is in. */
+  folderContexts: string[];
 }
 
-/** The create / edit manifest dialog: a name and the YAML text. */
-export function ManifestEditorModal({ editor }: ManifestEditorModalProps) {
+/** The create / edit manifest dialog: a name, a context and the YAML text. */
+export function ManifestEditorModal({
+  editor,
+  folderContexts,
+}: ManifestEditorModalProps) {
   const { form, editingId, focusField } = editor;
   return (
     <BaseModal
@@ -33,15 +39,23 @@ export function ManifestEditorModal({ editor }: ManifestEditorModalProps) {
       }
     >
       <div className="manifest-form">
-        <div className="form-group">
-          <label htmlFor="manifest-name">Name</label>
-          <input
-            id="manifest-name"
-            type="text"
-            autoFocus={focusField === 'name'}
-            value={form.name}
-            onChange={(e) => editor.setForm({ ...form, name: e.target.value })}
-            placeholder="e.g., Nginx Deployment"
+        <div className="manifest-form__row">
+          <div className="form-group">
+            <label htmlFor="manifest-name">Name</label>
+            <input
+              id="manifest-name"
+              type="text"
+              autoFocus={focusField === 'name'}
+              value={form.name}
+              onChange={(e) =>
+                editor.setForm({ ...form, name: e.target.value })
+              }
+              placeholder="e.g., Nginx Deployment"
+            />
+          </div>
+          <ManifestContextField
+            editor={editor}
+            folderContexts={folderContexts}
           />
         </div>
         <div className="form-group">

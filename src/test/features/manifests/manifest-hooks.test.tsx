@@ -88,7 +88,9 @@ describe('useManifestEditor', () => {
   ])('does not save while the %s is empty', async (_field, form) => {
     const save = vi.fn();
     const onSaved = vi.fn();
-    const { result } = renderHook(() => useManifestEditor({ save, onSaved }));
+    const { result } = renderHook(() =>
+      useManifestEditor({ activeContext: '', save, onSaved })
+    );
 
     act(() => result.current.create());
     act(() => result.current.setForm(form));
