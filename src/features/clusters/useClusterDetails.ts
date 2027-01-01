@@ -9,6 +9,8 @@ import {
   useResourceActions,
   useReadUntilGone,
 } from '../../hooks';
+import { usePluginResourceActions } from '../plugins/PluginResourceActions';
+import { holdsValues } from '../../../electron/shared/values-of-resources';
 import { useClusterContext } from './ClusterContext';
 import { useClusterTabs } from './useClusterTabs';
 import { useClusterDeletion } from './useClusterDeletion';
@@ -36,6 +38,8 @@ export function useClusterDetails(name: string | undefined) {
   // Data, row actions, modals and table state. Nothing is read before the
   // namespace is known: an account may be refused the read of all of them.
   const isStarting = startedNamespace === null;
+  // A table that plugins add buttons to is read whole, as they expect it.
+  const isForPlugins = usePluginResourceActions(activeTab).length > 0;
   const {
     items,
     loading: loadingItems,
@@ -45,7 +49,8 @@ export function useClusterDetails(name: string | undefined) {
   } = useClusterData(
     isStarting ? undefined : name,
     activeTab,
-    selectedNamespace
+    selectedNamespace,
+    holdsValues(activeTab) && !isForPlugins
   );
   const loading = loadingItems || isStarting;
   const nameSearch = useNameSearch(name, activeTab, items);

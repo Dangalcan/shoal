@@ -180,6 +180,10 @@ All notable changes to Shoal are documented here. The format follows
   [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
   The guide already said not to rely on the rest: they were there only because
   the app used them, and now it uses none.
+- The tables of Secrets and ConfigMaps read the keys of each one and not the
+  values, which they never showed. The history of many Helm releases passed
+  the 128 MiB that Shoal reads of a list, and the Secrets tab gave an error
+  with all the namespaces.
 
 ### Removed
 

@@ -149,6 +149,89 @@ describe('KubernetesService', () => {
       );
     });
 
+    describe('for a table, without the values', () => {
+      const light = { withoutValues: true };
+
+      it('asks kubectl for the keys of Secrets and ConfigMaps only', async () => {
+        execResolves('');
+        for (const type of ['secrets', 'configmap', 'configmaps']) {
+          await service.getResources(type, 'all', 'kind-dev', light);
+          const output = lastArgs().at(-1);
+          expect(lastArgs().slice(0, -1)).toEqual([
+            ...['get', type, '--context', 'kind-dev', '-A', '-o'],
+          ]);
+          expect(output).toMatch(/^go-template=/);
+          // The template names each key and never its value.
+          expect(output).toContain(
+            '{{range $key, $value := .data}}&data={{urlquery $key}}{{end}}'
+          );
+          expect(output).toContain(
+            '{{range $key, $value := .binaryData}}&binaryData={{urlquery $key}}{{end}}'
+          );
+        }
+      });
+
+      it('reads what kubectl prints for each object', async () => {
+        execResolves(
+          'name=tls&namespace=shop&uid=u1&created=2026-12-24T10%3A00%3A00Z' +
+            '&deleted=2026-12-25T10%3A00%3A00Z&label=app.kubernetes.io%2Fname&labelValue=web' +
+            '&label=empty&labelValue=&type=kubernetes.io%2Ftls&data=tls.crt&data=tls.key\n' +
+            'name=bare&namespace=shop&uid=u2&created=2026-12-24T10%3A00%3A00Z&binaryData=a+%26%3D%2B%0A\n'
+        );
+
+        expect(
+          await service.getResources('secrets', 'all', undefined, light)
+        ).toEqual([
+          {
+            metadata: {
+              name: 'tls',
+              namespace: 'shop',
+              uid: 'u1',
+              creationTimestamp: '2026-12-24T10:00:00Z',
+              deletionTimestamp: '2026-12-25T10:00:00Z',
+              labels: { 'app.kubernetes.io/name': 'web', empty: '' },
+            },
+            type: 'kubernetes.io/tls',
+            data: { 'tls.crt': null, 'tls.key': null },
+            binaryData: {},
+          },
+          {
+            metadata: {
+              name: 'bare',
+              namespace: 'shop',
+              uid: 'u2',
+              creationTimestamp: '2026-12-24T10:00:00Z',
+              labels: {},
+            },
+            data: {},
+            binaryData: { 'a &=+\n': null },
+          },
+        ]);
+      });
+
+      it('has no rows for an empty list', async () => {
+        execResolves('');
+        expect(
+          await service.getResources('configmaps', 'all', undefined, light)
+        ).toEqual([]);
+      });
+
+      it('never gives a plugin the list of a table', async () => {
+        execResolves('name=a&data=k\n');
+        await service.getResources('secrets', 'all', undefined, light);
+
+        const whole = [{ metadata: { name: 'a' }, data: { k: 'djE=' } }];
+        execResolves(JSON.stringify({ items: whole }));
+        expect(await service.getResources('secrets', 'all')).toEqual(whole);
+      });
+
+      it('reads the other kinds whole', async () => {
+        execResolves(JSON.stringify({ items: [] }));
+        await service.getResources('pods', 'all', undefined, light);
+        expect(lastArgs().slice(-2)).toEqual(['-o', 'json']);
+      });
+    });
+
     it('should reject invalid resource types (injection attempt)', async () => {
       await expect(
         service.getResources('pods; rm -rf /', 'default')
