@@ -224,10 +224,17 @@ All notable changes to Shoal are documented here. The format follows
 - Grey text, badges, some buttons and the links of the sidebar have enough
   contrast to read in all the app, in light and in dark. Most of it was between 2.4
   and 3.3, and the accessibility guidelines (WCAG AA) ask for 4.5.
+- A manifest with a cluster-scoped object that names a namespace, such as a
+  ClusterRole, can be applied into another one. Kubernetes ignores that field,
+  and Shoal refused the manifest for it.
 - In Migrate, the notification of a failed conversion goes away when another one
   starts. It stayed beside the files of the new one, as if it were about them.
 - With the setting of the system that reduces motion, dialogs, cards and pages
   appear without moving.
+- On Windows, an update no longer leaves its installer behind, about 120 MB that
+  nothing used. The first start of the new version deletes it. One copy stays in
+  `%LOCALAPPDATA%\shoal-updater`, because the next update reads it to download
+  less.
 - The icon that turns while a plugin is installed, activated or removed is round
   again. It was a blue square.
 - The field of the **New Folder** and **Rename Folder** dialogs looks like the

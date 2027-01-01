@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
     autoDownload: false,
     autoInstallOnAppQuit: false,
     allowPrerelease: false,
-    currentVersion: { prerelease: [] as Array<string | number> },
+    currentVersion: {
+      version: '0.11.0',
+      prerelease: [] as Array<string | number>,
+    },
     logger: null as unknown,
     on: vi.fn(),
     checkForUpdates: vi.fn(),

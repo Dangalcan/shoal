@@ -432,6 +432,34 @@ test('a manifest written for another namespace is not split between two @apply-m
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('a cluster-scoped object that names a namespace goes with the rest @apply-manifest', async () => {
+  const name = 'e2e-reader';
+  await createManifest(
+    'e2e-cluster-role',
+    `apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ${name}
+  namespace: tools
+rules: []
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ${name}
+`
+  );
+  const dialog = await openApplyDialog('e2e-cluster-role');
+  await dialog.getByLabel(/Into this namespace/).check();
+  await dialog.getByLabel('Namespace to apply to').fill(NEW_NAMESPACE);
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+
+  // Not the toast: the one of an earlier test can still be there.
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  expect(kubectl('get', 'clusterrole', name).status).toBe(0);
+  expect(kubectl('get', 'configmap', name, '-n', NEW_NAMESPACE).status).toBe(0);
+});
+
 test('a folder is applied whole, in the order of its kinds, with a result per manifest @apply-folder', async () => {
   test.setTimeout(120_000);
   await window.getByRole('button', { name: 'New Folder' }).click();
