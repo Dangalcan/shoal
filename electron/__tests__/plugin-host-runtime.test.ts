@@ -1,8 +1,20 @@
-import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterAll,
+  afterEach,
+} from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { PluginHostRuntime } from '../services/plugins/host/plugin-host';
+import { runInNewContext } from 'vm';
+import {
+  collectGarbage,
+  PluginHostRuntime,
+} from '../services/plugins/host/plugin-host';
 import type {
   HostToMainMessage,
   MainToHostMessage,
@@ -513,6 +525,67 @@ describe('PluginHostRuntime', () => {
       ok: true,
       result: '[object Object]',
     });
+  });
+
+  describe('after a large list', () => {
+    const cleanUp = vi.fn();
+    /** The answer to a read, which is of this many characters. */
+    const read = async (length: number) => {
+      invoke(length, 'fetchPods');
+      await vi.advanceTimersByTimeAsync(0);
+      port.emit({
+        type: 'context-result',
+        id: port.ofType('context-call').at(-1)!.id,
+        ok: true,
+        json: JSON.stringify(['x'.repeat(length - 4)]),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(resultFor(length)?.ok).toBe(true);
+    };
+
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      cleanUp.mockClear();
+      port = new FakePort();
+      runtime = new PluginHostRuntime(port, exit, cleanUp);
+      init();
+      invoke(1, 'activate', true);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('frees the memory in three seconds, once for all that arrived', async () => {
+      await read(5_000_001);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await read(5_000_002);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(cleanUp).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(cleanUp).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(cleanUp).toHaveBeenCalledTimes(1);
+
+      await read(5_000_003);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(cleanUp).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves it to itself after the others', async () => {
+      await read(5_000_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(cleanUp).not.toHaveBeenCalled();
+    });
+  });
+
+  it('frees what nobody uses, and gives no context the means to', async () => {
+    const gone = new WeakRef({ list: [] });
+    // A WeakRef holds what it points to until the end of the turn.
+    await flush();
+    collectGarbage();
+    expect(gone.deref()).toBeUndefined();
+    expect(runInNewContext('typeof gc')).toBe('undefined');
   });
 
   it('ignores a context result nobody is waiting for', () => {

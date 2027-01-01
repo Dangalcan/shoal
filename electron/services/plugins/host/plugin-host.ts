@@ -14,6 +14,8 @@
 import { EventEmitter } from 'events';
 import { readFileSync } from 'fs';
 import { types } from 'util';
+import { setFlagsFromString } from 'v8';
+import { runInNewContext } from 'vm';
 import { executeInSandbox } from '../plugin-sandbox';
 import {
   KUBERNETES_METHOD_PERMISSION,
@@ -36,6 +38,27 @@ import type {
 } from '../../../types/plugin-types';
 
 const DEFAULT_NOTIFY_COOLDOWN_MS = 30 * 60 * 1000;
+
+/** A longer result leaves tens of MB behind once the plugin has read it. */
+const LARGE_RESULT_CHARS = 5_000_000;
+
+/** Long enough for a plugin to have finished with what it asked for. */
+const CLEAN_UP_AFTER_MS = 3_000;
+
+/**
+ * Frees what nobody uses any more. Left to itself, the process of a plugin that
+ * reads thousands of pods every few seconds keeps several of those lists, and
+ * the memory of the computer with them. It takes a few milliseconds, and not of
+ * the app's.
+ */
+export function collectGarbage(): void {
+  // Node gives it only to who starts with this flag. It is off again before
+  // any other context, as the plugin's, could get it.
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc') as () => void;
+  setFlagsFromString('--no-expose-gc');
+  collect();
+}
 
 type NotificationType = 'success' | 'error' | 'info' | 'warning';
 
@@ -73,6 +96,8 @@ function createDeniedAPI(apiName: string): object {
 export class PluginHostRuntime {
   private port: HostMessagePort<HostToMainMessage, MainToHostMessage>;
   private exit: (code: number) => void;
+  private cleanUp: () => void;
+  private cleanUpTimer?: NodeJS.Timeout;
 
   private pluginId = '';
   private moduleExports: Record<string, unknown> | null = null;
@@ -90,10 +115,12 @@ export class PluginHostRuntime {
 
   constructor(
     port: HostMessagePort<HostToMainMessage, MainToHostMessage>,
-    exit: (code: number) => void = (code) => process.exit(code)
+    exit: (code: number) => void = (code) => process.exit(code),
+    cleanUp: () => void = collectGarbage
   ) {
     this.port = port;
     this.exit = exit;
+    this.cleanUp = cleanUp;
     port.onMessage((message) => this.handleMessage(message));
   }
 
@@ -114,14 +141,24 @@ export class PluginHostRuntime {
         const pending = this.pendingCalls.get(message.id);
         if (!pending) break;
         this.pendingCalls.delete(message.id);
-        if (message.ok) pending.resolve(JSON.parse(message.json));
-        else pending.reject(new Error(message.error ?? 'Unknown error'));
+        if (message.ok) {
+          pending.resolve(JSON.parse(message.json));
+          if (message.json.length > LARGE_RESULT_CHARS) this.cleanUpLater();
+        } else pending.reject(new Error(message.error ?? 'Unknown error'));
         break;
       }
       case 'shutdown':
         this.exit(0);
         break;
     }
+  }
+
+  /** One is enough for all the lists that arrive until then. */
+  private cleanUpLater(): void {
+    this.cleanUpTimer ??= setTimeout(() => {
+      this.cleanUpTimer = undefined;
+      this.cleanUp();
+    }, CLEAN_UP_AFTER_MS);
   }
 
   private handleInit(

@@ -61,11 +61,15 @@ user enables, disables or reloads it: they hear of it then.
 
 What crosses between the two processes is in `host/host-protocol.ts`. Results
 travel as JSON text, which is the cheapest way for the app to hand over a list
-of thousands of objects. Callbacks (`watchResources`, `events.onBroadcast`, the
-app lifecycle events) are bridged by id, and every subscription is cleaned up
-when the plugin is disabled or its process dies. `events.on/emit` stay local to
-the plugin, and `ui.notifyOnce` keeps its cooldown ledger in the plugin's
-process, so it starts again on reload.
+of thousands of objects. Three seconds after one of more than 5 MB, the plugin's
+process frees what it no longer uses: one that reads 5,000 pods every ten
+seconds kept several of those lists.
+
+Callbacks (`watchResources`, `events.onBroadcast`, the app lifecycle events) are
+bridged by id, and every subscription is cleaned up when the plugin is disabled
+or its process dies. `events.on/emit` stay local to the plugin, and
+`ui.notifyOnce` keeps its cooldown ledger in the plugin's process, so it starts
+again on reload.
 
 The **bundled plugins** differ in where they come from. Packaged builds ship
 them as electron-builder `extraResources` under `resources/plugins/` (outside
