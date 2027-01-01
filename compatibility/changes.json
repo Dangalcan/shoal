@@ -7,6 +7,10 @@
     {
       "was": "manifests.spec.ts › moves a manifest into a folder and back to the root",
       "why": "It has no kubeconfig, and a folder is not applied until there is a context to apply it to. Before, Apply could be pressed and kubectl gave an error."
+    },
+    {
+      "was": "migration.spec.ts › a job file with variables is converted with its variable files",
+      "why": "When a variable file sets what the only job does not declare, the review opens with the job left out and the reason, so the files can be given to the right job. Before, an error said it and nothing opened."
     }
   ],
   "pluginApi": [
