@@ -1,0 +1,15 @@
+{
+  "id": "cluster-probe",
+  "name": "Cluster Probe",
+  "version": "1.0.0",
+  "description": "Test plugin that reads and deletes pods, from its process and from its page.",
+  "author": "Shoal end-to-end tests",
+  "main": "index.js",
+  "renderer": "renderer.js",
+  "permissions": ["kubernetes", "kubernetes:write"],
+  "category": "Testing",
+  "license": {
+    "type": "free",
+    "spdx": "LGPL-3.0-or-later"
+  }
+}

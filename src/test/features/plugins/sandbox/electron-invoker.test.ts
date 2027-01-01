@@ -53,14 +53,23 @@ describe('createElectronInvoker', () => {
     expect(fns.getResources).toHaveBeenCalledWith({ ...arg, fresh: false });
   });
 
-  it('does not let a plugin skip the lists that are shared', async () => {
+  it.each([
+    ['a fresh list, when it asks for it', { fresh: true }, true],
+    ['the shared list, when it does not ask', {}, false],
+    ['the shared list, with anything else', { fresh: 'yes' }, false],
+  ])('gives a plugin %s', async (_what, sent, fresh) => {
     const { electron, fns } = mockElectron();
     const invoke = createElectronInvoker(electron);
-    await invoke('kubernetes.getResources', [{ namespace: 'ns', fresh: true }]);
-    expect(fns.getResources).toHaveBeenCalledWith({
-      namespace: 'ns',
-      fresh: false,
-    });
+    await invoke('kubernetes.getResources', [{ namespace: 'ns', ...sent }]);
+    await invoke('kubernetes.getPods', ['ctx', sent]);
+    expect(fns.getResources).toHaveBeenCalledWith({ namespace: 'ns', fresh });
+    expect(fns.getPods).toHaveBeenCalledWith('ctx', { fresh });
+  });
+
+  it('leaves a list without arguments to the check of the main process', async () => {
+    const { electron, fns } = mockElectron();
+    await createElectronInvoker(electron)('kubernetes.getResources', []);
+    expect(fns.getResources).toHaveBeenCalledWith({ fresh: false });
   });
 
   it('routes kubernetes.getPods with the context string', async () => {
@@ -69,7 +78,7 @@ describe('createElectronInvoker', () => {
     await expect(invoke('kubernetes.getPods', ['ctx'])).resolves.toBe(
       'getPods-data'
     );
-    expect(fns.getPods).toHaveBeenCalledWith('ctx');
+    expect(fns.getPods).toHaveBeenCalledWith('ctx', { fresh: false });
   });
 
   it('routes kubernetes.getNamespaces', async () => {

@@ -49,7 +49,7 @@ exports.activate = async (context) => {
 };
 
 exports.fetchPods = async () => {
-  return ctx.kubernetes.getResources('pods', 'default');
+  return ctx.kubernetes.getResources('pods', 'default', { fresh: true });
 };
 
 exports.startWatch = (...namespace) => {
@@ -126,7 +126,7 @@ exports.circular = () => {
 exports.k8sWrites = async () => {
   await ctx.kubernetes.createResource({ kind: 'ConfigMap' });
   await ctx.kubernetes.updateResource('configmaps', 'cm', { kind: 'ConfigMap' });
-  await ctx.kubernetes.deleteResource('configmaps', 'cm', 'default');
+  await ctx.kubernetes.deleteResource('configmaps', 'cm', 'default', { wait: false });
   await ctx.kubernetes.executeCommand('pod-a', 'default', 'ls /');
   await ctx.kubernetes.getCurrentContext();
   return ctx.kubernetes.getPodMetrics('default');
@@ -285,7 +285,7 @@ describe('PluginHostRuntime', () => {
     const calls = port.ofType('context-call');
     expect(calls).toHaveLength(1);
     expect(calls[0].path).toBe('kubernetes.getResources');
-    expect(calls[0].args).toEqual(['pods', 'default']);
+    expect(calls[0].args).toEqual(['pods', 'default', { fresh: true }]);
 
     port.emit({
       type: 'context-result',
@@ -539,7 +539,10 @@ describe('PluginHostRuntime', () => {
         'kubernetes.updateResource',
         ['configmaps', 'cm', { kind: 'ConfigMap' }],
       ],
-      ['kubernetes.deleteResource', ['configmaps', 'cm', 'default']],
+      [
+        'kubernetes.deleteResource',
+        ['configmaps', 'cm', 'default', { wait: false }],
+      ],
       ['kubernetes.executeCommand', ['pod-a', 'default', 'ls /']],
       ['kubernetes.getCurrentContext', []],
       ['kubernetes.getPodMetrics', ['default']],

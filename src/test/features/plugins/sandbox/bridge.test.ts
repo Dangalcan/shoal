@@ -91,7 +91,12 @@ describe('plugin sandbox bridge + sdk', () => {
   it('denies cluster changes without kubernetes:write', async () => {
     const { sdk, invoke } = setup(['kubernetes']);
     await expect(
-      sdk.kubernetes.deleteResource({ resourceType: 'pods', name: 'p' })
+      sdk.kubernetes.deleteResource({
+        contextName: 'ctx',
+        resourceType: 'pods',
+        resourceName: 'p',
+        namespace: 'default',
+      })
     ).rejects.toThrow(
       'Permission denied: "kubernetes.deleteResource" requires the "kubernetes:write" permission'
     );

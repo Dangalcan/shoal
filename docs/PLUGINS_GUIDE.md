@@ -609,16 +609,16 @@ Passed to `activate(context)`.
 
 Each method needs the permission in the last column and throws `Permission denied` without it. Without `secrets`, the Secrets that `getResources` and `watchResources` return come without their data. `getResources` reads the list whole and rejects when kubectl prints more than 128 MiB for it; ask for one namespace then.
 
-| Method                                 | Description                                                         | Returns                   | Permission         |
-| -------------------------------------- | ------------------------------------------------------------------- | ------------------------- | ------------------ |
-| `getResources(type, namespace)`        | Fetch resources (`'all'` for every namespace)                       | `Promise<Resource[]>`     | `kubernetes`       |
-| `getCurrentContext()`                  | The kubeconfig's current context; `null` when it has none           | `Promise<string \| null>` | `kubernetes`       |
-| `createResource(manifest)`             | Create resource                                                     | `Promise<void>`           | `kubernetes:write` |
-| `updateResource(type, name, manifest)` | Update resource                                                     | `Promise<void>`           | `kubernetes:write` |
-| `deleteResource(type, name, ns)`       | Delete resource                                                     | `Promise<void>`           | `kubernetes:write` |
-| `executeCommand(pod, namespace, cmd)`  | Run a command in a pod                                              | `Promise<string>`         | `kubernetes:write` |
-| `getPodMetrics(namespace)`             | CPU/memory per pod via metrics server (`[]` when unavailable)       | `Promise<PodMetrics[]>`   | `kubernetes`       |
-| `watchResources(type, cb, namespace?)` | Watch resources (`kubectl get --watch`); returns the unsubscribe fn | `() => void`              | `kubernetes`       |
+| Method                                     | Description                                                         | Returns                   | Permission         |
+| ------------------------------------------ | ------------------------------------------------------------------- | ------------------------- | ------------------ |
+| `getResources(type, namespace, options?)`  | Fetch resources (`'all'` for every namespace)                       | `Promise<Resource[]>`     | `kubernetes`       |
+| `getCurrentContext()`                      | The kubeconfig's current context; `null` when it has none           | `Promise<string \| null>` | `kubernetes`       |
+| `createResource(manifest)`                 | Create resource                                                     | `Promise<void>`           | `kubernetes:write` |
+| `updateResource(type, name, manifest)`     | Update resource                                                     | `Promise<void>`           | `kubernetes:write` |
+| `deleteResource(type, name, ns, options?)` | Delete resource                                                     | `Promise<void>`           | `kubernetes:write` |
+| `executeCommand(pod, namespace, cmd)`      | Run a command in a pod                                              | `Promise<string>`         | `kubernetes:write` |
+| `getPodMetrics(namespace)`                 | CPU/memory per pod via metrics server (`[]` when unavailable)       | `Promise<PodMetrics[]>`   | `kubernetes`       |
+| `watchResources(type, cb, namespace?)`     | Watch resources (`kubectl get --watch`); returns the unsubscribe fn | `() => void`              | `kubernetes`       |
 
 `watchResources` calls `cb` with an object as it is now: first every one there
 is, then each one that changes. With `namespace` it watches that one, and with
@@ -633,9 +633,25 @@ refuse it, as Shoal does, because a namespace can be called `all`. For an object
 that has no namespace, such as a Node, give an empty string:
 `deleteResource('nodes', 'worker-1', '')`.
 
+`getResources` may give a list that was read up to 5 seconds ago, because the
+plugins share it. What is changed from Shoal shows at once; what is changed from
+elsewhere, such as a terminal, can take those seconds. With `{ fresh: true }` the
+cluster is asked, as the tables of Shoal do, and what it answers is for everybody.
+Ask for it when the user presses your Refresh button, or to see something change,
+and not in what you read on a timer: nothing limits how often you ask, and the
+shared list is what keeps several plugins from asking for the same thing.
+
 `deleteResource` ends when the object is gone, so another with the same name can
 be created right after. Something that holds it, such as a pod that still uses a
-volume, can put that off for ever: do not block your page on it.
+volume, can put that off for ever: do not block your page on it. With
+`{ wait: false }` it ends when the cluster has accepted the deletion, as in the
+tables of Shoal. The object stays in the lists, with a
+`metadata.deletionTimestamp`, until it goes: read the list with `fresh` until it
+is not there.
+
+Shoal 0.10 and older do not know these two options and ignore them: the list can
+be 5 seconds old, and the deletion waits. A plugin that can live with that does
+not need to ask for a version in `engines`.
 
 Every other method talks to the kubeconfig's current context. Without one
 kubectl tries `localhost:8080`, so `getResources` fails as if a cluster were
@@ -694,7 +710,7 @@ The three resource events tell what was done **from Shoal** (its pages and the p
 | A workload was restarted                                             | updated | `{ type, name, namespace }`                                              |
 | A resource was deleted                                               | deleted | `{ type, name, namespace }`                                              |
 
-A resource that the user deletes from a table is announced when the cluster accepts the deletion, and it can take a while to go: until then `getResources` still gives it, with a `metadata.deletionTimestamp`.
+A resource that is deleted from a table, or by a plugin with `wait: false`, is announced when the cluster accepts the deletion, and it can take a while to go: until then `getResources` still gives it, with a `metadata.deletionTimestamp`.
 
 Helm changes the cluster on its own, so installing, upgrading or removing a release fires none of them. A handler that throws only fails for its plugin: the others are still called, and the error goes to the log.
 
@@ -724,6 +740,7 @@ permissions:
 
 - `kubernetes.{getResources, getPods, getNamespaces, getLogs, getPodMetrics, describeResource, getResourceYaml, getCurrentContext, getClusters}` — `kubernetes` permission; `getResources` and `getResourceYaml` return Secrets without their data unless `secrets` is declared
 - `kubernetes.deleteResource`, `manifests.{apply, save}` — `kubernetes:write` permission
+- `getResources` takes `fresh: true` and `deleteResource` takes `wait: false`, among their arguments: they do the same as the options of [`context.kubernetes`](#contextkubernetes). `getPods` takes them after the context: `getPods(contextName, { fresh: true })`
 - `getLogs`, `describeResource`, `getResourceYaml` and `deleteResource` name one object: they refuse the namespace `'all'`, which is for the lists, and take no namespace, or an empty one, for an object that has none, such as a Node
 - `helm.{install, upgrade, rollback, uninstall, repoAdd, repoList}` — `helm` permission
 - `settings.{get, set}` — own settings only; the host injects the plugin id

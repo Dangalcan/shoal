@@ -296,11 +296,11 @@ context.events.onResourceDeleted(handler: (resource: unknown) => void): void
 context.events.onResourceUpdated(handler: (resource: unknown) => void): void
 context.events.once(event: string, handler: (...args: unknown[]) => void): void
 context.kubernetes.createResource(manifest: unknown): Promise<void>
-context.kubernetes.deleteResource(type: string, name: string, namespace: string): Promise<void>
+context.kubernetes.deleteResource(type: string, name: string, namespace: string, options?: { wait?: boolean | undefined; } | undefined): Promise<void>
 context.kubernetes.executeCommand(pod: string, namespace: string, command: string): Promise<string>
 context.kubernetes.getCurrentContext(): Promise<string | null>
 context.kubernetes.getPodMetrics(namespace: string): Promise<{ namespace: string; name: string; cpuMillicores: number; memoryMi: number; }[]>
-context.kubernetes.getResources(type: string, namespace: string): Promise<unknown[]>
+context.kubernetes.getResources(type: string, namespace: string, options?: { fresh?: boolean | undefined; } | undefined): Promise<unknown[]>
 context.kubernetes.updateResource(type: string, name: string, manifest: unknown): Promise<void>
 context.kubernetes.watchResources(type: string, callback: (event: unknown) => void, namespace?: string | undefined): () => void
 context.logger.debug(message: string, ...args: unknown[]): void
@@ -326,16 +326,16 @@ k8sPlugin.helm.repoList(): Promise<unknown>
 k8sPlugin.helm.rollback(args: { contextName: string; namespace: string; releaseName: string; revision: number; }): Promise<unknown>
 k8sPlugin.helm.uninstall(args: { contextName: string; namespace: string; releaseName: string; }): Promise<unknown>
 k8sPlugin.helm.upgrade(args: { contextName: string; namespace: string; releaseName: string; chart: string; version?: string | undefined; values?: string | undefined; }): Promise<unknown>
-k8sPlugin.kubernetes.deleteResource(args: unknown): Promise<unknown>
+k8sPlugin.kubernetes.deleteResource(args: { contextName: string; resourceType: string; resourceName: string; namespace: string; wait?: boolean | undefined; }): Promise<unknown>
 k8sPlugin.kubernetes.describeResource(args: unknown): Promise<unknown>
 k8sPlugin.kubernetes.getClusters(): Promise<unknown>
 k8sPlugin.kubernetes.getCurrentContext(): Promise<unknown>
 k8sPlugin.kubernetes.getLogs(args: { contextName: string; podName: string; namespace: string; tailLines?: number | undefined; container?: string | undefined; timestamps?: boolean | undefined; sinceSeconds?: number | undefined; }): Promise<...>
 k8sPlugin.kubernetes.getNamespaces(contextName: string): Promise<unknown>
 k8sPlugin.kubernetes.getPodMetrics(args: { contextName: string; namespace: string; }): Promise<unknown>
-k8sPlugin.kubernetes.getPods(contextName: string): Promise<unknown>
+k8sPlugin.kubernetes.getPods(contextName: string, options?: { fresh?: boolean | undefined; } | undefined): Promise<unknown>
 k8sPlugin.kubernetes.getResourceYaml(args: unknown): Promise<unknown>
-k8sPlugin.kubernetes.getResources(args: { contextName: string; resourceType: string; namespace: string; }): Promise<unknown>
+k8sPlugin.kubernetes.getResources(args: { contextName: string; resourceType: string; namespace: string; fresh?: boolean | undefined; }): Promise<unknown>
 k8sPlugin.manifests.apply(id: number): Promise<unknown>
 k8sPlugin.manifests.save(manifest: Record<string, unknown>): Promise<unknown>
 k8sPlugin.ready(): void

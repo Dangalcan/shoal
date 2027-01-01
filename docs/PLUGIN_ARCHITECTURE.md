@@ -162,11 +162,15 @@ capability, add it there deliberately. Notable rules:
 ```js
 // kubernetes reads (need "kubernetes"; Secret data needs "secrets" too)
 await k8sPlugin.kubernetes.getCurrentContext();
-await k8sPlugin.kubernetes.getPods(contextName);
+await k8sPlugin.kubernetes.getPods(contextName); // and { fresh: true }, as below
 await k8sPlugin.kubernetes.getResources({ contextName, resourceType, namespace });
+// the same, asked to the cluster and not shared: for a Refresh button
+await k8sPlugin.kubernetes.getResources({ contextName, resourceType, namespace, fresh: true });
 await k8sPlugin.kubernetes.getLogs({ contextName, podName, namespace, tailLines });
 // cluster changes (need "kubernetes:write")
-await k8sPlugin.kubernetes.deleteResource({ ... });
+await k8sPlugin.kubernetes.deleteResource({ contextName, resourceType, resourceName, namespace });
+// the same, without waiting for the object to go
+await k8sPlugin.kubernetes.deleteResource({ contextName, resourceType, resourceName, namespace, wait: false });
 await k8sPlugin.manifests.apply(id);
 await k8sPlugin.manifests.save(manifest);
 // helm (needs "helm")
