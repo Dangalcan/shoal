@@ -314,7 +314,16 @@ export interface Plugin {
 // ============================================================================
 
 export interface KubernetesAPI {
-  getResources: (type: string, namespace: string) => Promise<unknown[]>;
+  /**
+   * The list may be a few seconds old, because the plugins share it. With
+   * `fresh` the cluster is asked: for a Refresh button, or to see something
+   * change, and not for what is read on a timer.
+   */
+  getResources: (
+    type: string,
+    namespace: string,
+    options?: { fresh?: boolean }
+  ) => Promise<unknown[]>;
   /**
    * The kubeconfig's current context, or null when there is none. The other
    * methods talk to that context, so with null there is no cluster to read.
@@ -326,10 +335,15 @@ export interface KubernetesAPI {
     name: string,
     manifest: unknown
   ) => Promise<void>;
+  /**
+   * Ends when the object is gone. With `wait: false`, when the cluster has
+   * accepted the deletion, which goes on there.
+   */
   deleteResource: (
     type: string,
     name: string,
-    namespace: string
+    namespace: string,
+    options?: { wait?: boolean }
   ) => Promise<void>;
   executeCommand: (
     pod: string,

@@ -29,8 +29,17 @@ export interface K8sPluginSdk {
       contextName: string;
       resourceType: string;
       namespace: string;
+      /**
+       * Ask the cluster, and not for a list of the last seconds: for a Refresh
+       * button, or to see something change. Not for what is read on a timer.
+       */
+      fresh?: boolean;
     }): Promise<unknown>;
-    getPods(contextName: string): Promise<unknown>;
+    /** `fresh`: as in `getResources`. */
+    getPods(
+      contextName: string,
+      options?: { fresh?: boolean }
+    ): Promise<unknown>;
     getNamespaces(contextName: string): Promise<unknown>;
     getLogs(args: {
       contextName: string;
@@ -47,7 +56,14 @@ export interface K8sPluginSdk {
     }): Promise<unknown>;
     describeResource(args: unknown): Promise<unknown>;
     getResourceYaml(args: unknown): Promise<unknown>;
-    deleteResource(args: unknown): Promise<unknown>;
+    deleteResource(args: {
+      contextName: string;
+      resourceType: string;
+      resourceName: string;
+      namespace: string;
+      /** With false, it ends when the cluster accepts it, not when it is gone. */
+      wait?: boolean;
+    }): Promise<unknown>;
     getCurrentContext(): Promise<unknown>;
     getClusters(): Promise<unknown>;
   };
@@ -171,7 +187,8 @@ export function createPluginSdk(port: SdkPortLike): K8sPluginSdk {
   return {
     kubernetes: {
       getResources: (args) => call('kubernetes.getResources', args),
-      getPods: (contextName) => call('kubernetes.getPods', contextName),
+      getPods: (contextName, options) =>
+        call('kubernetes.getPods', contextName, options),
       getNamespaces: (contextName) =>
         call('kubernetes.getNamespaces', contextName),
       getLogs: (args) => call('kubernetes.getLogs', args),

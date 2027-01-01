@@ -266,12 +266,14 @@ Fetches all namespaces for the given context.
 - **Parameters**: `contextName`: `string`
 - **Returns**: `Promise<Result<string[]>>`
 
-### `getPods(contextName)`
+### `getPods(contextName, options?)`
 
 Fetches all pods across all namespaces for the given context. It is for the
 plugins: see **Shared reads** in `getResources`.
 
-- **Parameters**: `contextName`: `string`
+- **Parameters**:
+  - `contextName`: `string`
+  - `options.fresh`: `boolean` (optional, `false`) — ask the cluster
 - **Returns**: `Promise<Result<any[]>>`
 
 ### `getResources(args)`
@@ -282,9 +284,9 @@ Fetches resources of a specific type from a namespace.
   - `contextName`: `string`
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
-  - `fresh`: `boolean` (optional, `true`) — `false` when an answer of the last 5 seconds will do. The calls of the plugins always have it so
+  - `fresh`: `boolean` (optional, `true`) — `false` when an answer of the last 5 seconds will do. The calls of the plugins have it so, unless the plugin asks with `fresh: true`
 - **Returns**: `Promise<Result<any[]>>`
-- **Shared reads**: who asks for the same list while it is being read gets the same answer. So does a plugin in the 5 seconds after, because several of them poll the same lists; any change made from Shoal forgets that answer. What the app itself shows is always asked to the cluster.
+- **Shared reads**: who asks for the same list while it is being read gets the same answer. So does a plugin in the 5 seconds after, unless it asks for a `fresh` one, because several of them poll the same lists; any change made from Shoal forgets that answer. What the app itself shows is always asked to the cluster.
 - **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 The methods below that name one object (`getLogs`, `describeResource`,
@@ -356,7 +358,8 @@ Deletes a specific resource. With `force: true`, which only a pod takes, it adds
 It ends when the object is gone, which something that holds it can put off for
 ever. With `wait: false` it ends when the cluster has accepted the deletion
 (`--wait=false`), as the tables do: the object stays in the lists with a
-`deletionTimestamp` until it goes. The `deleteResource` of plugins waits.
+`deletionTimestamp` until it goes. The `deleteResource` of plugins waits too,
+unless they give `wait: false`.
 
 - **Arguments**: Same as `getResourceYaml`, and `force?: boolean`, `wait?: boolean`
 - **Returns**: `Promise<Result<void>>`

@@ -61,7 +61,8 @@ describe('resource IPC handlers', () => {
     expect(kubernetesService.getResources).toHaveBeenCalledWith(
       'pods',
       'all',
-      'kind-dev'
+      'kind-dev',
+      { fresh: false }
     );
 
     await getHandler('get-resources')(mockEvent, {

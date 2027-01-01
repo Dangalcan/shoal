@@ -58,6 +58,12 @@ describe('createPluginSdk edge cases', () => {
     await expect(p).resolves.toEqual(['c1']);
   });
 
+  it('hands over the options of getPods', () => {
+    const port = fakePort();
+    void createPluginSdk(port).kubernetes.getPods('ctx', { fresh: true });
+    expect(port.sent[0]).toMatchObject({ args: ['ctx', { fresh: true }] });
+  });
+
   it('rejects a pending call when the response is an error', async () => {
     const port = fakePort();
     const sdk = createPluginSdk(port);
@@ -166,7 +172,7 @@ describe('createPluginSdk edge cases', () => {
     void sdk.kubernetes.getPodMetrics({ contextName: 'c', namespace: 'n' });
     void sdk.kubernetes.describeResource({ a: 1 });
     void sdk.kubernetes.getResourceYaml({ a: 1 });
-    void sdk.kubernetes.deleteResource({ a: 1 });
+    void sdk.kubernetes.deleteResource({ ...args, resourceName: 'p' });
     void sdk.kubernetes.getCurrentContext();
     void sdk.kubernetes.getClusters();
     void sdk.manifests.apply(5);

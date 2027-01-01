@@ -116,7 +116,7 @@ describe('PluginHostRuntime branches', () => {
     const call = port
       .ofType('context-call')
       .find((c) => c.path === 'kubernetes.getResources');
-    expect(call?.args).toEqual(['pods', 'default']);
+    expect(call?.args).toEqual(['pods', 'default', null]);
     port.emit({ type: 'context-result', id: call!.id, ok: false });
     await flush();
 
