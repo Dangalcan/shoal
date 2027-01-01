@@ -143,6 +143,10 @@ All notable changes to Shoal are documented here. The format follows
 - The notifications open at the bottom right. At the top right they covered the
   buttons of the page and the search box of the tables for some seconds. They
   keep clear of the last buttons of a page, and of those of an open dialog.
+- Deleting a resource does not wait until it is gone. The cluster accepts the
+  deletion, and the row stays as **Terminating** until the resource goes, also for
+  the kinds that have no Status column. Before, the message stayed on loading, for
+  ever when something held the resource, such as a volume in use.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
 - Plugins get the Tailwind classes that the
@@ -160,6 +164,8 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- **Refresh** in a table of the cluster always asks the cluster. It could show a
+  list that was up to five seconds old, as if it had just been read.
 - The buttons of a row of the resource tables show when the keyboard reaches
   them. They got the focus and stayed invisible.
 - A column of the resource tables can be made narrower than its longest text,

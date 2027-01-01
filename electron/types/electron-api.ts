@@ -117,6 +117,8 @@ export interface ElectronAPI {
     contextName: string;
     resourceType: string;
     namespace: string;
+    /** Ask the cluster, and not for an answer of the last seconds. */
+    fresh?: boolean;
   }) => Promise<Result<K8sResource[]>>;
   getLogs: (args: {
     contextName: string;
@@ -172,6 +174,8 @@ export interface ElectronAPI {
     namespace: string;
     /** Only for a pod: do not wait for its containers to stop. */
     force?: boolean;
+    /** With false, it ends when the cluster accepts it, not when it is gone. */
+    wait?: boolean;
   }) => Promise<Result<void>>;
   scaleResource: (args: {
     contextName: string;

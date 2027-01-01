@@ -163,7 +163,12 @@ function answer(
   }
   if (method === 'DELETE') {
     cluster.deletions.push(url.pathname);
-    cluster.objects[kind] = cluster.objects[kind].filter((o) => o !== object);
+    // With a finalizer it stays until something takes it away.
+    if (object.metadata.finalizers) {
+      object.metadata.deletionTimestamp = new Date().toISOString();
+    } else {
+      cluster.objects[kind] = cluster.objects[kind].filter((o) => o !== object);
+    }
   }
   return { code: 200, body: object };
 }

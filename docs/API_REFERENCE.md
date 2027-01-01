@@ -281,7 +281,9 @@ Fetches resources of a specific type from a namespace.
   - `contextName`: `string`
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
+  - `fresh`: `boolean` (optional) — ask the cluster, and not for an answer of the last 5 seconds. Plugins cannot set it
 - **Returns**: `Promise<Result<any[]>>`
+- **Shared reads**: who asks for the same list while it is being read, or in the 5 seconds after, gets the same answer. Any change made from Shoal forgets it. The tables set `fresh` when the user presses Refresh, after an action on a row, and while a deleted row is still there.
 - **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 The methods below that name one object (`getLogs`, `describeResource`,
@@ -350,7 +352,12 @@ Job, `<cronjob>-manual-<6 hexadecimal digits>`, cut to 63 characters.
 Deletes a specific resource. With `force: true`, which only a pod takes, it adds
 `--grace-period=0 --force`.
 
-- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`
+It ends when the object is gone, which something that holds it can put off for
+ever. With `wait: false` it ends when the cluster has accepted the deletion
+(`--wait=false`), as the tables do: the object stays in the lists with a
+`deletionTimestamp` until it goes. The `deleteResource` of plugins waits.
+
+- **Arguments**: Same as `getResourceYaml`, and `force?: boolean`, `wait?: boolean`
 - **Returns**: `Promise<Result<void>>`
 
 ### `scaleResource(args)`

@@ -941,7 +941,7 @@ test('a suspended CronJob runs when asked and stays suspended @run-cronjob', asy
   await expect(row(job)).toHaveCount(0, { timeout: 60_000 });
 });
 
-test('a pod that does not stop goes at once when its deletion is forced @force-delete-pod', async () => {
+test('a pod that does not stop stays as Terminating, and goes at once when its deletion is forced @delete-resource @force-delete-pod', async () => {
   test.setTimeout(150_000);
   // The first process of a container ignores SIGTERM unless it handles it.
   const created = kubectl(
@@ -956,16 +956,23 @@ test('a pod that does not stop goes at once when its deletion is forced @force-d
   await openTab('Pods');
   const pod = row(STUBBORN);
   await expect(pod).toContainText('Running', { timeout: 60_000 });
-  await podAction(STUBBORN, 'Delete');
   const dialog = window.locator('.confirm-modal-body');
+  const accepted = toast(`Deletion of pods/${STUBBORN} accepted`);
+
+  // Its 600 seconds do not keep Shoal waiting.
+  await podAction(STUBBORN, 'Delete');
+  await dialog.getByRole('button', { name: 'Delete pods' }).click();
+  await expect(accepted).toBeVisible({ timeout: 30_000 });
+  await expect(pod).toContainText('Terminating', { timeout: 30_000 });
+  await clearToasts(window);
+
+  await podAction(STUBBORN, 'Delete');
   await expect(dialog).toContainText(`pods/${STUBBORN}`);
   await dialog.getByRole('checkbox').check();
   await expect(dialog).toContainText('two copies of it at once');
   await dialog.getByRole('button', { name: 'Delete pods' }).click();
 
-  await expect(toast('Resource deleted successfully')).toBeVisible({
-    timeout: 60_000,
-  });
+  await expect(accepted).toBeVisible({ timeout: 60_000 });
   await expect(pod).toHaveCount(0, { timeout: 30_000 });
   expect(kubectl('get', 'pod', STUBBORN).stderr).toContain('NotFound');
 });
