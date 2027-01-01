@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { render, screen, fireEvent } from '../utils';
+import { renderInApp, screen, fireEvent } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockClusterState, mockToolStatus } from '../helpers/electron-helpers';
 import { Dashboard } from '../../pages/Dashboard';
@@ -27,7 +27,7 @@ describe('Dashboard navigation', () => {
   });
 
   const renderDashboard = () =>
-    render(
+    renderInApp(
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="*" element={<CurrentPath />} />
@@ -38,7 +38,7 @@ describe('Dashboard navigation', () => {
   const path = () => screen.getByTestId('current-path');
 
   it('opens the cluster list from Manage Existing Clusters', async () => {
-    renderDashboard();
+    await renderDashboard();
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Manage Existing Clusters' })
@@ -48,7 +48,7 @@ describe('Dashboard navigation', () => {
   });
 
   it('opens the create form from Create New Cluster', async () => {
-    renderDashboard();
+    await renderDashboard();
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Create New Cluster' })
@@ -59,7 +59,7 @@ describe('Dashboard navigation', () => {
 
   it('opens the create form from the empty state', async () => {
     mockClusterState([], 'None', api);
-    renderDashboard();
+    await renderDashboard();
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Add a Cluster' })
@@ -69,7 +69,7 @@ describe('Dashboard navigation', () => {
   });
 
   it('opens a cluster from the list with the keyboard', async () => {
-    renderDashboard();
+    await renderDashboard();
     const item = (
       await screen.findByText('kind-dev', {
         selector: '.cluster-item-name',
@@ -84,7 +84,7 @@ describe('Dashboard navigation', () => {
   });
 
   it('opens a cluster from the list with a click', async () => {
-    renderDashboard();
+    await renderDashboard();
     const item = (
       await screen.findByText('kind-dev', {
         selector: '.cluster-item-name',
@@ -98,7 +98,7 @@ describe('Dashboard navigation', () => {
 
   it('marks an installed but stopped Podman in orange', async () => {
     mockToolStatus({ docker: true, podman: 'stopped' }, api);
-    renderDashboard();
+    await renderDashboard();
 
     const label = await screen.findByText('Stopped');
     const card = label.closest('.stat-card') as HTMLElement;

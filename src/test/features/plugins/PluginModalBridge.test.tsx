@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, act } from '../../utils';
+import { renderInApp, screen, waitFor, act } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { makePlugin } from './plugin-fixtures';
 import { PluginModalBridge } from '../../../features/plugins/PluginModalBridge';
@@ -36,7 +36,7 @@ describe('PluginModalBridge', () => {
       }),
     });
 
-    render(<PluginModalBridge />, { api });
+    await renderInApp(<PluginModalBridge />, { api });
     await waitFor(() => expect(api.getPlugins).toHaveBeenCalled());
     await waitFor(() => expect(deliver).not.toBeNull());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -68,7 +68,7 @@ describe('PluginModalBridge', () => {
       }),
     });
 
-    render(<PluginModalBridge />, { api });
+    await renderInApp(<PluginModalBridge />, { api });
     await waitFor(() => expect(deliver).not.toBeNull());
 
     act(() => {
@@ -82,7 +82,7 @@ describe('PluginModalBridge', () => {
     // An older preload without the channel: the bridge must not subscribe.
     const api = createMockElectronAPI({ onPluginModal: undefined as never });
 
-    const { container } = render(<PluginModalBridge />, { api });
+    const { container } = await renderInApp(<PluginModalBridge />, { api });
     await waitFor(() => expect(api.getPlugins).toHaveBeenCalled());
 
     expect(container).toBeEmptyDOMElement();
