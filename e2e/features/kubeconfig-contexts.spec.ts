@@ -171,11 +171,12 @@ test('a manifest goes to another context when the editor says so, and not before
   await expect(dialog).toContainText(`travels → ${AWAY}`);
   await expect(dialog.getByLabel('Context to apply to')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Apply' }).click();
+  // By the address: the error of the test before can still be there.
   await expect(
-    window.locator('[data-sonner-toast]', {
-      hasText: 'Error applying manifest',
-    })
-  ).toContainText(AWAY_ADDRESS, { timeout: 30_000 });
+    window
+      .locator('[data-sonner-toast]', { hasText: 'Error applying manifest' })
+      .filter({ hasText: AWAY_ADDRESS })
+  ).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
   await edit();
