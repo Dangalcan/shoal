@@ -5,7 +5,7 @@
  * picked does nothing.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '../utils';
+import { renderInApp, screen, fireEvent } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
 import { makePlugin } from '../features/plugins/plugin-fixtures';
@@ -48,7 +48,7 @@ describe('Plugins page confirm handlers without a picked plugin', () => {
   ] as const)(
     'does nothing when "%s" is confirmed with no plugin picked',
     async (title, apiMethod) => {
-      render(<Plugins />, { api });
+      await renderInApp(<Plugins />, { api });
       await screen.findByText('Watcher');
 
       fireEvent.click(

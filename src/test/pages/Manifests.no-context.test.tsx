@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Manifests } from '../../pages/Manifests';
 
@@ -30,7 +30,7 @@ describe('Manifests with no active context', () => {
   });
 
   it('keeps the context of a manifest that is edited', async () => {
-    render(<Manifests />, { api });
+    await renderInApp(<Manifests />, { api });
     fireEvent.click(await screen.findByTitle('Edit Manifest'));
     fireEvent.change(screen.getByLabelText('YAML Configuration'), {
       target: { value: 'kind: Service' },

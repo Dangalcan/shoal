@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from '@testing-library/react';
 import {
-  render,
+  renderInApp,
   screen,
   userEvent,
   waitFor,
@@ -21,8 +21,8 @@ describe('CreateCluster Page', () => {
     vi.clearAllMocks();
   });
 
-  it('should render create cluster form', () => {
-    render(<CreateCluster />, { api: mockApi });
+  it('should render create cluster form', async () => {
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     expect(
       screen.getByRole('heading', { name: /create cluster/i })
@@ -35,8 +35,8 @@ describe('CreateCluster Page', () => {
     );
   });
 
-  it('should have kind selected as default provider', () => {
-    render(<CreateCluster />, { api: mockApi });
+  it('should have kind selected as default provider', async () => {
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const kindButton = screen.getByRole('button', { name: /kind/i });
     expect(kindButton).toHaveClass('provider-button-selected');
@@ -44,7 +44,7 @@ describe('CreateCluster Page', () => {
 
   it('should update cluster name input', async () => {
     const user = userEvent.setup();
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const input = screen.getByPlaceholderText('my-cluster');
     await user.type(input, 'test-cluster');
@@ -54,7 +54,7 @@ describe('CreateCluster Page', () => {
 
   it('should switch provider when clicked', async () => {
     const user = userEvent.setup();
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const k3dButton = screen.getByRole('button', { name: /k3d/i });
     await user.click(k3dButton);
@@ -68,7 +68,7 @@ describe('CreateCluster Page', () => {
       .fn()
       .mockResolvedValue({ success: true, data: 'created' });
 
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const input = screen.getByPlaceholderText('my-cluster');
     await user.type(input, 'my-new-cluster');
@@ -91,7 +91,7 @@ describe('CreateCluster Page', () => {
 
   it('should require cluster name', async () => {
     const user = userEvent.setup();
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const submitButton = screen.getByRole('button', {
       name: /create cluster/i,
@@ -102,15 +102,15 @@ describe('CreateCluster Page', () => {
     expect(input).toBeInvalid();
   });
 
-  it('should render both provider options', () => {
-    render(<CreateCluster />, { api: mockApi });
+  it('should render both provider options', async () => {
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     expect(screen.getByRole('button', { name: /kind/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /k3d/i })).toBeInTheDocument();
   });
 
-  it('should have cancel button', () => {
-    render(<CreateCluster />, { api: mockApi });
+  it('should have cancel button', async () => {
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
   });
@@ -120,7 +120,7 @@ describe('CreateCluster Page', () => {
       .fn()
       .mockResolvedValue({ success: false, error: 'Cluster creation failed' });
 
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const input = screen.getByPlaceholderText('my-cluster');
     await user.type(input, 'failed-cluster');
@@ -164,7 +164,7 @@ describe('CreateCluster Page', () => {
         })
     );
 
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const input = screen.getByPlaceholderText('my-cluster');
     await user.type(input, 'slow-cluster');
@@ -192,7 +192,7 @@ describe('CreateCluster Page', () => {
     const user = userEvent.setup();
     mockApi.createCluster = vi.fn().mockRejectedValue(new Error('boom'));
 
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const input = screen.getByPlaceholderText('my-cluster');
     await user.type(input, 'bad');
@@ -215,7 +215,7 @@ describe('CreateCluster Page', () => {
     // Reject with a non-Error value to hit the 'Unknown error' branch
     mockApi.createCluster = vi.fn().mockRejectedValue({});
 
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const input = screen.getByPlaceholderText('my-cluster');
     await user.type(input, 'bad2');
@@ -233,7 +233,9 @@ describe('CreateCluster Page', () => {
   it('should ignore submit when name is empty', async () => {
     mockApi.createCluster = vi.fn();
 
-    const { container } = render(<CreateCluster />, { api: mockApi });
+    const { container } = await renderInApp(<CreateCluster />, {
+      api: mockApi,
+    });
 
     // Submit the form directly to bypass the input's `required` validation,
     // exercising the `if (!name) return` early-return guard.
@@ -245,7 +247,7 @@ describe('CreateCluster Page', () => {
 
   it('should navigate when cancel clicked', async () => {
     const user = userEvent.setup();
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const cancel = screen.getByRole('button', { name: /cancel/i });
     await user.click(cancel);
@@ -263,7 +265,7 @@ describe('CreateCluster Page', () => {
     // existing test setup might handle this. Let's check imports.
     // It imports from test-utils which likely wraps with Router.
 
-    const { unmount } = render(<CreateCluster />, { api: mockApi });
+    const { unmount } = await renderInApp(<CreateCluster />, { api: mockApi });
     const backButton = screen.getByRole('button', {
       name: /back to clusters/i,
     });
@@ -284,7 +286,7 @@ describe('CreateCluster Page', () => {
         data: { tool, installed: tool !== 'kind', running: true },
       }));
 
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     expect(await screen.findByText('kind not found')).toBeInTheDocument();
     expect(
@@ -300,7 +302,7 @@ describe('CreateCluster Page', () => {
         data: { tool, installed: true, running: tool !== 'docker' },
       }));
 
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     expect(
       await screen.findByText('Docker is not running')
@@ -318,7 +320,7 @@ describe('CreateCluster Page', () => {
         success: true,
         data: { tool, installed: tool !== 'k3d', running: true },
       }));
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     fireEvent.click(screen.getByRole('button', { name: /k3d/i }));
     const panel = (await screen.findByText('k3d not found')).closest(
@@ -343,7 +345,7 @@ describe('CreateCluster Page', () => {
         success: true,
         data: { tool, installed: tool !== 'docker', running: true },
       }));
-    render(<CreateCluster />, { api: mockApi });
+    await renderInApp(<CreateCluster />, { api: mockApi });
 
     const panel = (await screen.findByText('Docker not found')).closest(
       '[role="alert"]'
@@ -389,7 +391,7 @@ describe('CreateCluster Page', () => {
           end = (data) => resolve({ success: true, data });
         })
       );
-      render(<CreateCluster />, { api: mockApi });
+      await renderInApp(<CreateCluster />, { api: mockApi });
       fireEvent.change(screen.getByPlaceholderText('my-cluster'), {
         target: { value: 'demo' },
       });
@@ -485,7 +487,7 @@ describe('CreateCluster Page', () => {
         success: true,
         data: { ...creation, provider: 'k3d', step: 'Starting servers...' },
       });
-      render(<CreateCluster />, { api: mockApi });
+      await renderInApp(<CreateCluster />, { api: mockApi });
 
       expect(await screen.findByRole('status')).toHaveTextContent(
         'Creating the k3d cluster "demo"Starting servers...'
@@ -505,7 +507,7 @@ describe('CreateCluster Page', () => {
       vi.mocked(mockApi.getClusterCreation).mockReturnValue(
         new Promise((resolve) => (answer = resolve))
       );
-      render(<CreateCluster />, { api: mockApi });
+      await renderInApp(<CreateCluster />, { api: mockApi });
       change(null);
       await act(async () => answer({ success: true, data: creation }));
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -515,7 +517,7 @@ describe('CreateCluster Page', () => {
       vi.mocked(mockApi.getClusterCreation).mockRejectedValue(
         new Error('no answer')
       );
-      render(<CreateCluster />, { api: mockApi });
+      await renderInApp(<CreateCluster />, { api: mockApi });
       await waitFor(() =>
         expect(mockToast.error).toHaveBeenCalledWith(
           'Failed to read the cluster being created',

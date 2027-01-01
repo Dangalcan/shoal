@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '../utils';
+import { renderInApp, screen, waitFor, fireEvent } from '../utils';
 import { Clusters } from '../../pages/Clusters';
 import { toast } from 'sonner';
 import {
@@ -38,12 +38,10 @@ describe('Clusters Page', () => {
   });
 
   it('should render', async () => {
-    renderClustersPage();
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: /clusters/i })
-      ).toBeInTheDocument();
-    });
+    await renderClustersPage();
+    expect(
+      screen.getByRole('heading', { name: 'Clusters' })
+    ).toBeInTheDocument();
   });
 
   it('should explain how to install kubectl when it is missing', async () => {
@@ -51,12 +49,12 @@ describe('Clusters Page', () => {
       success: true,
       data: { tool: 'kubectl', installed: false },
     });
-    renderClustersPage();
+    await renderClustersPage();
     expect(await screen.findByText('kubectl not found')).toBeInTheDocument();
   });
 
   it('should fetch clusters and handle empty state', async () => {
-    renderClustersPage();
+    await renderClustersPage();
     await waitFor(() => {
       expect(mockApi.getClusters).toHaveBeenCalled();
       expect(screen.getByText(/No clusters found/i)).toBeInTheDocument();
@@ -64,7 +62,7 @@ describe('Clusters Page', () => {
   });
 
   it('should display clusters', async () => {
-    renderClustersPage(['cluster-1', 'cluster-2']);
+    await renderClustersPage(['cluster-1', 'cluster-2']);
     await waitFor(() => {
       expect(screen.getByText('cluster-1')).toBeInTheDocument();
       expect(screen.getByText('cluster-2')).toBeInTheDocument();
@@ -72,7 +70,7 @@ describe('Clusters Page', () => {
   });
 
   it('should label each card with its real provider and no unverified status', async () => {
-    renderClustersPage(['kind-dev', 'k3d-staging', 'docker-desktop']);
+    await renderClustersPage(['kind-dev', 'k3d-staging', 'docker-desktop']);
     expect(await screen.findByText('Provider: kind')).toBeInTheDocument();
     expect(screen.getByText('Provider: k3d')).toBeInTheDocument();
     expect(screen.getByText('kubeconfig context')).toBeInTheDocument();
@@ -87,7 +85,7 @@ describe('Clusters Page', () => {
         error: 'error loading config file: yaml: line 1',
       })
       .mockResolvedValue({ success: true, data: ['kind-a'] });
-    render(<Clusters />, { api: mockApi });
+    await renderInApp(<Clusters />, { api: mockApi });
 
     expect(
       await screen.findByText('Could not read your clusters')
@@ -107,7 +105,7 @@ describe('Clusters Page', () => {
       success: false,
       error: 'kubectl is not installed or not on the PATH',
     });
-    render(<Clusters />, { api: mockApi });
+    await renderInApp(<Clusters />, { api: mockApi });
 
     expect(await screen.findByText(/No clusters found/i)).toBeInTheDocument();
     expect(screen.queryByText('Could not read your clusters')).toBeNull();
@@ -115,7 +113,7 @@ describe('Clusters Page', () => {
 
   it('should handle load error gracefully', async () => {
     mockApi.getClusters = vi.fn().mockRejectedValue(new Error('Fetch failed'));
-    render(<Clusters />, { api: mockApi });
+    await renderInApp(<Clusters />, { api: mockApi });
     await waitFor(() => {
       expect(
         screen.getByText('Could not read your clusters')
@@ -124,7 +122,7 @@ describe('Clusters Page', () => {
   });
 
   it('should handle cluster deletion success', async () => {
-    renderClustersPage(['cluster-to-delete']);
+    await renderClustersPage(['cluster-to-delete']);
     mockClusterDeletion(true);
 
     await waitFor(() =>
@@ -139,7 +137,7 @@ describe('Clusters Page', () => {
   });
 
   it('should handle cluster deletion cancellation', async () => {
-    renderClustersPage(['cluster-keep']);
+    await renderClustersPage(['cluster-keep']);
 
     await waitFor(() =>
       expect(screen.getByText('cluster-keep')).toBeInTheDocument()
@@ -152,7 +150,7 @@ describe('Clusters Page', () => {
   });
 
   it('should handle cluster deletion API failure', async () => {
-    renderClustersPage(['cluster-fail']);
+    await renderClustersPage(['cluster-fail']);
     mockClusterDeletion(false, 'Cannot delete');
 
     await waitFor(() =>
@@ -170,7 +168,7 @@ describe('Clusters Page', () => {
   });
 
   it('should handle cluster deletion unexpected exception', async () => {
-    renderClustersPage(['cluster-crash']);
+    await renderClustersPage(['cluster-crash']);
     mockApi.deleteCluster = vi.fn().mockRejectedValue(new Error('Boom'));
 
     await waitFor(() =>
@@ -188,7 +186,7 @@ describe('Clusters Page', () => {
   });
 
   it('should refresh list on button click', async () => {
-    renderClustersPage(['cluster-1']);
+    await renderClustersPage(['cluster-1']);
     await waitFor(() =>
       expect(screen.getByText('cluster-1')).toBeInTheDocument()
     );
@@ -201,7 +199,7 @@ describe('Clusters Page', () => {
   });
 
   it('should close the pod viewer modal', async () => {
-    renderClustersPage(['cluster-view']);
+    await renderClustersPage(['cluster-view']);
     await waitFor(() =>
       expect(screen.getByText('cluster-view')).toBeInTheDocument()
     );
@@ -216,7 +214,7 @@ describe('Clusters Page', () => {
   });
 
   it('should switch the active context from a cluster card', async () => {
-    renderClustersPage(['cluster-a']);
+    await renderClustersPage(['cluster-a']);
     await waitFor(() =>
       expect(screen.getByText('cluster-a')).toBeInTheDocument()
     );

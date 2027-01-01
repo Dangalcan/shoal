@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor, within } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
 import { makePlugin } from '../features/plugins/plugin-fixtures';
@@ -57,7 +57,7 @@ describe('Plugins page actions', () => {
     api.getPlugins = vi
       .fn()
       .mockResolvedValue({ success: true, data: plugins });
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
     await screen.findByText(
       plugins[0]?.manifest.name ?? 'No plugins installed.'
     );
@@ -436,7 +436,7 @@ describe('Plugins page actions', () => {
     api.getPlugins = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'IPC down' });
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
 
     expect(await screen.findByText('IPC down')).toBeInTheDocument();
     const calls = vi.mocked(api.getPlugins).mock.calls.length;
@@ -447,9 +447,9 @@ describe('Plugins page actions', () => {
     );
   });
 
-  it('shows a spinner while plugins load', () => {
+  it('shows a spinner while plugins load', async () => {
     api.getPlugins = vi.fn(() => new Promise(() => {}));
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
 
     expect(screen.getByText('Loading plugins...')).toBeInTheDocument();
   });
