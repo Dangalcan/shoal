@@ -97,6 +97,11 @@ All notable changes to Shoal are documented here. The format follows
   few) and `Notice`, a warning with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
   line of the message on its own. The four `--plugin-gradient-*` tokens are now in
   the guide, and white text can be read on them.
+- A table of a plugin (`K8sUI.DataTable`) can have **Copy** and **Export CSV** too:
+  the plugin gives it an `exportName`, and the text of the cells that draw more
+  than a text. Each button needs the permission the plugin already needed to do
+  it by itself, `clipboard` or `downloads`. The
+  [guide](docs/PLUGINS_GUIDE.md#copy-and-export-csv-in-a-table) says how.
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
   dialog says what can go wrong: its containers may still run, and a StatefulSet
   can have two copies of it at once.

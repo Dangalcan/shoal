@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/utils';
-import { RowCount, RowsInSight } from '../resource-tables/RowsInSight';
+import {
+  RowCount,
+  RowsInSight,
+  rowsInWords,
+} from '../resource-tables/RowsInSight';
 import { ALL_ROWS_UP_TO, useRowWindow } from '../resource-tables/useRowWindow';
+import { canExport, DataTableExport } from './DataTableExport';
 
 type Align = 'left' | 'center' | 'right';
 
@@ -150,6 +155,11 @@ export interface DataTableColumn<Row> {
   strong?: boolean;
   /** Cell content; defaults to `row[key]`. */
   render?: (row: Row) => React.ReactNode;
+  /**
+   * The text of the cell in what `exportName` copies and saves. A `render` that
+   * gives an element needs it. Null leaves the column out: one of buttons, say.
+   */
+  text?: ((row: Row) => string) | null;
 }
 
 interface DataTableProps<Row> {
@@ -161,6 +171,11 @@ interface DataTableProps<Row> {
   isSelected?: (row: Row) => boolean;
   /** Shown in place of the rows when there are none. */
   empty?: React.ReactNode;
+  /**
+   * Gives the table buttons to copy it, with the `clipboard` permission, and to
+   * save it as CSV, with `downloads`. It is the name of the file.
+   */
+  exportName?: string;
   dense?: boolean;
   className?: string;
 }
@@ -177,7 +192,7 @@ function cellValue<Row>(row: Row, column: DataTableColumn<Row>) {
  * between its header and its count.
  */
 export function DataTable<Row>(props: DataTableProps<Row>) {
-  const { columns, rows, empty, dense, className } = props;
+  const { columns, rows, empty, exportName, dense, className } = props;
   const isLong = rows.length > ALL_ROWS_UP_TO;
   // It stays so when a search or a refresh leaves it with fewer: the page would
   // jump under the reader.
@@ -185,8 +200,8 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
   if (isLong && !wasLong) setWasLong(true);
   if (isLong || wasLong) return <LongDataTable {...props} />;
 
-  return (
-    <Table dense={dense} className={className}>
+  const content = (
+    <>
       <DataHead columns={columns} />
       <TBody>
         {rows.length === 0 && empty ? (
@@ -195,12 +210,34 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
           rows.map((_, index) => dataRow(props, index))
         )}
       </TBody>
-    </Table>
+    </>
+  );
+  if (!exportName || !canExport()) {
+    return (
+      <Table dense={dense} className={className}>
+        {content}
+      </Table>
+    );
+  }
+  return (
+    <div className={cn('ui-table-wrap', className)}>
+      <div className="ui-table-scroll">
+        <table className={cn('ui-table', dense && 'ui-table--dense')}>
+          {content}
+        </table>
+      </div>
+      {rows.length > 0 && (
+        <div className="ui-table-foot">
+          <span className="row-count">{rowsInWords(rows.length)}</span>
+          <DataTableExport name={exportName} columns={columns} rows={rows} />
+        </div>
+      )}
+    </div>
   );
 }
 
 function LongDataTable<Row>(props: DataTableProps<Row>) {
-  const { columns, rows, empty, dense, className } = props;
+  const { columns, rows, empty, exportName, dense, className } = props;
   const inSight = useRowWindow(rows.length);
   return (
     <div className={cn('ui-table-wrap', 'ui-table-wrap--long', className)}>
@@ -223,6 +260,9 @@ function LongDataTable<Row>(props: DataTableProps<Row>) {
       </div>
       <div className="ui-table-foot">
         <RowCount watcher={inSight.watcher} count={rows.length} />
+        {exportName && canExport() && rows.length > 0 && (
+          <DataTableExport name={exportName} columns={columns} rows={rows} />
+        )}
       </div>
     </div>
   );

@@ -887,7 +887,8 @@ the
 page's Copy and Save buttons, which a plugin without `clipboard` and
 `downloads` may not use: the copy reports `copy=blocked` and the clipboard
 keeps its text, and Chromium refuses the download (its console message names
-`allow-downloads`) before Electron's `will-download` fires. Two more tests ask the
+`allow-downloads`) before Electron's `will-download` fires. The `DataTable` of
+that page asks for the buttons of a table and has none. Two more tests ask the
 frame, from outside, to leave its document. Moving to a `plugin-host/index.html`
 in the plugin's own folder is refused by the main process, and the frame keeps
 its document. Navigating to an outside URL is refused by the host document's
@@ -896,7 +897,8 @@ the host stays where it was. The last test enables `frame-tools-probe`, which
 declares `clipboard` and `downloads`, and clicks the same two buttons on its
 page: the text reaches the system clipboard (restored afterwards) and the
 file, saved where a stubbed `will-download` handler points, holds what the
-plugin built. Then `log-flood-probe` logs 5,000 messages as it activates:
+plugin built. The `DataTable` of that page, with 500 rows, is copied and exported
+whole, and says which column it could not take. Then `log-flood-probe` logs 5,000 messages as it activates:
 `main.log` must hold the first 100 and one line that counts the other 4900.
 
 Against a packaged build (`SHOAL_E2E_EXECUTABLE`) unsigned plugins never

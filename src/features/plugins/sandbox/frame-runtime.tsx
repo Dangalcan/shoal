@@ -12,8 +12,10 @@ import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import * as LucideIcons from 'lucide-react';
 import * as K8sUI from '../../../components/ui';
+import { setFramePermissions } from '../../../components/ui/frame-permissions';
 import { createPluginSdk, type K8sPluginSdk } from './plugin-sdk';
 import type { SdkPortLike } from './plugin-sdk';
+import type { PluginPermission } from './protocol';
 import {
   PLUGIN_FILE_HOST,
   PLUGIN_FILE_SCHEME,
@@ -32,6 +34,8 @@ interface InitMessage {
   pluginId?: string;
   entryUrl?: string;
   styleUrls?: string[];
+  /** The ones the plugin declares, so that K8sUI offers nothing it cannot do. */
+  permissions?: PluginPermission[];
   /** What to render in this frame. Defaults to the plugin page. */
   view?: FrameView;
   /** Data props for a modal view (structured-cloned from the host). */
@@ -286,6 +290,7 @@ window.addEventListener('message', function onInit(event: MessageEvent) {
   if (!container) return;
   let root: Root | null = null;
 
+  setFramePermissions(data.permissions ?? []);
   const globals = window as unknown as Record<string, unknown>;
   globals.React = React;
   globals.ReactDOM = {

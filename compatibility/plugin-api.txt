@@ -111,9 +111,11 @@ K8sUI.DataTable.columns[].mono?: boolean
 K8sUI.DataTable.columns[].muted?: boolean
 K8sUI.DataTable.columns[].render?(row: Row): ReactNode
 K8sUI.DataTable.columns[].strong?: boolean
+K8sUI.DataTable.columns[].text?: ((row: Row) => string) | null
 K8sUI.DataTable.columns[].width?: string
 K8sUI.DataTable.dense?: boolean
 K8sUI.DataTable.empty?: ReactNode
+K8sUI.DataTable.exportName?: string
 K8sUI.DataTable.isSelected?(row: Row): boolean
 K8sUI.DataTable.onRowClick?(row: Row): void
 K8sUI.DataTable.rowKey(row: Row): string

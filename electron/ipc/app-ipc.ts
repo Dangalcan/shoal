@@ -18,6 +18,12 @@ import log, {
 } from '../logger';
 import { handleIpc } from './ipc-utils';
 import { tildify } from '../utils/tildify';
+import {
+  asFileName,
+  BYTE_ORDER_MARK,
+  csvFileName,
+  localTime,
+} from '../shared/export-file';
 import { appLogService } from '../services/logs/app-log-service';
 import type {
   AppInfo,
@@ -49,13 +55,6 @@ function assertLogCursor(value: unknown): AppLogCursor | undefined {
   }
   return { fileId, offset };
 }
-
-/** Local time as "2026-12-20 15:40:00": Swedish writes dates that way. */
-const localTime = (): string => new Date().toLocaleString('sv-SE');
-
-/** The end of a file name that no other export has: "2026-12-20-154000". */
-const asFileName = (time: string): string =>
-  time.replace(' ', '-').replaceAll(':', '');
 
 /** Asks where to save a file. Null when the user cancels. */
 async function askWhereToSave(
@@ -89,9 +88,6 @@ async function exportLogs(
   return tildify(file);
 }
 
-/** Without it, Excel reads the file in the old encoding of the computer. */
-const BYTE_ORDER_MARK = '\uFEFF';
-
 /** Asks where to save a table. Resolves to the file, or null if cancelled. */
 async function exportTable(
   window: BrowserWindow | null,
@@ -101,11 +97,9 @@ async function exportTable(
   if (typeof name !== 'string' || typeof csv !== 'string') {
     throw new Error('Invalid table');
   }
-  // The name has the one of a context, which can be a URL.
-  const safeName = name.replace(/[^\w.-]+/g, '-').slice(0, 100);
   const file = await askWhereToSave(window, {
     title: 'Export table',
-    defaultPath: `${safeName}-${asFileName(localTime())}.csv`,
+    defaultPath: csvFileName(name),
     filters: [{ name: 'CSV', extensions: ['csv'] }],
   });
   if (!file) return null;

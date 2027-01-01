@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setFramePermissions } from '../../../components/ui/frame-permissions';
 import { render, screen, within } from '../../utils';
 import { layOutTables } from '../../utils/table-layout';
 import {
@@ -231,6 +233,182 @@ describe('DataTable', () => {
       expect(names()).toHaveLength(150);
       expect(screen.getByRole('table')).not.toHaveAttribute('aria-rowcount');
       expect(screen.queryByText(/^Rows /)).not.toBeInTheDocument();
+    });
+  });
+
+  it('counts again when the styles arrive, which change the heights', () => {
+    let rowHeight = 20;
+    const layout = layOutTables({ rowHeight: () => rowHeight });
+    const rows = Array.from({ length: 1000 }, (_, i) => ({
+      name: `pod-${i}`,
+      namespace: 'shop',
+    }));
+    render(
+      <DataTable<Row>
+        columns={[{ key: 'name', header: 'Name' }]}
+        rows={rows}
+        rowKey={(row) => row.name}
+      />
+    );
+    expect(screen.getByText('Rows 1–20 of 1,000')).toBeInTheDocument();
+
+    rowHeight = 50;
+    const link = document.head.appendChild(document.createElement('link'));
+    act(() => void link.dispatchEvent(new Event('load')));
+    expect(screen.getByText('Rows 1–8 of 1,000')).toBeInTheDocument();
+    link.remove();
+    layout.restore();
+  });
+
+  describe('with an `exportName`', () => {
+    const writeText = vi.fn();
+    const saved: { name: string; blob: Blob }[] = [];
+    const table = (rows = ROWS, props = {}) => (
+      <DataTable<Row>
+        columns={[
+          { key: 'name', header: 'Name' },
+          { key: 'note', header: 'Note', render: () => '=1+1' },
+          { key: 'owner', header: 'Owner', render: () => <b>jane</b> },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.name}
+        exportName="releases of https://c1:6443"
+        {...props}
+      />
+    );
+    const button = (name: string) => screen.queryByRole('button', { name });
+    const press = (name: string) =>
+      act(async () => void fireEvent.click(button(name)!));
+
+    beforeEach(() => {
+      saved.length = 0;
+      writeText.mockReset().mockResolvedValue(undefined);
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      let blob: Blob;
+      vi.stubGlobal(
+        'URL',
+        Object.assign(URL, {
+          createObjectURL: (made: Blob) => {
+            blob = made;
+            return 'blob:table';
+          },
+          revokeObjectURL: vi.fn(),
+        })
+      );
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        function (this: HTMLAnchorElement) {
+          saved.push({ name: this.download, blob });
+        }
+      );
+      setFramePermissions(['ui', 'clipboard', 'downloads']);
+    });
+    afterEach(() => {
+      setFramePermissions([]);
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it('copies the rows, and says how many and what is not in the copy', async () => {
+      vi.useFakeTimers();
+      render(table());
+      expect(screen.getByText('2 rows')).toBeInTheDocument();
+      await press('Copy');
+      expect(writeText).toHaveBeenCalledWith(
+        "Name\tNote\nweb\t'=1+1\ndb\t'=1+1"
+      );
+      const status = screen.getByRole('status');
+      expect(status).toHaveTextContent(
+        '2 rows copied to the clipboard. Not included: Owner.'
+      );
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(status).toBeEmptyDOMElement();
+    });
+
+    it('saves them as a CSV file, and says only what is not in it', async () => {
+      vi.useFakeTimers({ now: new Date(2027, 0, 1, 9, 5, 7) });
+      render(table());
+      await press('Export CSV');
+      expect(saved).toHaveLength(1);
+      expect(saved[0]!.name).toBe(
+        'releases-of-https-c1-6443-2027-01-01-090507.csv'
+      );
+      // Excel needs the mark at the start, which text() takes away.
+      const bytes = new Uint8Array(await saved[0]!.blob.arrayBuffer());
+      expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+      expect(new TextDecoder().decode(bytes)).toBe(
+        "Name,Note\r\nweb,'=1+1\r\ndb,'=1+1\r\n"
+      );
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /^Not included: Owner\.$/
+      );
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:table');
+    });
+
+    it('says that it could not, also when the plugin is what fails', async () => {
+      const report = vi.spyOn(console, 'error').mockReturnValue();
+      const { rerender } = render(table());
+      writeText.mockRejectedValue(new Error('not focused'));
+      await press('Copy');
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Could not copy the table.'
+      );
+
+      const error = new Error('no status');
+      const text = () => {
+        throw error;
+      };
+      rerender(table(ROWS, { columns: [{ key: 'a', header: 'A', text }] }));
+      await press('Export CSV');
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Could not export the table.'
+      );
+      expect(report).toHaveBeenLastCalledWith(
+        'Could not export the table.',
+        error
+      );
+      expect(saved).toEqual([]);
+    });
+
+    it('has the button of each permission, and is a plain table without them', () => {
+      setFramePermissions(['clipboard']);
+      const { rerender, container } = render(table());
+      expect(button('Copy')).toBeInTheDocument();
+      expect(button('Export CSV')).toBeNull();
+
+      setFramePermissions(['downloads']);
+      rerender(table());
+      expect(button('Copy')).toBeNull();
+      expect(button('Export CSV')).toBeInTheDocument();
+
+      setFramePermissions(['ui', 'kubernetes']);
+      rerender(table());
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(container.querySelector('.ui-table-foot')).toBeNull();
+    });
+
+    it('has no buttons unless it is asked for, nor without rows', () => {
+      const { rerender } = render(table(ROWS, { exportName: undefined }));
+      expect(screen.queryByRole('button')).toBeNull();
+      rerender(table([], { empty: <p>No releases</p> }));
+      expect(screen.getByText('No releases')).toBeInTheDocument();
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('takes the rows of a long table that are not drawn too', async () => {
+      const layout = layOutTables();
+      const rows = Array.from({ length: 1000 }, (_, i) => ({
+        name: `pod-${i}`,
+        namespace: 'shop',
+      }));
+      const { rerender } = render(table(rows));
+      expect(screen.getByText('Rows 1–8 of 1,000')).toBeInTheDocument();
+      await press('Copy');
+      expect(writeText.mock.calls[0]![0].split('\n')).toHaveLength(1001);
+      rerender(table([]));
+      expect(screen.queryByRole('button')).toBeNull();
+      layout.restore();
     });
   });
 });

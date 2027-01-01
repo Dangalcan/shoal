@@ -78,6 +78,7 @@ interface InitMessage {
   type: string;
   view: unknown;
   viewProps: unknown;
+  permissions: string[];
   sizing: string;
   hostStyleTexts: string[];
   hostStyleHrefs: string[];
@@ -119,6 +120,12 @@ describe('PluginFrame', () => {
       'allow-scripts allow-downloads'
     );
     expect(iframe.getAttribute('allow')).toBe('clipboard-write');
+    // The kit of the frame has to know what it can offer.
+    expect(loadAndCaptureInit(iframe).permissions).toEqual([
+      'ui',
+      'clipboard',
+      'downloads',
+    ]);
   });
 
   it('maps each frame permission to its own token', () => {
