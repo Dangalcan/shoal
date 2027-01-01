@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
 import { contextsOf } from './ContextChoice';
+import { insideOf } from './folder-manifests';
 import { useApi } from '../../services/api-context';
 import type {
   Manifest,
@@ -19,7 +20,7 @@ export function folderApplyProblem(manifests: Manifest[]): string | null {
   if (manifests.length === 0) return 'This folder has no manifests to apply';
   const contexts = contextsOf(manifests);
   return contexts.length > 1
-    ? `This folder has manifests of ${contexts.length} clusters (${contexts.join(', ')}). A folder is applied to one cluster: apply them one by one, or edit them to give them the same context.`
+    ? `This folder has manifests of ${contexts.length} clusters (${contexts.join(', ')}). A folder is applied to one cluster: move them all to one with Change context, or apply them one by one.`
     : null;
 }
 
@@ -39,11 +40,6 @@ export interface FolderApply {
   close: () => void;
   confirm: (options: ManifestApplyOptions) => Promise<void>;
 }
-
-const insideOf = (manifests: Manifest[], folderId: number): Manifest[] =>
-  manifests
-    .filter((manifest) => manifest.folder_id === folderId)
-    .sort((a, b) => a.name.localeCompare(b.name));
 
 /**
  * Applying the manifests of a folder together: the dialog asks where they

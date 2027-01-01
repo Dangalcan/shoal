@@ -384,7 +384,8 @@
     min-width: 0;
   }
 
-  /* Applies the folder being shown; absent at the root. */
+  /* What is done to the folder being shown; absent at the root. */
+  &__context,
   &__apply {
     display: flex;
     flex: none;
@@ -408,6 +409,17 @@
     &:focus-visible {
       outline: 2px solid var(--color-primary);
       outline-offset: 2px;
+    }
+  }
+
+  /* Apply is the one that stands out. */
+  &__context {
+    border-color: var(--border-color);
+    color: var(--text-primary);
+
+    &:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
     }
   }
 

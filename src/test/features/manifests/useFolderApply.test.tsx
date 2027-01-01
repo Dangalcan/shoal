@@ -61,7 +61,7 @@ describe('folderApplyProblem', () => {
     const none = { ...library[0]!, cluster_context: '' };
     expect(folderApplyProblem([library[0]!, none])).toBeNull();
     expect(folderApplyProblem(library.slice(3))).toBe(
-      'This folder has manifests of 2 clusters (kind-dev, prod). A folder is applied to one cluster: apply them one by one, or edit them to give them the same context.'
+      'This folder has manifests of 2 clusters (kind-dev, prod). A folder is applied to one cluster: move them all to one with Change context, or apply them one by one.'
     );
   });
 });
@@ -104,7 +104,7 @@ describe('useFolderApply', () => {
     [
       'of several clusters',
       folder(8),
-      'This folder has manifests of 2 clusters (kind-dev, prod). A folder is applied to one cluster: apply them one by one, or edit them to give them the same context.',
+      'This folder has manifests of 2 clusters (kind-dev, prod). A folder is applied to one cluster: move them all to one with Change context, or apply them one by one.',
     ],
   ])(
     'says why a folder %s is not applied, and opens nothing',

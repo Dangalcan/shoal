@@ -26,6 +26,7 @@ describe('FolderBreadcrumbs', () => {
   const onDropManifest = vi.fn();
   const onDropFolder = vi.fn();
   const onApplyFolder = vi.fn();
+  const onChangeContext = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -39,27 +40,32 @@ describe('FolderBreadcrumbs', () => {
         onDropManifest={onDropManifest}
         onDropFolder={onDropFolder}
         onApplyFolder={onApplyFolder}
+        onChangeContext={onChangeContext}
       />
     );
 
-  it('offers to apply the folder being shown, and nothing at the root', () => {
-    const { unmount } = renderCrumbs();
-    fireEvent.click(screen.getByRole('button', { name: 'Apply folder' }));
+  it.each([
+    ['to apply', 'Apply folder', onApplyFolder],
+    ['to change the context of', 'Change context', onChangeContext],
+  ])(
+    'offers %s the folder being shown, and nothing at the root',
+    (_what, name, action) => {
+      const { unmount } = renderCrumbs();
+      fireEvent.click(screen.getByRole('button', { name }));
 
-    // The innermost folder of the path, not one of its ancestors.
-    expect(onApplyFolder).toHaveBeenCalledWith(path[1]);
-    expect(onNavigate).not.toHaveBeenCalled();
-    // It is an action on the folder, not a place to go: outside the path.
-    expect(
-      screen.getByRole('navigation', { name: 'Folder navigation' })
-    ).not.toContainElement(
-      screen.getByRole('button', { name: 'Apply folder' })
-    );
+      // The innermost folder of the path, not one of its ancestors.
+      expect(action).toHaveBeenCalledExactlyOnceWith(path[1]);
+      expect(onNavigate).not.toHaveBeenCalled();
+      // It is an action on the folder, not a place to go: outside the path.
+      expect(
+        screen.getByRole('navigation', { name: 'Folder navigation' })
+      ).not.toContainElement(screen.getByRole('button', { name }));
 
-    unmount();
-    renderCrumbs([]);
-    expect(screen.queryByRole('button', { name: 'Apply folder' })).toBeNull();
-  });
+      unmount();
+      renderCrumbs([]);
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  );
 
   it('renders the root and every ancestor', () => {
     renderCrumbs();

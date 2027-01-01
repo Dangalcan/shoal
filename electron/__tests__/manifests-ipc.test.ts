@@ -33,6 +33,8 @@ vi.mock('../database', () => ({
     deleteFolder: vi.fn(),
     moveManifest: vi.fn(),
     moveFolder: vi.fn(),
+    setFolderContext: vi.fn(),
+    undoContextMove: vi.fn(),
   },
 }));
 
@@ -307,6 +309,91 @@ describe('manifests-ipc folder handlers', () => {
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/invalid manifest id/i);
       expect(manifestDb.moveManifest).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('set-manifest-folder-context', () => {
+    it.each(['prod', ''])(
+      'gives the context "%s" to a folder, and says which ones changed',
+      async (context) => {
+        const move = { context, previous: [{ id: 7, context: 'kind-dev' }] };
+        vi.mocked(manifestDb.setFolderContext).mockReturnValue(move);
+
+        const result = await getHandler('set-manifest-folder-context')(
+          mockEvent,
+          4,
+          context
+        );
+
+        expect(result).toEqual({ success: true, data: move });
+        expect(manifestDb.setFolderContext).toHaveBeenCalledWith(4, context);
+      }
+    );
+
+    it.each([
+      ['a bad folder id', ['4', 'prod'], /invalid folder id/i],
+      ['no context at all', [4, undefined], /invalid cluster context/i],
+      ['a context that is too long', [4, 'x'.repeat(201)], /cluster context/i],
+    ])('refuses %s', async (_what, args, why) => {
+      const result = await getHandler('set-manifest-folder-context')(
+        mockEvent,
+        ...args
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(why);
+      expect(manifestDb.setFolderContext).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('undo-manifest-context-move', () => {
+    it('undoes a move, and says how many went back', async () => {
+      vi.mocked(manifestDb.undoContextMove).mockReturnValue(2);
+      const move = {
+        context: 'prod',
+        previous: [
+          { id: 7, context: 'kind-dev' },
+          { id: 8, context: '' },
+        ],
+      };
+
+      const result = await getHandler('undo-manifest-context-move')(
+        mockEvent,
+        move
+      );
+
+      expect(result).toEqual({ success: true, data: 2 });
+      expect(manifestDb.undoContextMove).toHaveBeenCalledWith(move);
+    });
+
+    it.each([
+      ['nothing', undefined, /invalid context move/i],
+      ['no list of manifests', { context: 'prod' }, /invalid context move/i],
+      ['no context', { previous: [] }, /invalid cluster context/i],
+      [
+        'a bad manifest id',
+        { context: 'prod', previous: [{ id: '7', context: '' }] },
+        /invalid manifest id/i,
+      ],
+      [
+        'an empty place in the list',
+        { context: 'prod', previous: [null] },
+        /invalid manifest id/i,
+      ],
+      [
+        'a manifest without what it had',
+        { context: 'prod', previous: [{ id: 7 }] },
+        /invalid cluster context/i,
+      ],
+    ])('refuses %s', async (_what, move, why) => {
+      const result = await getHandler('undo-manifest-context-move')(
+        mockEvent,
+        move
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(why);
+      expect(manifestDb.undoContextMove).not.toHaveBeenCalled();
     });
   });
 

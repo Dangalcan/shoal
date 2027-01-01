@@ -3,6 +3,7 @@ import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { ApplyFolderModal } from '../features/manifests/ApplyFolderModal';
 import { ApplyManifestModal } from '../features/manifests/ApplyManifestModal';
 import { FolderBreadcrumbs } from '../features/manifests/FolderBreadcrumbs';
+import { FolderContextModal } from '../features/manifests/FolderContextModal';
 import { ExampleTemplatesModal } from '../features/manifests/ExampleTemplatesModal';
 import { ManifestEditorModal } from '../features/manifests/ManifestEditorModal';
 import { DiscardChangesModal } from '../features/manifests/DiscardChangesModal';
@@ -12,15 +13,24 @@ import { ManifestsHeader } from '../features/manifests/ManifestsHeader';
 import { ManifestsGrid } from '../features/manifests/ManifestsGrid';
 import { useManifestsPage } from '../features/manifests/useManifestsPage';
 import type { FolderApply } from '../features/manifests/useFolderApply';
+import type { FolderContext } from '../features/manifests/useFolderContext';
 import type { ManifestApply } from '../features/manifests/useManifestActions';
 
-interface ApplyDialogsProps {
+interface ClusterDialogsProps {
   apply: ManifestApply;
   folderApply: FolderApply;
+  folderContext: FolderContext;
 }
 
-/** The Apply dialog of a manifest and the one of a folder, while open. */
-function ApplyDialogs({ apply, folderApply }: ApplyDialogsProps) {
+/**
+ * The dialogs that say to which cluster something goes, while open: Apply, of
+ * a manifest or of a folder, and Change Context of a folder.
+ */
+function ClusterDialogs({
+  apply,
+  folderApply,
+  folderContext,
+}: ClusterDialogsProps) {
   return (
     <>
       {apply.target && (
@@ -45,6 +55,15 @@ function ApplyDialogs({ apply, folderApply }: ApplyDialogsProps) {
           outcomes={folderApply.outcomes}
           onClose={folderApply.close}
           onApply={folderApply.confirm}
+        />
+      )}
+      {folderContext.target && (
+        <FolderContextModal
+          folder={folderContext.target}
+          manifests={folderContext.manifests}
+          running={folderContext.running}
+          onClose={folderContext.close}
+          onMove={folderContext.confirm}
         />
       )}
     </>
@@ -81,6 +100,7 @@ export function Manifests() {
         onDropManifest={folders.moveManifestToFolder}
         onDropFolder={folders.moveFolder}
         onApplyFolder={folderApply.request}
+        onChangeContext={page.folderContext.request}
       />
 
       <ManifestEditorModal
@@ -99,7 +119,11 @@ export function Manifests() {
         variant="danger"
       />
 
-      <ApplyDialogs apply={actions.apply} folderApply={folderApply} />
+      <ClusterDialogs
+        apply={actions.apply}
+        folderApply={folderApply}
+        folderContext={page.folderContext}
+      />
 
       {page.isExamplesOpen && (
         <ExampleTemplatesModal
