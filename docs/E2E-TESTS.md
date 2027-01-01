@@ -206,6 +206,12 @@ Windows against the app copied out of each `.dmg`: Apple silicon on
 `macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
 Docker either.
 
+GitHub has few Apple silicon runners. A job that gets none in about 15 minutes
+ends cancelled, with no steps, and the whole run is red. `rerun.yml` looks at
+every run that ends red and starts such a job again, up to three attempts in
+all. A job that started and failed is not started again. After the third
+attempt, **Re-run failed jobs** does it by hand.
+
 ### Compatibility
 
 `compatibility.yml` checks what [COMPATIBILITY.md](COMPATIBILITY.md) promises,
