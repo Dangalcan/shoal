@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -189,6 +189,73 @@ export function Checkbox({
       />
       <span>{children}</span>
     </label>
+  );
+}
+
+export interface RadioOption {
+  value: string;
+  label: React.ReactNode;
+  /** A line under the label that says more about it. */
+  hint?: React.ReactNode;
+}
+
+interface RadioGroupProps {
+  /** The chosen one. None is chosen while it is undefined. */
+  value: string | undefined;
+  onChange: (value: string) => void;
+  options: RadioOption[];
+  /** What is chosen here, for a screen reader. */
+  ariaLabel: string;
+  disabled?: boolean;
+  /** Takes the focus, and the scroll, to the chosen one when it appears. */
+  autoFocus?: boolean;
+  className?: string;
+}
+
+/** One of a few, with all of them in sight. For a long list, `Select`. */
+export function RadioGroup({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+  disabled,
+  autoFocus,
+  className,
+}: RadioGroupProps) {
+  const id = useId();
+  return (
+    <div
+      className={cn('ui-radio-group', className)}
+      role="radiogroup"
+      aria-label={ariaLabel}
+    >
+      {options.map((option, i) => (
+        <label key={option.value} className="ui-radio">
+          <input
+            type="radio"
+            className="ui-radio__input"
+            name={id}
+            value={option.value}
+            checked={option.value === value}
+            disabled={disabled}
+            autoFocus={autoFocus && option.value === value}
+            aria-labelledby={`${id}-${i}`}
+            aria-describedby={option.hint ? `${id}-${i}-hint` : undefined}
+            onChange={() => onChange(option.value)}
+          />
+          <span className="ui-radio__text">
+            <span id={`${id}-${i}`} className="ui-radio__label">
+              {option.label}
+            </span>
+            {option.hint && (
+              <span id={`${id}-${i}-hint`} className="ui-radio__hint">
+                {option.hint}
+              </span>
+            )}
+          </span>
+        </label>
+      ))}
+    </div>
   );
 }
 

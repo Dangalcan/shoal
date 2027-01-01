@@ -191,6 +191,7 @@ describe('what plugins may use', () => {
       'K8sUI.Button takes HTML attributes',
       'K8sUI.Td.align?: "center" | "left" | "right"',
       'K8sUI.Checkbox.onChange(checked: boolean): void',
+      'K8sUI.RadioGroup.ariaLabel: string',
       'CSS --color-error-bg',
       'CSS --series-8',
       'CSS --plugin-gradient-enabled',

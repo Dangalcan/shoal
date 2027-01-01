@@ -1,5 +1,5 @@
 /* Field.scss — K8sUI SearchInput, Select and TextArea, styled like the
-   namespace selector, and Checkbox. */
+   namespace selector, Checkbox and RadioGroup. */
 @use '../../mixins' as *;
 
 /* Kit styles sit in the components layer: app pages (unlayered) and
@@ -99,11 +99,17 @@
     }
   }
 
-  .ui-checkbox {
+  .ui-radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+  }
+
+  .ui-checkbox,
+  .ui-radio {
     display: flex;
     align-items: flex-start;
     gap: var(--spacing-sm);
-    width: fit-content;
     font-size: var(--font-size-sm);
     line-height: 1.5;
     color: var(--text-primary);
@@ -121,6 +127,30 @@
 
     &:has(:disabled) {
       cursor: default;
+    }
+  }
+
+  .ui-checkbox {
+    width: fit-content;
+  }
+
+  .ui-radio {
+    &__text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+
+    /* The title of what its hint says */
+    &__label:has(+ &__hint) {
+      font-weight: 600;
+    }
+
+    &__hint {
+      font-size: var(--font-size-xs);
+      line-height: 1.4;
+      color: var(--text-secondary);
     }
   }
 

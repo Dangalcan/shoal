@@ -41,3 +41,7 @@
   --warning-text: hsl(31 92% 35%);
   --error-text: hsl(360 100% 43%);
 }
+
+.notification__description {
+  white-space: pre-line;
+}

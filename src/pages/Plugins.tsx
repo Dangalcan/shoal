@@ -211,7 +211,7 @@ export default function Plugins() {
         <div className="plugins__loading">
           <Loader2
             size={48}
-            className="animate-spin"
+            className="icon-spin"
             style={{ color: 'var(--color-primary)' }}
           />
           <p>Loading plugins...</p>
@@ -255,7 +255,7 @@ export default function Plugins() {
             disabled={importing}
           >
             {importing ? (
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={16} className="icon-spin" />
             ) : (
               <Upload size={16} />
             )}

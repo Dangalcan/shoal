@@ -86,8 +86,8 @@ All notable changes to Shoal are documented here. The format follows
 - A CronJob has a **Run Now** button, which creates a Job from it without waiting
   for its schedule. Shoal asks first and says the name of the Job. It works on a
   suspended CronJob too, which stays suspended.
-- The UI kit of the plugins (`window.K8sUI`) has `Checkbox` and `Notice`, a warning
-  with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
+- The UI kit of the plugins (`window.K8sUI`) has `Checkbox`, `RadioGroup` (one of a
+  few) and `Notice`, a warning with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
   line of the message on its own. The four `--plugin-gradient-*` tokens are now in
   the guide, and white text can be read on them.
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
@@ -145,6 +145,10 @@ All notable changes to Shoal are documented here. The format follows
   keep clear of the last buttons of a page, and of those of an open dialog.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
+- Plugins get the Tailwind classes that the
+  [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
+  The guide already said not to rely on the rest: they were there only because
+  the app used them, and now it uses none.
 
 ### Fixed
 

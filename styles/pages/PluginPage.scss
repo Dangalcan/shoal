@@ -1,6 +1,7 @@
 /* PluginPage.scss — the host around a plugin's page frame.
    The host adds no padding: the plugin's K8sUI `Page` owns it, so a plugin
    can also lay out edge to edge (a log viewer, a graph). */
+@use '../mixins' as *;
 
 .plugin-page-container {
   display: flex;
@@ -21,4 +22,29 @@
   color: var(--text-primary);
   background-color: var(--card-bg);
   border-bottom: 1px solid var(--border-color);
+}
+
+.plugin-page-frame {
+  flex: 1;
+}
+
+/* In place of the frame: it loads, or there is no page to show. */
+.plugin-page-message {
+  @include flex-center(column, var(--spacing-md));
+  height: 100%;
+  padding: var(--spacing-xl);
+  text-align: center;
+
+  h2 {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__warning {
+    color: var(--color-warning);
+  }
+
+  &__error {
+    color: var(--color-error);
+  }
 }

@@ -1,17 +1,17 @@
-@import 'tailwindcss';
-/* Plugin folders are other repositories or bundled plugins: dev must give them the CSS an installed plugin gets. */
-@source not '../plugins';
+@import 'tailwindcss' source(none);
 
 /*
- * Tailwind for Shoal, plus the plugin utility contract.
+ * The base styles of Tailwind, and the plugin utility contract. The app itself
+ * is written in SCSS: src/test/styles/app-classes.test.ts keeps Tailwind out
+ * of it.
  *
- * Tailwind only writes the utilities it finds in the app's own sources, and
- * plugin frames receive a copy of this CSS. A plugin installed by a user is
- * never scanned, so everything a plugin may rely on is listed below with
- * `@source inline(...)`. That list is the contract: docs/PLUGINS_GUIDE.md
- * documents it, docs/plugin-utilities.txt is the generated class list, and
- * src/test/styles/tailwind-contract.test.ts keeps both in step. Removing a
- * class from here breaks plugins: treat it as a breaking change.
+ * Plugin frames receive a copy of this CSS. `source(none)`: Tailwind looks for
+ * classes nowhere, so everything a plugin may rely on is listed below with
+ * `@source inline(...)`, and there is nothing else. That list is the contract:
+ * docs/PLUGINS_GUIDE.md documents it, docs/plugin-utilities.txt is the
+ * generated class list, and src/test/styles/tailwind-contract.test.ts keeps
+ * both in step. Removing a class from here breaks plugins: treat it as a
+ * breaking change.
  */
 
 /* `dark:` follows the app's theme toggle, not the operating system. */

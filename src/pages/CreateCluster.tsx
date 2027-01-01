@@ -97,7 +97,6 @@ export function CreateCluster() {
             type="button"
             variant="ghost"
             size="lg"
-            className="cancel-button"
             onClick={() => (busy ? cancel() : navigate('/clusters'))}
             disabled={creation?.cancelling}
           >
