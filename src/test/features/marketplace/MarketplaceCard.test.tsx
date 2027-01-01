@@ -130,6 +130,8 @@ describe('MarketplaceCard ownership states', () => {
 
     expect(installPlugin).toHaveBeenCalledWith('helm-manager');
     expect(onOpenDetail).not.toHaveBeenCalled();
+    // The install has ended.
+    expect(await screen.findByRole('button', { name: 'Update' })).toBeEnabled();
   });
 
   it('installs a free plugin from the card without opening its details', async () => {

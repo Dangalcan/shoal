@@ -122,6 +122,12 @@ describe('ClusterDetails Page', () => {
   });
 
   it('should handle namespace selection changes', async () => {
+    const [pod] = mockPods;
+    const coredns = { ...pod, metadata: { ...pod.metadata, name: 'coredns' } };
+    mockApi.getResources.mockImplementation(async ({ namespace }) => ({
+      success: true,
+      data: namespace === 'kube-system' ? [coredns] : mockPods,
+    }));
     await renderPage();
     const selector = screen.getByLabelText(
       'Namespace Selector'
@@ -131,6 +137,8 @@ describe('ClusterDetails Page', () => {
     );
     fireEvent.change(selector, { target: { value: 'kube-system' } });
     expect(selector.value).toBe('kube-system');
+    expect(await screen.findByText('coredns')).toBeInTheDocument();
+    expect(screen.queryByText(pod.metadata.name)).toBeNull();
   });
 
   it('should close settings dropdown with X button', async () => {

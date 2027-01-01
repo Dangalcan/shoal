@@ -64,10 +64,10 @@ function answerResources(
   });
 }
 
+/** The page, with the answers to what it asks when it appears. */
 async function renderPage(sdk: FakePluginSdk) {
   const { page } = await loadPluginRenderer('namespace-watcher', sdk);
-  const view = render(React.createElement(page!));
-  return view;
+  return act(async () => render(React.createElement(page!)));
 }
 
 /** The figure of a stat card, found by its label. */

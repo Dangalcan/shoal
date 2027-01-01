@@ -65,10 +65,11 @@ const clusterHas = (
 const dialog = () => within(screen.getByRole('dialog'));
 const button = (name: string) => dialog().getByRole('button', { name });
 
-/** Opens the dialog from the card of a cluster. */
+/** Opens the dialog from the card of a cluster, with what Docker answers. */
 async function openDialog(context = 'kind-dev') {
   await renderInApp(<Clusters />, { api });
-  fireEvent.click(await screen.findByTitle(`Load image into ${context}`));
+  const open = await screen.findByTitle(`Load image into ${context}`);
+  await act(async () => fireEvent.click(open));
 }
 
 /** Chooses the first image and starts to load it. */

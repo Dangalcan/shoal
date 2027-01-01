@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { toast } from 'sonner';
 import { useNamespaces } from '../../hooks/useNamespaces';
@@ -13,7 +13,8 @@ describe('useNamespaces', () => {
     mockApi = createMockElectronAPI();
   });
 
-  it('should return empty namespaces initially', () => {
+  it('should return empty namespaces until the cluster answers', () => {
+    mockApi.getNamespaces = vi.fn(() => new Promise(() => {}));
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <ApiProvider api={mockApi}>{children}</ApiProvider>
     );
@@ -103,9 +104,6 @@ describe('useNamespaces', () => {
     // Wait for init load
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    // Update
-    const { act } = await import('@testing-library/react');
-
     act(() => {
       result.current.setSelectedNamespace('custom-ns');
     });
@@ -126,13 +124,14 @@ describe('useNamespaces', () => {
       { wrapper, initialProps: { ctx: 'ctx-1' } }
     );
     expect(result.current.selectedNamespace).toBe('team-a');
+    await waitFor(() => expect(result.current.loading).toBe(false));
 
-    const { act } = await import('@testing-library/react');
     act(() => result.current.setSelectedNamespace('custom-ns'));
     expect(result.current.selectedNamespace).toBe('custom-ns');
 
     rerender({ ctx: 'ctx-2' });
     expect(result.current.selectedNamespace).toBe('team-a');
+    await waitFor(() => expect(result.current.loading).toBe(false));
     window.localStorage.removeItem('k8s_desktop_default_namespace');
   });
 

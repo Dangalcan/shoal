@@ -58,7 +58,7 @@ describe('what React says is wrong', () => {
     expect(takeReactMistakes()).toEqual([]);
   });
 
-  it('leaves out an update that the test did not wait for', async () => {
+  it('is kept: an update that the test does not wait for', async () => {
     let count: (value: number) => void = () => {};
     function Counter() {
       const [value, setValue] = useState(0);
@@ -68,7 +68,9 @@ describe('what React says is wrong', () => {
     const { container } = render(h(Counter));
     count(1);
     await waitFor(() => expect(container).toHaveTextContent('1'));
-    expect(takeReactMistakes()).toEqual([]);
+    expect(takeReactMistakes()).toEqual([
+      expect.stringContaining('not wrapped in act('),
+    ]);
   });
 
   it('leaves out what the app writes', () => {

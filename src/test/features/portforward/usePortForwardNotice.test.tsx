@@ -44,8 +44,10 @@ async function openShoal(route: string) {
   return {
     listeners,
     unmount,
-    close: (error?: string) =>
-      act(() => listeners.forEach((listener) => listener(forward, error))),
+    close: (error?: string) => {
+      api.portForwardList.mockResolvedValue({ success: true, data: [] });
+      act(() => listeners.forEach((listener) => listener(forward, error)));
+    },
   };
 }
 
@@ -77,6 +79,7 @@ describe('a tunnel that closes by itself', () => {
     await screen.findByText('service/web');
 
     close('error: lost connection to pod');
+    await screen.findByText('No active port forwards');
 
     expect(mockToast.warning).toHaveBeenCalledTimes(1);
   });

@@ -139,6 +139,7 @@ describe('PodViewerModal', () => {
 
   it('should close when close button is clicked', async () => {
     render(<PodViewerModal {...defaultProps} />);
+    await screen.findByText('pod-1');
     const closeBtn = screen.getByText('Close');
     fireEvent.click(closeBtn);
     expect(defaultProps.onClose).toHaveBeenCalled();

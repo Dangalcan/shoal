@@ -94,27 +94,6 @@ describe('PluginProvider', () => {
     expect(mockApi.checkForPluginUpdates).toHaveBeenCalled();
   });
 
-  it('reloads the plugin list when the main process reports a state change', async () => {
-    let listener: (() => void) | undefined;
-    mockApi.onPluginStateChanged.mockImplementation((cb: () => void) => {
-      listener = cb;
-      return () => {};
-    });
-
-    render(
-      <PluginProvider>
-        <TestComponent />
-      </PluginProvider>
-    );
-    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull());
-    const before = mockApi.getPlugins.mock.calls.length;
-
-    listener?.();
-    await waitFor(() =>
-      expect(mockApi.getPlugins.mock.calls.length).toBeGreaterThan(before)
-    );
-  });
-
   it('keeps the loaded list on screen while a state change refreshes it', async () => {
     let listener: (() => void) | undefined;
     mockApi.onPluginStateChanged.mockImplementation((cb: () => void) => {
