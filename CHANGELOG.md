@@ -83,6 +83,10 @@ All notable changes to Shoal are documented here. The format follows
 - A CronJob has a **Run Now** button, which creates a Job from it without waiting
   for its schedule. Shoal asks first and says the name of the Job. It works on a
   suspended CronJob too, which stays suspended.
+- The UI kit of the plugins (`window.K8sUI`) has `Checkbox` and `Notice`, a warning
+  with a button. Its `ErrorState` takes `retrying` and `retryLabel`, and shows each
+  line of the message on its own. The four `--plugin-gradient-*` tokens are now in
+  the guide, and white text can be read on them.
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
   dialog says what can go wrong: its containers may still run, and a StatefulSet
   can have two copies of it at once.
@@ -108,9 +112,41 @@ All notable changes to Shoal are documented here. The format follows
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
+- The buttons of a row of the resource tables show at the end of the row, over
+  the last columns, and stay in sight when the table scrolls to the side. They
+  were beside the name and took its room, also while they were hidden.
+- The grey of the secondary text (`--text-muted`) is darker in light and lighter
+  in dark. Plugins that use it get the new one.
 
 ### Fixed
 
+- The buttons of a row of the resource tables show when the keyboard reaches
+  them. They got the focus and stayed invisible.
+- A column of the resource tables can be made narrower than its longest text,
+  which is then cut and complete in its tooltip. One long name used to push the
+  other columns out of the window. **Name** is wider from the start, so that the
+  pods of a deployment can be told apart. Of the widths saved by 0.10.0, only the
+  ones wider than the new default count: there, to make a column narrow did
+  nothing that you could see.
+- The name of a context is whole in the context switcher and in the dialogs that
+  act on one, such as **Apply Manifest**. A long one was cut, and the names that
+  EKS and GKE give differ only at the end: two of them looked the same, and the
+  dialog did not say to which cluster the manifest was going.
+- Grey text, badges, some buttons and the links of the sidebar have enough
+  contrast to read in all the app, in light and in dark. Most of it was between 2.4
+  and 3.3, and the accessibility guidelines (WCAG AA) ask for 4.5.
+- In Migrate, the notification of a failed conversion goes away when another one
+  starts. It stayed beside the files of the new one, as if it were about them.
+- With the setting of the system that reduces motion, dialogs, cards and pages
+  appear without moving.
+- The icon that turns while a plugin is installed, activated or removed is round
+  again. It was a blue square.
+- The field of the **New Folder** and **Rename Folder** dialogs looks like the
+  other fields. The error of a plugin that failed, and the one of the Plugins page,
+  have their colours.
+- In a narrow window, the buttons of the Manifests page go to a second line, and
+  the lines of the Port Forwards table reach its end. In a wide one, the
+  background of Clusters, Create Cluster and Settings fills the page.
 - The Last Schedule column of CronJobs shows how long ago the CronJob last ran,
   as `kubectl get cronjobs` does (`32s`, `5m30s`, `3d4h`), with the full local
   date as the tooltip. A CronJob that has not run shows `<none>` instead of

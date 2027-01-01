@@ -6,6 +6,8 @@
  */
 
 import { useState, useMemo } from 'react';
+import { SearchX } from 'lucide-react';
+import { EmptyState, ErrorState, LoadingState } from '../../components/ui';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useItemModal } from '../../hooks/useItemModal';
@@ -127,17 +129,18 @@ export function MarketplaceList() {
           />
 
           {loading && plugins.length === 0 ? (
-            <div className="loading-state">
-              <span className="spinner" />
-              <p>Loading marketplace...</p>
-            </div>
+            <LoadingState
+              className="loading-state"
+              label="Loading marketplace..."
+            />
           ) : error ? (
-            <div className="error-state">
-              <p>{error}</p>
-              <button className="btn btn--secondary" onClick={fetchPlugins}>
-                Try Again
-              </button>
-            </div>
+            <ErrorState
+              className="page-error error-state"
+              title="The marketplace could not be loaded"
+              message={error}
+              onRetry={fetchPlugins}
+              retryLabel="Try Again"
+            />
           ) : (
             <>
               {featuredPlugins.length > 0 && (
@@ -179,13 +182,15 @@ export function MarketplaceList() {
                     ))}
                   </div>
                 ) : (
-                  <div className="empty-state">
-                    <p>
-                      {search
+                  <EmptyState
+                    className="empty-state"
+                    icon={<SearchX size={32} />}
+                    title={
+                      search
                         ? `No plugins found matching "${search}"`
-                        : 'No plugins in this category yet.'}
-                    </p>
-                  </div>
+                        : 'No plugins in this category yet.'
+                    }
+                  />
                 )}
               </section>
             </>

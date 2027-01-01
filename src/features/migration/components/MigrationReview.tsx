@@ -243,13 +243,9 @@ function ImportForm({
   onReset,
 }: ImportFormProps) {
   const startOver = (
-    <button
-      className="migration-page__secondary-btn"
-      onClick={onReset}
-      disabled={importing}
-    >
+    <Button variant="secondary" onClick={onReset} disabled={importing}>
       Start over
-    </button>
+    </Button>
   );
   if (manifestCount === 0) {
     return (
@@ -282,18 +278,14 @@ function ImportForm({
       </p>
       <div className="migration-page__actions">
         {startOver}
-        <button
-          className="migration-page__primary-btn"
-          onClick={onImport}
-          disabled={importing}
-        >
+        <Button onClick={onImport} disabled={importing}>
           {importing ? (
             <Loader2 size={14} className="animate-spin" />
           ) : (
             <Download size={14} />
           )}
           Import {manifestCount} manifests
-        </button>
+        </Button>
       </div>
     </div>
   );

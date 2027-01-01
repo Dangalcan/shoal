@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Container, Loader2 } from 'lucide-react';
+import { CheckCircle2, Container } from 'lucide-react';
+import { Button, LoadingState, PageHeader } from '../components/ui';
 import { useApi } from '../services/api-context';
 import { useToolStatus } from '../hooks/useToolStatus';
 import { useClusterContext } from '../features/clusters/ClusterContext';
@@ -34,15 +35,10 @@ function DoneStep({
         ready.
       </p>
       <div className="migration-page__actions">
-        <button className="migration-page__secondary-btn" onClick={onReset}>
+        <Button variant="secondary" onClick={onReset}>
           Migrate another project
-        </button>
-        <button
-          className="migration-page__primary-btn"
-          onClick={onOpenManifests}
-        >
-          Open Manifests
-        </button>
+        </Button>
+        <Button onClick={onOpenManifests}>Open Manifests</Button>
       </div>
     </div>
   );
@@ -98,14 +94,15 @@ export function Migration() {
 
   return (
     <div className="migration-page">
-      <div className="migration-page__header">
-        <div className="migration-page__title">
-          <Container size={18} color="var(--color-primary)" />
+      <PageHeader
+        compact
+        icon={<Container size={18} />}
+        title={
           <span className="migration-page__title-text">
             Migrate to Kubernetes
           </span>
-        </div>
-      </div>
+        }
+      />
 
       <div className="migration-page__body">
         {step === 'select' && (
@@ -117,10 +114,7 @@ export function Migration() {
             />
 
             {toolRequired && toolStatus.checking && (
-              <div className="migration-page__status">
-                <Loader2 size={20} className="animate-spin" />
-                <span>Checking for {tool}...</span>
-              </div>
+              <LoadingState label={`Checking for ${tool}...`} />
             )}
 
             {toolStatus.missing && (

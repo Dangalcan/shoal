@@ -918,8 +918,16 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
       fireEvent.mouseDown(handle, { clientX: 100 });
       fireEvent.mouseMove(window, { clientX: 200 });
       fireEvent.mouseUp(window);
+      // What the browser does when the drag ends over the header
+      fireEvent.click(nameTh);
+      expect(nameTh).toHaveAttribute('aria-sort', 'none');
 
-      expect(nameTh).toHaveStyle({ width: '300px' });
+      expect(nameTh).toHaveStyle({ width: '420px' });
+
+      // The next click is of the user
+      await new Promise((resolve) => setTimeout(resolve));
+      fireEvent.click(nameTh);
+      expect(nameTh).toHaveAttribute('aria-sort', 'ascending');
     });
 
     it('resizes columns from the keyboard and keeps the width', async () => {
@@ -934,22 +942,22 @@ describe('ClusterDetails Page - Exhaustive Coverage', () => {
       expect(handle).toHaveFocus();
       fireEvent.keyDown(handle, { key: 'ArrowRight' });
       fireEvent.keyDown(handle, { key: 'ArrowRight' });
-      expect(nameTh).toHaveStyle({ width: '220px' });
-      expect(handle).toHaveAttribute('aria-valuenow', '220');
+      expect(nameTh).toHaveStyle({ width: '340px' });
+      expect(handle).toHaveAttribute('aria-valuenow', '340');
 
       fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true });
-      expect(nameTh).toHaveStyle({ width: '170px' });
+      expect(nameTh).toHaveStyle({ width: '290px' });
       expect(
-        JSON.parse(window.localStorage.getItem('columnWidths')!)
-      ).toMatchObject({ name: 170 });
+        JSON.parse(window.localStorage.getItem('tableColumnWidths')!)
+      ).toMatchObject({ name: 290 });
 
       // Never below the 50 px floor; Home restores the default width.
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 6; i++) {
         fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true });
       }
       expect(nameTh).toHaveStyle({ width: '50px' });
       fireEvent.keyDown(handle, { key: 'Home' });
-      expect(nameTh).toHaveStyle({ width: '200px' });
+      expect(nameTh).toHaveStyle({ width: '320px' });
 
       // The keys stayed on the handle: the header cell did not sort.
       expect(nameTh).toHaveAttribute('aria-sort', 'none');

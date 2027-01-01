@@ -40,24 +40,45 @@ interface ErrorStateProps {
   title?: React.ReactNode;
   /** Shows a Retry button. */
   onRetry?: () => void;
+  /** True while the retry runs: the button says so and cannot be pressed. */
+  retrying?: boolean;
+  /** Another text for the button ("Retry"). */
+  retryLabel?: string;
   className?: string;
 }
 
-/** Something failed: the message on the error surface, with Retry. */
+/**
+ * Something failed: the message on the error surface, with Retry. In the place
+ * of a list it says that the list could not be read, not that it is empty; keep
+ * it there while the retry runs.
+ */
 export function ErrorState({
   message,
   title = 'Something went wrong',
   onRetry,
+  retrying,
+  retryLabel = 'Retry',
   className,
 }: ErrorStateProps) {
   return (
-    <div role="alert" className={cn('ui-error', className)}>
+    <div className={cn('ui-error', className)}>
       <AlertCircle className="ui-error__icon" size={32} aria-hidden="true" />
-      <p className="ui-error__title">{title}</p>
-      <p className="ui-error__message">{message}</p>
+      {/* Without the button: its text changes with each retry, and an alert is
+          read again when something in it changes. */}
+      <div role="alert" className="ui-error__text">
+        <p className="ui-error__title">{title}</p>
+        <p className="ui-error__message">{message}</p>
+      </div>
       {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry}>
-          <RotateCw size={14} /> Retry
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          icon={<RotateCw size={14} />}
+          loading={retrying}
+          onClick={() => onRetry()}
+        >
+          {retrying ? 'Retrying…' : retryLabel}
         </Button>
       )}
     </div>

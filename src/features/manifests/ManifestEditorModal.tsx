@@ -22,7 +22,7 @@ export function ManifestEditorModal({ editor }: ManifestEditorModalProps) {
             Cancel
           </button>
           <button
-            className="btn btn--primary btn--md add-btn"
+            className="btn btn--primary btn--md"
             onClick={editor.save}
             disabled={!form.name || !form.content}
           >

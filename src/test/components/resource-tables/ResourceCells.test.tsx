@@ -25,6 +25,19 @@ describe('TextCell', () => {
     const cell = screen.getByRole('cell', { name: 'value' });
     expect(cell).toHaveClass(`table-cell ${className}`, { exact: true });
   });
+
+  it('has its text as the tooltip, for a column narrower than it', () => {
+    render(inRow(<TextCell content="a-long-value" />));
+    expect(screen.getByRole('cell')).toHaveAttribute('title', 'a-long-value');
+  });
+
+  it('keeps a tooltip of its own', () => {
+    render(inRow(<TextCell content="5m" title="30/12/2026, 17:00" />));
+    expect(screen.getByRole('cell')).toHaveAttribute(
+      'title',
+      '30/12/2026, 17:00'
+    );
+  });
 });
 
 describe('NameCell', () => {
