@@ -355,6 +355,8 @@ test.describe('kubectl missing', () => {
       hidden.kubectl === null,
       'kubectl is not installed on this machine'
     );
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    await expect(window.locator('.tool-missing')).toBeVisible();
     // "Install" it: the first mirror folder gets the real binary back, and
     // the app must notice without a restart.
     fs.symlinkSync(
