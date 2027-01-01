@@ -3,7 +3,15 @@
  * Installing from the catalog, on a real disk and with real archives. Only the
  * network and the plugin manager are stand-ins.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
@@ -36,8 +44,10 @@ vi.mock('../utils/env-utils', async (importOriginal) => ({
 }));
 
 import {
-  deleteReplacedVersions,
-  installFromCatalog,
+  deleteLeftovers,
+  discardStaged,
+  installStaged,
+  stagePlugin,
 } from '../services/marketplace/plugin-installer';
 import { pluginManager } from '../services/plugins/plugin-manager';
 import { signatureService } from '../services/security/signature-service';
@@ -95,7 +105,20 @@ function installedFiles(): Record<string, string> {
   );
 }
 
-const NEW_FILES = { 'plugin.json': '{"version":"2.0.0"}', 'index.js': 'new' };
+const manifest = (changes: object = {}) =>
+  JSON.stringify({
+    id: 'p1',
+    name: 'Plugin 1',
+    version: '2.0.0',
+    description: 'Does one thing.',
+    author: 'Shoal Team',
+    main: 'index.js',
+    license: { type: 'free' },
+    permissions: ['ui'],
+    ...changes,
+  });
+
+const NEW_FILES = { 'plugin.json': manifest(), 'index.js': 'new' };
 const OLD_FILES = { 'plugin.json': '{"version":"1.0.0"}', 'gone.js': 'old' };
 
 function installOld() {
@@ -122,16 +145,20 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 });
 });
 
+/** Both steps, with nobody to ask in between. */
+const install = async (plugin: MarketplaceEntry) =>
+  installStaged(await stagePlugin(plugin));
+
 /** Nothing of an install is left behind, whether it worked or not. */
 function expectTidy() {
   expect(fs.existsSync(incoming) ? fs.readdirSync(incoming) : []).toEqual([]);
 }
 
-describe('installFromCatalog', () => {
+describe('installing from the catalog', () => {
   it('installs a plugin that is not there', async () => {
     const zip = archive(NEW_FILES);
     serve(zip);
-    await installFromCatalog(entry({ checksum: sha256(zip) }));
+    await install(entry({ checksum: sha256(zip) }));
 
     expect(installedFiles()).toEqual(NEW_FILES);
     expect(replacePlugin).toHaveBeenCalledWith('p1', expect.any(Function));
@@ -141,9 +168,7 @@ describe('installFromCatalog', () => {
   it('leaves no file of the old version when it updates', async () => {
     installOld();
     serve(archive(NEW_FILES));
-    expect(await installFromCatalog(entry())).toEqual({
-      previousVersionAt: null,
-    });
+    expect(await install(entry())).toBeNull();
     expect(installedFiles()).toEqual(NEW_FILES);
     expectTidy();
   });
@@ -151,9 +176,13 @@ describe('installFromCatalog', () => {
   it('copies a plugin that comes with the app', async () => {
     const source = path.join(root, 'app', 'plugins', 'p1');
     fs.mkdirSync(source, { recursive: true });
+    fs.writeFileSync(path.join(source, 'plugin.json'), manifest());
     fs.writeFileSync(path.join(source, 'index.js'), 'bundled');
-    await installFromCatalog(entry({ downloadUrl: 'local://p1.zip' }));
-    expect(installedFiles()).toEqual({ 'index.js': 'bundled' });
+    await install(entry({ downloadUrl: 'local://p1.zip' }));
+    expect(installedFiles()).toEqual({
+      'plugin.json': manifest(),
+      'index.js': 'bundled',
+    });
     expect(fs.existsSync(source)).toBe(true);
   });
 
@@ -161,7 +190,7 @@ describe('installFromCatalog', () => {
     beforeEach(installOld);
 
     async function expectRefused(plugin: MarketplaceEntry, reason: string) {
-      await expect(installFromCatalog(plugin)).rejects.toThrow(reason);
+      await expect(install(plugin)).rejects.toThrow(reason);
       expect(installedFiles()).toEqual(OLD_FILES);
       expectTidy();
     }
@@ -216,6 +245,16 @@ describe('installFromCatalog', () => {
       expect(replacePlugin).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['it is another plugin', manifest({ id: 'p2' }), 'has the plugin "p2"'],
+      ['its manifest is not valid', manifest({ main: '' }), 'field: main'],
+      ['its manifest is not JSON', 'nothing', 'not valid JSON'],
+    ])('%s', async (_what, text, reason) => {
+      serve(archive({ ...NEW_FILES, 'plugin.json': text }));
+      await expectRefused(entry(), reason);
+      expect(replacePlugin).not.toHaveBeenCalled();
+    });
+
     it('the app does not have the bundled plugin', async () => {
       await expectRefused(
         entry({ downloadUrl: 'local://p1.zip' }),
@@ -247,6 +286,79 @@ describe('installFromCatalog', () => {
     });
   });
 
+  describe('a plugin that is staged', () => {
+    beforeEach(() => {
+      installOld();
+      serve(archive(NEW_FILES));
+    });
+
+    it('is known by its own manifest and changes nothing', async () => {
+      const staged = await stagePlugin(entry({ name: 'Another name' }));
+
+      expect(staged.manifest).toEqual(JSON.parse(manifest()));
+      expect(installedFiles()).toEqual(OLD_FILES);
+      expect(replacePlugin).not.toHaveBeenCalled();
+      await discardStaged(staged);
+      expectTidy();
+    });
+
+    it('is deleted when Shoal starts again without having installed it', async () => {
+      await stagePlugin(entry());
+
+      await deleteLeftovers();
+
+      expectTidy();
+      expect(installedFiles()).toEqual(OLD_FILES);
+    });
+  });
+
+  describe('when another program has a file of the plugin', () => {
+    const held = Object.assign(new Error('EPERM: not permitted, rename'), {
+      code: 'EPERM',
+    });
+    /** Its rename fails as often as `failures` says, by what it moves. */
+    function holdWhile(isHeld: (from: string) => boolean, failures: number) {
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+      const { rename } = fs.promises;
+      let left = failures;
+      return vi
+        .spyOn(fs.promises, 'rename')
+        .mockImplementation(async (from, to) => {
+          if (isHeld(String(from)) && left-- > 0) throw held;
+          return rename(from, to);
+        });
+    }
+    beforeEach(() => {
+      installOld();
+      serve(archive(NEW_FILES));
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([
+      ['the version that is installed', 'plugins' + path.sep + 'p1'],
+      ['the new version', path.sep + 'new'],
+    ])('waits for it to let go of %s', async (_, folder) => {
+      const rename = holdWhile((from) => from.endsWith(folder), 2);
+
+      await install(entry());
+
+      expect(rename).toHaveBeenCalledTimes(4);
+      expect(installedFiles()).toEqual(NEW_FILES);
+      expectTidy();
+    });
+
+    it('says so when it does not, and leaves the plugin as it was', async () => {
+      holdWhile((from) => from.endsWith(path.sep + 'new'), Infinity);
+
+      await expect(install(entry())).rejects.toThrow(
+        'Another program is using the files of Plugin 1. Close it and try again'
+      );
+
+      expect(installedFiles()).toEqual(OLD_FILES);
+      expectTidy();
+    });
+  });
+
   describe('when the old version cannot be deleted', () => {
     /** Updates while something holds the old version, and says where it is. */
     async function updateWhileBusy() {
@@ -255,7 +367,7 @@ describe('installFromCatalog', () => {
       const rm = vi
         .spyOn(fs.promises, 'rm')
         .mockRejectedValueOnce(new Error('EBUSY'));
-      const { previousVersionAt } = await installFromCatalog(entry());
+      const previousVersionAt = await install(entry());
       expect(rm.mock.calls[0]![0]).toBe(previousVersionAt);
       rm.mockRestore();
       return previousVersionAt!;
@@ -274,7 +386,7 @@ describe('installFromCatalog', () => {
     it('deletes it when Shoal starts again', async () => {
       await updateWhileBusy();
 
-      await deleteReplacedVersions();
+      await deleteLeftovers();
 
       expectTidy();
       expect(installedFiles()).toEqual(NEW_FILES);
@@ -286,11 +398,11 @@ describe('installFromCatalog', () => {
         .spyOn(fs.promises, 'rm')
         .mockRejectedValueOnce(new Error('EBUSY'));
 
-      await deleteReplacedVersions();
+      await deleteLeftovers();
       expect(fs.existsSync(left)).toBe(true);
       rm.mockRestore();
 
-      await deleteReplacedVersions();
+      await deleteLeftovers();
       expectTidy();
     });
   });
@@ -301,7 +413,7 @@ describe('installFromCatalog', () => {
     fs.mkdirSync(only, { recursive: true });
     fs.writeFileSync(path.join(only, 'plugin.json'), '{}');
 
-    await deleteReplacedVersions();
+    await deleteLeftovers();
 
     expect(fs.existsSync(path.join(only, 'plugin.json'))).toBe(true);
   });
@@ -313,19 +425,19 @@ describe('installFromCatalog', () => {
     fs.mkdirSync(incoming, { recursive: true });
     fs.symlinkSync(elsewhere, path.join(incoming, 'p1-1'), 'junction');
 
-    await deleteReplacedVersions();
+    await deleteLeftovers();
 
     expect(fs.existsSync(path.join(elsewhere, 'old'))).toBe(true);
   });
 
   it('has nothing to delete at the start when nothing was ever installed', async () => {
-    await expect(deleteReplacedVersions()).resolves.toBeUndefined();
+    await expect(deleteLeftovers()).resolves.toBeUndefined();
   });
 
   it('checks the signature of what was downloaded, before it is in place', async () => {
     const check = vi.spyOn(signatureService, 'checkPlugin');
     serve(archive(NEW_FILES));
-    await installFromCatalog(entry());
+    await install(entry());
     expect(check.mock.calls[0]![0]).toContain('plugins-incoming');
     check.mockRestore();
   });
@@ -333,7 +445,7 @@ describe('installFromCatalog', () => {
   it('keeps inside its own folder whatever version the catalog gives', async () => {
     const check = vi.spyOn(signatureService, 'checkPlugin');
     serve(archive(NEW_FILES));
-    await installFromCatalog(entry({ version: '1.0.0/../../../escaped' }));
+    await install(entry({ version: '1.0.0/../../../escaped' }));
     // Asked while it works: afterwards nothing is left, wherever it was.
     const [used] = check.mock.calls[0]!;
     expect(path.relative(incoming, used)).not.toMatch(/^\.\./);

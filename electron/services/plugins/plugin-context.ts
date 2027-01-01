@@ -195,16 +195,24 @@ export function createPluginContext(
       );
     },
 
-    watchResources: (type: string, callback: (event: unknown) => void) => {
+    watchResources: (
+      type: string,
+      callback: (event: unknown) => void,
+      namespace?: string
+    ) => {
       gate('watchResources');
-      const stopWatch = watchResources(type, {
-        onObject: (object) => callback(redact(object)),
-        onProblem: (what, detail) =>
-          log.error(
-            `[PluginContext] ${pluginId}: the watch of ${type} ${what}:`,
-            detail
-          ),
-      });
+      const stopWatch = watchResources(
+        type,
+        {
+          onObject: (object) => callback(redact(object)),
+          onProblem: (what, detail) =>
+            log.error(
+              `[PluginContext] ${pluginId}: the watch of ${type} ${what}:`,
+              detail
+            ),
+        },
+        namespace
+      );
       log.info(`[PluginContext] ${pluginId} started watching ${type}`);
 
       const stop = () => {

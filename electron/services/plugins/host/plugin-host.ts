@@ -226,19 +226,24 @@ export class PluginHostRuntime {
   }
 
   /** Subscribe-style call: register handler, forward to main, no return value. */
+  /** `rest`: the arguments that go after the callback. */
   private subscribe(
     path: string,
     args: unknown[],
-    handler: (...a: unknown[]) => void
+    handler: (...a: unknown[]) => void,
+    rest: unknown[] = []
   ): number {
     const cbId = this.registerCallback(handler);
     // The utility process has no logger of its own; the main process logs
     // what arrives on the logger.* channel under the plugin's id.
-    void this.request(path, args, [{ index: args.length, cbId }]).catch(
-      (error: unknown) => {
-        this.notify('logger.error', [`${path} failed: ${errorMessage(error)}`]);
-      }
-    );
+    void this.request(
+      path,
+      // The main process puts the callback in its place.
+      rest.length > 0 ? [...args, null, ...rest] : args,
+      [{ index: args.length, cbId }]
+    ).catch((error: unknown) => {
+      this.notify('logger.error', [`${path} failed: ${errorMessage(error)}`]);
+    });
     return cbId;
   }
 
@@ -323,12 +328,13 @@ export class PluginHostRuntime {
           }>
         >;
       },
-      watchResources: (type, callback) => {
+      watchResources: (type, callback, namespace) => {
         gate('watchResources');
         const cbId = this.subscribe(
           'kubernetes.watchResources',
           [type],
-          (event) => callback(event)
+          (event) => callback(event),
+          namespace === undefined ? [] : [namespace]
         );
         return () => this.releaseCallback(cbId);
       },

@@ -23,7 +23,9 @@ vi.mock('electron', () => ({
 vi.mock('../services/marketplace/marketplace-service', () => ({
   marketplaceService: {
     getMarketplacePlugins: vi.fn(),
-    installPlugin: vi.fn(),
+    prepareInstall: vi.fn(),
+    installPlugins: vi.fn(),
+    cancelInstall: vi.fn(),
     createCheckout: vi.fn(),
     getCheckoutStatus: vi.fn(),
   },
@@ -33,7 +35,9 @@ const mockEvent = {} as IpcMainInvokeEvent;
 
 const CHANNELS: Array<[string, keyof typeof marketplaceService, unknown[]]> = [
   ['get-marketplace-plugins', 'getMarketplacePlugins', []],
-  ['install-plugin', 'installPlugin', ['resource-monitor']],
+  ['prepare-plugin-install', 'prepareInstall', ['resource-monitor']],
+  ['install-plugin', 'installPlugins', ['some-plan']],
+  ['cancel-plugin-install', 'cancelInstall', ['some-plan']],
   ['create-checkout', 'createCheckout', ['resource-monitor']],
   ['get-checkout-status', 'getCheckoutStatus', ['cs_test_123']],
 ];

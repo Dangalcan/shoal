@@ -7,13 +7,15 @@ const api = {
   openExternal: vi.fn().mockResolvedValue({ success: true, data: true }),
 };
 const activateLicense = vi.fn().mockResolvedValue(undefined);
-const installPlugin = vi.fn().mockResolvedValue(undefined);
+const install = vi.fn().mockResolvedValue(undefined);
+const cancel = vi.fn().mockResolvedValue(undefined);
+const prepareInstall = vi.fn();
 
 vi.mock('../../../services/api-context', () => ({
   useApi: () => api,
 }));
 vi.mock('../../../features/plugins/PluginProvider', () => ({
-  usePlugins: () => ({ activateLicense, installPlugin }),
+  usePlugins: () => ({ activateLicense, prepareInstall }),
 }));
 vi.mock('sonner', () => ({
   toast: {
@@ -28,9 +30,12 @@ import { usePurchasePlugin } from '../../../features/marketplace/usePurchasePlug
 import { toast } from 'sonner';
 
 describe('usePurchasePlugin', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prepareInstall.mockResolvedValue({ install, cancel });
+  });
 
-  it('runs checkout → open → poll → activate → install on success', async () => {
+  it('brings the plugin, then runs checkout → open → poll → activate → install', async () => {
     api.createCheckout.mockResolvedValue({
       success: true,
       data: { sessionId: 'cs_1', url: 'https://pay.test/cs_1' },
@@ -54,7 +59,10 @@ describe('usePurchasePlugin', () => {
     expect(api.openExternal).toHaveBeenCalledWith('https://pay.test/cs_1');
     expect(api.getCheckoutStatus).toHaveBeenCalledWith('cs_1');
     expect(activateLicense).toHaveBeenCalledWith('paid-plugin', 'LIC-XYZ');
-    expect(installPlugin).toHaveBeenCalledWith('paid-plugin');
+    expect(prepareInstall).toHaveBeenCalledWith('paid-plugin');
+    expect(prepareInstall).toHaveBeenCalledBefore(api.createCheckout);
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalled();
     expect(result.current.purchasing).toBe(false);
   });
@@ -73,8 +81,39 @@ describe('usePurchasePlugin', () => {
     });
 
     expect(api.openExternal).not.toHaveBeenCalled();
-    expect(installPlugin).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'when what it needs cannot be installed',
+      () =>
+        prepareInstall.mockRejectedValue(
+          new Error('Paid needs the plugin "b", which cannot be installed')
+        ),
+      'error',
+      'Paid needs the plugin "b", which cannot be installed',
+    ],
+    [
+      'when the user does not want what it needs',
+      () => prepareInstall.mockResolvedValue(null),
+      'info',
+      'Paid was not purchased.',
+    ],
+  ] as const)('starts no payment %s', async (_when, setup, kind, message) => {
+    setup();
+    const { result } = renderHook(() =>
+      usePurchasePlugin('paid-plugin', 'Paid', { pollIntervalMs: 0 })
+    );
+    await act(async () => {
+      await result.current.handlePurchase();
+    });
+
+    expect(api.createCheckout).not.toHaveBeenCalled();
+    expect(toast[kind]).toHaveBeenCalledWith(message, { id: 'toast-id' });
+    expect(result.current.purchasing).toBe(false);
   });
 
   it('reports a distinct timeout when payment never completes in the poll budget', async () => {
@@ -99,7 +138,8 @@ describe('usePurchasePlugin', () => {
 
     expect(api.getCheckoutStatus).toHaveBeenCalledTimes(3);
     expect(activateLicense).not.toHaveBeenCalled();
-    expect(installPlugin).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining('Payment was not confirmed'),
       expect.anything()
@@ -132,7 +172,8 @@ describe('usePurchasePlugin', () => {
 
     expect(polls).toBeLessThan(50);
     expect(activateLicense).not.toHaveBeenCalled();
-    expect(installPlugin).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(toast.info).toHaveBeenCalledWith(
       expect.stringContaining('cancelled'),
       expect.anything()
@@ -224,7 +265,8 @@ describe('usePurchasePlugin', () => {
     expect(toast.error).toHaveBeenCalledWith('Purchase failed', {
       id: 'toast-id',
     });
-    expect(installPlugin).not.toHaveBeenCalled();
+    expect(install).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(result.current.purchasing).toBe(false);
   });
 

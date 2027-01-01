@@ -438,7 +438,8 @@ Runtime feature switches decided by the main process.
 - **Returns**: `Promise<Result<{ marketplace: boolean }>>`
 - `marketplace` is `true` only when the app runs with `MARKETPLACE_ENABLED=true`
   (`npm run dev` sets it). While it is `false`, `getMarketplacePlugins`,
-  `installPlugin`, `createCheckout`, `getCheckoutStatus`,
+  `preparePluginInstall`, `installPlugin`, `cancelPluginInstall`,
+  `createCheckout`, `getCheckoutStatus`,
   `activatePluginLicense` and `startPluginTrial` return
   `{ success: false, error: 'The marketplace is not available in this version' }`,
   and `checkForPluginUpdates` succeeds without contacting any server.
@@ -664,15 +665,43 @@ Fetches the list of plugins available in the marketplace.
 
 - **Returns**: `Promise<Result<MarketplaceEntry[]>>`
 
-### `installPlugin(pluginId)`
+### `preparePluginInstall(pluginId)`
 
-Downloads and installs a plugin from the marketplace, or a newer version of
-one that is installed.
+Downloads a plugin of the marketplace, or a newer version of one that is
+installed, and the plugins it needs: the ones that are not installed or whose
+version does not serve, and the ones that those need. It checks all of them and
+installs none, so that the user can see what comes and what each one can do.
 
 - **Parameters**: `pluginId`: `string`
-- **Returns**: `Promise<Result<PluginInstallation>>`. `previousVersionAt` is the
-  folder of the version it replaced when that could not be deleted, and `null`
-  otherwise. Shoal tries again each time it starts.
+- **Returns**: `Promise<Result<PluginInstallPlan>>`: an `id` for the two calls
+  below, and `plugins` in the order they are installed, the one that was asked
+  for last. Each one has its name, its version, the version it replaces, its
+  permissions and the names of the plugins that need it.
+- **Fails**, with nothing left on the disk, when one of them cannot be had: the
+  marketplace does not have it, or not in a version that serves; it is a paid
+  plugin that is not installed; it does not run on this Shoal; the plugins need
+  each other; or its new version would break another plugin that works.
+
+Each plan ends in `installPlugin` or `cancelPluginInstall`. What was
+downloaded for one that was not answered is deleted the next time Shoal starts.
+
+### `installPlugin(planId)`
+
+Installs the plugins of a plan, the ones that others need first.
+
+- **Parameters**: `planId`: `string`, from `preparePluginInstall`
+- **Returns**: `Promise<Result<PluginInstallation>>`. `previousVersionsAt` has
+  the folders of the versions it replaced that could not be deleted. Shoal tries
+  again each time it starts.
+- When one fails it stops there. That one is left as it was, the ones before it
+  stay installed, and the error says which are which.
+
+### `cancelPluginInstall(planId)`
+
+Deletes what `preparePluginInstall` downloaded.
+
+- **Parameters**: `planId`: `string`
+- **Returns**: `Promise<Result<void>>`
 
 ### `createCheckout(pluginId)`
 

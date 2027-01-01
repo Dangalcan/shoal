@@ -308,43 +308,40 @@ test('uploads YAML files and reports the ones it cannot import @import-manifests
   await expect(card).not.toBeVisible();
 });
 
-test('the other notifications go when one is closed @edit-manifests', async () => {
+test('the other notifications go when one is closed @import-manifests', async () => {
   await clearToasts(window);
   const toasts = window.locator('[data-sonner-toast]');
-  // They wait while the window is hidden, which gives time to have three. The
-  // pointer on them does it too, but they move when the editor opens.
-  const setHidden = (hidden: boolean) =>
-    window.evaluate((value) => {
-      Object.defineProperty(document, 'hidden', { value, configurable: true });
-      document.dispatchEvent(new Event('visibilitychange'));
-    }, hidden);
-  await setHidden(true);
+  const [width, height] = await window.evaluate(() => [
+    innerWidth,
+    innerHeight,
+  ]);
+  // Each of these files is an error. No dialog opens for them: the
+  // notifications make room for one, and the pointer would be left behind.
   for (const name of ['first', 'second', 'third']) {
-    await window.getByRole('button', { name: 'New Manifest' }).click();
-    await window.locator('#manifest-name').fill(`e2e-${name}-${RUN_ID}`);
-    await window.locator('#manifest-content').fill(SAMPLE_YAML);
-    await window.getByRole('button', { name: 'Save Manifest' }).click();
-    await expect(window.getByRole('dialog')).toHaveCount(0);
+    await window.locator('input[type="file"]').setInputFiles({
+      name: `${name}.txt`,
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not a manifest'),
+    });
+    // They wait for the next one while the pointer is on them. `hover()` can
+    // take longer than they last on a slow machine, so the pointer is where
+    // they come, and it moves for the page to know.
+    let move = 0;
+    await expect
+      .poll(async () => {
+        await window.mouse.move(width - 200, height - 120 + (move++ % 2));
+        return toasts
+          .filter({ hasText: `${name}.txt` })
+          .getAttribute('data-expanded');
+      })
+      .toBe('true');
   }
   await expect(toasts).toHaveCount(3);
-  await toasts.first().hover();
-  await setHidden(false);
 
   // The one at the top, so that nothing takes its place under the pointer.
   await toasts.last().getByRole('button', { name: 'Close toast' }).click();
   await expect(toasts).toHaveCount(2);
   await clearToasts(window);
-
-  for (const name of ['first', 'second', 'third']) {
-    const card = window.locator('.manifest-card', { hasText: `e2e-${name}-` });
-    await card.hover();
-    await card.locator('button[title="Delete"]').click();
-    await window
-      .getByRole('button', { name: 'Delete Manifest' })
-      .last()
-      .click();
-    await expect(card).not.toBeVisible();
-  }
 });
 
 /** Whether a notification is over a button. A plugin may show one too. */
