@@ -283,7 +283,8 @@ export class PluginLoader {
   updatePluginState(
     pluginId: string,
     state: PluginState,
-    error?: string
+    error?: string,
+    { hasStopped = false }: { hasStopped?: boolean } = {}
   ): void {
     const plugin = this.loadedPlugins.get(pluginId);
     if (plugin) {
@@ -294,7 +295,12 @@ export class PluginLoader {
         delete plugin.error;
       }
     }
-    pluginEventBus.emitPluginStateChanged({ pluginId, state, error });
+    pluginEventBus.emitPluginStateChanged({
+      pluginId,
+      state,
+      error,
+      ...(hasStopped && { stopped: plugin?.manifest.name ?? pluginId }),
+    });
   }
 
   async getPluginPath(pluginId: string): Promise<string | null> {

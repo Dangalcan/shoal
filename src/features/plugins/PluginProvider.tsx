@@ -20,6 +20,7 @@ import type {
   PluginInstallPlan,
   PluginScaffoldOptions,
 } from '../../../electron/types/plugin-types';
+import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
 import { InstallPlanModal } from './InstallPlanModal';
 import { usePluginActions, type PreparedInstall } from './usePluginActions';
@@ -190,8 +191,13 @@ export function PluginProvider({ children }: PluginProviderProps) {
   // Plugins keep activating after the window opens, and can be reloaded or
   // fail later: follow the main process so the list and the sidebar catch up.
   useEffect(() => {
-    const unsubscribe = api.onPluginStateChanged?.(() => {
+    const unsubscribe = api.onPluginStateChanged?.(({ stopped }) => {
       void refreshPlugins();
+      if (stopped) {
+        errorToast(`${stopped} has stopped`, {
+          description: 'Enable it in Plugins to start it again.',
+        });
+      }
     });
     return () => unsubscribe?.();
   }, []);

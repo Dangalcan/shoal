@@ -631,6 +631,14 @@ Persists plugin settings.
   - `settings`: `Record<string, any>`
 - **Returns**: `Promise<Result<boolean>>`
 
+### `getPluginRestarts()` / `setPluginRestarts(count)`
+
+How many times in a row Shoal starts a plugin again when its process ends by
+itself: 2 by default, 0 for never and 10 at most. It is kept in
+`app-settings.json` and counts from the next time that a process ends.
+
+- **Returns**: `Promise<Result<number>>` and `Promise<Result<void>>`
+
 ### `generatePlugin(options)`
 
 Scaffolds a new plugin from a template in the plugins directory.
@@ -1170,7 +1178,7 @@ when the plugin list has arrived, and keeps that subscription.
 
 Fires whenever a plugin changes state in the main process (`loading`, `enabled`, `disabled`, `error`), including activations that finish after the window opened, reloads and failures. `PluginProvider` reloads the plugin list on every change.
 
-- **Callback**: `(change: PluginStateChange) => void`, with `change = { pluginId: string; state: PluginState; error?: string }`
+- **Callback**: `(change: PluginStateChange) => void`, with `change = { pluginId: string; state: PluginState; error?: string; stopped?: string }`. `stopped` is the name of a plugin whose process ended and that Shoal does not start again; `PluginProvider` shows a message with it
 
 ### `onPluginExtensionsChanged(callback)`
 

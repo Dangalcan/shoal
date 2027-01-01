@@ -194,6 +194,11 @@ test('local preferences are saved as they change @settings', async () => {
 
   await window.getByLabel('Default Namespace').selectOption('default');
 
+  const restarts = window.getByLabel('Restart Plugins That Stop');
+  await expect(restarts).toHaveValue('2');
+  await restarts.selectOption('5 times');
+  await expect(restarts).toHaveValue('5');
+
   await window.locator('.theme-toggle').click();
   await expect(saved).toBeVisible();
 });
@@ -239,6 +244,7 @@ test('the kubeconfig path, preferences and theme survive a restart @settings', a
   }
   await expect(window.getByLabel('Refresh Interval')).toHaveValue('60');
   await expect(window.getByLabel('Default Namespace')).toHaveValue('default');
+  await expect(window.getByLabel('Restart Plugins That Stop')).toHaveValue('5');
   await expect(window.locator('html')).toHaveAttribute(
     'data-theme',
     theme ?? ''

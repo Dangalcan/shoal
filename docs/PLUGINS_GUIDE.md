@@ -699,6 +699,8 @@ The `EventsAPI` provides a global event bus for the application.
 
 Shoal drops these subscriptions and any running `watchResources` when the plugin is disabled, reloaded or fails to activate, so `deactivate` only has to clear what the plugin started itself, such as timers.
 
+If the process of your plugin ends by itself, as with an error that nothing catches, Shoal starts it again and calls `activate` in a new one, without having called `deactivate`. Keep in `context.storage` what has to outlive that. By default it does so twice in a row, and then the plugin stays stopped until the user enables it.
+
 The three resource events tell what was done **from Shoal** (its pages and the plugins that call `context.kubernetes`), not everything that happens in the cluster: for that, use `context.kubernetes.watchResources`. What the handler gets depends on what was done:
 
 | What was done                                                        | Event   | The handler gets                                                         |

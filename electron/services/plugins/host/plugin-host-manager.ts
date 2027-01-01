@@ -46,6 +46,13 @@ export interface PluginModuleHandle {
   dispose(): void;
 }
 
+/** The process of a plugin ended without being asked to. */
+export class PluginProcessEndedError extends Error {
+  constructor(code: number) {
+    super(`The plugin's process stopped unexpectedly (exit code ${code})`);
+  }
+}
+
 /** The subset of Electron.UtilityProcess the manager needs (fake-able in tests). */
 export interface UtilityProcessLike {
   postMessage(message: unknown): void;
@@ -158,8 +165,10 @@ class PluginHostHandle {
   /** Cleanup functions for live subscriptions, keyed by host cbId. */
   private subscriptionCleanups = new Map<number, () => void>();
   private disposed = false;
+  /** Why what was in flight failed: it was stopped, or it ended by itself. */
+  endReason: Error;
   private onGone: (pluginId: string) => void;
-  private onCrash: (pluginId: string, code: number) => void;
+  private onCrash: (error: PluginProcessEndedError) => void;
   /** For what the plugin causes; the manager's own lines use `log`. */
   private pluginLog: PluginLog;
 
@@ -168,9 +177,10 @@ class PluginHostHandle {
     child: UtilityProcessLike,
     context: AppPluginContext,
     onGone: (pluginId: string) => void,
-    onCrash: (pluginId: string, code: number) => void
+    onCrash: (error: PluginProcessEndedError) => void
   ) {
     this.pluginId = pluginId;
+    this.endReason = new Error(`Plugin host for ${pluginId} terminated`);
     this.child = child;
     this.context = context;
     this.onGone = onGone;
@@ -244,10 +254,12 @@ class PluginHostHandle {
           `[PluginHostManager] Host for ${this.pluginId} exited unexpectedly (code ${code})`
         );
       }
+      const error = new PluginProcessEndedError(code);
+      this.endReason = error;
       this.disposed = true;
       this.teardown();
       this.onGone(this.pluginId);
-      this.onCrash(this.pluginId, code);
+      this.onCrash(error);
     }
   }
 
@@ -266,7 +278,7 @@ class PluginHostHandle {
     this.subscriptionCleanups.clear();
     for (const [, pending] of this.pendingInvokes) {
       clearTimeout(pending.timer);
-      pending.reject(new Error(`Plugin host for ${this.pluginId} terminated`));
+      pending.reject(this.endReason);
     }
     this.pendingInvokes.clear();
   }
@@ -401,7 +413,10 @@ class PluginHostHandle {
 export class PluginHostManager {
   private fork: ForkFn;
   private hosts = new Map<string, PluginHostHandle>();
-  private unexpectedExitListener?: (pluginId: string, code: number) => void;
+  private unexpectedExitListener?: (
+    pluginId: string,
+    error: PluginProcessEndedError
+  ) => void;
 
   constructor(fork: ForkFn = defaultFork) {
     this.fork = fork;
@@ -412,7 +427,9 @@ export class PluginHostManager {
   }
 
   /** Calls `listener` when a host process ends without being asked to. */
-  onUnexpectedExit(listener: (pluginId: string, code: number) => void): void {
+  onUnexpectedExit(
+    listener: (pluginId: string, error: PluginProcessEndedError) => void
+  ): void {
     this.unexpectedExitListener = listener;
   }
 
@@ -439,7 +456,7 @@ export class PluginHostManager {
       child,
       options.context,
       (pluginId) => this.hosts.delete(pluginId),
-      (pluginId, code) => this.unexpectedExitListener?.(pluginId, code)
+      (error) => this.unexpectedExitListener?.(options.pluginId, error)
     );
     this.hosts.set(options.pluginId, handle);
 
@@ -461,13 +478,10 @@ export class PluginHostManager {
           reject(new Error(message.error));
         }
       });
-      child.on('exit', (code) => {
+      // The handle, which listens from before, already knows why.
+      child.on('exit', () => {
         clearTimeout(timer);
-        reject(
-          new Error(
-            `Plugin host for ${options.pluginId} exited before loading (code ${code})`
-          )
-        );
+        reject(handle.endReason);
       });
     });
 

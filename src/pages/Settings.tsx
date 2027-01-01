@@ -4,6 +4,7 @@ import { useNamespaces } from '../hooks';
 import { NamespaceInput } from '../components/common/NamespaceInput';
 import { useClusterContext } from '../features/clusters/ClusterContext';
 import { AboutCard } from '../features/settings/AboutCard';
+import { PluginRestartsSetting } from '../features/plugins/PluginRestartsSetting';
 import { Globe, FolderOpen, Activity, RefreshCw, Check } from 'lucide-react';
 
 export function Settings() {
@@ -125,6 +126,8 @@ export function Settings() {
                   names none.
                 </p>
               </div>
+
+              <PluginRestartsSetting />
             </div>
           </Card>
         </Animate>

@@ -231,6 +231,11 @@ export interface PluginStateChange {
   pluginId: string;
   state: PluginState;
   error?: string;
+  /**
+   * The name of the plugin, when its process ended and Shoal does not start it
+   * again: the user hears of it wherever they are.
+   */
+  stopped?: string;
 }
 
 /**

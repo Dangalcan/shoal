@@ -51,7 +51,13 @@ permission and does it. The process gets a short list of environment variables
 
 A plugin that hangs, uses the processor without end or crashes does it in its
 own process: the app and the other plugins go on. When the process ends by
-itself, the plugin's card says so, and **Enable** starts a new one.
+itself, `plugin-manager.ts` starts the plugin again, as many times in a row as
+Settings says (two, unless the user changes it) and after 1, 2, 4… seconds. A
+restart that fails for any reason counts as one. When there are none left the
+plugin's card and a message say that it stopped, and **Enable** starts it. Ten
+minutes running, or an Enable, set the count to zero. Nothing is started again
+when the plugin only failed to activate, nor when its process ends while the
+user enables, disables or reloads it: they hear of it then.
 
 What crosses between the two processes is in `host/host-protocol.ts`. Results
 travel as JSON text, which is the cheapest way for the app to hand over a list
@@ -234,6 +240,7 @@ plugin guide.
 | `plugin-manager.ts`           | Central orchestrator. Wires together loader, registry, context, and dependency resolver.                                                                                                                                                                                               |
 | `plugin-loader.ts`            | Discovers plugins from disk, validates manifests, requires entry point. Starts the process of a plugin after checking its signature again, and hands it out.                                                                                                                           |
 | `host/plugin-host.ts`         | Utility-process entry: runs the plugin's `index.js` in a vm sandbox with an RPC-proxied `PluginContext`.                                                                                                                                                                               |
+| `plugin-restarts.ts`          | How many times in a row a plugin whose process ended is started again, and how long after.                                                                                                                                                                                             |
 | `host/plugin-host-manager.ts` | The app's side: starts and ends the plugin processes, calls their hooks and actions, and does what they ask for with the context.                                                                                                                                                      |
 | `host/host-protocol.ts`       | Typed message contract between main and plugin host processes.                                                                                                                                                                                                                         |
 | `plugin-registry.ts`          | Persists plugin state and settings in `plugin-config.json`: one save at a time, each replacing the file in one step (`utils/atomic-write.ts`); a file it cannot read is kept aside as `plugin-config.json.unreadable-<time>` and reported to the window (`get-plugin-config-problem`). |

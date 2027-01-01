@@ -209,6 +209,9 @@ export interface ElectronAPI {
   /** Null when this build never updates itself. */
   getAutomaticUpdates: () => Promise<Result<boolean | null>>;
   setAutomaticUpdates: (enabled: boolean) => Promise<Result<void>>;
+  /** Times in a row that a plugin whose process stops is started again. */
+  getPluginRestarts: () => Promise<Result<number>>;
+  setPluginRestarts: (count: number) => Promise<Result<void>>;
   /** Debug entries in the log. Off at every start. */
   getVerboseLogging: () => Promise<Result<boolean>>;
   setVerboseLogging: (enabled: boolean) => Promise<Result<boolean>>;

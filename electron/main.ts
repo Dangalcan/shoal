@@ -9,7 +9,6 @@ import {
 } from 'electron';
 import path from 'path';
 import { pluginManager } from './services/plugins/plugin-manager';
-import { pluginHostManager } from './services/plugins/host/plugin-host-manager';
 import { pluginEventBus } from './services/plugins/plugin-events';
 import { deleteLeftovers } from './services/marketplace/plugin-installer';
 import { manifestDb } from './database';
@@ -348,7 +347,7 @@ app.on('window-all-closed', () => {
 
 // Tear down plugin utility processes cleanly before Electron force-kills them
 app.on('before-quit', () => {
-  pluginHostManager.disposeAll();
+  pluginManager.close();
 });
 
 app.on('will-quit', () => {

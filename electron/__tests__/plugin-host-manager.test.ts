@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   PluginHostManager,
+  PluginProcessEndedError,
   type PluginModuleHandle,
   type UtilityProcessLike,
 } from '../services/plugins/host/plugin-host-manager';
@@ -150,7 +151,26 @@ describe('PluginHostManager', () => {
       hostModulePath: '/host/plugin-host.js',
     });
     child.emit('exit', 9);
-    await expect(promise).rejects.toThrow('exited before loading');
+    await expect(promise).rejects.toThrow(
+      "The plugin's process stopped unexpectedly (exit code 9)"
+    );
+  });
+
+  it('a process that is stopped while it loads did not end by itself', async () => {
+    const listener = vi.fn();
+    manager.onUnexpectedExit(listener);
+    const loading = manager.spawn({
+      pluginId: 'p1',
+      pluginPath: '/plugins/p1',
+      mainFile: '/plugins/p1/index.js',
+      permissions: [],
+      context,
+      hostModulePath: '/host/plugin-host.js',
+    });
+    manager.disposePlugin('p1');
+    child.emit('exit', 0);
+    await expect(loading).rejects.toThrow('Plugin host for p1 terminated');
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it('invokes exports and resolves with the host result', async () => {
@@ -357,7 +377,10 @@ describe('PluginHostManager', () => {
 
     const crashed = await spawn();
     child.emit('exit', 3);
-    expect(listener).toHaveBeenCalledWith('p1', 3);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      'p1',
+      new PluginProcessEndedError(3)
+    );
     expect(crashed).toBeDefined();
 
     listener.mockClear();
@@ -380,7 +403,7 @@ describe('PluginHostManager', () => {
 
     const pending = module.invoke('myAction');
     child.emit('exit', 1);
-    await expect(pending).rejects.toThrow('terminated');
+    await expect(pending).rejects.toThrow(new PluginProcessEndedError(1));
     expect(watchCleanup).toHaveBeenCalled();
     expect(manager.isRunning('p1')).toBe(false);
 

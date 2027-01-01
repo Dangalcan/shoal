@@ -601,8 +601,8 @@ with its info toast (skipped against a packaged build, which would really
 ask GitHub). A kubeconfig path that does not exist is refused; another one
 replaces the cluster list at once. Preferences (refresh interval through the
 slider's keyboard, auto-refresh, default namespace, theme) show **Settings
-saved.** and, together with the kubeconfig path and **Automatic updates** turned
-off, survive a restart even
+saved.** and, together with the kubeconfig path, **Restart Plugins That Stop** and
+**Automatic updates** turned off, survive a restart even
 though the second launch gets the original `KUBECONFIG` again.
 
 ### `app-logs.spec.ts`
@@ -796,8 +796,10 @@ whole serial spec: the installed list shows the example plugins, Resource
 Monitor can be disabled and enabled again from its card (the state badge and
 its **Pod Monitor** sidebar entry follow), its page mounts the sandboxed frame
 with the plugin running inside, and **Reload Plugin** brings it back enabled.
-When its process is killed, its card says so, the other plugin keeps its own,
-and **Enable** starts a new one.
+When its process is killed it is started again, twice; the third time a message
+and its card say that it stopped, the other plugin keeps its own process, and
+**Enable** starts a new one. With **Never** in Settings it stays stopped the
+first time.
 
 Namespace Watcher's settings dialog starts from the defaults of its schema,
 refuses an empty required field, and shows the saved values again when it

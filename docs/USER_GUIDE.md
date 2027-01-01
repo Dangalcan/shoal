@@ -419,6 +419,8 @@ Shoal ships with two example plugins, **Namespace Watcher** (namespace stats and
 
 Both plugins add a page to the sidebar, laid out like the app's own pages. Namespace Watcher's (**Namespaces**) lists the namespaces of the current context with their phase, resource counts and age; **Show system** adds `kube-system` and the other system namespaces, and clicking a row shows its labels, annotations, resource quotas and limit ranges. Resource Monitor's (**Pod Monitor**) lists the pods with their status, readiness, restarts, live CPU and memory and IP, and **Cluster Details** opens a summary. Resource Monitor also adds the **Live Pulse** widget to the Dashboard (running of total pods, unhealthy pods and the cluster CPU, or why they could not be read) and an **Inspect Pod** button to the rows of the pods table.
 
+Each plugin runs in a process of its own, so one that crashes takes neither Shoal nor the other plugins with it. Shoal starts it again a moment later, up to two times in a row. If it keeps stopping, a message says so and its card shows **Error**: press **Enable** to start it again. **Settings → Restart Plugins That Stop** changes how many times, or turns it off.
+
 If Shoal cannot read its plugin settings file when it starts (a save cut short by a crash or a power cut in a version before 0.10, a damaged disk), every plugin goes back to its defaults: the bundled ones are enabled, and what you had set in them is gone. A message says so when the window opens and the **Plugins** page keeps a notice until you dismiss it. The file is not thrown away: it is kept in Shoal's data folder, beside the `logs` folder, as `plugin-config.json.unreadable-<time>`.
 
 ### Other Plugins
@@ -437,6 +439,7 @@ Click on **"Settings"** in the sidebar to customize your experience:
 
 - **Kubeconfig Path**: Point Shoal at a kubeconfig stored in a non-standard location (several files can be joined with the OS path separator). The file must exist; the path is saved and restored when Shoal starts. If it is not there any more, Shoal says so where the clusters go. Left empty, it is the one of your system: the files of `KUBECONFIG` if you have it, or `~/.kube/config`.
 - **Default Namespace**: The namespace the resource tables select when you open a cluster. **The one of the kubeconfig** is what each context says (`kubectl config set-context --namespace`), or all of them when it says none. `All Namespaces`, `default` and any namespace of the active context are for every cluster, also one that does not have it. You type it when your account may not list them.
+- **Restart Plugins That Stop**: How many times in a row Shoal starts a plugin again when its process stops, from **Never** to 10. It is 2 unless you change it. A plugin that has run for ten minutes starts from zero.
 - **Auto-Refresh Data** and **Refresh Interval**: Whether the UI polls for resource changes, and how often.
 - **About & Support**: Shows your Shoal version and platform, and lets you check for updates, turn the automatic ones off, view the application logs, open their folder, report a problem, or star Shoal on GitHub.
 

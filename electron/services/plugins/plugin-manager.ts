@@ -16,7 +16,10 @@ import { pluginLoader } from './plugin-loader';
 import { pluginRegistry } from './plugin-registry';
 import { createPluginContext, disposePluginContext } from './plugin-context';
 import type { AppPluginContext } from './plugin-context';
-import { pluginHostManager } from './host/plugin-host-manager';
+import {
+  pluginHostManager,
+  PluginProcessEndedError,
+} from './host/plugin-host-manager';
 import type { PluginModuleHandle } from './host/plugin-host-manager';
 import {
   getAllPluginExtensions,
@@ -28,6 +31,7 @@ import { dependencyResolver } from './dependency-resolver';
 import { dataLoader } from './data-loader';
 import { pluginEventBus } from './plugin-events';
 import { pathService } from './path-service';
+import { getPluginRestarts, PluginRestarts } from './plugin-restarts';
 import { assertValidPluginId } from './plugin-validator';
 import {
   describeSignatureProblem,
@@ -107,6 +111,10 @@ export class PluginManager {
   // Activations still running, by plugin id (a settled copy: it never
   // rejects). disablePlugin() looks here to know that activate() is in flight.
   private activations = new Map<string, Promise<void>>();
+  /** Being stopped on purpose: the end of their process is nothing to mend. */
+  private stopping = new Set<string>();
+  private restarts = new PluginRestarts(getPluginRestarts);
+  private closing = false;
 
   /**
    * Initialize the plugin system
@@ -120,8 +128,8 @@ export class PluginManager {
     try {
       log.info('[PluginManager] Initializing plugin system...');
 
-      pluginHostManager.onUnexpectedExit((pluginId, code) =>
-        this.handleHostExit(pluginId, code)
+      pluginHostManager.onUnexpectedExit((pluginId, error) =>
+        this.handleHostExit(pluginId, error)
       );
 
       this.registering = this.registerPlugins();
@@ -172,6 +180,9 @@ export class PluginManager {
             `[PluginManager] Failed to auto-enable ${id}:`,
             getErrorMessage(error)
           );
+          if (error instanceof PluginProcessEndedError) {
+            this.startAgain(id, error);
+          }
         })
       );
     }
@@ -226,23 +237,77 @@ export class PluginManager {
   }
 
   /**
-   * The process of an enabled plugin ended on its own. The plugin is
-   * not running any more, so its card says so instead of "Enabled", and Enable
-   * starts it again.
+   * The process of a running plugin ended on its own. Of one that was starting
+   * hears who started it, because its activation fails.
    */
-  private handleHostExit(pluginId: string, code: number): void {
+  private handleHostExit(
+    pluginId: string,
+    error: PluginProcessEndedError
+  ): void {
     if (this.getPlugin(pluginId)?.state !== 'enabled') return;
+    if (this.stopping.has(pluginId)) return;
 
     this.tearDown(
       pluginId,
       pluginRegistry.getPluginContext(pluginId) as AppPluginContext | undefined
     );
+    this.startAgain(pluginId, error);
+    pluginEventBus.emitPluginDeactivated(pluginId);
+  }
+
+  /**
+   * Starts a plugin again in a moment, or tells the user that it stopped when
+   * it has been started again as many times as they want. A restart that fails,
+   * for whatever reason, comes back here.
+   */
+  private startAgain(pluginId: string, error: unknown): void {
+    if (this.closing || !pluginRegistry.isPluginEnabled(pluginId)) return;
+
+    const reason = getErrorMessage(error).replace(/\.$/, '');
+    const seconds = this.restarts.schedule(
+      pluginId,
+      () => void this.restart(pluginId)
+    );
+    if (seconds !== null) {
+      log.info(`[PluginManager] Starting ${pluginId} again in ${seconds} s`);
+      pluginLoader.updatePluginState(
+        pluginId,
+        'error',
+        `${reason}. Shoal starts it again in a moment.`
+      );
+      return;
+    }
+
+    const count = this.restarts.count(pluginId);
+    log.warn(
+      `[PluginManager] ${pluginId} stays stopped after ${count} restart(s)`
+    );
+    const tried =
+      count === 0
+        ? ''
+        : ` Shoal tried to start it again ${count === 1 ? 'once' : `${count} times`}.`;
     pluginLoader.updatePluginState(
       pluginId,
       'error',
-      `The plugin's process stopped unexpectedly (exit code ${code}). Enable it to start it again.`
+      `${reason}.${tried} Enable it to start it again.`,
+      { hasStopped: true }
     );
-    pluginEventBus.emitPluginDeactivated(pluginId);
+  }
+
+  private async restart(pluginId: string): Promise<void> {
+    if (this.closing) return;
+    try {
+      await this.activatePlugin(pluginId);
+      this.restarts.succeeded(pluginId);
+    } catch (error: unknown) {
+      this.startAgain(pluginId, error);
+    }
+  }
+
+  /** Shoal is closing: what ends from now on is not started again. */
+  close(): void {
+    this.closing = true;
+    pluginHostManager.disposeAll();
   }
 
   /**
@@ -307,6 +372,9 @@ export class PluginManager {
     const prevDisabledDeps = depIds.filter(
       (depId) => !pluginRegistry.getPlugin(depId)?.config.enabled
     );
+
+    // Who enables it starts it now, and hears of it if that fails.
+    this.restarts.forget(pluginId);
 
     // Enable in registry
     await pluginRegistry.enablePlugin(pluginId);
@@ -624,6 +692,8 @@ export class PluginManager {
         return;
       }
 
+      this.restarts.forget(pluginId);
+      this.stopping.add(pluginId);
       await this.runDeactivationHooks(pluginId, context);
       this.tearDown(pluginId, context);
 
@@ -640,6 +710,8 @@ export class PluginManager {
         getErrorMessage(error)
       );
       throw error;
+    } finally {
+      this.stopping.delete(pluginId);
     }
   }
 

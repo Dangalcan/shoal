@@ -170,7 +170,11 @@ All notable changes to Shoal are documented here. The format follows
   in dark. Plugins that use it get the new one.
 - The two plugins that come with Shoal run in a process each, as the ones that you
   install already did. One that hangs or fails no longer stops Shoal or the other
-  one: its card says that it stopped, and **Enable** starts it again.
+  one.
+- A plugin whose process stops is started again a moment later, up to two times
+  in a row. Then a message says that it stopped, and **Enable** starts it. Before,
+  it stayed stopped the first time. **Restart Plugins That Stop**, in Settings,
+  changes how many times, or turns it off.
 - Plugins get the Tailwind classes that the
   [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
   The guide already said not to rely on the rest: they were there only because

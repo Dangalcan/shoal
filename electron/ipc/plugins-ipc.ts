@@ -12,11 +12,18 @@ import path from 'path';
 import { pluginManager } from '../services/plugins/plugin-manager';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { pluginNotifications } from '../services/plugins/plugin-notifications';
+import { getPluginRestarts } from '../services/plugins/plugin-restarts';
 import { templateService } from '../services/plugins/template-service';
 import { pathService } from '../services/plugins/path-service';
 import { assertValidPluginId } from '../services/plugins/plugin-validator';
 import { marketplaceService } from '../services/marketplace/marketplace-service';
 import { licenseManager } from '../services/security/license-manager';
+import { appSettings } from '../services/settings/app-settings';
+import {
+  DEFAULT_PLUGIN_RESTARTS,
+  isPluginRestarts,
+  MAX_PLUGIN_RESTARTS,
+} from '../shared/plugin-restarts';
 import type { PluginScaffoldOptions } from '../types/plugin-types';
 import { onRendererUnload, handleIpc } from './ipc-utils';
 import { assertMarketplaceEnabled } from '../utils/env-utils';
@@ -111,6 +118,20 @@ export function registerPluginsIpcHandlers(): void {
     assertValidPluginId(pluginId);
     await pluginManager.updatePluginSettings(pluginId, settings);
     return true;
+  });
+
+  handleIpc('get-plugin-restarts', async () => getPluginRestarts());
+
+  handleIpc('set-plugin-restarts', async (_event, count: unknown) => {
+    if (!isPluginRestarts(count)) {
+      throw new Error(
+        `The restarts of a plugin go from 0 to ${MAX_PLUGIN_RESTARTS}`
+      );
+    }
+    // The default needs no entry.
+    await appSettings.update({
+      pluginRestarts: count === DEFAULT_PLUGIN_RESTARTS ? undefined : count,
+    });
   });
 
   handleIpc('uninstall-plugin', async (_event, pluginId: unknown) => {

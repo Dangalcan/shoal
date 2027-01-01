@@ -22,6 +22,7 @@ import {
   afterEach,
   afterAll,
 } from 'vitest';
+import type { MockInstance } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
@@ -72,11 +73,14 @@ import { pluginEventBus } from '../services/plugins/plugin-events';
 import {
   INVOKE_TIMEOUT_MS,
   pluginHostManager,
+  PluginProcessEndedError,
 } from '../services/plugins/host/plugin-host-manager';
 import { forkHere } from './plugin-process-kit';
 import type { TestProcess } from './plugin-process-kit';
 import { pathService } from '../services/plugins/path-service';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
+import { appSettings } from '../services/settings/app-settings';
+import type { PluginStateChange } from '../types/plugin-types';
 
 const PLUGIN_ID = 'lifecycle-probe';
 const TICK_MS = 1_000;
@@ -513,11 +517,256 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
     expect(probe('activations')).toBe(2);
   });
 
+  describe('a plugin whose process ends by itself', () => {
+    const MINUTE = 60_000;
+    let restarts: MockInstance<typeof appSettings.get>;
+    let told: PluginStateChange[];
+
+    beforeEach(() => {
+      restarts = vi.spyOn(appSettings, 'get').mockReturnValue({});
+      told = [];
+      vi.spyOn(pluginEventBus, 'emitPluginStateChanged').mockImplementation(
+        (change) => told.push(change)
+      );
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const card = () => {
+      const plugin = manager.getPlugin(PLUGIN_ID);
+      return [plugin?.state, plugin?.error];
+    };
+    const stoppedNotices = () => told.filter(({ stopped }) => stopped);
+    const ends = (reason: string) =>
+      `The plugin's process stopped unexpectedly (exit code ${reason}`;
+
+    /** The last process ends, and the clock goes on. Gives how many there are. */
+    async function crash(code: number, ms: number): Promise<number> {
+      processes.at(-1)!.crash(code);
+      await vi.advanceTimersByTimeAsync(ms);
+      await manager['activations'].get(PLUGIN_ID);
+      return processes.length;
+    }
+
+    async function startEnabled() {
+      await manager.initialize();
+      await manager.enablePlugin(PLUGIN_ID);
+    }
+
+    it('is started again in a moment, and nobody is told', async () => {
+      await startEnabled();
+
+      expect(await crash(3, 999)).toBe(1);
+      expect(card()).toEqual([
+        'error',
+        ends('3). Shoal starts it again in a moment.'),
+      ]);
+      expect(pluginRegistry.getPluginContext(PLUGIN_ID)).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(1);
+      await manager['activations'].get(PLUGIN_ID);
+      expect(card()).toEqual(['enabled', undefined]);
+      expect(processes).toHaveLength(2);
+      expect(probe('activations')).toBe(2);
+      // Only the new one listens to the app.
+      pluginEventBus.emit('cluster:connected', { name: 'c' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(probe('connections')).toBe(1);
+      expect(stoppedNotices()).toEqual([]);
+    });
+
+    it('stays stopped after two restarts, and the user is told once', async () => {
+      await startEnabled();
+
+      expect(await crash(3, 1000)).toBe(2);
+      // It waits longer before the second.
+      expect(await crash(4, 1999)).toBe(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await manager['activations'].get(PLUGIN_ID);
+      expect(processes).toHaveLength(3);
+      expect(stoppedNotices()).toEqual([]);
+
+      expect(await crash(5, 60 * MINUTE)).toBe(3);
+      const error = ends(
+        '5). Shoal tried to start it again 2 times. Enable it to start it again.'
+      );
+      expect(card()).toEqual(['error', error]);
+      expect(stoppedNotices()).toEqual([
+        {
+          pluginId: PLUGIN_ID,
+          state: 'error',
+          error,
+          stopped: 'Lifecycle probe',
+        },
+      ]);
+
+      // Enable starts it, and the count with it.
+      await manager.enablePlugin(PLUGIN_ID);
+      expect(await crash(3, 1000)).toBe(5);
+      expect(card()[0]).toBe('enabled');
+    });
+
+    it.each([
+      ['never', 0, ''],
+      ['once', 1, ' Shoal tried to start it again once.'],
+    ])(
+      'is started again %s when the user wants so',
+      async (_, count, tried) => {
+        restarts.mockReturnValue({ pluginRestarts: count });
+        await startEnabled();
+
+        for (let done = 0; done < count; done++) await crash(3, 1000);
+        expect(await crash(3, MINUTE)).toBe(1 + count);
+
+        expect(card()[1]).toBe(
+          ends(`3).${tried} Enable it to start it again.`)
+        );
+        expect(stoppedNotices()).toHaveLength(1);
+      }
+    );
+
+    it('counts from zero again once it has run for ten minutes', async () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+      await startEnabled();
+      await crash(3, 1000);
+      await crash(3, 2000);
+
+      now.mockReturnValue(10 * MINUTE - 1);
+      await crash(3, 1000);
+      expect(stoppedNotices()).toHaveLength(1);
+
+      await manager.enablePlugin(PLUGIN_ID);
+      await crash(3, 1000);
+      await crash(3, 2000);
+      now.mockReturnValue(20 * MINUTE);
+      await crash(3, 1000);
+      expect(card()[0]).toBe('enabled');
+      expect(stoppedNotices()).toHaveLength(1);
+    });
+
+    it('tries again when a restart does not get it running', async () => {
+      await startEnabled();
+      getResources.mockRejectedValueOnce(new Error('cluster unreachable.'));
+
+      expect(await crash(3, 1000)).toBe(2);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(card()).toEqual([
+        'error',
+        expect.stringMatching(/unreachable\. Shoal starts it again/),
+      ]);
+
+      await vi.advanceTimersByTimeAsync(2000);
+      await manager['activations'].get(PLUGIN_ID);
+      expect(card()).toEqual(['enabled', undefined]);
+    });
+
+    it('is started again when it ends as Shoal starts it', async () => {
+      const { startup, cluster } = await startWithActivationInFlight(manager);
+
+      processes[0]!.crash(7);
+      await startup;
+      expect(card()[1]).toBe(ends('7). Shoal starts it again in a moment.'));
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await manager['activations'].get(PLUGIN_ID);
+      expect(card()).toEqual(['enabled', undefined]);
+      cluster.resolve([]);
+    });
+
+    it('is not when it only fails to start: the next time would fail too', async () => {
+      writeConfig({ [PLUGIN_ID]: { enabled: true, settings: {} } });
+      getResources.mockRejectedValueOnce(new Error('cluster unreachable'));
+      await manager.initialize();
+      await vi.advanceTimersByTimeAsync(MINUTE);
+
+      expect(processes).toHaveLength(1);
+      expect(card()[1]).toContain('cluster unreachable');
+      expect(stoppedNotices()).toEqual([]);
+    });
+
+    it('is not when it ends as the user enables it, who hears of it', async () => {
+      await manager.initialize();
+      const reached = deferred<void>();
+      getResources.mockImplementationOnce(() => {
+        reached.resolve();
+        return new Promise(() => {});
+      });
+      const enabling = expect(manager.enablePlugin(PLUGIN_ID)).rejects.toThrow(
+        new PluginProcessEndedError(3)
+      );
+      await reached.promise;
+
+      expect(await crash(3, MINUTE)).toBe(1);
+      await enabling;
+      expect(card()).toEqual(['error', ends('3)')]);
+    });
+
+    it.each([
+      ['disabled', () => manager.disablePlugin(PLUGIN_ID), 'disabled'],
+      ['reloaded', () => manager.reloadPlugin(PLUGIN_ID), 'enabled'],
+      ['enabled', () => manager.enablePlugin(PLUGIN_ID), 'enabled'],
+      ['closed with Shoal', async () => manager.close(), 'error'],
+    ] as const)(
+      'is not started again after it was %s meanwhile',
+      async (_what, act, state) => {
+        await startEnabled();
+        await crash(3, 500);
+
+        await act();
+        const started = processes.length;
+        await vi.advanceTimersByTimeAsync(MINUTE);
+
+        expect(processes).toHaveLength(started);
+        expect(card()[0]).toBe(state);
+        expect(stoppedNotices()).toEqual([]);
+      }
+    );
+
+    it('is not when it is disabled during a restart that then fails', async () => {
+      await startEnabled();
+      const reached = deferred<void>();
+      const cluster = deferred<never[]>();
+      getResources.mockImplementationOnce(() => {
+        reached.resolve();
+        return cluster.promise;
+      });
+      await crash(3, 999);
+      void vi.advanceTimersByTimeAsync(1);
+      await reached.promise;
+
+      await manager.disablePlugin(PLUGIN_ID);
+      processes[1]!.crash(4);
+      await vi.advanceTimersByTimeAsync(MINUTE);
+
+      expect(processes).toHaveLength(2);
+      expect(card()[1]).toBe(ends('4)'));
+      expect(pluginRegistry.isPluginEnabled(PLUGIN_ID)).toBe(false);
+      expect(stoppedNotices()).toEqual([]);
+    });
+
+    it('is not when it ends as it is being disabled', async () => {
+      await startEnabled();
+      // deactivate() writes to its storage last.
+      const set = vi
+        .spyOn(storageService, 'set')
+        .mockImplementationOnce(() => processes[0]!.crash(3));
+
+      await manager.disablePlugin(PLUGIN_ID);
+      expect(set).toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(MINUTE);
+
+      expect(processes).toHaveLength(1);
+      expect(card()).toEqual(['disabled', undefined]);
+      expect(told.map(({ state }) => state)).not.toContain('error');
+    });
+  });
+
   it('ignores the exit of a host whose plugin is not enabled', async () => {
     await manager.initialize();
     const hostExited = pluginHostManager['unexpectedExitListener']!;
 
-    hostExited(PLUGIN_ID, 3);
+    hostExited(PLUGIN_ID, new PluginProcessEndedError(3));
 
     expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('disabled');
   });
