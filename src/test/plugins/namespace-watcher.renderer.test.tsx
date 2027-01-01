@@ -402,6 +402,8 @@ describe('namespace-watcher renderer', () => {
   });
 
   it('counts nothing for namespaces without a name, and searches past them', async () => {
+    // Kubernetes never sends one. Its row has no key either, and React says so.
+    const written = vi.spyOn(console, 'error').mockImplementation(() => {});
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     answerResources(sdk, {
       namespaces: [
@@ -416,6 +418,7 @@ describe('namespace-watcher renderer', () => {
 
     await user.type(searchBox(), 'team');
     expect(screen.getByText('1 shown')).toBeInTheDocument();
+    written.mockRestore();
   });
 
   it('copes with settings that come back empty', async () => {

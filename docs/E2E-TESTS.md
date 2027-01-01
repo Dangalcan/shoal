@@ -23,6 +23,7 @@ e2e/
 │   ├── app.fixture.ts            # Shared Electron launch fixture (app + window)
 │   ├── kubeconfig.ts             # Throwaway kubeconfig files (empty, unreachable contexts)
 │   ├── fake-cluster.ts           # A Kubernetes server for the real kubectl, without Docker
+│   ├── needs.ts                  # Why no cluster can be created here, for the specs that create one
 │   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
 │   ├── toasts.ts                 # Waits until no notification covers the page
 │   ├── kubernetes-version.ts     # The Kubernetes version a run asks for, and the one it got
@@ -76,7 +77,8 @@ Contains shared test setup. Always launch the app through `launch.ts`:
   build, or the executable in `SHOAL_E2E_EXECUTABLE` (`executablePath` starts
   another one: `upgrade.spec.ts` and the last release). Every launch gets a fresh temporary user data
   directory unless one is passed, so each test starts from a clean first run
-  (bundled example plugins enabled, empty databases). On Linux the packaged app
+  (bundled example plugins enabled, empty databases). That directory is deleted
+  when the app closes; one that a spec passes is for the spec to delete. On Linux the packaged app
   gets `--no-sandbox` (Ubuntu 24.04 blocks Chromium's sandbox in CI). The dev
   build keeps the sandbox, which on Ubuntu 24.04 needs the `sysctl` at the end of
   `.github/actions/e2e-setup/action.yml`. `args`
@@ -148,8 +150,10 @@ A special interactive test that opens the app and pauses execution. Intended for
 
 | Requirement | Notes                                                                                                                                                                           |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kubectl`   | Must be in PATH                                                                                                                                                                 |
-| `kind`      | Used as the cluster provider in tests. With `k3d` too, its half of `cluster-lifecycle` runs                                                                                     |
+| `kubectl`   | Must be in PATH. Without it the run stops at once and says how to install it                                                                                                    |
+| `kind`      | Optional, with a container engine that is running: for the specs that create a cluster. With `k3d` too, its half of `cluster-lifecycle` runs                                    |
+| `kompose`   | Optional: converts the Docker Compose files of `migration`                                                                                                                      |
+| `nomad`     | Optional: converts the Nomad job files of `migration`. The jobs exported as JSON need nothing                                                                                   |
 | Built app   | `npm run build:react && npm run build:electron` (done automatically by the scripts)                                                                                             |
 | Electron    | Since Electron 42 the binary is not downloaded on install. Run `npx install-electron` once for the dev-build mode (the CI smoke job runs the packaged app and does not need it) |
 
@@ -170,8 +174,12 @@ npm run test:e2e:interactive
 npm run test:e2e:report
 ```
 
-`SHOAL_E2E_NO_CLUSTER=1` leaves out the specs that create a kind cluster: for a
-computer without Docker, or to be done in a few minutes.
+`kubectl` and a built app are enough. What needs a tool that this computer does
+not have is skipped, and the run ends with what it checked and what it did not
+([What a run checked](#what-a-run-checked)).
+
+`SHOAL_E2E_NO_CLUSTER=1` leaves out the specs that create a cluster, to be done in
+a few minutes.
 
 Against a packaged app instead of the dev build (Git Bash; build it first with
 `npx electron-builder --win --dir --publish never`):
@@ -193,8 +201,8 @@ and a real Nomad job file before it is merged.
 On Linux CI the AppImage runs under `xvfb-run -a`, through its own FUSE mount
 as users start it (the runners have no libfuse2, and it must not need it), and
 runs every spec. The Windows smoke job sets `SHOAL_E2E_NO_CLUSTER`, which
-leaves out the specs that create a kind cluster (`NEEDS_A_CLUSTER` in
-`playwright.config.ts`): the runner cannot run Linux containers. Every other
+leaves out the specs that create a cluster: the runner cannot run Linux
+containers. Every other
 spec runs there, a new one too. It installs `kubectl` (setup-kubectl) for the first-run
 spec. The Linux smoke job installs kompose and nomad, so the migration spec
 converts a real compose file and a real Nomad job file there; the Windows one
@@ -205,6 +213,41 @@ The macOS smoke jobs (`macos.yml`, on pull requests too) run the same specs as
 Windows against the app copied out of each `.dmg`: Apple silicon on
 `macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
 Docker either.
+
+### What a run checked
+
+A skipped test does not fail, so a run on a computer without `nomad` would look
+complete. The last lines of every run say what it checked, by area, and then:
+
+- **What is missing here**: the tool, the features that were left out for it
+  and the command that installs it on Windows and macOS, or its guide on Linux.
+  _In part_ means that other tests of that feature did run.
+- **What is for another computer or another build**: a packaged app, the last
+  release, or a computer without a tool that this one has. The checks on GitHub
+  run those.
+
+```text
+Checked: 40 of 68 features, 7 of them only in part
+  Clusters   6 of 15
+  ...
+
+Not checked, for something that is missing here:
+
+  no container engine is running (65 tests)
+    - Create a kind cluster
+    - Convert Nomad jobs (beta) (in part)
+    ...
+    If you have one, start it.
+    Install it: winget install Docker.DockerDesktop
+    Or see https://docs.docker.com/get-started/get-docker/
+```
+
+`scripts/e2e-setup.js` looks for the tools before the run, and
+`scripts/e2e-summary.js` is the reporter that writes this. `--reporter` on the
+command line takes the place of the reporters of `playwright.config.ts`, so it
+leaves the summary out. In CI nothing is left out for a missing `kind` or
+container engine, which would hide a broken job: there the specs fail, unless
+`SHOAL_E2E_NO_CLUSTER` is set.
 
 ### Compatibility
 
@@ -336,6 +379,8 @@ committing it, for the same reasons as the screenshots.
   retries: 0,
   workers: 1,                            // sequential — parallel runs cause kubectl conflicts
   fullyParallel: false,
+  globalSetup: './scripts/e2e-setup.js', // looks for kubectl, kind and a container engine
+  reporter: ['list', 'html', './scripts/e2e-summary.js'], // and 'json' for the compatibility table
 }
 ```
 
@@ -901,5 +946,5 @@ Other pitfalls the suite ran into:
 2. End the title of each test with the features it proves: `test('a pod opens a shell @pod-shell', …)`. They are in `compatibility/features.json`, and CI fails on a test without one ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 3. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
 4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
-5. A spec that creates a kind cluster goes into `NEEDS_A_CLUSTER` in `playwright.config.ts`: Windows and macOS run every spec but those. One that only a development build can run skips itself when `SHOAL_E2E_EXECUTABLE` is set (see `marketplace.spec.ts`).
+5. A spec that creates a cluster starts with `test.skip(Boolean(NO_CLUSTER), NO_CLUSTER)` (`e2e/fixtures/needs.ts`). A test that needs another tool skips itself with `<tool> is not installed`, and `INSTALL` in `scripts/e2e-summary.js` says how to get it. One that only a development build can run skips itself when `SHOAL_E2E_EXECUTABLE` is set (see `marketplace.spec.ts`).
 6. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.

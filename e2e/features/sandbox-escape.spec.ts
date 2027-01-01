@@ -95,7 +95,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app.close();
+  await app?.close();
+  fs.rmSync(userDataDir, { recursive: true, force: true });
 });
 
 function pluginCard(name = PLUGIN_NAME) {
@@ -215,6 +216,7 @@ test('a packaged build does not start an unsigned plugin saved as enabled @plugi
     );
   } finally {
     await second.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

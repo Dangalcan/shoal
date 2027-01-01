@@ -14,7 +14,10 @@ import {
   serverVersion,
 } from '../fixtures/kubernetes-version';
 import type { Provider } from '../fixtures/kubernetes-version';
+import { NO_CLUSTER } from '../fixtures/needs';
 import { toolInstalled } from '../fixtures/tool-stubs';
+
+test.skip(Boolean(NO_CLUSTER), NO_CLUSTER);
 
 const CLUSTER_NAME = 'e2e-test-cluster';
 

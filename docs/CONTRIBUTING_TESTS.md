@@ -156,7 +156,9 @@ The default mock already resolves `terminalCreate`, `onTerminalOutput` and
 
 End-to-End tests run the **compiled app** (`dist/` and `dist-electron/`), or a
 packaged executable when `SHOAL_E2E_EXECUTABLE` is set (see
-[E2E-TESTS.md](E2E-TESTS.md)).
+[E2E-TESTS.md](E2E-TESTS.md)). `kubectl` is the only tool they must have: each
+run ends with what it checked, what it left out and how to install what is
+missing.
 
 ### 1. Test Location
 
@@ -254,6 +256,7 @@ The test config relaxes only `noUncheckedIndexedAccess` (tests index
 - **Use `screen.getByRole`**: It's the most robust way to query elements.
 - **Mock the entire `Result<T>` pattern**: Ensure your mocks return `{ success: true, data: ... }`.
 - **Know what is reset**: `src/test/setup.ts` unmounts everything and runs `vi.clearAllMocks()` after each test. That forgets the calls, not what a mock was told to return: set that again in a `beforeEach`.
+- **Read what React says**: a test fails when React writes a mistake on the console, such as a list without keys, an element where HTML does not allow it or a value that is `NaN` (`src/test/utils/react-mistakes.ts`). Fix the component. Only `act(...)` is left out: it is about how the test waits. When the mistake is what the test is about, silence it there with `vi.spyOn(console, 'error').mockImplementation(() => {})`, and restore it at the end.
 - **See what a passing test writes**: only the output of a failing test is printed, a `console.log` of yours included (`silent` in `vitest.config.mts`). Add `--silent=false` to see it: `npx vitest run <file> --silent=false`.
 
 ### ❌ DON'T

@@ -259,7 +259,7 @@ jobs:
       - name: Smoke tests on the installed app (Windows, no clusters)
         if: runner.os == 'Windows'
         # The Windows runner cannot run Linux containers: every spec but the
-        # ones that create kind clusters (playwright.config.ts).
+        # ones that create clusters. The end of the log says what was left out.
         env:
           SHOAL_E2E_NO_CLUSTER: '1'
         run: npx playwright test
