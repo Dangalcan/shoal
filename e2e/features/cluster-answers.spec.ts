@@ -228,15 +228,16 @@ test('two thousand pods open without the window standing still @browse-resources
   await expect(rowCount()).toHaveText(/^Rows 1,9\d\d–2,000 of 2,000$/);
 });
 
-test('a table of two thousand pods is copied and exported whole, as it is filtered and sorted @copy-table', async () => {
-  cluster.objects.pods = Array.from({ length: 2_000 }, (_, index) =>
+test('a long table is copied and exported whole, as it is filtered and sorted @copy-table', async () => {
+  // Not as many as in the test before: a list just read is kept for a moment.
+  cluster.objects.pods = Array.from({ length: 1_500 }, (_, index) =>
     fakePod(`${index % 2 ? 'api' : 'web'}-${index}`, 'shop')
   );
   await clearToasts(window);
   await open(PROD, 'Pods');
-  await expect(rowCount()).toHaveText(/ of 2,000$/, { timeout: 60_000 });
+  await expect(rowCount()).toHaveText(/ of 1,500$/, { timeout: 60_000 });
   await window.getByRole('searchbox').fill('web-');
-  await expect(rowCount()).toHaveText(/ of 1,000$/);
+  await expect(rowCount()).toHaveText(/ of 750$/);
   const name = window.getByRole('columnheader', { name: /^Name\b/ });
   while ((await name.getAttribute('aria-sort')) !== 'descending') {
     await name.click();
@@ -245,19 +246,19 @@ test('a table of two thousand pods is copied and exported whole, as it is filter
   await window.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(
     window.locator('[data-sonner-toast]', {
-      hasText: '1,000 rows copied to the clipboard',
+      hasText: '750 rows copied to the clipboard',
     })
   ).toBeVisible();
   // Windows gives its own line ends back.
   const copied = (
     await app.evaluate(({ clipboard }) => clipboard.readText())
   ).split(/\r?\n/);
-  expect(copied).toHaveLength(1_001);
+  expect(copied).toHaveLength(751);
   const columns = copied[0]!.split('\t');
   expect(columns.slice(0, 3)).toEqual(['Namespace', 'Name', 'Status']);
-  expect(copied[1]).toMatch(/^shop\tweb-1998\tRunning\t/);
+  expect(copied[1]).toMatch(/^shop\tweb-1498\tRunning\t/);
   expect(copied[1]!.split('\t')).toHaveLength(columns.length);
-  expect(copied[1_000]).toMatch(/^shop\tweb-0\t/);
+  expect(copied[750]).toMatch(/^shop\tweb-0\t/);
 
   const target = path.join(kubeconfig.dir, 'pods.csv');
   await app.evaluate(({ dialog }, filePath) => {
@@ -272,9 +273,9 @@ test('a table of two thousand pods is copied and exported whole, as it is filter
   ).toContainText('pods.csv');
   const lines = fs.readFileSync(target, 'utf8').split('\r\n');
   expect(lines[0]).toBe(`\uFEFF${columns.join(',')}`);
-  expect(lines[1]).toMatch(/^shop,web-1998,Running,/);
+  expect(lines[1]).toMatch(/^shop,web-1498,Running,/);
   // The line after the last one is empty.
-  expect(lines).toHaveLength(1_002);
+  expect(lines).toHaveLength(752);
   await window.getByRole('searchbox').fill('');
 });
 
