@@ -292,6 +292,24 @@ describe('PluginHostManager', () => {
     expect(watchCleanup).toHaveBeenCalled();
   });
 
+  it('puts the callback of a watch before its namespace', async () => {
+    await spawn();
+    child.emitHostMessage({
+      type: 'context-call',
+      id: 8,
+      path: 'kubernetes.watchResources',
+      args: ['pods', null, 'shop'],
+      callbacks: [{ index: 1, cbId: 42 }],
+    });
+    await flush();
+
+    expect(context.kubernetes.watchResources).toHaveBeenCalledWith(
+      'pods',
+      expect.any(Function),
+      'shop'
+    );
+  });
+
   it('cleans up broadcast subscriptions on dispose', async () => {
     const stop = vi.fn();
     vi.mocked(context.events.onBroadcast).mockReturnValue(

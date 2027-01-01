@@ -101,6 +101,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 
 - 👁️ Browse the core resource kinds (Pods, Deployments, Services, ConfigMaps, Secrets, Ingresses, PVCs, RBAC, CRDs and more), with sortable columns and a per-tab column picker
 - 🔍 Search any table by name or label (`app=web`), and filter by namespace, with a default namespace in Settings
+- 📊 Copy a table into a spreadsheet, or export it to a CSV file
 - 🔁 Auto-refresh with a configurable interval
 - 📝 Describe, YAML and recent logs for any resource
 - 📡 Live log streaming (Follow, like `kubectl logs -f`) with a container picker and auto-scroll that pauses while you read
@@ -331,7 +332,7 @@ shoal/
 - **Frontend**: [React 19](https://react.dev/)
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
 - **Build Tool**: [Vite](https://vitejs.dev/) + [electron-builder](https://www.electron.build/)
-- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) + SCSS
+- **Styling**: SCSS, and [Tailwind CSS v4](https://tailwindcss.com/) for plugins
 - **Icons**: [Lucide React](https://lucide.dev/)
 - **Routing**: [React Router v7](https://reactrouter.com/)
 - **Database**: [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) (manifests & plugin key-value storage)

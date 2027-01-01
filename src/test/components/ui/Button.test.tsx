@@ -19,7 +19,7 @@ describe('Button Component', () => {
     render(<Button loading>Click me</Button>);
     expect(screen.getByRole('button')).toBeDisabled();
     // Loader2 icon should be present (via Lucide)
-    expect(document.querySelector('.animate-spin')).toBeInTheDocument();
+    expect(document.querySelector('.icon-spin')).toBeInTheDocument();
   });
 
   it('uses a smaller spinner for a small loading button', () => {
@@ -28,13 +28,13 @@ describe('Button Component', () => {
         Save
       </Button>
     );
-    expect(container.querySelector('.animate-spin')).toHaveAttribute(
+    expect(container.querySelector('.icon-spin')).toHaveAttribute(
       'width',
       '14'
     );
 
     rerender(<Button loading>Save</Button>);
-    expect(container.querySelector('.animate-spin')).toHaveAttribute(
+    expect(container.querySelector('.icon-spin')).toHaveAttribute(
       'width',
       '18'
     );

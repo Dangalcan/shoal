@@ -128,12 +128,14 @@ test.describe('unreachable current context', () => {
     await expect(card).toBeVisible();
     await card.locator('.cluster-card-info').click();
 
-    const error = window.locator('.error-state');
+    const error = window
+      .getByRole('alert')
+      .filter({ hasText: 'Error Loading Resources' });
     await expect(error).toBeVisible({ timeout: 45_000 });
     // Longer than one auto-refresh interval (10 s): the panel must stay.
     await window.waitForTimeout(15_000);
     await expect(error).toBeVisible();
-    await expect(window.locator('.loading-state')).toHaveCount(0);
+    await expect(window.getByText('Loading pods...')).toHaveCount(0);
   });
 
   test('Namespace Watcher runs all the same, with its sidebar entry @kubeconfig-problems', async () => {
@@ -258,6 +260,8 @@ test.describe('plugin settings that cannot be read', () => {
   });
 
   test('the file is kept beside a new one, and the notice can be dismissed @plugin-settings', async () => {
+    await window.getByRole('link', { name: 'Plugins' }).click();
+    await expect(window.locator('.plugins-notice')).toBeVisible();
     const kept = fs
       .readdirSync(userDataDir)
       .filter((name) => name.startsWith('plugin-config.json.unreadable-'));
@@ -353,6 +357,8 @@ test.describe('kubectl missing', () => {
       hidden.kubectl === null,
       'kubectl is not installed on this machine'
     );
+    await window.getByRole('link', { name: 'Clusters' }).click();
+    await expect(window.locator('.tool-missing')).toBeVisible();
     // "Install" it: the first mirror folder gets the real binary back, and
     // the app must notice without a restart.
     fs.symlinkSync(

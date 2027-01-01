@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
+import { contextsOf } from './ContextChoice';
 import { useApi } from '../../services/api-context';
 import type {
   Manifest,
@@ -16,7 +17,7 @@ import type {
 /** Why a folder cannot be applied as it is; null when it can. */
 export function folderApplyProblem(manifests: Manifest[]): string | null {
   if (manifests.length === 0) return 'This folder has no manifests to apply';
-  const contexts = [...new Set(manifests.map((m) => m.cluster_context))];
+  const contexts = contextsOf(manifests);
   return contexts.length > 1
     ? `This folder has manifests of ${contexts.length} clusters (${contexts.join(', ')}). A folder is applied to one cluster: apply them one by one.`
     : null;
@@ -84,8 +85,12 @@ export function useFolderApply(
     }
     // For the whole folder, the manifests kubectl refused too: what failed
     // is theirs to fix, and the next try starts from the same choice.
-    memory.rememberTogether(manifests, options.namespace);
-    setOutcomes(result.data.outcomes);
+    const { context, outcomes } = result.data;
+    memory.rememberTogether(
+      manifests.map((m) => ({ ...m, cluster_context: context })),
+      options.namespace
+    );
+    setOutcomes(outcomes);
   };
 
   return {

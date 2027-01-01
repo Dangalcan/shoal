@@ -8,6 +8,7 @@
 import { spawn } from 'child_process';
 import { StringDecoder } from 'string_decoder';
 import { startFromPath } from '../../utils/start-from-path';
+import { namespaceArgs } from '../../utils/k8s-validate';
 import { JsonObjectSplitter } from '../../utils/json-object-splitter';
 import { getErrorMessage } from '../../utils/error-utils';
 
@@ -21,11 +22,13 @@ export interface ResourceWatchCallbacks {
 /**
  * Follows the objects of `type`. The answer stops it.
  *
- * @throws when `type` is not the name of a type
+ * @param namespace `'all'` for every one; without it, the one of the context
+ * @throws when `type` or `namespace` is not the name of one
  */
 export function watchResources(
   type: string,
-  { onObject, onProblem }: ResourceWatchCallbacks
+  { onObject, onProblem }: ResourceWatchCallbacks,
+  namespace?: string
 ): () => void {
   // No spaces or shell syntax, and no leading "-", so that a plugin cannot
   // slip a kubectl flag in as the type.
@@ -33,8 +36,10 @@ export function watchResources(
     throw new Error(`Invalid resource type: "${type}"`);
   }
 
+  const where = namespace === undefined ? [] : namespaceArgs(namespace);
+
   const child = startFromPath(() =>
-    spawn('kubectl', ['get', type, '--watch', '-o', 'json'], {
+    spawn('kubectl', ['get', type, ...where, '--watch', '-o', 'json'], {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })

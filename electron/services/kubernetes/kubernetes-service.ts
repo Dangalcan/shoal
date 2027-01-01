@@ -18,6 +18,7 @@ import {
   assertResourceName,
   assertNamespace,
   assertObjectNamespace,
+  namespaceArgs,
 } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
@@ -34,6 +35,10 @@ import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
  * without a connect timeout) must not pile up. Writes keep no timeout.
  */
 export const READ_TIMEOUT_MS = 30_000;
+
+/** Each context with its namespace, when it has one, after a tab. */
+const CONTEXT_NAMESPACES =
+  'jsonpath={range .contexts[*]}{.name}{"\\t"}{.context.namespace}{"\\n"}{end}';
 
 /** The current context in the first line, and then every context. */
 const CURRENT_AND_ALL_CONTEXTS =
@@ -69,13 +74,6 @@ function contextArgs(contextName?: string): string[] {
   if (!contextName) return [];
   assertContext(contextName);
   return ['--context', contextName];
-}
-
-/** Builds the namespace args, validating unless it's the "all" sentinel. */
-function namespaceArgs(namespace: string): string[] {
-  if (namespace === 'all') return ['-A'];
-  assertNamespace(namespace);
-  return ['-n', namespace];
 }
 
 /** Builds the namespace args of a command on one object, which can have none. */
@@ -187,11 +185,15 @@ function manualJobName(cronJob: string): string {
 export class KubernetesService {
   /**
    * Get resources of a specific type
+   *
+   * @param options.fresh Ask the cluster, and not for the answer that somebody
+   *   got in the last seconds
    */
   async getResources(
     type: string,
     namespace: string,
-    contextName?: string
+    contextName?: string,
+    options: { fresh?: boolean } = {}
   ): Promise<K8sResource[]> {
     try {
       assertResourceType(type);
@@ -210,7 +212,8 @@ export class KubernetesService {
           );
           const data = JSON.parse(stdout) as Record<string, unknown>;
           return (data.items as K8sResource[]) || [];
-        }
+        },
+        options
       );
     } catch (caught: unknown) {
       const error =
@@ -289,15 +292,21 @@ export class KubernetesService {
   }
 
   /**
-   * Delete a resource. Forced, which only a pod can be, Kubernetes forgets it
-   * without waiting for its node to say that its containers stopped.
+   * Delete a resource.
+   *
+   * It ends when the object is gone, which something that holds it (a volume in
+   * use) can put off for ever. Without `wait` it ends when the cluster has
+   * accepted the deletion, which goes on there.
+   *
+   * Forced, which only a pod can be, Kubernetes forgets it without waiting for
+   * its node to say that its containers stopped.
    */
   async deleteResource(
     type: string,
     name: string,
     namespace: string,
     contextName?: string,
-    force = false
+    { force = false, wait = true }: { force?: boolean; wait?: boolean } = {}
   ): Promise<void> {
     try {
       assertResourceType(type);
@@ -310,6 +319,7 @@ export class KubernetesService {
         type,
         name,
         ...(force ? ['--grace-period=0', '--force'] : []),
+        ...(wait ? [] : ['--wait=false']),
         ...contextArgs(contextName),
         ...objectNamespaceArgs(namespace),
       ]);
@@ -483,6 +493,25 @@ export class KubernetesService {
       log.error(`[KubernetesService] Failed to get current context: ${msg}`);
       throw error;
     }
+  }
+
+  /**
+   * The namespace that the kubeconfig gives to each context, which is where
+   * kubectl looks when nobody names one. Contexts without it are left out.
+   */
+  async getContextNamespaces(): Promise<Record<string, string>> {
+    const { stdout } = await safeExec('kubectl', [
+      'config',
+      'view',
+      '-o',
+      CONTEXT_NAMESPACES,
+    ]);
+    return Object.fromEntries(
+      stdout
+        .split(/\r?\n/)
+        .map((line) => line.split('\t'))
+        .filter((parts): parts is [string, string] => Boolean(parts[1]))
+    );
   }
 
   /**

@@ -13,6 +13,7 @@ import { PodViewerModal } from '../components/modals/PodViewerModal';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { ClusterBadges } from '../features/clusters/ClusterBadges';
 import { useClusterContext } from '../features/clusters/ClusterContext';
+import { clusterPath } from '../features/clusters/cluster-path';
 import { Button, Spinner, Animate } from '../components/ui';
 import { ClusterPowerButtons } from '../features/clusters/ClusterPowerControls';
 import { useImageLoad } from '../features/images/ImageLoadContext';
@@ -29,8 +30,7 @@ export function Clusters() {
   const navigate = useNavigate();
   // Under the HashRouter navigate() returns nothing; the promise in its type
   // belongs to the data routers.
-  const openCluster = (cluster: string) =>
-    void navigate(`/cluster/${encodeURIComponent(cluster)}`);
+  const openCluster = (cluster: string) => void navigate(clusterPath(cluster));
   const {
     clusters,
     loading,

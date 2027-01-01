@@ -156,6 +156,10 @@ export function registerClusterIpcHandlers(): void {
     return current;
   });
 
+  handleIpc('get-context-namespaces', async () =>
+    kubernetesService.getContextNamespaces()
+  );
+
   handleIpc('switch-context', async (_event, contextName) => {
     assertContext(contextName);
     await safeExec('kubectl', ['config', 'use-context', contextName]);

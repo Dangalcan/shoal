@@ -59,6 +59,7 @@ const electronApi: ElectronAPI = {
   cancelImageLoad: () => invoke('image-load:cancel'),
   onImageLoadChanged: (callback) => listen('image-load:changed', callback),
   getCurrentContext: () => invoke('get-current-context'),
+  getContextNamespaces: () => invoke('get-context-namespaces'),
   switchContext: (contextName) => invoke('switch-context', contextName),
   getPods: (contextName) => invoke('get-pods', contextName),
   getNamespaces: (contextName) => invoke('get-namespaces', contextName),
@@ -87,6 +88,7 @@ const electronApi: ElectronAPI = {
   openLogsFolder: () => invoke('open-logs-folder'),
   readAppLogs: (cursor) => invoke('app-logs:read', cursor),
   exportAppLogs: () => invoke('app-logs:export'),
+  exportTable: (table) => invoke('export-table', table),
   clearAppLogs: () => invoke('app-logs:clear'),
   getAutomaticUpdates: () => invoke('get-automatic-updates'),
   setAutomaticUpdates: (enabled) => invoke('set-automatic-updates', enabled),
@@ -130,7 +132,10 @@ const electronApi: ElectronAPI = {
   deactivatePluginLicense: (pluginId) =>
     invoke('deactivate-plugin-license', pluginId),
   getMarketplacePlugins: () => invoke('get-marketplace-plugins'),
-  installPlugin: (pluginId) => invoke('install-plugin', pluginId),
+  preparePluginInstall: (pluginId) =>
+    invoke('prepare-plugin-install', pluginId),
+  installPlugin: (planId) => invoke('install-plugin', planId),
+  cancelPluginInstall: (planId) => invoke('cancel-plugin-install', planId),
   createCheckout: (pluginId) => invoke('create-checkout', pluginId),
   getCheckoutStatus: (sessionId) => invoke('get-checkout-status', sessionId),
   generatePlugin: (options) => invoke('generate-plugin', options),

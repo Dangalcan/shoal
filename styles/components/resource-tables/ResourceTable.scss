@@ -9,13 +9,15 @@
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  flex: 1;
+  /* As tall as its rows, and no more than what the page has left */
+  flex: 0 1 auto;
   overflow: hidden;
   min-height: 0;
 }
 
 .table-scroll {
-  flex: 1;
+  flex: 0 1 auto;
+  min-height: 0;
   overflow: auto;
   /* What is seen of the table, for `.row-actions` */
   container-type: inline-size;
@@ -34,9 +36,7 @@
 
 .table-head {
   @include table-head-base(2px, 0.1em);
-  position: sticky;
-  top: 0;
-  z-index: 30;
+  @include table-head-in-sight();
 }
 
 .table-head-cell {
@@ -125,4 +125,19 @@
   border-radius: 2px;
   @include smooth-transition(all, 150ms);
   background-color: transparent;
+}
+
+.table-foot {
+  @include table-foot();
+}
+
+/* In two digits or in four, the buttons beside it stay where they are */
+.row-count {
+  min-width: 13em;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-export {
+  display: flex;
+  gap: var(--spacing-xs);
 }

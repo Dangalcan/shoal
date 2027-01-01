@@ -12,27 +12,25 @@ export type LogStreamState =
 
 export interface LogBuffer {
   lines: string[];
-  /** True once older lines were dropped to stay under MAX_BUFFERED_LINES. */
-  truncated: boolean;
+  /** How many older lines were dropped to stay under MAX_BUFFERED_LINES. */
+  dropped: number;
   /** A get-logs snapshot, or what a (possibly stopped) stream sent. */
   source: 'snapshot' | 'stream';
 }
 
 export const EMPTY_LOG_BUFFER: LogBuffer = {
   lines: [],
-  truncated: false,
+  dropped: 0,
   source: 'snapshot',
 };
 
 /** Appends streamed lines, keeping only the newest MAX_BUFFERED_LINES. */
 export function appendLogLines(buffer: LogBuffer, lines: string[]): LogBuffer {
   const all = buffer.lines.concat(lines.map(withoutTerminalCodes));
-  if (all.length <= MAX_BUFFERED_LINES) {
-    return { lines: all, truncated: buffer.truncated, source: 'stream' };
-  }
+  const excess = Math.max(0, all.length - MAX_BUFFERED_LINES);
   return {
-    lines: all.slice(-MAX_BUFFERED_LINES),
-    truncated: true,
+    lines: excess > 0 ? all.slice(excess) : all,
+    dropped: buffer.dropped + excess,
     source: 'stream',
   };
 }
@@ -88,15 +86,24 @@ export function useLogStream({
     if (!enabled || !podName || !namespace || !contextName) return;
     let active = true;
     let streamId: string | null = null;
+    // Until the answer of the start says which stream is this one, what comes
+    // waits here: a kubectl that cannot start ends before that answer.
+    let early: Array<{ id: string; deliver: () => void }> | null = [];
+    const receive = (id: string, deliver: () => void) => {
+      if (!active) return;
+      if (early) early.push({ id, deliver });
+      else if (id === streamId) deliver();
+    };
 
-    const offLines = api.onLogStreamLines((id, lines) => {
-      if (active && id === streamId) handlersRef.current.onLines(lines);
-    });
-    const offEnded = api.onLogStreamEnded((id, end) => {
-      if (!active || id !== streamId) return;
-      streamId = null;
-      setStream({ status: 'ended', reason: end.reason });
-    });
+    const offLines = api.onLogStreamLines((id, lines) =>
+      receive(id, () => handlersRef.current.onLines(lines))
+    );
+    const offEnded = api.onLogStreamEnded((id, end) =>
+      receive(id, () => {
+        streamId = null;
+        setStream({ status: 'ended', reason: end.reason });
+      })
+    );
 
     api
       .logStreamStart({ contextName, podName, namespace, container })
@@ -113,6 +120,9 @@ export function useLogStream({
         streamId = result.data.streamId;
         setStream({ status: 'live' });
         handlersRef.current.onStarted();
+        const waiting = early ?? [];
+        early = null;
+        for (const { id, deliver } of waiting) receive(id, deliver);
       })
       .catch((err: unknown) => {
         if (active) setStream({ status: 'ended', reason: errorMessage(err) });

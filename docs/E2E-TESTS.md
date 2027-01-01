@@ -382,7 +382,9 @@ committing it, for the same reasons as the screenshots.
   testDir: './e2e',
   testIgnore: ['**/explore.spec.ts', '**/screenshots/**'], // excluded from automated runs
   timeout: 120_000,                      // 2 min per test (kubectl calls are slow)
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,       // only to inform: see below
+  failOnFlakyTests: Boolean(process.env.CI),
+  preserveOutput: 'failures-only',
   workers: 1,                            // sequential — parallel runs cause kubectl conflicts
   fullyParallel: false,
   globalSetup: './scripts/e2e-setup.js', // looks for kubectl, kind and a container engine
@@ -394,7 +396,21 @@ Key decisions:
 
 - **`workers: 1`** — multiple Electron instances fighting over the same kubeconfig causes flakiness.
 - **`timeout: 120_000`** — kubectl operations (especially cluster creation with `kind`) can take 1–3 minutes.
-- **`retries: 0`** — E2E tests should be deterministic. Retrying hides real failures.
+- **`retries: 1` in CI, only to inform** — a test that fails is repeated once. If it passes the second time the run is red all the same (`failOnFlakyTests`) and the test is listed as flaky: it fails now and then, so look at how it waits, or for a race in the app. One that fails both times is broken. On your computer nothing is repeated.
+
+### The recording of a test that failed in CI
+
+In CI each launch of the app is recorded: the screen, the DOM and the calls of
+the test (`record` in `e2e/fixtures/launch.ts`). Only the ones of the attempts
+that failed are kept. Download the `e2e-report-...` artifact of the run, which
+has the report and a folder for each of those attempts in `test-results`, and
+open its recording:
+
+```bash
+npx playwright show-trace test-results/<test>/trace-1.zip
+```
+
+An app that closed by itself before the end of the test has none.
 
 ---
 
@@ -859,9 +875,9 @@ directory as user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
-globals, write to `main.log` through electron-log's `__electronLog` and call the
-bridge beyond its permissions (`k8sPlugin` and the
-legacy `window.electron` shim). It prints one `name=outcome` line per probe
+globals and the app's own `window.electron`, write to `main.log` through
+electron-log's `__electronLog` and call `k8sPlugin` beyond its permissions. It
+prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
 violations and the host window to be the only window. `main.log` must not hold
@@ -918,10 +934,14 @@ Two features have no spec on purpose:
 
 Prefer selectors in this order:
 
-1. **CSS class** scoped to a parent — `clusterCard.locator('.delete-cluster-button')`
-2. **Role + exact name** — `getByRole('columnheader', { name: 'Name', exact: true })`
-3. **`filter({ hasText: /regex/ })`** — `locator('.settings-item-button').filter({ hasText: /^Jobs$/ })`
+1. **Role + what it is called** — `getByRole('button', { name: 'Cancel', exact: true })`, `getByRole('heading', { name: 'Terminal' })`
+2. **What can be read** — `getByText('No active port forwards')`, or `filter({ hasText: /^Jobs$/ })`
+3. **CSS class** of a block, to look inside it — `window.locator('.cluster-card', { hasText: name })`
 4. **`title` attribute** — `locator('button[title="Display Settings"]')`
+
+Do not give a component a class only for a test. The tests of each release also
+run on the code of the next one, so a name that they look for, and that has no
+styles, has to stay in the page until that next one is published.
 
 Avoid `hasText` with plain strings when the text is a substring of another element's label (e.g. `'Name'` matches `'Namespace'`, `'Jobs'` matches `'CronJobs'`, `'Pods'` matches `'PodSecurityAdmission'`, `'api'` matches `'apiVersion'`). Use exact-match roles or anchor regexes (`/^Jobs$/`) instead.
 
@@ -937,10 +957,14 @@ Other pitfalls the suite ran into:
   (`End`, arrows).
 - In a terminal (`.xterm`) Escape goes to the shell: close its dialog with
   the close button.
-- Toasts open at the top right, over buttons in a page header such as **Load
-  Unpacked Plugin**, and Sonner keeps a toast while the pointer is on it. A
+- Toasts open at the bottom right, over the rows of a long table or the buttons
+  of a small dialog, and Sonner keeps a toast while the pointer is on it. A
   click there right after a toast can wait forever: move the pointer away and
   wait for the toasts to go first (`clearToasts()` in `e2e/fixtures/toasts.ts`).
+- Toasts move when a dialog opens or closes, so a pointer that was on one is
+  no longer on it, and their four seconds run. To keep several at the same time,
+  show them without a dialog in between (`manifests.spec.ts` does it with files
+  that cannot be imported).
 - Native dialogs and the system shell are main-process modules: replace them
   for one launch with `app.evaluate(({ dialog, shell }) => …)`.
 
@@ -951,6 +975,6 @@ Other pitfalls the suite ran into:
 1. Create a new file under `e2e/features/` named after the feature area.
 2. End the title of each test with the features it proves: `test('a pod opens a shell @pod-shell', …)`. They are in `compatibility/features.json`, and CI fails on a test without one ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 3. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
-4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
+4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec), and in CI the repeated test fails again because the ones before it did not run, so one that fails now and then looks broken. Leave serial mode out only when each test passes alone (`npx playwright test features/<name>.spec.ts:<line>`). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
 5. A spec that creates a cluster starts with `test.skip(Boolean(NO_CLUSTER), NO_CLUSTER)` (`e2e/fixtures/needs.ts`). A test that needs another tool skips itself with `<tool> is not installed`, and `INSTALL` in `scripts/e2e-summary.js` says how to get it. One that only a development build can run skips itself when `SHOAL_E2E_EXECUTABLE` is set (see `marketplace.spec.ts`).
 6. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.

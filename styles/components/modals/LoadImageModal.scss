@@ -27,12 +27,12 @@
     border-radius: 0.75rem;
   }
 
-  &__option {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-sm);
+  &__list .ui-radio-group {
+    gap: 0;
+  }
+
+  &__list .ui-radio {
     padding: var(--spacing-sm) 0.75rem;
-    cursor: pointer;
     border-bottom: 1px solid var(--border-color);
     @include smooth-transition(background-color, 150ms);
 
@@ -41,30 +41,19 @@
     }
 
     &:hover,
-    &:has(input:checked) {
+    &:has(:checked) {
       background-color: var(--bg-secondary);
     }
 
-    input {
-      flex-shrink: 0;
-      accent-color: var(--color-primary);
+    &__label {
+      font-family: var(--font-mono);
+      overflow-wrap: anywhere;
     }
   }
 
-  &__name {
-    flex: 1;
-    font-family: var(--font-mono);
-    overflow-wrap: anywhere;
-  }
-
-  &__detail,
   &__hint {
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
-  }
-
-  &__detail {
-    flex-shrink: 0;
   }
 
   &__empty {

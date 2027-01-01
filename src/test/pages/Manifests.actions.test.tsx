@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor, within } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
 import { Manifests } from '../../pages/Manifests';
@@ -58,7 +58,7 @@ describe('Manifests page actions', () => {
     api.getManifestFolders = vi
       .fn()
       .mockResolvedValue({ success: true, data: folders });
-    return render(<Manifests />, { api });
+    return renderInApp(<Manifests />, { api });
   };
 
   const openEditor = async () => {
@@ -85,7 +85,7 @@ describe('Manifests page actions', () => {
       api.getManifestFolders = vi
         .fn()
         .mockResolvedValue({ success: true, data: [] });
-      render(<Manifests />, { api });
+      await renderInApp(<Manifests />, { api });
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent(
@@ -114,7 +114,7 @@ describe('Manifests page actions', () => {
       api.getManifestFolders = vi
         .fn()
         .mockResolvedValue({ success: true, data: [] });
-      render(<Manifests />, { api });
+      await renderInApp(<Manifests />, { api });
 
       fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
 
@@ -130,7 +130,7 @@ describe('Manifests page actions', () => {
       api.getManifestFolders = vi
         .fn()
         .mockResolvedValue({ success: false, error: 'disk I/O error' });
-      render(<Manifests />, { api });
+      await renderInApp(<Manifests />, { api });
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'disk I/O error'
@@ -141,7 +141,7 @@ describe('Manifests page actions', () => {
     });
 
     it('keeps an empty library as the empty state', async () => {
-      renderWith([]);
+      await renderWith([]);
 
       expect(
         await screen.findByText('No saved manifests found.')
@@ -160,7 +160,7 @@ describe('Manifests page actions', () => {
       api.getManifestFolders = vi
         .fn()
         .mockResolvedValue({ success: true, data: [] });
-      render(<Manifests />, { api });
+      await renderInApp(<Manifests />, { api });
 
       // A successful delete refreshes the list, and that refresh fails.
       fireEvent.click(await screen.findByTitle('Delete'));
@@ -179,7 +179,7 @@ describe('Manifests page actions', () => {
 
   describe('create and edit', () => {
     it('saves a new manifest in the current folder with the active context', async () => {
-      renderWith([]);
+      await renderWith([]);
       await openEditor();
       // Wait for the active context so the save uses it.
       await waitFor(() => expect(api.getCurrentContext).toHaveBeenCalled());
@@ -214,7 +214,7 @@ describe('Manifests page actions', () => {
       api.saveManifest = vi
         .fn()
         .mockResolvedValue({ success: false, error: 'db locked' });
-      renderWith([]);
+      await renderWith([]);
       await openEditor();
 
       fireEvent.change(screen.getByLabelText('Name'), {
@@ -237,7 +237,7 @@ describe('Manifests page actions', () => {
     });
 
     it('disables saving until both fields are filled, and cancel closes the editor', async () => {
-      renderWith([]);
+      await renderWith([]);
       await openEditor();
 
       expect(
@@ -252,7 +252,7 @@ describe('Manifests page actions', () => {
     });
 
     it('edits an existing manifest without moving it', async () => {
-      renderWith([makeManifest({ id: 7, name: 'web', folder_id: null })]);
+      await renderWith([makeManifest({ id: 7, name: 'web', folder_id: null })]);
 
       fireEvent.click(await screen.findByTitle('Edit Manifest'));
       expect(screen.getByText('Edit Manifest')).toBeInTheDocument();
@@ -277,7 +277,7 @@ describe('Manifests page actions', () => {
     });
 
     it('starts a new manifest from an example template', async () => {
-      renderWith([]);
+      await renderWith([]);
 
       fireEvent.click(await screen.findByRole('button', { name: 'Examples' }));
       const picker = screen.getByRole('dialog');
@@ -305,7 +305,7 @@ describe('Manifests page actions', () => {
       container.querySelector('input[type="file"]') as HTMLInputElement;
 
     it('imports YAML files and reports the ones it cannot read', async () => {
-      const { container } = renderWith([]);
+      const { container } = await renderWith([]);
       await screen.findByText('No saved manifests found.');
 
       fireEvent.change(fileInput(container), {
@@ -339,7 +339,7 @@ describe('Manifests page actions', () => {
         .mockResolvedValueOnce({ success: true, data: 1 })
         .mockResolvedValueOnce({ success: false, error: 'disk full' })
         .mockResolvedValueOnce({ success: false });
-      const { container } = renderWith([]);
+      const { container } = await renderWith([]);
       await screen.findByText('No saved manifests found.');
 
       fireEvent.change(fileInput(container), {
@@ -363,7 +363,7 @@ describe('Manifests page actions', () => {
     });
 
     it('ignores an empty file selection', async () => {
-      const { container } = renderWith([]);
+      const { container } = await renderWith([]);
       await screen.findByText('No saved manifests found.');
 
       fireEvent.change(fileInput(container), { target: { files: [] } });
@@ -372,7 +372,7 @@ describe('Manifests page actions', () => {
     });
 
     it('opens the file picker from the header button and the empty state', async () => {
-      const { container } = renderWith([]);
+      const { container } = await renderWith([]);
       const click = vi
         .spyOn(fileInput(container), 'click')
         .mockImplementation(() => {});
@@ -384,7 +384,7 @@ describe('Manifests page actions', () => {
     });
 
     it('imports files dropped on the page and ignores other drags', async () => {
-      const { container } = renderWith([]);
+      const { container } = await renderWith([]);
       await screen.findByText('No saved manifests found.');
       const zone = container.querySelector(
         '.manifests-grid-container'
@@ -416,7 +416,7 @@ describe('Manifests page actions', () => {
 
   describe('manifest cards', () => {
     it('deletes a manifest after confirmation', async () => {
-      renderWith([makeManifest({ id: 3 })]);
+      await renderWith([makeManifest({ id: 3 })]);
 
       fireEvent.click(await screen.findByTitle('Delete'));
       fireEvent.click(screen.getByRole('button', { name: 'Delete Manifest' }));
@@ -431,7 +431,7 @@ describe('Manifests page actions', () => {
       api.deleteManifest = vi
         .fn()
         .mockResolvedValue({ success: false, error: 'database is locked' });
-      renderWith([makeManifest({ id: 3 })]);
+      await renderWith([makeManifest({ id: 3 })]);
 
       fireEvent.click(await screen.findByTitle('Delete'));
       fireEvent.click(screen.getByRole('button', { name: 'Delete Manifest' }));
@@ -447,7 +447,7 @@ describe('Manifests page actions', () => {
     });
 
     it('does not delete when the confirmation is cancelled', async () => {
-      renderWith([makeManifest({ id: 3 })]);
+      await renderWith([makeManifest({ id: 3 })]);
 
       fireEvent.click(await screen.findByTitle('Delete'));
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -469,7 +469,7 @@ describe('Manifests page actions', () => {
     };
 
     it('asks where a manifest goes before it applies anything', async () => {
-      renderWith([makeManifest({ id: 4 })]);
+      await renderWith([makeManifest({ id: 4 })]);
 
       const dialog = await openApply();
 
@@ -483,7 +483,7 @@ describe('Manifests page actions', () => {
     });
 
     it('applies a manifest to the cluster as written', async () => {
-      renderWith([makeManifest({ id: 4 })]);
+      await renderWith([makeManifest({ id: 4 })]);
 
       const dialog = await openApply();
       fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
@@ -501,7 +501,7 @@ describe('Manifests page actions', () => {
     });
 
     it('applies into a namespace, and starts from it the next time', async () => {
-      renderWith([makeManifest({ id: 4 })]);
+      await renderWith([makeManifest({ id: 4 })]);
 
       let dialog = await openApply();
       fireEvent.click(dialog.getByLabelText(/Into this namespace/));
@@ -536,7 +536,7 @@ describe('Manifests page actions', () => {
       api.applyManifest = vi
         .fn()
         .mockResolvedValue({ success: false, error: 'no cluster' });
-      renderWith([makeManifest({ id: 4 })]);
+      await renderWith([makeManifest({ id: 4 })]);
 
       const dialog = await openApply();
       fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
@@ -566,7 +566,7 @@ describe('Manifests page actions', () => {
             finish = resolve;
           })
       );
-      renderWith([makeManifest({ id: 4 })]);
+      await renderWith([makeManifest({ id: 4 })]);
 
       const dialog = await openApply();
       fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
@@ -596,7 +596,7 @@ describe('Manifests page actions', () => {
           byContext: { 'kind-dev': 'team-a' },
         })
       );
-      renderWith([makeManifest({ id: 4 })]);
+      await renderWith([makeManifest({ id: 4 })]);
 
       fireEvent.click(await screen.findByTitle('Delete'));
       fireEvent.click(
@@ -619,7 +619,7 @@ describe('Manifests page actions', () => {
     const staging = makeFolder({ id: 12, name: 'Staging' });
 
     it('creates a folder in the current location', async () => {
-      renderWith([], []);
+      await renderWith([], []);
 
       fireEvent.click(
         await screen.findByRole('button', { name: 'New Folder' })
@@ -659,7 +659,7 @@ describe('Manifests page actions', () => {
           ],
         },
       });
-      renderWith(
+      await renderWith(
         [
           makeManifest({ id: 5, name: 'web', folder_id: 10 }),
           makeManifest({ id: 6, name: 'settings', folder_id: 10 }),
@@ -718,7 +718,7 @@ describe('Manifests page actions', () => {
     });
 
     it('says why a folder with no manifests is not applied', async () => {
-      renderWith([makeManifest({ id: 7, name: 'loose' })], [prod]);
+      await renderWith([makeManifest({ id: 7, name: 'loose' })], [prod]);
       expect(
         screen.queryByRole('button', { name: 'Apply folder' })
       ).not.toBeInTheDocument();
@@ -733,7 +733,7 @@ describe('Manifests page actions', () => {
     });
 
     it('renames a folder', async () => {
-      renderWith([], [prod]);
+      await renderWith([], [prod]);
 
       fireEvent.click(await screen.findByTitle('Rename Folder'));
       const input = screen.getByLabelText('Folder Name');
@@ -750,7 +750,7 @@ describe('Manifests page actions', () => {
     });
 
     it('deletes a folder, moving its contents up by default', async () => {
-      renderWith([], [prod]);
+      await renderWith([], [prod]);
 
       fireEvent.click(await screen.findByTitle('Delete Folder'));
       const dialog = screen.getByRole('dialog');
@@ -767,7 +767,7 @@ describe('Manifests page actions', () => {
     });
 
     it('moves a manifest into a folder', async () => {
-      renderWith([makeManifest({ id: 1 })], [prod]);
+      await renderWith([makeManifest({ id: 1 })], [prod]);
 
       fireEvent.click(await screen.findByTitle('Move to Folder'));
       fireEvent.click(screen.getByRole('option', { name: 'Prod' }));
@@ -777,7 +777,7 @@ describe('Manifests page actions', () => {
     });
 
     it('moves a folder into another folder', async () => {
-      renderWith([], [prod, staging]);
+      await renderWith([], [prod, staging]);
 
       fireEvent.click((await screen.findAllByTitle('Move Folder'))[0]);
       // A folder cannot move into itself.
@@ -791,7 +791,7 @@ describe('Manifests page actions', () => {
     });
 
     it('closes the move dialog without moving', async () => {
-      renderWith([makeManifest({ id: 1 })], [prod]);
+      await renderWith([makeManifest({ id: 1 })], [prod]);
 
       fireEvent.click(await screen.findByTitle('Move to Folder'));
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -803,7 +803,7 @@ describe('Manifests page actions', () => {
     });
 
     it('opens a folder, shows its manifests and goes back through the breadcrumbs', async () => {
-      renderWith(
+      await renderWith(
         [
           makeManifest({ id: 1, name: 'root-app' }),
           makeManifest({ id: 2, name: 'prod-app', folder_id: 10 }),
@@ -828,7 +828,7 @@ describe('Manifests page actions', () => {
     });
 
     it('moves manifests and folders dropped on a folder card', async () => {
-      const { container } = renderWith(
+      const { container } = await renderWith(
         [makeManifest({ id: 1 })],
         [prod, staging]
       );
@@ -855,7 +855,7 @@ describe('Manifests page actions', () => {
     });
 
     it('moves items dropped on a breadcrumb', async () => {
-      renderWith(
+      await renderWith(
         [makeManifest({ id: 2, folder_id: 10 })],
         [prod, makeFolder({ id: 13, name: 'Inner', parent_id: 10 })]
       );

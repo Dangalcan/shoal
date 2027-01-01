@@ -7,7 +7,9 @@ import {
   useTableState,
   useModalState,
   useResourceActions,
+  useReadUntilGone,
 } from '../../hooks';
+import { useClusterContext } from './ClusterContext';
 import { useClusterTabs } from './useClusterTabs';
 import { useClusterDeletion } from './useClusterDeletion';
 import { useNameSearch } from './useNameSearch';
@@ -22,23 +24,35 @@ import type { K8sResource } from '../../types/k8s-types';
 export function useClusterDetails(name: string | undefined) {
   const { activeTab, setActiveTab, tabs, visibleResources, toggleResource } =
     useClusterTabs(name);
+  const { contextNamespaces } = useClusterContext();
   const {
     namespaces,
     mustType: mustTypeNamespace,
-    selectedNamespace,
+    selectedNamespace: startedNamespace,
     setSelectedNamespace,
-  } = useNamespaces(name);
+  } = useNamespaces(name, contextNamespaces && contextNamespaces[name ?? '']);
+  const selectedNamespace = startedNamespace ?? 'all';
 
-  // Data, row actions, modals and table state
-  const { items, loading, error, updatedAt, fetchData } = useClusterData(
-    name,
+  // Data, row actions, modals and table state. Nothing is read before the
+  // namespace is known: an account may be refused the read of all of them.
+  const isStarting = startedNamespace === null;
+  const {
+    items,
+    loading: loadingItems,
+    error,
+    updatedAt,
+    fetchData,
+  } = useClusterData(
+    isStarting ? undefined : name,
     activeTab,
     selectedNamespace
   );
+  const loading = loadingItems || isStarting;
   const nameSearch = useNameSearch(name, activeTab, items);
   const { matches } = nameSearch;
   const { handleRestart, handleRun, handleDelete, handleScale } =
     useResourceActions(name, fetchData);
+  const readUntilGone = useReadUntilGone(items, loading, fetchData);
   const modals = useModalState();
   const activeConfig = RESOURCE_CONFIGS.find((c) => c.id === activeTab);
   const table = useTableState(activeConfig?.defaultVisibleColumns || []);
@@ -81,13 +95,15 @@ export function useClusterDetails(name: string | undefined) {
     handleRestart(item.metadata.name, item.metadata.namespace || '', activeTab);
   const runItem = (item: K8sResource) =>
     handleRun(item.metadata.name, item.metadata.namespace || '');
-  const deleteItem = (item: K8sResource, force: boolean) =>
-    handleDelete(
+  const deleteItem = async (item: K8sResource, force: boolean) => {
+    const accepted = await handleDelete(
       item.metadata.name,
       item.metadata.namespace || '',
       activeTab,
       force
     );
+    if (accepted) readUntilGone(item);
+  };
   const scaleItem = (item: K8sResource, replicas: number) =>
     handleScale(
       item.metadata.name,

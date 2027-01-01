@@ -136,6 +136,21 @@ async function stageValuesFile(
   };
 }
 
+/**
+ * Runs a helm command that changes a release. The cached reads go also when it
+ * fails: by then it may have changed part of the cluster.
+ */
+async function changeRelease(cli: string[]): Promise<string> {
+  try {
+    const { stdout } = await safeExec('helm', cli, {
+      timeout: MUTATE_TIMEOUT_MS,
+    });
+    return stdout;
+  } finally {
+    resourceReadCache.clear();
+  }
+}
+
 async function runReleaseMutation(
   verbArgs: string[],
   args: HelmInstallArgs
@@ -146,7 +161,7 @@ async function runReleaseMutation(
 
   const staged = await stageValuesFile(args.values);
   try {
-    const cli = [
+    return await changeRelease([
       ...verbArgs,
       args.releaseName,
       args.chart,
@@ -157,13 +172,7 @@ async function runReleaseMutation(
       ...(args.version ? ['--version', args.version] : []),
       ...(args.createNamespace ? ['--create-namespace'] : []),
       ...staged.args,
-    ];
-    const { stdout } = await safeExec('helm', cli, {
-      timeout: MUTATE_TIMEOUT_MS,
-    });
-    // Helm changed cluster state (incl. release secrets) — drop cached reads
-    resourceReadCache.clear();
-    return stdout;
+    ]);
   } finally {
     await staged.cleanup();
   }
@@ -181,39 +190,27 @@ export class HelmService {
   async rollback(args: HelmRollbackArgs): Promise<string> {
     assertReleaseArgs(args);
     assertRevision(args.revision);
-    const { stdout } = await safeExec(
-      'helm',
-      [
-        'rollback',
-        args.releaseName,
-        String(args.revision),
-        '--kube-context',
-        args.contextName,
-        '-n',
-        args.namespace,
-      ],
-      { timeout: MUTATE_TIMEOUT_MS }
-    );
-    resourceReadCache.clear();
-    return stdout;
+    return changeRelease([
+      'rollback',
+      args.releaseName,
+      String(args.revision),
+      '--kube-context',
+      args.contextName,
+      '-n',
+      args.namespace,
+    ]);
   }
 
   async uninstall(args: HelmReleaseArgs): Promise<string> {
     assertReleaseArgs(args);
-    const { stdout } = await safeExec(
-      'helm',
-      [
-        'uninstall',
-        args.releaseName,
-        '--kube-context',
-        args.contextName,
-        '-n',
-        args.namespace,
-      ],
-      { timeout: MUTATE_TIMEOUT_MS }
-    );
-    resourceReadCache.clear();
-    return stdout;
+    return changeRelease([
+      'uninstall',
+      args.releaseName,
+      '--kube-context',
+      args.contextName,
+      '-n',
+      args.namespace,
+    ]);
   }
 
   async repoAdd(args: HelmRepoAddArgs): Promise<string> {

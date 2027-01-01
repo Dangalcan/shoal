@@ -46,6 +46,7 @@ export interface IpcChannels {
   'image-load:get': ElectronAPI['getImageLoad'];
   'image-load:cancel': ElectronAPI['cancelImageLoad'];
   'get-current-context': ElectronAPI['getCurrentContext'];
+  'get-context-namespaces': ElectronAPI['getContextNamespaces'];
   'switch-context': ElectronAPI['switchContext'];
   'get-pods': ElectronAPI['getPods'];
   'get-namespaces': ElectronAPI['getNamespaces'];
@@ -65,6 +66,7 @@ export interface IpcChannels {
   'open-logs-folder': ElectronAPI['openLogsFolder'];
   'app-logs:read': ElectronAPI['readAppLogs'];
   'app-logs:export': ElectronAPI['exportAppLogs'];
+  'export-table': ElectronAPI['exportTable'];
   'app-logs:clear': ElectronAPI['clearAppLogs'];
   'get-automatic-updates': ElectronAPI['getAutomaticUpdates'];
   'set-automatic-updates': ElectronAPI['setAutomaticUpdates'];
@@ -85,7 +87,9 @@ export interface IpcChannels {
   'start-plugin-trial': ElectronAPI['startPluginTrial'];
   'deactivate-plugin-license': ElectronAPI['deactivatePluginLicense'];
   'get-marketplace-plugins': ElectronAPI['getMarketplacePlugins'];
+  'prepare-plugin-install': ElectronAPI['preparePluginInstall'];
   'install-plugin': ElectronAPI['installPlugin'];
+  'cancel-plugin-install': ElectronAPI['cancelPluginInstall'];
   'create-checkout': ElectronAPI['createCheckout'];
   'get-checkout-status': ElectronAPI['getCheckoutStatus'];
   'generate-plugin': ElectronAPI['generatePlugin'];

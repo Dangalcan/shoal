@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '../utils';
-import { createMockElectronAPI } from '../utils/mocks';
+import { renderInApp, screen, fireEvent, waitFor, within } from '../utils';
+import { createMockElectronAPI, plannedPlugin } from '../utils/mocks';
 import { mockToast } from '../mocks/toast-mock';
 import { makePlugin } from '../features/plugins/plugin-fixtures';
 import Plugins from '../../pages/Plugins';
@@ -57,7 +57,7 @@ describe('Plugins page actions', () => {
     api.getPlugins = vi
       .fn()
       .mockResolvedValue({ success: true, data: plugins });
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
     await screen.findByText(
       plugins[0]?.manifest.name ?? 'No plugins installed.'
     );
@@ -172,13 +172,57 @@ describe('Plugins page actions', () => {
     ).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
 
-    await waitFor(() => expect(api.installPlugin).toHaveBeenCalledWith('helm'));
+    await waitFor(() =>
+      expect(api.installPlugin).toHaveBeenCalledWith('plan-helm')
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(mockToast.success).toHaveBeenCalledWith(
         'Plugin updated successfully.',
         expect.anything()
       )
     );
+  });
+
+  it('does not update a plugin when the user does not want what it needs', async () => {
+    api.preparePluginInstall.mockResolvedValueOnce({
+      success: true,
+      data: {
+        id: 'some-plan',
+        plugins: [
+          plannedPlugin({ id: 'charts', name: 'Charts' }),
+          plannedPlugin({
+            id: 'helm',
+            name: 'Helm Manager',
+            installedVersion: '1.0.0',
+          }),
+        ],
+      },
+    });
+    await renderPage();
+
+    fireEvent.click(
+      within(card('Helm Manager')).getByRole('button', { name: 'Update' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Update' })
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole('dialog', {
+          name: 'Update Helm Manager and what it needs?',
+        })
+      ).getByRole('button', { name: 'Cancel' })
+    );
+
+    await waitFor(() =>
+      expect(mockToast.info).toHaveBeenCalledWith(
+        'Helm Manager was not updated.',
+        expect.anything()
+      )
+    );
+    expect(api.cancelPluginInstall).toHaveBeenCalledWith('some-plan');
+    expect(api.installPlugin).not.toHaveBeenCalled();
   });
 
   it('uninstalls an enabled plugin without a word about disabling', async () => {
@@ -436,7 +480,7 @@ describe('Plugins page actions', () => {
     api.getPlugins = vi
       .fn()
       .mockResolvedValue({ success: false, error: 'IPC down' });
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
 
     expect(await screen.findByText('IPC down')).toBeInTheDocument();
     const calls = vi.mocked(api.getPlugins).mock.calls.length;
@@ -447,9 +491,9 @@ describe('Plugins page actions', () => {
     );
   });
 
-  it('shows a spinner while plugins load', () => {
+  it('shows a spinner while plugins load', async () => {
     api.getPlugins = vi.fn(() => new Promise(() => {}));
-    render(<Plugins />, { api });
+    await renderInApp(<Plugins />, { api });
 
     expect(screen.getByText('Loading plugins...')).toBeInTheDocument();
   });

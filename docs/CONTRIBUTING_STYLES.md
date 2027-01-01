@@ -1,12 +1,10 @@
 # Contributing: Styling Guide 🎨
 
-This guide explains the CSS architecture and styling conventions for the Shoal application. We use a combination of **Sass (SCSS)** and **Tailwind CSS**.
+This guide explains the CSS architecture and styling conventions for the Shoal application. The app is styled with **Sass (SCSS)**. **Tailwind CSS** is there for plugins.
 
 ---
 
 ## Styling Architecture
-
-We use a modular approach centered around SCSS for component-specific styles and Tailwind for utility-based styling.
 
 ### 1. SCSS Structure (`styles/`)
 
@@ -18,30 +16,29 @@ The `styles/` directory is organized by functionality:
 - `components/`: Component-specific styles (e.g., `ui/Button.scss`). `components/common/` has the ones of the components of `src/components/common/`, and `PageError.scss`.
 - `pages/`: Page-specific layout and styling.
 
-### 2. Tailwind CSS
+### 2. Tailwind CSS, for plugins
+
+The app does not use the classes of Tailwind: one way of styling is easier to
+follow than two. `src/test/styles/app-classes.test.ts` fails when one gets in,
+and says where.
 
 Tailwind 4 is set up in `styles/tailwind.css` (there is no
-`tailwind.config`). It is used for:
-
-- Standardized utility classes (spacing, alignment, etc.).
-- Rapid prototyping.
-- Animations (e.g., `animate-spin`).
-
-Tailwind writes only the utilities it finds in the app's sources, but plugin
-frames get a copy of this CSS too. So `styles/tailwind.css` also lists, with
-`@source inline`, the **plugin utility contract**: the utilities a plugin
-may use, and semantic colours (`text-secondary`, `bg-error/10`,
-`border-border`, ...) mapped onto the design tokens. `dark:` follows the
-app's `data-theme`, not the operating system. Removing a class from the
-contract breaks plugins; `src/test/styles/tailwind-contract.test.ts`
-regenerates `docs/plugin-utilities.txt`, so such a change shows in review.
+`tailwind.config`). The app takes its base styles from it, and plugin frames get
+a copy of this CSS. So `styles/tailwind.css` lists, with `@source inline`, the
+**plugin utility contract**: the utilities a plugin may use, and semantic
+colours (`text-secondary`, `bg-error/10`, `border-border`, ...) mapped onto the
+design tokens. `dark:` follows the app's `data-theme`, not the operating system.
+Removing a class from the contract breaks plugins;
+`src/test/styles/tailwind-contract.test.ts` regenerates
+`docs/plugin-utilities.txt`, so such a change shows in review.
 
 ### 3. Cascade layers
 
 The K8sUI kit styles (`styles/components/ui/`) sit in the `components`
 cascade layer. Tailwind's own layers come first (`theme`, `base`,
 `components`, `utilities`) and the rest of the app's SCSS is unlayered, so
-page styles and utility classes override the kit without `!important`. A new
+page styles, and the utility classes of a plugin, override the kit without
+`!important`. A new
 kit component's SCSS goes inside `@layer components { ... }` too.
 
 ### 4. One file for each class
@@ -62,7 +59,8 @@ Before you write the styles of something, look for the component that has it:
 | Something that could not be loaded, with a retry             | `ErrorState` of the kit, with the class `page-error` where it fills in for a page or a list |
 | A warning over what is on the page, with or without a button | `Notice` of the kit                                                                         |
 | A checkbox with its text                                     | `Checkbox` of the kit                                                                       |
-| An icon that turns                                           | `Loader2` of Lucide with `animate-spin`                                                     |
+| One of a few, with all of them in sight                      | `RadioGroup` of the kit                                                                     |
+| An icon that turns                                           | `Loader2` of Lucide with `icon-spin`                                                        |
 | The column of a page, with the background up to the edges    | `@include page-column($width)`                                                              |
 
 ---
@@ -152,7 +150,7 @@ Components do not import SCSS files. Register the new file once in `styles/index
 
 ### 2. Merging Classes (`cn` utility)
 
-Use the `cn` utility from `src/lib/utils.ts` to merge SCSS classes with Tailwind utility classes.
+Use the `cn` utility from `src/lib/utils.ts` to join classes. In the kit, a plugin can pass Tailwind utilities in `className`: when two of them set the same thing, the last one stays.
 
 ```typescript
 import { cn } from '../../lib/utils';
@@ -162,7 +160,6 @@ export function MyComponent({ className, isActive }: Props) {
     <div className={cn(
       'my-component',
       isActive && 'my-component--active',
-      'p-4 shadow-md', // Tailwind utilities
       className
     )}>
       <h3 className="my-component__title">Hello</h3>
@@ -194,22 +191,6 @@ export function MyComponent({ className, isActive }: Props) {
 - **Don't nest too deeply**: Maximum 3 levels of nesting in SCSS.
 - **Don't use `!important`**: Manage specificity using proper BEM modifiers or parent selectors.
 - **Don't hardcode colors**: If a color is missing from `variables.scss`, add it as a new design token.
-
----
-
-## Utility Classes vs Custom SCSS
-
-### Use Tailwind when:
-
-- Adding simple spacing, margins, or padding.
-- Centering elements (`flex items-center justify-center`).
-- Implementing standard animations (`animate-pulse`).
-
-### Use Custom SCSS when:
-
-- Building complex, reusable UI components (Buttons, Cards, Modals).
-- Implementing theme-aware tokens that change significantly between light and dark mode.
-- Writing complex transitions and hover states.
 
 ---
 

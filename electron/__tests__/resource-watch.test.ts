@@ -38,6 +38,31 @@ describe('watchResources', () => {
     expect(child.kill).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['shop', ['-n', 'shop']],
+    ['all', ['-A']],
+    [undefined, []],
+  ])('watches the namespace %j', (namespace, args) => {
+    fakeKubectl();
+    watchResources('pods', callbacks(), namespace);
+
+    expect(vi.mocked(spawn).mock.calls[0]![1]).toEqual([
+      ...['get', 'pods'],
+      ...args,
+      ...['--watch', '-o', 'json'],
+    ]);
+  });
+
+  it.each(['--kubeconfig=/evil', 'Shop', 'a b', ''])(
+    'refuses %j as a namespace',
+    (namespace) => {
+      expect(() => watchResources('pods', callbacks(), namespace)).toThrow(
+        'Invalid namespace'
+      );
+      expect(spawn).not.toHaveBeenCalled();
+    }
+  );
+
   it.each(['--kubeconfig', '-f/etc/passwd', 'pods --raw', 'pods;ls', ''])(
     'refuses %j as a type',
     (type) => {

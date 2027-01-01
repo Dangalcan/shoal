@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '../../utils';
+import { renderInApp, screen, waitFor, fireEvent } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { ContextSwitcher } from '../../../components/common/ContextSwitcher';
 
@@ -16,7 +16,7 @@ describe('ContextSwitcher', () => {
       }),
     });
 
-    render(<ContextSwitcher />, { api: mockApi });
+    await renderInApp(<ContextSwitcher />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('cluster-1')).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe('ContextSwitcher', () => {
       }),
     });
 
-    render(<ContextSwitcher />, { api: mockApi });
+    await renderInApp(<ContextSwitcher />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('cluster-1')).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('ContextSwitcher', () => {
       switchContext: switchContextMock,
     });
 
-    render(<ContextSwitcher />, { api: mockApi });
+    await renderInApp(<ContextSwitcher />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('cluster-1')).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe('ContextSwitcher', () => {
       }),
     });
 
-    render(<ContextSwitcher />, { api: mockApi });
+    await renderInApp(<ContextSwitcher />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('cluster-1')).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('ContextSwitcher', () => {
       }),
     });
 
-    render(<ContextSwitcher />, { api: mockApi });
+    await renderInApp(<ContextSwitcher />, { api: mockApi });
     const trigger = (await screen.findByText('cluster-1')).closest('button');
     fireEvent.click(trigger!);
 
@@ -150,7 +150,7 @@ describe('ContextSwitcher', () => {
       switchContext: switchContextMock,
     });
 
-    render(<ContextSwitcher />, { api: mockApi });
+    await renderInApp(<ContextSwitcher />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('cluster-1')).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe('ContextSwitcher', () => {
       }),
     });
 
-    render(<ContextSwitcher />, { api: mockApi });
+    await renderInApp(<ContextSwitcher />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('No Context')).toBeInTheDocument();

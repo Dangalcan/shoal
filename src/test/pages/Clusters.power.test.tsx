@@ -59,11 +59,11 @@ describe('stopping and starting clusters', () => {
 
   it('does not say that the active context runs when it is stopped', async () => {
     dockerSays({ 'kind-down': 'stopped' });
-    renderClustersPage(['kind-down', 'kind-up']);
     mockApi.getCurrentContext.mockResolvedValue({
       success: true,
       data: 'kind-down',
     });
+    await renderClustersPage(['kind-down', 'kind-up']);
     await screen.findByText('Stopped');
     const active = await card('kind-down').findByText('Active context');
     expect(active).not.toHaveClass('ui-badge-success');
@@ -77,7 +77,7 @@ describe('stopping and starting clusters', () => {
       'k3d-half': 'partial',
       'kind-ha': { state: 'stopped', canStopAndStart: false },
     });
-    renderClustersPage([
+    await renderClustersPage([
       'kind-up',
       'kind-down',
       'k3d-half',
@@ -125,7 +125,7 @@ describe('stopping and starting clusters', () => {
 
   it('asks before it stops a cluster', async () => {
     dockerSays({ 'kind-dev': 'running' });
-    renderClustersPage(['kind-dev']);
+    await renderClustersPage(['kind-dev']);
 
     fireEvent.click(await screen.findByTitle('Stop kind-dev'));
     expect(
@@ -143,7 +143,7 @@ describe('stopping and starting clusters', () => {
     dockerSays({ 'kind-dev': 'running', 'kind-other': 'running' });
     const stop = pending();
     mockApi.stopCluster.mockReturnValue(stop.promise as never);
-    renderClustersPage(['kind-dev', 'kind-other']);
+    await renderClustersPage(['kind-dev', 'kind-other']);
     await confirmStop('kind-dev');
 
     // The dialog is closed. Meanwhile, only that card waits.
@@ -181,7 +181,7 @@ describe('stopping and starting clusters', () => {
       error:
         'docker: Bind for 127.0.0.1:4670 failed: port is already allocated',
     });
-    renderClustersPage(['kind-dev']);
+    await renderClustersPage(['kind-dev']);
     const start = await screen.findByTitle('Start kind-dev');
 
     // Its worker started, and its control plane did not.
@@ -200,7 +200,7 @@ describe('stopping and starting clusters', () => {
 
   it('says nothing when the state is not known', async () => {
     dockerSays({ 'kind-dev': 'stopped' });
-    renderClustersPage(['kind-dev']);
+    await renderClustersPage(['kind-dev']);
     expect(await screen.findByText('Stopped')).toBeInTheDocument();
 
     mockApi.getClusterStates.mockResolvedValue({ success: false, error: 'No' });
@@ -211,7 +211,7 @@ describe('stopping and starting clusters', () => {
   });
 
   it('does not ask Docker when no cluster can be in it', async () => {
-    renderClustersPage(['prod-eks', 'docker-desktop']);
+    await renderClustersPage(['prod-eks', 'docker-desktop']);
     await screen.findByText('prod-eks');
     fireEvent.click(screen.getByTitle('Refresh List'));
     await waitFor(() => expect(mockApi.getClusters).toHaveBeenCalledTimes(2));

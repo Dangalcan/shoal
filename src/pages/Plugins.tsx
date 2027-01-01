@@ -147,16 +147,27 @@ export default function Plugins() {
   const confirmUpdate = async () => {
     const plugin = updateModal.item;
     if (!plugin) return;
-    await withAction(
-      plugin.manifest.id,
-      async () => {
-        await installPlugin(plugin.manifest.id);
-        updateModal.close();
-      },
-      `Updating ${plugin.manifest.name}...`,
-      'Plugin updated successfully.',
-      'Failed to update plugin'
-    );
+    // There may be another question, about the plugins that the new version
+    // needs.
+    updateModal.close();
+    setActionLoading(plugin.manifest.id);
+    try {
+      await handleAsyncOperation(
+        async () => ({
+          success: true as const,
+          data: await installPlugin(plugin.manifest.id),
+        }),
+        {
+          loadingMessage: `Preparing the update of ${plugin.manifest.name}...`,
+          successMessage: 'Plugin updated successfully.',
+          errorTitle: 'Failed to update plugin',
+          cancelledMessage: (updated) =>
+            updated ? null : `${plugin.manifest.name} was not updated.`,
+        }
+      );
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   // The folder picker opens first, so there is no progress toast: a
@@ -200,7 +211,7 @@ export default function Plugins() {
         <div className="plugins__loading">
           <Loader2
             size={48}
-            className="animate-spin"
+            className="icon-spin"
             style={{ color: 'var(--color-primary)' }}
           />
           <p>Loading plugins...</p>
@@ -244,7 +255,7 @@ export default function Plugins() {
             disabled={importing}
           >
             {importing ? (
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={16} className="icon-spin" />
             ) : (
               <Upload size={16} />
             )}

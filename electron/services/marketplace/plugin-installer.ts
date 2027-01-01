@@ -2,9 +2,10 @@
  * Plugin Installer
  *
  * Puts a plugin of the catalog in place, or a newer version of one that is
- * there. What can fail (the download, the checksum, the signature) happens
- * first and in a folder apart, so the plugin that is installed goes on running
- * until the new one is known to be good, and comes back if the change fails.
+ * there, in two steps. `stagePlugin` does what can fail (the download, the
+ * checksum, the signature) in a folder apart, so the plugin that is installed
+ * goes on running until the new one is known to be good. `installStaged` puts
+ * it in place, and the old one comes back if that fails.
  */
 
 import path from 'path';
@@ -15,13 +16,15 @@ import { pipeline } from 'stream/promises';
 import { app } from 'electron';
 import type {
   MarketplaceEntry,
-  PluginInstallation,
+  PluginManifest,
 } from '../../types/plugin-types';
 import { extractZipSafe, verifyFileChecksum } from '../../utils/fs-utils';
+import { isHeldByAProgram, whenFree } from '../../utils/atomic-write';
 import { getErrorMessage } from '../../utils/error-utils';
 import { isProduction } from '../../utils/env-utils';
 import { pluginManager } from '../plugins/plugin-manager';
 import { pathService } from '../plugins/path-service';
+import { validateManifest } from '../plugins/plugin-validator';
 import {
   describeSignatureProblem,
   signatureService,
@@ -125,10 +128,13 @@ async function bring(
   }
 }
 
-/** Moves a folder. False when there is none. */
+/**
+ * Moves a folder. False when there is none. On Windows it cannot be moved
+ * while a program has a file of it, such as an antivirus with a new one.
+ */
 async function moveIfThere(from: string, to: string): Promise<boolean> {
   try {
-    await fs.rename(from, to);
+    await whenFree(() => fs.rename(from, to));
     return true;
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
@@ -157,9 +163,9 @@ async function swap(
   await fs.mkdir(path.dirname(installed), { recursive: true });
   const replaced = await moveIfThere(installed, previous);
   try {
-    await fs.rename(incoming, installed);
+    await whenFree(() => fs.rename(incoming, installed));
   } catch (error: unknown) {
-    if (replaced) await fs.rename(previous, installed);
+    if (replaced) await whenFree(() => fs.rename(previous, installed));
     throw error;
   }
   if (!replaced) return false;
@@ -177,10 +183,11 @@ async function swap(
 }
 
 /**
- * Deletes the replaced versions that could not be deleted when they were, now
- * that nothing of Shoal uses them. It is for the start of the app.
+ * Deletes what the installs of before left: a replaced version that could not
+ * be deleted then, now that nothing of Shoal uses it, and what was brought and
+ * never installed because Shoal was closed. It is for the start of the app.
  */
-export async function deleteReplacedVersions(): Promise<void> {
+export async function deleteLeftovers(): Promise<void> {
   const entries = await fs
     .readdir(incomingDir(), { withFileTypes: true })
     // There is no such folder until something is installed.
@@ -188,14 +195,18 @@ export async function deleteReplacedVersions(): Promise<void> {
   for (const entry of entries) {
     const workDir = path.join(incomingDir(), entry.name);
     // A link is not a folder here: what it leads to is not Shoal's.
-    if (!entry.isDirectory() || !existsSync(path.join(workDir, REPLACED))) {
+    if (!entry.isDirectory()) continue;
+    if (
+      existsSync(path.join(workDir, PREVIOUS)) &&
+      !existsSync(path.join(workDir, REPLACED))
+    ) {
       continue;
     }
     try {
       // First what may be busy: without its mark nobody would try again.
       await deleteFolder(path.join(workDir, PREVIOUS));
       await deleteFolder(workDir);
-      log.info(`[PluginInstaller] Deleted a replaced version, in ${workDir}`);
+      log.info(`[PluginInstaller] Deleted what an install left, in ${workDir}`);
     } catch (error: unknown) {
       log.warn(
         `[PluginInstaller] Still could not delete ${workDir}:`,
@@ -205,52 +216,101 @@ export async function deleteReplacedVersions(): Promise<void> {
   }
 }
 
+/** A plugin of the catalog that is here and checked, and not installed yet. */
+export interface StagedPlugin {
+  /** What its signed manifest says, whatever the catalog said. */
+  manifest: PluginManifest;
+  /** A folder of its own, for `new` and `old`. */
+  workDir: string;
+}
+
+const incomingOf = (workDir: string) => path.join(workDir, 'new');
+
+async function readManifest(
+  plugin: MarketplaceEntry,
+  folder: string
+): Promise<PluginManifest> {
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(folder, 'plugin.json'), 'utf8')
+  ) as PluginManifest;
+  const problem = validateManifest(manifest);
+  if (problem) throw new Error(problem);
+  if (manifest.id !== plugin.id) {
+    throw new Error(
+      `The marketplace has the plugin "${manifest.id}" as "${plugin.id}"`
+    );
+  }
+  return manifest;
+}
+
 /**
- * Installs `plugin`, whose id has been validated: it becomes a folder name.
+ * Brings `plugin`, whose id has been validated: it becomes a folder name.
+ * Nothing that is installed changes.
  *
- * @throws when it cannot, and then what was installed is as it was
+ * @throws when it cannot be had or is not to be trusted
  */
-export async function installFromCatalog(
+export async function stagePlugin(
   plugin: MarketplaceEntry
-): Promise<PluginInstallation> {
+): Promise<StagedPlugin> {
   // Nothing from the catalog in the name but the id: a version could carry
   // path segments.
   const workDir = path.join(incomingDir(), `${plugin.id}-${randomUUID()}`);
-  const incoming = path.join(workDir, 'new');
-  const previous = path.join(workDir, PREVIOUS);
-  let left = false;
+  const incoming = incomingOf(workDir);
   try {
     await fs.mkdir(workDir, { recursive: true });
     await bring(plugin, workDir, incoming);
-
     const verification = await signatureService.checkPlugin(incoming);
     if (!verification.ok) {
       throw new Error(describeSignatureProblem(verification.problem));
     }
+    return { manifest: await readManifest(plugin, incoming), workDir };
+  } catch (error: unknown) {
+    await discardStaged({ workDir });
+    throw error;
+  }
+}
 
-    await pluginManager.replacePlugin(plugin.id, async () => {
+/**
+ * Installs a plugin that is staged, and says where the version it replaced is
+ * when it could not be deleted.
+ *
+ * @throws when it cannot, and then what was installed is as it was
+ */
+export async function installStaged({
+  manifest,
+  workDir,
+}: StagedPlugin): Promise<string | null> {
+  const previous = path.join(workDir, PREVIOUS);
+  let left = false;
+  try {
+    await pluginManager.replacePlugin(manifest.id, async () => {
       left = await swap(
-        path.join(pathService.getUserPluginsDir(), plugin.id),
-        incoming,
+        path.join(pathService.getUserPluginsDir(), manifest.id),
+        incomingOf(workDir),
         previous
       );
     });
-    return { previousVersionAt: left ? previous : null };
+    return left ? previous : null;
+  } catch (error: unknown) {
+    if (!isHeldByAProgram(error)) throw error;
+    log.warn(`[PluginInstaller] ${manifest.id}:`, getErrorMessage(error));
+    throw new Error(
+      `Another program is using the files of ${manifest.name}. Close it and try again`,
+      { cause: error }
+    );
   } finally {
-    await tidy(workDir, incoming, previous);
+    await discardStaged({ workDir });
   }
 }
 
 /** Deletes what an install left, except an old version that is still there. */
-async function tidy(
-  workDir: string,
-  incoming: string,
-  previous: string
-): Promise<void> {
+export async function discardStaged({
+  workDir,
+}: Pick<StagedPlugin, 'workDir'>): Promise<void> {
   try {
-    await deleteFolder(incoming);
+    await deleteFolder(incomingOf(workDir));
     await fs.rm(path.join(workDir, 'plugin.zip'), { force: true });
-    if (!existsSync(previous)) await deleteFolder(workDir);
+    if (!existsSync(path.join(workDir, PREVIOUS))) await deleteFolder(workDir);
   } catch (error: unknown) {
     log.warn(
       `[PluginInstaller] Could not delete ${workDir}:`,

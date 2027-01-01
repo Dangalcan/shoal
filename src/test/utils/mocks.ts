@@ -1,5 +1,18 @@
 import { vi, type Mocked } from 'vitest';
+import type { PlannedPlugin } from '../../../electron/types/plugin-types';
 import type { ElectronAPI } from '../../types.d';
+
+/** A plugin of an install plan. */
+export const plannedPlugin = (
+  changes: Partial<PlannedPlugin> = {}
+): PlannedPlugin => ({
+  id: 'p1',
+  name: 'Plugin One',
+  version: '1.0.0',
+  permissions: ['ui'],
+  neededBy: [],
+  ...changes,
+});
 
 /**
  * Creates a mock Electron API with sensible defaults.
@@ -56,6 +69,9 @@ export function createMockElectronAPI(
     getCurrentContext: vi
       .fn()
       .mockResolvedValue({ success: true, data: 'None' }),
+    getContextNamespaces: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: {} }),
     switchContext: vi.fn().mockResolvedValue({ success: true, data: true }),
     getPods: vi.fn().mockResolvedValue({ success: true, data: [] }),
     getNamespaces: vi.fn().mockResolvedValue({ success: true, data: [] }),
@@ -100,6 +116,7 @@ export function createMockElectronAPI(
       data: { entries: [], cursor: null, reset: true, truncated: false },
     }),
     exportAppLogs: vi.fn().mockResolvedValue({ success: true, data: null }),
+    exportTable: vi.fn().mockResolvedValue({ success: true, data: null }),
     clearAppLogs: vi.fn().mockResolvedValue({ success: true, data: true }),
     getAutomaticUpdates: vi
       .fn()
@@ -151,10 +168,17 @@ export function createMockElectronAPI(
     getMarketplacePlugins: vi
       .fn()
       .mockResolvedValue({ success: true, data: [] }),
+    preparePluginInstall: vi.fn(async (id: string) => ({
+      success: true,
+      data: { id: `plan-${id}`, plugins: [plannedPlugin({ id })] },
+    })),
     installPlugin: vi.fn().mockResolvedValue({
       success: true,
-      data: { previousVersionAt: null },
+      data: { previousVersionsAt: [] },
     }),
+    cancelPluginInstall: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: undefined }),
     createCheckout: vi.fn().mockResolvedValue({
       success: true,
       data: { sessionId: 'cs_mock', url: 'https://example.com/pay' },

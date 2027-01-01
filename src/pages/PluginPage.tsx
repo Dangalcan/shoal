@@ -36,7 +36,7 @@ export function PluginPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="plugin-page-message">
         <Loader2 className="spinner" size={40} />
       </div>
     );
@@ -46,9 +46,9 @@ export function PluginPage() {
 
   if (!plugin || plugin.state !== 'enabled') {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 text-center p-8">
-        <AlertTriangle size={48} className="text-warning" />
-        <h2 className="text-xl font-semibold">Plugin Not Active</h2>
+      <div className="plugin-page-message">
+        <AlertTriangle size={48} className="plugin-page-message__warning" />
+        <h2>Plugin Not Active</h2>
         <p>This plugin is either not installed or disabled.</p>
         <Button onClick={() => navigate('/plugins')}>Manage Plugins</Button>
       </div>
@@ -57,15 +57,19 @@ export function PluginPage() {
 
   if (!plugin.rendererEntry) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 text-center p-8">
-        <AlertTriangle size={48} className="text-error" />
+      <div className="plugin-page-message">
+        <AlertTriangle size={48} className="plugin-page-message__error" />
         <h2>No UI to Show</h2>
         <p>
           The plugin <strong>{plugin.manifest.name}</strong> does not provide a
           page UI.
         </p>
-        <Button onClick={() => navigate('/')} variant="secondary">
-          <Home size={16} className="mr-2" /> Back to Dashboard
+        <Button
+          onClick={() => navigate('/')}
+          variant="secondary"
+          icon={<Home size={16} />}
+        >
+          Back to Dashboard
         </Button>
       </div>
     );
@@ -86,7 +90,7 @@ export function PluginPage() {
         sizing="fill"
         onTitle={setTitle}
         onOpenModal={handleOpenModal}
-        className="flex-1"
+        className="plugin-page-frame"
       />
       {modal && (
         <PluginModalHost

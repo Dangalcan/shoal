@@ -58,7 +58,17 @@ describe('Notifications', () => {
   it('show each reason on a line of its own', async () => {
     toast.error('Failed to apply', { description: 'first\nsecond' });
     await wait(100);
-    expect(screen.getByText(/first/)).toHaveClass('whitespace-pre-line');
+    expect(screen.getByText(/first/)).toHaveClass('notification__description');
+  });
+
+  it('come after the page, and say how tall the one in front is', () => {
+    // Notifications.scss counts on both. The name is of sonner.
+    expect(screen.getByRole('main').compareDocumentPosition(list())).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(list().style.getPropertyValue('--front-toast-height')).toMatch(
+      /^\d+px$/
+    );
   });
 
   it('wait while the pointer is still on another one', async () => {

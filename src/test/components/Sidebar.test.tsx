@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, mockToast } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor, mockToast } from '../utils';
 import { Sidebar } from '../../components/Sidebar';
 import { useTheme } from '../../hooks';
 import {
@@ -33,32 +33,32 @@ describe('Sidebar', () => {
     }
   });
 
-  it('should render application title', () => {
-    render(<Sidebar />);
+  it('should render application title', async () => {
+    await renderInApp(<Sidebar />);
     expect(screen.getByText('Shoal')).toBeInTheDocument();
   });
 
-  it('renders navigation links', () => {
-    render(<Sidebar />);
+  it('renders navigation links', async () => {
+    await renderInApp(<Sidebar />);
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
     expect(screen.getByText('Clusters')).toBeInTheDocument();
     expect(screen.getByText('Settings')).toBeInTheDocument();
   });
 
-  it('renders theme toggle button', () => {
-    render(<Sidebar />);
+  it('renders theme toggle button', async () => {
+    await renderInApp(<Sidebar />);
     expect(screen.getByText('Dark Mode')).toBeInTheDocument();
   });
 
-  it('calls toggleTheme when button is clicked', () => {
-    render(<Sidebar />);
+  it('calls toggleTheme when button is clicked', async () => {
+    await renderInApp(<Sidebar />);
     fireEvent.click(screen.getByText('Dark Mode'));
     expect(mockToggleTheme).toHaveBeenCalled();
   });
 
-  it('should highlight active link', () => {
+  it('should highlight active link', async () => {
     // Render at /clusters route to check active state
-    render(<Sidebar />, { initialEntries: ['/clusters'] });
+    await renderInApp(<Sidebar />, { initialEntries: ['/clusters'] });
 
     const clusterLink = screen.getByText('Clusters').closest('a');
     expect(clusterLink).toHaveClass('sidebar-link-active');
@@ -73,11 +73,11 @@ describe('Sidebar', () => {
       data: 'v0.9.0',
     });
 
-    render(<Sidebar />);
+    await renderInApp(<Sidebar />);
     expect(await screen.findByText('v0.9.0')).toBeInTheDocument();
   });
 
-  it('renders plugin extensions when present', () => {
+  it('renders plugin extensions when present', async () => {
     vi.mocked(usePlugins).mockReturnValue({
       plugins: [
         { manifest: { id: 'plugin1', name: 'Plugin 1', renderer: 'index.js' } },
@@ -87,7 +87,7 @@ describe('Sidebar', () => {
       { id: 'plugin1', label: 'Plugin 1', route: '/plugin/plugin1' },
     ]);
 
-    render(<Sidebar />);
+    await renderInApp(<Sidebar />);
 
     expect(
       screen.getByText('Plugins', { selector: '.sidebar-divider' })
@@ -98,7 +98,7 @@ describe('Sidebar', () => {
     expect(pluginLink).toHaveAttribute('href', '/plugin/plugin1');
   });
 
-  it('highlights active plugin link', () => {
+  it('highlights active plugin link', async () => {
     vi.mocked(usePlugins).mockReturnValue({
       plugins: [
         { manifest: { id: 'plugin1', name: 'Plugin 1', renderer: 'index.js' } },
@@ -108,19 +108,19 @@ describe('Sidebar', () => {
       { id: 'plugin1', label: 'Plugin 1', route: '/plugin/plugin1' },
     ]);
 
-    render(<Sidebar />, { initialEntries: ['/plugin/plugin1'] });
+    await renderInApp(<Sidebar />, { initialEntries: ['/plugin/plugin1'] });
 
     const pluginLink = screen.getByText('Plugin 1').closest('a');
     expect(pluginLink).toHaveClass('sidebar-link-active');
   });
 
-  it('shows Light Mode when theme is dark', () => {
+  it('shows Light Mode when theme is dark', async () => {
     vi.mocked(useTheme).mockReturnValue({
       theme: 'dark',
       toggleTheme: mockToggleTheme,
     });
 
-    render(<Sidebar />);
+    await renderInApp(<Sidebar />);
     expect(screen.getByText('Light Mode')).toBeInTheDocument();
   });
 
@@ -130,7 +130,7 @@ describe('Sidebar', () => {
       error: 'Failed',
     });
 
-    const { container } = render(<Sidebar />);
+    const { container } = await renderInApp(<Sidebar />);
     await waitFor(() =>
       expect(window.electron.getAppVersion).toHaveBeenCalled()
     );
@@ -145,7 +145,7 @@ describe('Sidebar', () => {
       new Error('ipc closed')
     );
 
-    const { container } = render(<Sidebar />);
+    const { container } = await renderInApp(<Sidebar />);
 
     await waitFor(() =>
       expect(mockToast.error).toHaveBeenCalledWith(

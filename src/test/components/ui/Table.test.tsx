@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen, within } from '../../utils';
+import { layOutTables } from '../../utils/table-layout';
 import {
   DataTable,
   Table,
@@ -157,5 +158,79 @@ describe('DataTable', () => {
     expect(screen.getByText('web').closest('tr')).not.toHaveAttribute(
       'tabindex'
     );
+  });
+
+  describe('with more rows than it draws', () => {
+    let layout: ReturnType<typeof layOutTables>;
+    beforeEach(() => {
+      layout = layOutTables();
+    });
+    afterEach(() => layout.restore());
+
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        name: `pod-${i}`,
+        namespace: 'shop',
+      }));
+    const onRowClick = vi.fn();
+    const table = (rows: Row[]) => (
+      <DataTable<Row>
+        columns={[
+          { key: 'name', header: 'Name' },
+          { key: 'namespace', header: 'Namespace' },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.name}
+        onRowClick={onRowClick}
+        empty={<p>No pods</p>}
+        className="mine"
+        dense
+      />
+    );
+    const names = () =>
+      screen.queryAllByText(/^pod-/).map((cell) => cell.textContent);
+
+    it('draws the ones in sight and says how many there are', async () => {
+      render(table(many(6547)));
+      expect(names()[0]).toBe('pod-0');
+      expect(names().length).toBeLessThan(60);
+      expect(screen.getByText('Rows 1–8 of 6,547')).toBeInTheDocument();
+      expect(screen.getByRole('table')).toHaveAttribute(
+        'aria-rowcount',
+        '6548'
+      );
+      expect(screen.getByRole('table')).toHaveClass('ui-table--dense');
+      expect(screen.getByRole('table').closest('.ui-table-wrap')).toHaveClass(
+        'ui-table-wrap--long',
+        'mine'
+      );
+
+      layout.scrollTo(50 * 3000);
+      expect(names()).toContain('pod-3000');
+      expect(names()).not.toContain('pod-0');
+      const row = screen.getByText('pod-3000').closest('tr')!;
+      expect(row).toHaveAttribute('aria-rowindex', '3002');
+      await userEvent.click(row);
+      expect(onRowClick).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'pod-3000' })
+      );
+    });
+
+    it('stays as it is when a search leaves few, or none', () => {
+      const { rerender } = render(table(many(200)));
+      rerender(table(many(5)));
+      expect(names()).toHaveLength(5);
+      expect(screen.getByText('5 rows')).toBeInTheDocument();
+      rerender(table([]));
+      expect(screen.getByText('No pods')).toBeInTheDocument();
+      expect(screen.getByText('0 rows')).toBeInTheDocument();
+    });
+
+    it('is the same table as ever with few', () => {
+      render(table(many(150)));
+      expect(names()).toHaveLength(150);
+      expect(screen.getByRole('table')).not.toHaveAttribute('aria-rowcount');
+      expect(screen.queryByText(/^Rows /)).not.toBeInTheDocument();
+    });
   });
 });

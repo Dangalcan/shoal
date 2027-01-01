@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { cn } from '../../lib/utils';
+import { RowCount, RowsInSight } from '../resource-tables/RowsInSight';
+import { ALL_ROWS_UP_TO, useRowWindow } from '../resource-tables/useRowWindow';
 
 type Align = 'left' | 'center' | 'right';
 
@@ -40,9 +42,21 @@ interface TrProps {
   className?: string;
 }
 
-export function Tr({ children, onClick, selected, className }: TrProps) {
+export function Tr(props: TrProps) {
+  return <TableRow {...props} />;
+}
+
+/** A row that can say its place, for the tables that do not draw all of them. */
+function TableRow({
+  children,
+  onClick,
+  selected,
+  className,
+  rowIndex,
+}: TrProps & { rowIndex?: number }) {
   return (
     <tr
+      aria-rowindex={rowIndex}
       className={cn(
         'ui-table__row',
         onClick && 'ui-table__row--clickable',
@@ -157,57 +171,123 @@ function cellValue<Row>(row: Row, column: DataTableColumn<Row>) {
   return value === undefined || value === null ? '' : String(value);
 }
 
-/** A table from column definitions, for the common list-of-things case. */
-export function DataTable<Row>({
-  columns,
-  rows,
-  rowKey,
-  onRowClick,
-  isSelected,
-  empty,
-  dense,
-  className,
-}: DataTableProps<Row>) {
+/**
+ * A table from column definitions, for the common list-of-things case. With more
+ * than `ALL_ROWS_UP_TO` rows it draws the ones in sight, in a box that scrolls
+ * between its header and its count.
+ */
+export function DataTable<Row>(props: DataTableProps<Row>) {
+  const { columns, rows, empty, dense, className } = props;
+  const isLong = rows.length > ALL_ROWS_UP_TO;
+  // It stays so when a search or a refresh leaves it with fewer: the page would
+  // jump under the reader.
+  const [wasLong, setWasLong] = useState(isLong);
+  if (isLong && !wasLong) setWasLong(true);
+  if (isLong || wasLong) return <LongDataTable {...props} />;
+
   return (
     <Table dense={dense} className={className}>
-      <THead>
-        <tr>
-          {columns.map((column) => (
-            <Th key={column.key} align={column.align} width={column.width}>
-              {column.header}
-            </Th>
-          ))}
-        </tr>
-      </THead>
+      <DataHead columns={columns} />
       <TBody>
         {rows.length === 0 && empty ? (
-          <tr>
-            <td colSpan={columns.length} className="ui-table__empty">
-              {empty}
-            </td>
-          </tr>
+          <EmptyRow columns={columns.length}>{empty}</EmptyRow>
         ) : (
-          rows.map((row) => (
-            <Tr
-              key={rowKey(row)}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-              selected={isSelected?.(row)}
-            >
-              {columns.map((column) => (
-                <Td
-                  key={column.key}
-                  align={column.align}
-                  mono={column.mono}
-                  muted={column.muted}
-                  strong={column.strong}
-                >
-                  {cellValue(row, column)}
-                </Td>
-              ))}
-            </Tr>
-          ))
+          rows.map((_, index) => dataRow(props, index))
         )}
       </TBody>
     </Table>
+  );
+}
+
+function LongDataTable<Row>(props: DataTableProps<Row>) {
+  const { columns, rows, empty, dense, className } = props;
+  const inSight = useRowWindow(rows.length);
+  return (
+    <div className={cn('ui-table-wrap', 'ui-table-wrap--long', className)}>
+      <div className="ui-table-scroll">
+        <table
+          className={cn('ui-table', dense && 'ui-table--dense')}
+          aria-rowcount={rows.length + 1}
+        >
+          <DataHead columns={columns} rowIndex={1} />
+          {rows.length === 0 && empty ? (
+            <TBody>
+              <EmptyRow columns={columns.length}>{empty}</EmptyRow>
+            </TBody>
+          ) : (
+            <RowsInSight rows={inSight}>
+              {(index) => dataRow(props, index, index + 2)}
+            </RowsInSight>
+          )}
+        </table>
+      </div>
+      <div className="ui-table-foot">
+        <RowCount watcher={inSight.watcher} count={rows.length} />
+      </div>
+    </div>
+  );
+}
+
+function DataHead<Row>({
+  columns,
+  rowIndex,
+}: {
+  columns: Array<DataTableColumn<Row>>;
+  rowIndex?: number;
+}) {
+  return (
+    <THead>
+      <tr aria-rowindex={rowIndex}>
+        {columns.map((column) => (
+          <Th key={column.key} align={column.align} width={column.width}>
+            {column.header}
+          </Th>
+        ))}
+      </tr>
+    </THead>
+  );
+}
+
+function EmptyRow({
+  columns,
+  children,
+}: {
+  columns: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <tr>
+      <td colSpan={columns} className="ui-table__empty">
+        {children}
+      </td>
+    </tr>
+  );
+}
+
+function dataRow<Item>(
+  { columns, rows, rowKey, onRowClick, isSelected }: DataTableProps<Item>,
+  index: number,
+  rowIndex?: number
+) {
+  const row = rows[index]!;
+  return (
+    <TableRow
+      key={rowKey(row)}
+      rowIndex={rowIndex}
+      onClick={onRowClick ? () => onRowClick(row) : undefined}
+      selected={isSelected?.(row)}
+    >
+      {columns.map((column) => (
+        <Td
+          key={column.key}
+          align={column.align}
+          mono={column.mono}
+          muted={column.muted}
+          strong={column.strong}
+        >
+          {cellValue(row, column)}
+        </Td>
+      ))}
+    </TableRow>
   );
 }

@@ -3,7 +3,100 @@
     {
       "was": "plugins.spec.ts › an imported plugin is uninstalled with its files",
       "why": "The question before uninstalling names what is deleted: the settings, the license and what the plugin has stored."
+    },
+    {
+      "was": "manifests.spec.ts › moves a manifest into a folder and back to the root",
+      "why": "It has no kubeconfig, and a folder is not applied until there is a context to apply it to. Before, Apply could be pressed and kubectl gave an error."
     }
   ],
-  "pluginApi": []
+  "pluginApi": [
+    {
+      "was": "context.kubernetes.watchResources(type: string, callback: (event: unknown) => void): () => void",
+      "why": "It takes an optional namespace at the end. A plugin that does not give one watches the same as before."
+    },
+    {
+      "was": "window.electron.applyManifest",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.manifests.apply`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.deleteResource",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.deleteResource`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.describeResource",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.describeResource`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getClusters",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getClusters`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getCurrentContext",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getCurrentContext`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getLogs",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getLogs`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getNamespaces",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getNamespaces`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getPluginSettings",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.settings.get`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getPodMetrics",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getPodMetrics`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getPods",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getPods`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getResourceYaml",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getResourceYaml`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.getResources",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.kubernetes.getResources`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.helmInstall",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.helm.install`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.helmRepoAdd",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.helm.repoAdd`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.helmRepoList",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.helm.repoList`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.helmRollback",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.helm.rollback`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.helmUninstall",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.helm.uninstall`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.helmUpgrade",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.helm.upgrade`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.openExternal",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.ui.openExternal`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.saveManifest",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.manifests.save`, which gives the data itself and throws when it fails."
+    },
+    {
+      "was": "window.electron.setPluginSettings",
+      "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.settings.set`, which gives the data itself and throws when it fails."
+    }
+  ]
 }

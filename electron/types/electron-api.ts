@@ -48,6 +48,7 @@ import type {
   Plugin,
   PluginConfigProblem,
   PluginExtensionsChange,
+  PluginInstallPlan,
   PluginInstallation,
   PluginModalData,
   PluginNotificationData,
@@ -107,6 +108,8 @@ export interface ElectronAPI {
     callback: (load: ImageLoad | null) => void
   ) => () => void;
   getCurrentContext: () => Promise<Result<string>>;
+  /** By context, the namespace that the kubeconfig gives it, if it does. */
+  getContextNamespaces: () => Promise<Result<Record<string, string>>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
   getPods: (contextName: string) => Promise<Result<K8sResource[]>>;
   getNamespaces: (contextName: string) => Promise<Result<string[]>>;
@@ -114,6 +117,8 @@ export interface ElectronAPI {
     contextName: string;
     resourceType: string;
     namespace: string;
+    /** Ask the cluster, and not for an answer of the last seconds. */
+    fresh?: boolean;
   }) => Promise<Result<K8sResource[]>>;
   getLogs: (args: {
     contextName: string;
@@ -169,6 +174,8 @@ export interface ElectronAPI {
     namespace: string;
     /** Only for a pod: do not wait for its containers to stop. */
     force?: boolean;
+    /** With false, it ends when the cluster accepts it, not when it is gone. */
+    wait?: boolean;
   }) => Promise<Result<void>>;
   scaleResource: (args: {
     contextName: string;
@@ -186,6 +193,14 @@ export interface ElectronAPI {
   /** Asks where to save the whole log; null when the user cancels. */
   exportAppLogs: () => Promise<Result<string | null>>;
   clearAppLogs: () => Promise<Result<boolean>>;
+  /**
+   * Asks where to save a table, with `name` and the time as the name of the
+   * file; null when the user cancels.
+   */
+  exportTable: (table: {
+    name: string;
+    csv: string;
+  }) => Promise<Result<string | null>>;
   /** Null when this build never updates itself. */
   getAutomaticUpdates: () => Promise<Result<boolean | null>>;
   setAutomaticUpdates: (enabled: boolean) => Promise<Result<void>>;
@@ -233,7 +248,15 @@ export interface ElectronAPI {
   startPluginTrial: (pluginId: string) => Promise<Result<void>>;
   deactivatePluginLicense: (pluginId: string) => Promise<Result<void>>;
   getMarketplacePlugins: () => Promise<Result<MarketplaceEntry[]>>;
-  installPlugin: (pluginId: string) => Promise<Result<PluginInstallation>>;
+  /**
+   * Brings a plugin and the ones it needs, and installs nothing yet. The answer
+   * is for `installPlugin` or `cancelPluginInstall`.
+   */
+  preparePluginInstall: (
+    pluginId: string
+  ) => Promise<Result<PluginInstallPlan>>;
+  installPlugin: (planId: string) => Promise<Result<PluginInstallation>>;
+  cancelPluginInstall: (planId: string) => Promise<Result<void>>;
   createCheckout: (
     pluginId: string
   ) => Promise<Result<{ sessionId: string; url: string }>>;

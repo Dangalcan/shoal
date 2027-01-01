@@ -214,7 +214,7 @@ test('records the README tour', async () => {
   await window.waitForTimeout(800);
   await row.hover();
   await window.waitForTimeout(400);
-  await row.locator('.action-button-logs').click();
+  await row.getByRole('button', { name: /^View logs for / }).click();
   const modal = window.getByTestId('log-modal');
   await expect(modal).toBeVisible();
   await offCamera(() =>
@@ -262,7 +262,9 @@ test('records the README tour', async () => {
 
   // 5. kubectl in the built-in terminal.
   await window.getByRole('link', { name: 'Terminal' }).click();
-  await expect(window.locator('.terminal-page__session-badge')).toBeVisible({
+  await expect(
+    window.getByRole('heading', { name: /^Terminal\s*\S/ })
+  ).toBeVisible({
     timeout: 30_000,
   });
   // Windows shells print a prompt through the pipe; unix shells do not, so

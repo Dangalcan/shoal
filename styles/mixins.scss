@@ -1,6 +1,27 @@
 /* _mixins.scss */
 @use 'variables' as *;
 
+/* The text and the background of each level of a log, in Shoal's own log and in
+   those of the pods. All of them are readable (4.5 or more) in both themes. */
+$log-levels: (
+  'error': (
+    var(--badge-error-text),
+    var(--color-error-bg),
+  ),
+  'warn': (
+    var(--badge-warning-text),
+    var(--color-warning-bg),
+  ),
+  'info': (
+    var(--color-info),
+    transparent,
+  ),
+  'debug': (
+    var(--text-secondary),
+    transparent,
+  ),
+);
+
 @mixin table-head-base($border-width: 2px, $letter-spacing: 0.05em) {
   background-color: var(--bg-secondary);
   border-bottom: $border-width solid var(--border-color);
@@ -9,6 +30,30 @@
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: $letter-spacing;
+}
+
+/* The header of a table that scrolls in a box of its own. With collapsed borders,
+   the one of the header would scroll away, so a shadow makes it. */
+@mixin table-head-in-sight($border-width: 2px) {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: none;
+  box-shadow: inset 0 (-$border-width) var(--border-color);
+}
+
+/* Under the rows: how many there are, and what can be done with them */
+@mixin table-foot() {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs) var(--spacing-md);
+  flex-shrink: 0;
+  padding: var(--spacing-sm) var(--spacing-lg);
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
 }
 
 @mixin glass(

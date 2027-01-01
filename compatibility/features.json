@@ -103,6 +103,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "kubeconfig-namespace",
+      "area": "Resources",
+      "name": "Start in the namespace of the kubeconfig",
+      "since": "0.11.0"
+    },
+    {
       "id": "search-by-name",
       "area": "Resources",
       "name": "Search a table by name or label",
@@ -113,6 +119,12 @@
       "area": "Resources",
       "name": "Sort a table by its columns",
       "since": "0.10.0"
+    },
+    {
+      "id": "copy-table",
+      "area": "Resources",
+      "name": "Copy a table or export it to a CSV file",
+      "since": "0.11.0"
     },
     {
       "id": "choose-columns",
@@ -193,6 +205,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "log-levels",
+      "area": "Pods",
+      "name": "Show each line of a log in the colour of its level",
+      "since": "0.11.0"
+    },
+    {
       "id": "pod-shell",
       "area": "Pods",
       "name": "Open a shell in a pod",
@@ -233,6 +251,12 @@
       "area": "Manifests",
       "name": "Apply a manifest, as written or in a chosen namespace",
       "since": "0.10.0"
+    },
+    {
+      "id": "manifest-context",
+      "area": "Manifests",
+      "name": "Choose the context of a manifest that has none",
+      "since": "0.11.0"
     },
     {
       "id": "apply-folder",

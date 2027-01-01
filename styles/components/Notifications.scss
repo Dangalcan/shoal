@@ -1,5 +1,29 @@
 /* Notifications.scss — what sonner leaves to the app */
 
+/* How far they are from the bottom. A page and a dialog end with their buttons
+   (**Create Cluster**, **Import**, the last row of a table), and what is at the
+   end cannot be scrolled out of the way, so they go over those buttons. What is
+   behind them can be scrolled.
+
+   With a dialog open the buttons are those of the dialog. When it is small, and
+   there is room for them between it and the edge of the window, they go there:
+   the height of the one in front, which sonner gives, those behind it and the
+   space around. */
+[data-sonner-toaster][data-sonner-theme][data-y-position='bottom'] {
+  --under-dialog: anchor(--dialog bottom, 30px);
+  /* In a dialog that has them inside its content, where they are */
+  --over-buttons: max(
+    var(--under-dialog) + 66px,
+    anchor(--dialog-buttons top, 0px) + 6px
+  );
+  --room: calc(var(--front-toast-height, 54px) + 52px);
+
+  bottom: min(
+    var(--over-buttons),
+    24px + max(0px, (var(--room) - var(--under-dialog)) * 999)
+  );
+}
+
 /* A plugin or a cluster may say as much as it likes (a list of thousands of
    pods, for instance): the text scrolls inside the notification, which never
    covers the window or pushes the others out of it. */
@@ -16,4 +40,8 @@
   --info-text: hsl(210 92% 42%);
   --warning-text: hsl(31 92% 35%);
   --error-text: hsl(360 100% 43%);
+}
+
+.notification__description {
+  white-space: pre-line;
 }
