@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '../utils';
+import { renderInApp, screen, fireEvent } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Settings } from '../../pages/Settings';
 
@@ -76,8 +76,8 @@ describe('Settings Page', () => {
     });
   });
 
-  it('should display all settings with correct initial values', () => {
-    render(<Settings />, { api: mockApi });
+  it('should display all settings with correct initial values', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     expect(screen.getByDisplayValue('C:\\default\\config')).toBeInTheDocument();
     expect(screen.getByDisplayValue('default')).toBeInTheDocument(); // Namespace select
@@ -85,8 +85,8 @@ describe('Settings Page', () => {
     expect(screen.getByText('10s')).toBeInTheDocument();
   });
 
-  it('should update kubeconfig path input', () => {
-    render(<Settings />, { api: mockApi });
+  it('should update kubeconfig path input', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     const input = screen.getByPlaceholderText(/config-custom/);
     fireEvent.change(input, { target: { value: 'C:\\new\\config' } });
@@ -96,29 +96,29 @@ describe('Settings Page', () => {
     );
   });
 
-  it('should call handleSaveKubeconfig when set button is clicked', () => {
-    render(<Settings />, { api: mockApi });
+  it('should call handleSaveKubeconfig when set button is clicked', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     fireEvent.click(screen.getByText('Set'));
 
     expect(mockSettingsValues.handleSaveKubeconfig).toHaveBeenCalled();
   });
 
-  it('should show loading state on set button', () => {
+  it('should show loading state on set button', async () => {
     vi.mocked(useSettings).mockReturnValue({
       ...mockSettingsValues,
       saving: true,
       localSettingsSaved: false,
     });
 
-    render(<Settings />, { api: mockApi });
+    await renderInApp(<Settings />, { api: mockApi });
 
     expect(screen.getByRole('button', { name: /set/i })).toBeDisabled();
     // Assuming the button shows a spinner or loading text, checking disabled is a start.
   });
 
-  it('should update default namespace', () => {
-    render(<Settings />, { api: mockApi });
+  it('should update default namespace', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     const select = screen.getByLabelText('Default Namespace');
     fireEvent.change(select, { target: { value: 'kube-system' } });
@@ -128,8 +128,8 @@ describe('Settings Page', () => {
     );
   });
 
-  it('offers each namespace once', () => {
-    render(<Settings />, { api: mockApi });
+  it('offers each namespace once', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     const select =
       screen.getByLabelText<HTMLSelectElement>('Default Namespace');
@@ -141,7 +141,7 @@ describe('Settings Page', () => {
     ]);
   });
 
-  it('should disabled namespace selector when loading namespaces', () => {
+  it('should disabled namespace selector when loading namespaces', async () => {
     vi.mocked(useNamespaces).mockReturnValue({
       namespaces: [],
       selectedNamespace: 'all',
@@ -151,12 +151,12 @@ describe('Settings Page', () => {
       error: null,
     });
 
-    render(<Settings />, { api: mockApi });
+    await renderInApp(<Settings />, { api: mockApi });
 
     expect(screen.getByLabelText('Default Namespace')).toBeDisabled();
   });
 
-  it('lets the default namespace be typed when they cannot be listed', () => {
+  it('lets the default namespace be typed when they cannot be listed', async () => {
     vi.mocked(useNamespaces).mockReturnValue({
       namespaces: [],
       selectedNamespace: 'all',
@@ -166,7 +166,7 @@ describe('Settings Page', () => {
       error: 'namespaces is forbidden',
     });
 
-    render(<Settings />, { api: mockApi });
+    await renderInApp(<Settings />, { api: mockApi });
 
     const field = screen.getByRole('textbox', { name: 'Default Namespace' });
     fireEvent.change(field, { target: { value: 'team-a' } });
@@ -181,8 +181,8 @@ describe('Settings Page', () => {
     expect(mockSettingsValues.setDefaultNamespace).toHaveBeenLastCalledWith('');
   });
 
-  it('should toggle auto-refresh', () => {
-    render(<Settings />, { api: mockApi });
+  it('should toggle auto-refresh', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     const checkbox = screen.getByLabelText('Auto-Refresh Data');
     fireEvent.click(checkbox);
@@ -191,8 +191,8 @@ describe('Settings Page', () => {
     expect(mockSettingsValues.setAutoRefresh).toHaveBeenCalledWith(false);
   });
 
-  it('should update refresh interval', () => {
-    render(<Settings />, { api: mockApi });
+  it('should update refresh interval', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     const range = screen.getByLabelText('Refresh Interval');
     fireEvent.change(range, { target: { value: '30' } });
@@ -200,14 +200,14 @@ describe('Settings Page', () => {
     expect(mockSettingsValues.setRefreshInterval).toHaveBeenCalledWith(30);
   });
 
-  it('should hide refresh interval when auto-refresh is disabled', () => {
+  it('should hide refresh interval when auto-refresh is disabled', async () => {
     vi.mocked(useSettings).mockReturnValue({
       ...mockSettingsValues,
       autoRefresh: false,
       localSettingsSaved: false,
     });
 
-    const { container } = render(<Settings />, { api: mockApi });
+    const { container } = await renderInApp(<Settings />, { api: mockApi });
 
     // Implementation uses a class "settings-page--hidden"
     // We can check if the input is not visible or check for the class on parent
@@ -218,13 +218,13 @@ describe('Settings Page', () => {
     expect(rangeGroup).toBeInTheDocument();
   });
 
-  it('confirms a saved local setting in the footer', () => {
+  it('confirms a saved local setting in the footer', async () => {
     vi.mocked(useSettings).mockReturnValue({
       ...mockSettingsValues,
       localSettingsSaved: true,
     });
 
-    render(<Settings />, { api: mockApi });
+    await renderInApp(<Settings />, { api: mockApi });
 
     expect(screen.getByText('Settings saved.')).toBeInTheDocument();
     expect(
@@ -232,20 +232,20 @@ describe('Settings Page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('says settings save automatically while nothing was just saved', () => {
-    render(<Settings />, { api: mockApi });
+  it('says settings save automatically while nothing was just saved', async () => {
+    await renderInApp(<Settings />, { api: mockApi });
 
     expect(
       screen.getByText('Settings are saved automatically.')
     ).toBeInTheDocument();
   });
 
-  it('shows a default namespace that this cluster does not have', () => {
+  it('shows a default namespace that this cluster does not have', async () => {
     vi.mocked(useSettings).mockReturnValue({
       ...mockSettingsValues,
       defaultNamespace: 'team-a',
     });
-    render(<Settings />, { api: mockApi });
+    await renderInApp(<Settings />, { api: mockApi });
 
     const select = screen.getByLabelText('Default Namespace');
     expect(select).toHaveValue('team-a');
@@ -255,25 +255,25 @@ describe('Settings Page', () => {
     expect(mockSettingsValues.setDefaultNamespace).toHaveBeenCalledWith('all');
   });
 
-  it('says that the namespace is the one of the kubeconfig when none is stored', () => {
+  it('says that the namespace is the one of the kubeconfig when none is stored', async () => {
     vi.mocked(useSettings).mockReturnValue({
       ...mockSettingsValues,
       defaultNamespace: '',
     });
 
-    render(<Settings />, { api: mockApi });
+    await renderInApp(<Settings />, { api: mockApi });
 
     expect(screen.getByLabelText('Default Namespace')).toHaveDisplayValue(
       'The one of the kubeconfig'
     );
   });
 
-  it('suggests a Windows kubeconfig path on Windows', () => {
+  it('suggests a Windows kubeconfig path on Windows', async () => {
     const userAgent = vi
       .spyOn(navigator, 'userAgent', 'get')
       .mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     try {
-      render(<Settings />, { api: mockApi });
+      await renderInApp(<Settings />, { api: mockApi });
 
       expect(screen.getByLabelText('Kubeconfig Path')).toHaveAttribute(
         'placeholder',
@@ -284,12 +284,12 @@ describe('Settings Page', () => {
     }
   });
 
-  it('suggests a home-relative kubeconfig path elsewhere', () => {
+  it('suggests a home-relative kubeconfig path elsewhere', async () => {
     const userAgent = vi
       .spyOn(navigator, 'userAgent', 'get')
       .mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
     try {
-      render(<Settings />, { api: mockApi });
+      await renderInApp(<Settings />, { api: mockApi });
 
       expect(screen.getByLabelText('Kubeconfig Path')).toHaveAttribute(
         'placeholder',

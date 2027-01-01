@@ -56,6 +56,30 @@ describe('ResourceReadCache', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('asks again for who wants a fresh answer, and gives it to the rest', async () => {
+    const cache = new ResourceReadCache(5000);
+    const fetch = vi.fn().mockResolvedValueOnce([1]).mockResolvedValue([2]);
+
+    await cache.getOrFetch('k', fetch);
+    await expect(
+      cache.getOrFetch('k', fetch, { fresh: true })
+    ).resolves.toEqual([2]);
+    await expect(cache.getOrFetch('k', fetch)).resolves.toEqual([2]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares a read under way with who wants a fresh answer', async () => {
+    const cache = new ResourceReadCache(5000);
+    const fetch = vi.fn().mockResolvedValue([1]);
+
+    await Promise.all([
+      cache.getOrFetch('k', fetch),
+      cache.getOrFetch('k', fetch, { fresh: true }),
+      cache.getOrFetch('k', fetch, { fresh: true }),
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('refetches once the TTL has elapsed', async () => {
     const cache = new ResourceReadCache(5000);
     const fetch = vi.fn().mockResolvedValue([1]);

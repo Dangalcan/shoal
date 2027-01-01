@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Dashboard } from '../../pages/Dashboard';
-import { render, screen, fireEvent, waitFor } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { mockClusterState, mockToolStatus } from '../helpers/electron-helpers';
 import {
@@ -23,7 +23,7 @@ describe('Dashboard Page', () => {
   });
 
   it('should render dashboard header', async () => {
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
     await waitFor(() => {
       expect(screen.getByText('Dashboard')).toBeInTheDocument();
       expect(
@@ -35,7 +35,7 @@ describe('Dashboard Page', () => {
   it('should fetch and display tool status (Docker/Podman)', async () => {
     mockToolStatus({ docker: true, podman: false }, mockApi);
 
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('Docker Status')).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe('Dashboard Page', () => {
   it('should say Stopped when the engine is installed but its daemon is down', async () => {
     mockToolStatus({ docker: 'stopped', podman: false }, mockApi);
 
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     expect(await screen.findByText('Stopped')).toBeInTheDocument();
   });
@@ -57,7 +57,7 @@ describe('Dashboard Page', () => {
   it('should explain how to install kubectl when it is missing', async () => {
     mockToolStatus({ kubectl: false }, mockApi);
 
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     expect(await screen.findByText('kubectl not found')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Install instructions'));
@@ -67,7 +67,7 @@ describe('Dashboard Page', () => {
   });
 
   it('should not show the kubectl notice when kubectl is installed', async () => {
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     await waitFor(() =>
       expect(mockApi.getToolStatus).toHaveBeenCalledWith('kubectl')
@@ -78,7 +78,7 @@ describe('Dashboard Page', () => {
   it('should fetch and display cluster stats', async () => {
     mockClusterState(['c1', 'c2'], 'c1', mockApi);
 
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     await findByTextWithTimeout('Active Context');
     await expectMultipleOccurrences('c1', 1);
@@ -95,7 +95,7 @@ describe('Dashboard Page', () => {
       mockApi
     );
 
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     await expectMultipleOccurrences('active-cluster', 1);
     await findByTextWithTimeout('other-cluster');
@@ -119,7 +119,7 @@ describe('Dashboard Page', () => {
         'kind-c': { state: 'running', canStopAndStart: true },
       },
     });
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
     await screen.findByText('Partly running');
     const badges = [...document.querySelectorAll('.cluster-item')].map((row) =>
       [...row.querySelectorAll('.ui-badge')].map((badge) => badge.textContent)
@@ -134,7 +134,7 @@ describe('Dashboard Page', () => {
   it('should open pod viewer modal', async () => {
     mockClusterState(['view-cluster'], 'view-cluster', mockApi);
 
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
     await expectMultipleOccurrences('view-cluster', 1);
 
     const viewBtn = screen.getByTitle('View Pods');
@@ -153,7 +153,7 @@ describe('Dashboard Page', () => {
   });
 
   it('should refresh data on button click', async () => {
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     // The provider fetches on mount and the dashboard refreshes when it opens.
     await waitFor(() => expect(mockApi.getClusters).toHaveBeenCalledTimes(2));
@@ -175,7 +175,7 @@ describe('Dashboard Page', () => {
       success: false,
       error: 'error loading config file: yaml: line 1',
     });
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     expect(
       await screen.findByText('Could not read your clusters')
@@ -200,7 +200,7 @@ describe('Dashboard Page', () => {
 
   it('should handle empty clusters list', async () => {
     mockClusterState([], 'None', mockApi);
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     await waitFor(() => {
       expect(screen.getByText('No clusters found')).toBeInTheDocument();
@@ -212,7 +212,7 @@ describe('Dashboard Page', () => {
       .fn()
       .mockRejectedValue(new Error('Tool check failed'));
 
-    render(<Dashboard />, { api: mockApi });
+    await renderInApp(<Dashboard />, { api: mockApi });
 
     expect(await screen.findAllByText('Not installed')).toHaveLength(2);
   });

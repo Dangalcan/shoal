@@ -30,7 +30,7 @@ src/test/
 ├── fixtures/         # Test data and builders
 ├── mocks/            # Shared module mocks (toast, ...)
 └── utils/            # Test infrastructure
-    ├── render.tsx    # Custom render with providers
+    ├── render.tsx    # render, and renderInApp with the app's providers
     └── mocks.ts      # createMockElectronAPI utility
 
 electron/__tests__/   # Main-process service and IPC tests (node environment)
@@ -81,7 +81,12 @@ re-signs it (`node scripts/sign-plugin.js plugins/<id>`);
 
 ## Writing Component & Hook Tests
 
-Use the custom `render` utility from `src/test/utils/render.tsx`. It automatically wraps your component in `ApiProvider`, `ClusterProvider`, and `MemoryRouter`.
+`src/test/utils/render.tsx` has two ways to render a component:
+
+- **`render`** gives it the API and a router, and nothing else. Most components need no more.
+- **`await renderInApp`** puts it inside the providers of the app too: clusters, images and plugins. It is for a component that reads them, and `render` says so: `useClusterContext must be used within a ClusterProvider`. They ask for their data when they appear, and it waits for the answers, those of the component included.
+
+To see what is on the screen before an answer comes, mock it with a promise that the test ends when it wants to.
 
 ### 1. Basic Component Test
 
@@ -105,7 +110,7 @@ it('should render children and handle clicks', async () => {
 Use `createMockElectronAPI` to mock Electron IPC calls.
 
 ```typescript
-import { render, screen, waitFor } from '../utils';
+import { renderInApp, screen } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { ClusterDetails } from '../../pages/ClusterDetails';
 
@@ -114,11 +119,13 @@ it('should display cluster data from API', async () => {
     getNamespaces: vi.fn().mockResolvedValue({ success: true, data: ['default'] }),
   });
 
-  render(<ClusterDetails />, { api: mockApi });
-
-  await waitFor(() => {
-    expect(screen.getByText('default')).toBeInTheDocument();
+  await renderInApp(<ClusterDetails />, {
+    api: mockApi,
+    route: '/cluster/kind-dev',
+    path: '/cluster/:name',
   });
+
+  expect(screen.getByText('default')).toBeInTheDocument();
 });
 ```
 

@@ -54,14 +54,15 @@ export function registerResourcesIpcHandlers(): void {
 
   handleIpc(
     'get-resources',
-    async (_event, { contextName, resourceType, namespace }) => {
+    async (_event, { contextName, resourceType, namespace, fresh }) => {
       assertContext(contextName);
       assertResourceType(resourceType);
       if (namespace !== 'all') assertNamespace(namespace);
       return await kubernetesService.getResources(
         resourceType,
         namespace,
-        contextName
+        contextName,
+        { fresh }
       );
     }
   );
@@ -216,7 +217,7 @@ export function registerResourcesIpcHandlers(): void {
     'delete-resource',
     async (
       _event,
-      { contextName, resourceType, resourceName, namespace, force }
+      { contextName, resourceType, resourceName, namespace, force, wait }
     ) => {
       assertContext(contextName);
       assertResourceType(resourceType);
@@ -227,7 +228,7 @@ export function registerResourcesIpcHandlers(): void {
         resourceName,
         namespace,
         contextName,
-        force === true
+        { force: force === true, wait: wait !== false }
       );
     }
   );

@@ -7,6 +7,7 @@ import {
   useTableState,
   useModalState,
   useResourceActions,
+  useReadUntilGone,
 } from '../../hooks';
 import { useClusterContext } from './ClusterContext';
 import { useClusterTabs } from './useClusterTabs';
@@ -51,6 +52,7 @@ export function useClusterDetails(name: string | undefined) {
   const { matches } = nameSearch;
   const { handleRestart, handleRun, handleDelete, handleScale } =
     useResourceActions(name, fetchData);
+  const readUntilGone = useReadUntilGone(items, loading, fetchData);
   const modals = useModalState();
   const activeConfig = RESOURCE_CONFIGS.find((c) => c.id === activeTab);
   const table = useTableState(activeConfig?.defaultVisibleColumns || []);
@@ -93,13 +95,15 @@ export function useClusterDetails(name: string | undefined) {
     handleRestart(item.metadata.name, item.metadata.namespace || '', activeTab);
   const runItem = (item: K8sResource) =>
     handleRun(item.metadata.name, item.metadata.namespace || '');
-  const deleteItem = (item: K8sResource, force: boolean) =>
-    handleDelete(
+  const deleteItem = async (item: K8sResource, force: boolean) => {
+    const accepted = await handleDelete(
       item.metadata.name,
       item.metadata.namespace || '',
       activeTab,
       force
     );
+    if (accepted) readUntilGone(item);
+  };
   const scaleItem = (item: K8sResource, replicas: number) =>
     handleScale(
       item.metadata.name,
