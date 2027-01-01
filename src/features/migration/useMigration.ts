@@ -90,16 +90,25 @@ function useVariableFiles(source: MigrationSource) {
 
 const CONVERSION_FAILED = 'Conversion failed';
 
+/** The toast of the last conversion. It outlives the page. */
+let lastToast: string | number | undefined;
+
 /**
  * Runs a conversion under one toast: loading, then what came of it. A
  * conversion that gave no manifest did not fail (its files only lack
  * values, which the page asks for), and did not succeed either.
+ *
+ * The toast of the conversion before goes away: a failure next to the files
+ * that did convert reads as if it were about them.
  */
 async function convertUnderToast(
   run: () => Promise<Result<MigrationConversion>>,
   texts: { converting: string; converted: string }
 ): Promise<MigrationConversion | null> {
+  // Without an id, dismiss takes away the toasts of the whole app.
+  if (lastToast !== undefined) toast.dismiss(lastToast);
   const id = toast.loading(texts.converting);
+  lastToast = id;
   try {
     const result = await run();
     if (!result.success) {

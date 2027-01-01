@@ -13,6 +13,7 @@ import {
   Clock,
   AlertTriangle,
   X,
+  Loader2,
 } from 'lucide-react';
 import type { MarketplaceEntry } from '../../types';
 import { activateOnKey } from '../../lib/a11y';
@@ -145,7 +146,7 @@ export function MarketplaceCard({
         {purchasing ? (
           <div className="marketplace-card__purchase-row">
             <button className="btn btn--full btn--primary" disabled>
-              <span className="spinner spinner--small" />
+              <Loader2 size={16} className="animate-spin" />
               {awaitingPayment ? 'Waiting for payment...' : 'Purchasing...'}
             </button>
             {awaitingPayment && (
@@ -205,7 +206,7 @@ export function MarketplaceCard({
           >
             {installing ? (
               <>
-                <span className="spinner spinner--small" /> Installing...
+                <Loader2 size={16} className="animate-spin" /> Installing...
               </>
             ) : hasUpdate ? (
               <>

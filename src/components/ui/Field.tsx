@@ -161,6 +161,37 @@ export function Select({
   );
 }
 
+interface CheckboxProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  /** What it does. A click on it counts too. */
+  children: React.ReactNode;
+  className?: string;
+}
+
+/** A checkbox with its text, which can take several lines. */
+export function Checkbox({
+  checked,
+  onChange,
+  disabled,
+  children,
+  className,
+}: CheckboxProps) {
+  return (
+    <label className={cn('ui-checkbox', className)}>
+      <input
+        type="checkbox"
+        className="ui-checkbox__input"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span>{children}</span>
+    </label>
+  );
+}
+
 interface TextAreaProps {
   value: string;
   onChange?: (value: string) => void;

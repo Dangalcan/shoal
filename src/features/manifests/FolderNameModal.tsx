@@ -50,20 +50,22 @@ export function FolderNameModal({
         </>
       }
     >
-      <div className="form-group">
-        <label htmlFor="folder-name">Folder Name</label>
-        <input
-          id="folder-name"
-          type="text"
-          value={name}
-          autoFocus
-          maxLength={100}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') handleSubmit();
-          }}
-          placeholder="e.g., Production Deployments"
-        />
+      <div className="manifest-form">
+        <div className="form-group">
+          <label htmlFor="folder-name">Folder Name</label>
+          <input
+            id="folder-name"
+            type="text"
+            value={name}
+            autoFocus
+            maxLength={100}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSubmit();
+            }}
+            placeholder="e.g., Production Deployments"
+          />
+        </div>
       </div>
     </BaseModal>
   );

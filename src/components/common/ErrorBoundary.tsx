@@ -69,8 +69,8 @@ export class ErrorBoundary extends Component<Props, State> {
                 <AlertCircle size={48} />
               </div>
             </div>
-            <h1 className="error-title">Something went wrong</h1>
-            <p className="error-message">
+            <h1 className="error-boundary-title">Something went wrong</h1>
+            <p className="error-boundary-message">
               The application encountered an unexpected error. It was written to
               the log file; you can report it on GitHub.
             </p>

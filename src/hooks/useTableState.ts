@@ -49,7 +49,14 @@ export function useTableState(
   // Column Widths State (persisted in localStorage)
   const [columnWidths, setColumnWidths] = useLocalStorage<
     Record<string, number>
-  >('columnWidths', {});
+  >('tableColumnWidths', {});
+  // The ones of 0.10.0 and before, where a column was never narrower than its
+  // longest text. To make one narrow did nothing that could be seen, so of these
+  // only the ones that make a column wider count.
+  const [oldWidths] = useLocalStorage<Record<string, number>>(
+    'columnWidths',
+    {}
+  );
 
   // Every resize, dragged or keyed, lands here, so the bounds apply once.
   const handleResize = (columnId: string, width: number) => {
@@ -58,7 +65,7 @@ export function useTableState(
   };
 
   const getColumnWidth = (id: string, defWidth: number) => {
-    return columnWidths[id] || defWidth;
+    return columnWidths[id] || Math.max(oldWidths[id] || 0, defWidth);
   };
 
   // Visible Columns State: the user's toggles, null while the defaults
@@ -111,7 +118,14 @@ export function useTableState(
       handleResize(resizing.id, resizing.startWidth + delta);
     };
 
-    const handleMouseUp = () => setResizing(null);
+    const handleMouseUp = () => {
+      setResizing(null);
+      // Over the header, the browser makes a click out of the end of the drag,
+      // right after this, and the table would sort.
+      const ignore = (click: MouseEvent) => click.stopPropagation();
+      window.addEventListener('click', ignore, { capture: true });
+      setTimeout(() => window.removeEventListener('click', ignore, true));
+    };
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);

@@ -103,10 +103,9 @@ describe('useTableState', () => {
   });
 
   const storedWidths = () =>
-    JSON.parse(window.localStorage.getItem('columnWidths') ?? '{}') as Record<
-      string,
-      number
-    >;
+    JSON.parse(
+      window.localStorage.getItem('tableColumnWidths') ?? '{}'
+    ) as Record<string, number>;
 
   it('stores a width within 50–1000 px and persists it', () => {
     const { result } = renderHook(() => useTableState(podColumns));
@@ -131,6 +130,24 @@ describe('useTableState', () => {
     const second = renderHook(() => useTableState(podColumns));
     expect(second.result.current.getColumnWidth('status', 80)).toBe(120);
     expect(second.result.current.getColumnWidth('name', 200)).toBe(200);
+  });
+
+  it('takes a width of 0.10.0 only where it makes the column wider', () => {
+    // There, a column that somebody made narrow went on being as wide as its
+    // longest text.
+    window.localStorage.setItem(
+      'columnWidths',
+      JSON.stringify({ name: 50, status: 400 })
+    );
+    const { result } = renderHook(() => useTableState(podColumns));
+    expect(result.current.getColumnWidth('name', 340)).toBe(340);
+    expect(result.current.getColumnWidth('status', 180)).toBe(400);
+
+    // One of now is taken as it is.
+    act(() => result.current.handleResize('name', 60));
+    act(() => result.current.handleResize('status', 90));
+    expect(result.current.getColumnWidth('name', 340)).toBe(60);
+    expect(result.current.getColumnWidth('status', 180)).toBe(90);
   });
 
   it('bounds a mouse drag the same way', () => {

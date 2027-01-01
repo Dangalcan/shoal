@@ -160,7 +160,7 @@ export const NameCell: React.FC<
 
 export const TextCell: React.FC<
   {
-    content: React.ReactNode;
+    content: string;
     variant?: 'default' | 'mono' | 'muted';
   } & React.HTMLAttributes<HTMLTableCellElement>
 > = ({ content, variant = 'default', ...props }) => {
@@ -171,7 +171,12 @@ export const TextCell: React.FC<
         ? 'table-cell-text-muted'
         : 'table-cell-text';
   return (
-    <td className={`table-cell ${variantClass}`} {...props}>
+    <td
+      className={`table-cell ${variantClass}`}
+      // The column can be narrower than the text
+      title={content}
+      {...props}
+    >
       {content}
     </td>
   );

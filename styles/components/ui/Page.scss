@@ -77,6 +77,10 @@
       }
 
       .ui-page-header__title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--spacing-sm);
         font-size: 1.125rem;
         font-weight: 600;
         letter-spacing: -0.01em;

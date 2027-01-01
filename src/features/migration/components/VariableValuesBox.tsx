@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Loader2, PencilLine, RefreshCw } from 'lucide-react';
+import { Button } from '../../../components/ui';
 import type { MigrationFileFailure } from '../../../types';
 
 /** The values typed for variables, and what the box does with them. */
@@ -95,18 +96,14 @@ export function VariableValuesBox({
           ' Converting again reads every file anew: changes made to the manifests below are not kept.'}
       </p>
       <div className="migration-page__actions">
-        <button
-          className="migration-page__primary-btn"
-          onClick={convert}
-          disabled={converting || !typedAny}
-        >
+        <Button onClick={convert} disabled={converting || !typedAny}>
           {converting ? (
             <Loader2 size={14} className="animate-spin" />
           ) : (
             <RefreshCw size={14} />
           )}
           Convert again
-        </button>
+        </Button>
       </div>
     </section>
   );

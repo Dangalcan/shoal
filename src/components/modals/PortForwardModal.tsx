@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRightLeft } from 'lucide-react';
 import { BaseModal } from './BaseModal';
+import { Button } from '../ui';
 import { useApi } from '../../services/api-context';
 import { startPortForwardOperation } from '../../features/portforward/usePortForwards';
 
@@ -73,18 +74,18 @@ function PortForwardForm({
       icon={<ArrowRightLeft size={18} />}
       maxWidth="440px"
       footer={
-        <div className="port-forward-modal__footer">
-          <button onClick={onClose} className="port-forward-modal__cancel-btn">
-            Cancel
-          </button>
-          <button
-            onClick={handleStart}
-            disabled={!canStart}
-            className="port-forward-modal__start-btn"
+        <>
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            className="port-forward-modal__cancel-btn"
           >
+            Cancel
+          </Button>
+          <Button onClick={handleStart} disabled={!canStart}>
             {starting ? 'Starting...' : 'Start Forward'}
-          </button>
-        </div>
+          </Button>
+        </>
       }
     >
       <div className="port-forward-modal__body">

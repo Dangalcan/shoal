@@ -1,4 +1,5 @@
-import { AlertCircle, FileUp } from 'lucide-react';
+import { FileUp } from 'lucide-react';
+import { ErrorState } from '../../components/ui';
 import { ManifestCard } from './ManifestCard';
 import { FolderCard } from './FolderCard';
 import { activateOnKey } from '../../lib/a11y';
@@ -33,37 +34,6 @@ interface ManifestsGridProps {
   onDeleteFolder: (folder: ManifestFolder) => void;
   onDropManifest: (manifestId: number, targetFolderId: number) => void;
   onDropFolder: (folderId: number, targetFolderId: number) => void;
-}
-
-interface LoadErrorProps {
-  error: string;
-  /** True while the retry is in flight. */
-  retrying: boolean;
-  onRetry: () => void | Promise<void>;
-}
-
-/**
- * Replaces the empty state when the library could not be read: a locked or
- * corrupt database must not look like a library with nothing in it.
- */
-function LoadError({ error, retrying, onRetry }: LoadErrorProps) {
-  return (
-    <div className="manifests-load-error" role="alert">
-      <AlertCircle size={48} className="manifests-load-error__icon" />
-      <p className="manifests-load-error__title">
-        The manifest library could not be loaded.
-      </p>
-      <p className="manifests-load-error__message">{error}</p>
-      <button
-        type="button"
-        className="manifests-load-error__retry"
-        onClick={onRetry}
-        disabled={retrying}
-      >
-        {retrying ? 'Retrying…' : 'Retry'}
-      </button>
-    </div>
-  );
 }
 
 /**
@@ -122,18 +92,24 @@ export function ManifestsGrid({
         {error && isEmpty ? (
           // Cards already on screen stay (the toast reported the failure);
           // the error stays up while the retry runs instead of a spinner.
-          <LoadError error={error} retrying={loading} onRetry={onRetry} />
+          <ErrorState
+            className="page-error"
+            title="The manifest library could not be loaded."
+            message={error}
+            retrying={loading}
+            onRetry={onRetry}
+          />
         ) : loading ? (
           <p>Loading manifests...</p>
         ) : isEmpty ? (
           <div
-            className="empty-state drop-zone"
+            className="manifests-drop-zone"
             onClick={onUploadClick}
             onKeyDown={(e) => activateOnKey(e, onUploadClick)}
             role="button"
             tabIndex={0}
           >
-            <FileUp size={48} className="empty-icon" />
+            <FileUp size={48} className="manifests-drop-zone__icon" />
             <p>
               {currentFolderId === null
                 ? 'No saved manifests found.'

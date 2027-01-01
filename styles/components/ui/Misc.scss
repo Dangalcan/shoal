@@ -1,5 +1,4 @@
 /* Misc.scss — K8sUI Chip, ModalLayout and CodeBlock. */
-@use '../../mixins' as *;
 
 /* Kit styles sit in the components layer: app pages (unlayered) and
    utilities can override them without !important. */
@@ -16,6 +15,19 @@
     font-weight: 500;
     line-height: 1.25rem;
     vertical-align: middle;
+
+    /* Small text needs more contrast than an icon with the same tone. */
+    &.ui-tone-success {
+      color: var(--badge-success-text);
+    }
+
+    &.ui-tone-warning {
+      color: var(--badge-warning-text);
+    }
+
+    &.ui-tone-error {
+      color: var(--badge-error-text);
+    }
 
     &--mono {
       font-family: var(--font-mono);
