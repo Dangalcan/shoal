@@ -180,6 +180,7 @@ export function PluginFrame({
           pluginId,
           entryUrl,
           styleUrls,
+          permissions,
           view,
           viewProps,
           sizing,

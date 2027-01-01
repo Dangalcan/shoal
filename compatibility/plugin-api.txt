@@ -111,9 +111,11 @@ K8sUI.DataTable.columns[].mono?: boolean
 K8sUI.DataTable.columns[].muted?: boolean
 K8sUI.DataTable.columns[].render?(row: Row): ReactNode
 K8sUI.DataTable.columns[].strong?: boolean
+K8sUI.DataTable.columns[].text?: ((row: Row) => string) | null
 K8sUI.DataTable.columns[].width?: string
 K8sUI.DataTable.dense?: boolean
 K8sUI.DataTable.empty?: ReactNode
+K8sUI.DataTable.exportName?: string
 K8sUI.DataTable.isSelected?(row: Row): boolean
 K8sUI.DataTable.onRowClick?(row: Row): void
 K8sUI.DataTable.rowKey(row: Row): string
@@ -218,6 +220,13 @@ K8sUI.Table
 K8sUI.Table.children: ReactNode
 K8sUI.Table.className?: string
 K8sUI.Table.dense?: boolean
+K8sUI.TableExport
+K8sUI.TableExport.columns[].header: ReactNode
+K8sUI.TableExport.columns[].key: string
+K8sUI.TableExport.columns[].render?(row: Row): ReactNode
+K8sUI.TableExport.columns[].text?: ((row: Row) => string) | null
+K8sUI.TableExport.name: string
+K8sUI.TableExport.rows: Row[]
 K8sUI.Tabs
 K8sUI.Tabs.ariaLabel?: string
 K8sUI.Tabs.className?: string

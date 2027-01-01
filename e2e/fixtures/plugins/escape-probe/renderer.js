@@ -12,7 +12,8 @@
  * do after a click: write to the clipboard and save a file it builds. This
  * plugin declares neither, so the spec clicks them and expects both refused
  * (the copy prints its outcome as `copy=<outcome>`). The frame-tools-probe
- * fixture declares both and checks that they work.
+ * fixture declares both and checks that they work. The table under them asks
+ * for the same two things, and has no buttons for them here.
  *
  * Navigating this frame away is tried by the spec itself, from outside,
  * because even the refused attempt replaces this document with an error
@@ -267,7 +268,15 @@
           },
         },
         'Save'
-      )
+      ),
+      React.createElement(window.K8sUI.DataTable, {
+        exportName: 'probe-table',
+        columns: [{ key: 'name', header: 'Name' }],
+        rows: [{ name: 'only-row' }],
+        rowKey: function (row) {
+          return row.name;
+        },
+      })
     );
   }
 

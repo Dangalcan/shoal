@@ -397,6 +397,7 @@ Plugins can:
 
 - Add sidebar navigation items
 - Register custom pages, dashboard widgets and modals
+- Let the user copy their tables into a spreadsheet, or export them to CSV
 - Add resource action buttons
 - Read cluster resources, logs and metrics through kubectl
 - Change resources, apply manifests and drive Helm, each behind its own permission (Secret data needs one more)

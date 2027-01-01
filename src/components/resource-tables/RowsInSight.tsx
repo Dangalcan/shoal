@@ -59,6 +59,10 @@ export function RowsInSight({
 
 const written = (count: number) => count.toLocaleString('en-US');
 
+/** `14 rows` */
+export const rowsInWords = (count: number): string =>
+  `${written(count)} ${count === 1 ? 'row' : 'rows'}`;
+
 interface RowCountProps {
   watcher: RowWatcher;
   count: number;
@@ -73,7 +77,7 @@ export function RowCount({ watcher, count }: RowCountProps) {
   return (
     <span className="row-count">
       {last - first + 1 >= count
-        ? `${written(count)} ${count === 1 ? 'row' : 'rows'}`
+        ? rowsInWords(count)
         : `Rows ${written(first)}–${written(last)} of ${written(count)}`}
     </span>
   );
