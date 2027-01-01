@@ -156,6 +156,8 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Fixed
 
+- **Refresh** in a table of the cluster always asks the cluster. It could show a
+  list that was up to five seconds old, as if it had just been read.
 - The buttons of a row of the resource tables show when the keyboard reaches
   them. They got the focus and stayed invisible.
 - A column of the resource tables can be made narrower than its longest text,

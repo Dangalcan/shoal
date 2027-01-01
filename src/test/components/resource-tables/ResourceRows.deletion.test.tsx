@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '../../utils';
+import { renderInApp, screen } from '../../utils';
 import { ResourceRow } from '../../../components/resource-tables/ResourceRows';
 import type { ResourceType } from '../../../lib/resources/resource-definitions';
 
@@ -10,12 +10,12 @@ import type { ResourceType } from '../../../lib/resources/resource-definitions';
 
 const DELETED = '2026-12-31T00:00:00Z';
 
-function renderRow(
+async function renderRow(
   activeTab: ResourceType,
   visibleColumns: string[],
   item: { deletionTimestamp?: string; phase?: string }
 ) {
-  render(
+  await renderInApp(
     <table>
       <tbody>
         <ResourceRow
@@ -53,13 +53,13 @@ describe('a row that is being deleted', () => {
     // As kubectl, which gives it the status it had
     ['a pod that had ended', 'pods', ['name', 'status'], 'Succeeded', ['name']],
     ['a kind without one', 'services', ['name', 'age'], undefined, ['name']],
-  ])('says it: %s', (_case, kind, columns, phase, expected) => {
-    renderRow(kind, columns, { deletionTimestamp: DELETED, phase });
+  ])('says it: %s', async (_case, kind, columns, phase, expected) => {
+    await renderRow(kind, columns, { deletionTimestamp: DELETED, phase });
     expect(saidIn(columns)).toEqual(expected);
   });
 
-  it('says nothing in any other row', () => {
-    renderRow('services', ['name', 'age'], {});
+  it('says nothing in any other row', async () => {
+    await renderRow('services', ['name', 'age'], {});
     expect(screen.queryByText('Terminating')).not.toBeInTheDocument();
   });
 });

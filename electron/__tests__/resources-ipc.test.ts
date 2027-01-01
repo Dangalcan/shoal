@@ -72,7 +72,8 @@ describe('resource IPC handlers', () => {
     expect(kubernetesService.getResources).toHaveBeenLastCalledWith(
       'deployments',
       'default',
-      'kind-dev'
+      'kind-dev',
+      { fresh: undefined }
     );
   });
 
@@ -350,7 +351,8 @@ describe('resource IPC handlers', () => {
     expect(kubernetesService.getResources).toHaveBeenCalledWith(
       'services',
       'all',
-      'kind-dev'
+      'kind-dev',
+      { fresh: undefined }
     );
 
     const bad = await getHandler('get-resources')(mockEvent, {

@@ -61,6 +61,7 @@ describe('a list read again within seconds', () => {
   beforeEach(() => {
     vi.stubEnv('KUBECONFIG', 'before');
     resourceReadCache.clear();
+    vi.mocked(safeExec).mockClear();
     rows = ['before'];
     vi.mocked(safeExec).mockImplementation(async (_tool, args) => ({
       stdout: args[0] === 'get' ? JSON.stringify({ items: rows }) : 'deleted\n',
@@ -75,6 +76,19 @@ describe('a list read again within seconds', () => {
     await read();
     rows = ['after'];
     await expect(read()).resolves.toEqual(['before']);
+  });
+
+  it('is asked again for a table that wants it fresh', async () => {
+    const table = {
+      contextName: 'kind-dev',
+      resourceType: 'deployments',
+      namespace: 'all',
+    };
+    await send('get-resources', table);
+    await send('get-resources', table);
+    expect(safeExec).toHaveBeenCalledTimes(1);
+    await send('get-resources', { ...table, fresh: true });
+    expect(safeExec).toHaveBeenCalledTimes(2);
   });
 
   it.each([

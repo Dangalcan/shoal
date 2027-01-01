@@ -117,6 +117,8 @@ export interface ElectronAPI {
     contextName: string;
     resourceType: string;
     namespace: string;
+    /** Ask the cluster, and not for an answer of the last seconds. */
+    fresh?: boolean;
   }) => Promise<Result<K8sResource[]>>;
   getLogs: (args: {
     contextName: string;

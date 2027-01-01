@@ -185,11 +185,15 @@ function manualJobName(cronJob: string): string {
 export class KubernetesService {
   /**
    * Get resources of a specific type
+   *
+   * @param options.fresh Ask the cluster, and not for the answer that somebody
+   *   got in the last seconds
    */
   async getResources(
     type: string,
     namespace: string,
-    contextName?: string
+    contextName?: string,
+    options: { fresh?: boolean } = {}
   ): Promise<K8sResource[]> {
     try {
       assertResourceType(type);
@@ -208,7 +212,8 @@ export class KubernetesService {
           );
           const data = JSON.parse(stdout) as Record<string, unknown>;
           return (data.items as K8sResource[]) || [];
-        }
+        },
+        options
       );
     } catch (caught: unknown) {
       const error =
