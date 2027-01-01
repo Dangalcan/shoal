@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { clearToasts } from '../fixtures/toasts';
 import { unreachableKubeconfig, writeKubeconfig } from '../fixtures/kubeconfig';
@@ -341,6 +341,73 @@ test('the other notifications go when one is closed @edit-manifests', async () =
       .click();
     await expect(card).not.toBeVisible();
   }
+});
+
+/** Whether a notification is over a button. A plugin may show one too. */
+const underToast = (button: Locator) =>
+  button.evaluate((element) => {
+    const toasts = [...document.querySelectorAll('[data-sonner-toast]')];
+    if (toasts.length === 0) return 'no notification';
+    const place = element.getBoundingClientRect();
+    return toasts
+      .map((toast) => toast.getBoundingClientRect())
+      .some(
+        (toast) =>
+          toast.bottom > place.top &&
+          toast.top < place.bottom &&
+          toast.left < place.right
+      )
+      ? 'covered'
+      : 'free';
+  });
+
+test('a notification leaves free the buttons of a dialog @edit-manifests', async () => {
+  const resize = (width: number, height: number) =>
+    app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()[0].setSize(size.width, size.height),
+      { width, height }
+    );
+  const [width, height] = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].getSize()
+  );
+  const dialog = window.getByRole('dialog');
+  // The smallest window, where they are closest.
+  await resize(960, 600);
+
+  // One that takes the whole height, and a small one.
+  for (const [open, action] of [
+    [
+      () => window.getByRole('button', { name: 'New Manifest' }).click(),
+      'Save Manifest',
+    ],
+    [
+      () =>
+        window
+          .locator('.manifest-card', { hasText: MANIFEST_NAME })
+          .locator('button[title="Apply to Cluster"]')
+          // Not with the pointer: the notification can be over the card.
+          .dispatchEvent('click'),
+      'Apply',
+    ],
+  ] as const) {
+    await clearToasts(window);
+    await window.getByRole('button', { name: 'New Manifest' }).click();
+    await window.locator('#manifest-name').fill(`e2e-${action}-${RUN_ID}`);
+    await window.locator('#manifest-content').fill(SAMPLE_YAML);
+    await window.getByRole('button', { name: 'Save Manifest' }).click();
+    await expect(window.locator('[data-sonner-toast]').first()).toBeVisible();
+    await open();
+    await expect
+      .poll(() =>
+        underToast(dialog.getByRole('button', { name: action, exact: true }))
+      )
+      .toBe('free');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+  }
+
+  await clearToasts(window);
+  await resize(width, height);
 });
 
 test('deletes the folder and the manifest @edit-manifests @manifest-folders', async () => {

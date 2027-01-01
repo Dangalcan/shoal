@@ -22,28 +22,11 @@ import {
   isPluginPermission,
   type PluginPermission,
 } from '../../../electron/shared/plugin-permissions';
+import { CATEGORY_COLORS, categoryText, categoryTint } from './category-colors';
 
 interface PluginDetailModalProps {
   entry: MarketplaceEntry;
   onClose: () => void;
-}
-
-const CATEGORY_COLORS: Record<string, string> = {
-  Monitoring: '#0ea5e9',
-  Security: '#16a34a',
-  DevTools: '#d97706',
-  Networking: '#0284c7',
-  Logging: '#f59e0b',
-  Storage: '#8b5cf6',
-  'CI/CD': '#06b6d4',
-  Themes: '#ec4899',
-};
-
-function categoryTint(color: string) {
-  return {
-    background: `color-mix(in srgb, ${color} 13%, transparent)`,
-    border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`,
-  };
 }
 
 const PERMISSION_LABELS: Record<
@@ -185,7 +168,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
             className="plugin-detail-modal__category-badge"
             style={{
               ...categoryTint(categoryColor),
-              color: categoryColor,
+              color: categoryText(categoryColor),
             }}
           >
             {entry.category}
