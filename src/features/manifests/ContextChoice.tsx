@@ -75,7 +75,10 @@ export function ContextChoice({ choice, disabled }: ContextChoiceProps) {
         ]}
       />
       <p className="apply-modal__hint">
-        {choice.question} Shoal asks for one each time you apply it.
+        {choice.question}{' '}
+        {choice.contexts.length > 0
+          ? 'Shoal asks for one each time you apply it.'
+          : 'Shoal has found none in the kubeconfig to apply it to.'}
       </p>
     </div>
   );

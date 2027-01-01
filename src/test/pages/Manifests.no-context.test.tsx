@@ -28,11 +28,13 @@ describe('The context of a manifest', () => {
   let api: ReturnType<typeof createMockElectronAPI>;
 
   /** The page with one manifest, that belongs to `own`. */
-  async function show(own: string, active?: string) {
+  async function show(
+    own: string,
+    active?: string,
+    clusters = ['kind-dev', 'prod']
+  ) {
     api = createMockElectronAPI({
-      getClusters: vi
-        .fn()
-        .mockResolvedValue({ success: true, data: ['kind-dev', 'prod'] }),
+      getClusters: vi.fn().mockResolvedValue({ success: true, data: clusters }),
       getCurrentContext: vi
         .fn()
         .mockResolvedValue(
@@ -114,6 +116,17 @@ describe('The context of a manifest', () => {
         )
       ).toEqual({ byManifest: { 7: 'shop' }, byContext: { prod: 'shop' } })
     );
+  });
+
+  it('cannot be chosen when the kubeconfig has none, and the dialog says so', async () => {
+    await show('', undefined, []);
+
+    const dialog = await openApply();
+
+    expect(
+      dialog.getByText(/Shoal has found none in the kubeconfig/)
+    ).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
   });
 
   it('is the active one, to begin with, for a manifest that has none', async () => {
