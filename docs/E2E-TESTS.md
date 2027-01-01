@@ -935,6 +935,10 @@ Other pitfalls the suite ran into:
   of a small dialog, and Sonner keeps a toast while the pointer is on it. A
   click there right after a toast can wait forever: move the pointer away and
   wait for the toasts to go first (`clearToasts()` in `e2e/fixtures/toasts.ts`).
+- Toasts move when a dialog opens or closes, so a pointer that was on one is
+  no longer on it, and their four seconds run. To keep several at the same time,
+  show them without a dialog in between (`manifests.spec.ts` does it with files
+  that cannot be imported).
 - Native dialogs and the system shell are main-process modules: replace them
   for one launch with `app.evaluate(({ dialog, shell }) => …)`.
 
