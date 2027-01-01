@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { HelmService } from '../services/helm/helm-service';
 import { safeExec } from '../utils/safe-exec';
+import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { promises as fs } from 'fs';
 
 vi.mock('../utils/safe-exec', () => ({
@@ -40,6 +41,25 @@ describe('HelmService', () => {
     mockSafeExec.mockResolvedValue({ stdout: 'ok', stderr: '' });
     service = new HelmService();
   });
+
+  it.each([
+    ['install', () => service.install({ ...base, chart: 'bitnami/nginx' })],
+    ['upgrade', () => service.upgrade({ ...base, chart: 'bitnami/nginx' })],
+    ['rollback', () => service.rollback({ ...base, revision: 1 })],
+    ['uninstall', () => service.uninstall(base)],
+  ])(
+    'reads the cluster again after helm %s, and not what it had read before',
+    async (_name, change) => {
+      const clear = vi.spyOn(resourceReadCache, 'clear');
+      mockSafeExec.mockImplementation(() => {
+        expect(clear).not.toHaveBeenCalled();
+        return Promise.resolve({ stdout: 'ok', stderr: '' });
+      });
+      await change();
+      expect(clear).toHaveBeenCalledOnce();
+      clear.mockRestore();
+    }
+  );
 
   describe('install / upgrade', () => {
     it('builds a validated helm install command', async () => {
@@ -102,7 +122,7 @@ describe('HelmService', () => {
       ['chart ref metachars', { ...base, chart: 'a;rm -rf /' }],
       ['version', { ...base, chart: 'x/y', version: '--set=a' }],
       ['namespace', { ...base, namespace: 'NOT_VALID', chart: 'x/y' }],
-      ['context', { ...base, contextName: 'bad ctx', chart: 'x/y' }],
+      ['context', { ...base, contextName: 'bad;ctx', chart: 'x/y' }],
     ])('rejects invalid %s', async (_label, args) => {
       await expect(
         service.install(args as Parameters<HelmService['install']>[0])

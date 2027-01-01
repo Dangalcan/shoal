@@ -3,12 +3,23 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { useMigration } from '../../../features/migration/useMigration';
 import { useApi } from '../../../services/api-context';
+import { useClusterContext } from '../../../features/clusters/ClusterContext';
 import { createMockElectronAPI } from '../../utils/mocks';
 import type { ComposeConversion, NomadConversion } from '../../../types.d';
 
 vi.mock('../../../services/api-context', () => ({
   useApi: vi.fn(),
 }));
+
+vi.mock('../../../features/clusters/ClusterContext', () => ({
+  useClusterContext: vi.fn(),
+}));
+
+/** The active context of the sidebar, empty when there is none. */
+const activeContext = (currentContext: string) =>
+  vi.mocked(useClusterContext).mockReturnValue({
+    currentContext,
+  } as ReturnType<typeof useClusterContext>);
 
 vi.mock('../../../lib/async-operation-handler', () => ({
   handleAsyncOperation: vi.fn(
@@ -59,10 +70,8 @@ describe('useMigration', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    activeContext('kind-test');
     mockApi = createMockElectronAPI({
-      getCurrentContext: vi
-        .fn()
-        .mockResolvedValue({ success: true, data: 'kind-test' }),
       migrationConvert: vi
         .fn()
         .mockResolvedValue({ success: true, data: conversion }),
@@ -483,9 +492,7 @@ describe('useMigration', () => {
   });
 
   it('refuses to import when no cluster context is active', async () => {
-    mockApi.getCurrentContext = vi
-      .fn()
-      .mockResolvedValue({ success: true, data: 'None' });
+    activeContext('');
     const { result } = renderHook(() => useMigration('compose'));
     await act(() => result.current.selectAndConvert());
 

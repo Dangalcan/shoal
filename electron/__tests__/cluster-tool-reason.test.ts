@@ -258,6 +258,19 @@ Command Output: error during connect: Get "http://127.0.0.1:1/v1.57/info": dial 
     );
   });
 
+  it('finds the reason after a warning of kind', async () => {
+    expect(
+      await createError(
+        'kind',
+        'WARNING: Overriding docker network due to KIND_EXPERIMENTAL_DOCKER_NETWORK\n' +
+          'WARNING: Here be dragons! This is not supported currently.\n' +
+          `${PREPARING}ERROR: failed to create cluster: could not find a line that matches "Reached target .*Multi-User System.*"\n`
+      )
+    ).toBe(
+      'kind: failed to create cluster: could not find a line that matches "Reached target .*Multi-User System.*"'
+    );
+  });
+
   it('never shows the progress as the reason', async () => {
     expect(await createError('kind', 'Creating cluster "error" ...\n')).toBe(
       'kind: stopped without giving a reason'

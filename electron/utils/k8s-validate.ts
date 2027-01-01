@@ -11,14 +11,22 @@
  * keep error messages sane.
  */
 
-/** Kubernetes context names: alphanumeric + .-_@/: */
-const CONTEXT_NAME_RE = /^[a-zA-Z0-9._\-@/:]+$/;
+/**
+ * Context names. The kubeconfig takes any text: the tools of the clouds write
+ * `arn:aws:eks:…:cluster/x`, `ns/host:6443/IAM#jane@example.com` (OpenShift in
+ * IBM Cloud) and `jane+dev=x@y` (users of AWS), and people write `Producción
+ * (EU)`. What a shell would act on stays out, although there is no shell.
+ */
+const CONTEXT_NAME_RE = /^[\p{L}\p{M}\p{N}._\-@/:#+=,~%()[\] ]+$/u;
 /** Kubernetes resource types: alphanumeric + ./ */
 const RESOURCE_TYPE_RE = /^[a-zA-Z0-9./]+$/;
 /** Kubernetes namespaces: RFC 1123 DNS label, or the literal "all" */
 const NAMESPACE_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$|^all$/;
-/** Kubernetes resource/pod names: alphanumeric + .-_ */
-const RESOURCE_NAME_RE = /^[a-zA-Z0-9._-]+$/;
+/**
+ * Kubernetes resource/pod names: alphanumeric + .-_ and, for roles and their
+ * bindings, : and @ (`system:node`, `admin-jane@example.com`)
+ */
+const RESOURCE_NAME_RE = /^[a-zA-Z0-9._\-:@]+$/;
 /** Cluster names for kind/k3d: RFC 1123-ish */
 const CLUSTER_NAME_RE = /^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$/;
 
@@ -41,6 +49,22 @@ export function assertResourceType(v: string): void {
 
 export function assertNamespace(v: string): void {
   if (!v || !NAMESPACE_RE.test(v)) throw new Error(`Invalid namespace: "${v}"`);
+}
+
+/**
+ * The namespace of one object, or none for an object of the whole cluster.
+ * Everywhere else in Shoal "all" stands for every namespace, and a command that
+ * leaves it out makes kubectl act on the object of the same name in the default
+ * namespace.
+ */
+export function assertObjectNamespace(v?: string): void {
+  if (!v) return;
+  if (v === 'all') {
+    throw new Error(
+      'Shoal cannot act on an object of a namespace called "all". Use kubectl for it, or give no namespace for an object that has none, such as a Node'
+    );
+  }
+  assertNamespace(v);
 }
 
 export function assertResourceName(v: string): void {

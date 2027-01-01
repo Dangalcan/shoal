@@ -70,6 +70,7 @@ describe('Settings Page', () => {
       namespaces: ['default', 'kube-system', 'all'],
       selectedNamespace: 'all',
       setSelectedNamespace: vi.fn(),
+      mustType: false,
       loading: false,
       error: null,
     });
@@ -132,6 +133,7 @@ describe('Settings Page', () => {
       namespaces: [],
       selectedNamespace: 'all',
       setSelectedNamespace: vi.fn(),
+      mustType: false,
       loading: true,
       error: null,
     });
@@ -139,6 +141,26 @@ describe('Settings Page', () => {
     render(<Settings />, { api: mockApi });
 
     expect(screen.getByLabelText('Default Namespace')).toBeDisabled();
+  });
+
+  it('lets the default namespace be typed when they cannot be listed', () => {
+    vi.mocked(useNamespaces).mockReturnValue({
+      namespaces: [],
+      selectedNamespace: 'all',
+      setSelectedNamespace: vi.fn(),
+      mustType: true,
+      loading: false,
+      error: 'namespaces is forbidden',
+    });
+
+    render(<Settings />, { api: mockApi });
+
+    const field = screen.getByRole('textbox', { name: 'Default Namespace' });
+    fireEvent.change(field, { target: { value: 'team-a' } });
+    fireEvent.blur(field);
+    expect(mockSettingsValues.setDefaultNamespace).toHaveBeenCalledWith(
+      'team-a'
+    );
   });
 
   it('should toggle auto-refresh', () => {
@@ -198,6 +220,21 @@ describe('Settings Page', () => {
     expect(
       screen.getByText('Settings are saved automatically.')
     ).toBeInTheDocument();
+  });
+
+  it('shows a default namespace that this cluster does not have', () => {
+    vi.mocked(useSettings).mockReturnValue({
+      ...mockSettingsValues,
+      defaultNamespace: 'team-a',
+    });
+    render(<Settings />, { api: mockApi });
+
+    const select = screen.getByLabelText('Default Namespace');
+    expect(select).toHaveValue('team-a');
+
+    // And it can be changed for all of them, which is why it is seen.
+    fireEvent.change(select, { target: { value: 'all' } });
+    expect(mockSettingsValues.setDefaultNamespace).toHaveBeenCalledWith('all');
   });
 
   it('selects All Namespaces when no default namespace is stored', () => {

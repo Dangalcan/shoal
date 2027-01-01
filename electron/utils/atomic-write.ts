@@ -67,30 +67,33 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-async function rename(from: string, to: string): Promise<void> {
+/**
+ * Runs `action`, and again while another program holds the file. For reads
+ * too: a file that is taken for damaged gives its place to the next save.
+ */
+export async function whenFree<T>(action: () => Promise<T>): Promise<T> {
   for (const delay of RENAME_RETRY_DELAYS_MS) {
     try {
-      await fs.rename(from, to);
-      return;
+      return await action();
     } catch (error: unknown) {
       if (!worthRetrying(error)) throw error;
       await sleep(delay);
     }
   }
-  await fs.rename(from, to);
+  return action();
 }
 
-function renameNow(from: string, to: string): void {
+/** The same, without yielding. */
+export function whenFreeSync<T>(action: () => T): T {
   for (const delay of RENAME_RETRY_DELAYS_MS) {
     try {
-      renameSync(from, to);
-      return;
+      return action();
     } catch (error: unknown) {
       if (!worthRetrying(error)) throw error;
       sleepSync(delay);
     }
   }
-  renameSync(from, to);
+  return action();
 }
 
 /**
@@ -114,7 +117,7 @@ export async function writeFileAtomic(
     } finally {
       await file.close();
     }
-    await rename(temporary, target);
+    await whenFree(() => fs.rename(temporary, target));
   } catch (error: unknown) {
     await fs.rm(temporary, { force: true }).catch(() => undefined);
     throw error;
@@ -140,7 +143,7 @@ export function writeFileAtomicSync(
     } finally {
       closeSync(file);
     }
-    renameNow(temporary, target);
+    whenFreeSync(() => renameSync(temporary, target));
   } catch (error: unknown) {
     try {
       rmSync(temporary, { force: true });

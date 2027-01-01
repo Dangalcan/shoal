@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { errorToast } from '../../lib/error-toast';
 import type { Manifest } from '../../types.d';
@@ -33,7 +33,13 @@ export interface UseManifestEditorResult {
   edit: (manifest: Manifest) => void;
   /** Opens the editor on a copy of an example template. */
   useTemplate: (template: ExampleTemplate) => void;
+  /** Closes the editor, or asks first when it has changes. */
   close: () => void;
+  /** It is asking whether to lose the changes. */
+  isAsking: boolean;
+  keepEditing: () => void;
+  /** Closes the editor and loses the changes. */
+  discard: () => void;
   save: () => Promise<void>;
 }
 
@@ -47,6 +53,9 @@ export function useManifestEditor({
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<ManifestForm>(EMPTY_FORM);
+  const [openedWith, setOpenedWith] = useState<ManifestForm>(EMPTY_FORM);
+  const [isAsking, setIsAsking] = useState(false);
+  const saving = useRef(false);
   // Uses autoFocus on mount: a delayed focus() call could fire after the
   // user (or a slow machine) had already moved to the other field and steal
   // the typing.
@@ -58,15 +67,38 @@ export function useManifestEditor({
     field: 'name' | 'content'
   ) => {
     setForm(nextForm);
+    setOpenedWith(nextForm);
     setEditingId(id);
     setFocusField(field);
     setIsOpen(true);
   };
 
-  const handleSave = async () => {
-    if (!form.name || !form.content) return;
+  const discard = () => {
+    setIsAsking(false);
+    setIsOpen(false);
+  };
 
-    const result = await save(editingId, form);
+  const close = () => {
+    const changed =
+      form.name !== openedWith.name || form.content !== openedWith.content;
+    if (changed) setIsAsking(true);
+    else setIsOpen(false);
+  };
+
+  /** One at a time: a double click would store a new manifest twice. */
+  const saveOnce = async () => {
+    saving.current = true;
+    try {
+      return await save(editingId, form);
+    } finally {
+      saving.current = false;
+    }
+  };
+
+  const handleSave = async () => {
+    if (!form.name || !form.content || saving.current) return;
+
+    const result = await saveOnce();
 
     if (result.success) {
       toast.success(
@@ -98,7 +130,10 @@ export function useManifestEditor({
       ),
     useTemplate: (template) =>
       open({ name: template.name, content: template.content }, null, 'content'),
-    close: () => setIsOpen(false),
+    close,
+    isAsking,
+    keepEditing: () => setIsAsking(false),
+    discard,
     save: handleSave,
   };
 }

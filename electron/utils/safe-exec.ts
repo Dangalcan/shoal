@@ -14,7 +14,12 @@ import { closeSync, openSync } from 'fs';
 import { LineSplitter } from './line-splitter';
 import { killProcessTree } from './process-tree';
 import { pathOnlyEnv, startFromPath } from './start-from-path';
-import { OutputTooLargeError, readableLines } from './tool-output';
+import {
+  OutputTooLargeError,
+  asksForCredentials,
+  failureIn,
+  saidBefore,
+} from './tool-output';
 
 /** External tools the app is allowed to invoke. */
 export const ALLOWED_TOOLS = new Set([
@@ -48,7 +53,7 @@ export interface SafeExecOptions {
    * that must not see what the app inherited (utils/tool-env.ts).
    */
   env?: NodeJS.ProcessEnv;
-  /** Text written to the tool's standard input, which is then closed. */
+  /** Text written to the tool's standard input, which is closed anyway. */
   input?: string;
 }
 
@@ -59,6 +64,12 @@ export function stderrOf(error: unknown): string {
 }
 
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
+
+/** They run the program that a kubeconfig names to sign in, and it can wait. */
+const SIGN_IN_TOOLS = new Set(['kubectl', 'helm']);
+
+const NO_CREDENTIALS = (tool: string) =>
+  `${tool}: this context has no credentials: its user in the kubeconfig is empty`;
 
 function assertAllowed(tool: string, args: string[]): void {
   if (!ALLOWED_TOOLS.has(tool)) {
@@ -109,6 +120,10 @@ export async function safeExec(
             resolve({ stdout, stderr });
             return;
           }
+          if (asksForCredentials(stdout)) {
+            reject(Object.assign(new Error(NO_CREDENTIALS(tool)), { stderr }));
+            return;
+          }
           // The callback hands stderr over apart from the error.
           const described = describeExecError(
             tool,
@@ -119,12 +134,12 @@ export async function safeExec(
         }
       )
     );
-    if (options.input !== undefined) {
-      // A tool that is missing or that exits early closes its input; the
-      // callback above reports that failure, not the broken pipe.
-      child.stdin?.on('error', () => undefined);
-      child.stdin?.end(options.input);
-    }
+    // A tool that is missing or that exits early closes its input; the
+    // callback above reports that failure, not the broken pipe.
+    child.stdin?.on('error', () => undefined);
+    // Closed without `input` too: nobody can answer a tool that asks, and it
+    // would wait until its time is over.
+    child.stdin?.end(options.input);
   });
 }
 
@@ -227,11 +242,11 @@ export function safeSpawn(
 
 /**
  * Turns execFile's error into one a user can read in a toast: a missing
- * binary says so instead of "spawn kubectl ENOENT", a tool stopped for
- * printing more than `maxBuffer` says that instead of "stdout maxBuffer
- * length exceeded", and a failed command keeps the tool's own message (the
- * first line of stderr that is not debugging output) instead of the full
- * command line followed by the whole stderr.
+ * binary says so instead of "spawn kubectl ENOENT", a kubectl that took too
+ * long says what it was waiting for, a tool stopped for printing more than
+ * `maxBuffer` says that instead of "stdout maxBuffer length exceeded", and a
+ * failed command keeps the tool's own message (see `failureIn`) instead of the
+ * full command line followed by the whole stderr.
  */
 export function describeExecError(
   tool: string,
@@ -245,6 +260,7 @@ export function describeExecError(
     killed?: boolean;
     signal?: string;
   };
+  const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
   if (e?.code === 'ENOENT') {
     return new Error(`${tool} is not installed or not on the PATH`);
   }
@@ -252,10 +268,12 @@ export function describeExecError(
     return new OutputTooLargeError(tool, maxBuffer);
   }
   if (e?.killed && e.signal === 'SIGTERM') {
-    return new Error(`${tool} did not answer in time`);
+    const said = SIGN_IN_TOOLS.has(tool) ? saidBefore(stderr).join('\n') : '';
+    return new Error(
+      `${tool} did not answer in time${said && `. It had said:\n${said}`}`
+    );
   }
-  const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
-  const [message] = readableLines(stderr);
+  const message = failureIn(stderr);
   if (message) return new Error(`${tool}: ${message}`);
   return err instanceof Error ? err : new Error(String(err));
 }

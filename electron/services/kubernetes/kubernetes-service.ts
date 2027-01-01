@@ -16,6 +16,7 @@ import {
   assertResourceType,
   assertResourceName,
   assertNamespace,
+  assertObjectNamespace,
 } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
@@ -31,6 +32,10 @@ import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
  * without a connect timeout) must not pile up. Writes keep no timeout.
  */
 export const READ_TIMEOUT_MS = 30_000;
+
+/** The current context in the first line, and then every context. */
+const CURRENT_AND_ALL_CONTEXTS =
+  'jsonpath={.current-context}{"\\n"}{range .contexts[*]}{.name}{"\\n"}{end}';
 
 /**
  * The most a list read keeps of what kubectl prints. safeExec's 10 MiB is
@@ -69,6 +74,12 @@ function namespaceArgs(namespace: string): string[] {
   if (namespace === 'all') return ['-A'];
   assertNamespace(namespace);
   return ['-n', namespace];
+}
+
+/** Builds the namespace args of a command on one object, which can have none. */
+function objectNamespaceArgs(namespace: string | undefined): string[] {
+  assertObjectNamespace(namespace);
+  return namespace ? ['-n', namespace] : [];
 }
 
 /** Workloads whose replica count can be changed with `kubectl scale`. */
@@ -288,15 +299,13 @@ export class KubernetesService {
       if (force && type !== 'pods') {
         throw new Error('Only the deletion of a pod can be forced');
       }
-      const nsArgs =
-        namespace === 'all' || !namespace ? [] : namespaceArgs(namespace);
       await safeExec('kubectl', [
         'delete',
         type,
         name,
         ...(force ? ['--grace-period=0', '--force'] : []),
         ...contextArgs(contextName),
-        ...nsArgs,
+        ...objectNamespaceArgs(namespace),
       ]);
 
       resourceReadCache.clear();
@@ -337,14 +346,12 @@ export class KubernetesService {
           `Invalid replica count: must be an integer between 0 and ${MAX_REPLICAS}`
         );
       }
-      const nsArgs =
-        namespace === 'all' || !namespace ? [] : namespaceArgs(namespace);
       await safeExec('kubectl', [
         'scale',
         `${type}/${name}`,
         `--replicas=${replicas}`,
         ...contextArgs(contextName),
-        ...nsArgs,
+        ...objectNamespaceArgs(namespace),
       ]);
 
       resourceReadCache.clear();
@@ -408,9 +415,14 @@ export class KubernetesService {
         'config',
         'view',
         '-o',
-        'jsonpath={.current-context}',
+        CURRENT_AND_ALL_CONTEXTS,
       ]);
-      return stdout.trim() || null;
+      const [current, ...contexts] = stdout
+        .split('\n')
+        .map((line) => line.trim());
+      // Deleting a context does not change which one is current, so the name
+      // can be of one that is gone.
+      return current && contexts.includes(current) ? current : null;
     } catch (error: unknown) {
       const msg = getErrorMessage(error);
       log.error(`[KubernetesService] Failed to get current context: ${msg}`);
@@ -433,6 +445,7 @@ export class KubernetesService {
   ): Promise<string> {
     try {
       assertResourceName(pod);
+      assertObjectNamespace(namespace);
       assertNamespace(namespace);
       const commandParts = command.trim().split(/\s+/).filter(Boolean);
       if (commandParts.length === 0) {

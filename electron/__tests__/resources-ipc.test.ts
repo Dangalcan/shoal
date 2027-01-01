@@ -137,11 +137,10 @@ describe('resource IPC handlers', () => {
       READ_TIMEOUT
     );
 
-    // Defaults: 200 lines, no namespace flag for "all", no container.
+    // Defaults: 200 lines, no namespace flag without one, no container.
     await getHandler('get-logs')(mockEvent, {
       contextName: 'kind-dev',
       podName: 'web-1',
-      namespace: 'all',
       tailLines: -1,
     });
     expect(safeExec).toHaveBeenLastCalledWith(
@@ -217,7 +216,7 @@ describe('resource IPC handlers', () => {
 
     const namespaces = await getHandler('get-namespaces')(
       mockEvent,
-      'bad context'
+      'bad;context'
     );
     expect(namespaces.success).toBe(false);
   });
@@ -382,7 +381,7 @@ describe('resource IPC handlers', () => {
     expect(kubernetesService.getPodMetrics).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['', 'all'])(
+  it.each(['', undefined])(
     'scale-resource skips namespace validation for %j',
     async (namespace) => {
       vi.mocked(kubernetesService.scaleResource).mockResolvedValue(
@@ -459,13 +458,13 @@ describe('resource IPC handlers', () => {
       contextName: 'kind-dev',
       resourceType: 'pods',
       resourceName: 'web-1',
-      namespace: 'all',
+      namespace: '',
     });
     expect(result.success).toBe(true);
     expect(kubernetesService.deleteResource).toHaveBeenCalledWith(
       'pods',
       'web-1',
-      'all',
+      '',
       'kind-dev',
       false
     );

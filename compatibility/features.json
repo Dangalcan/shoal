@@ -379,6 +379,24 @@
       "since": "0.10.0"
     },
     {
+      "id": "one-window",
+      "area": "App",
+      "name": "Open one window: a second start brings it back",
+      "since": "0.10.0"
+    },
+    {
+      "id": "window-crash",
+      "area": "App",
+      "name": "Offer to load again a window that stopped working",
+      "since": "0.10.0"
+    },
+    {
+      "id": "damaged-files",
+      "area": "App",
+      "name": "Start with a damaged settings or manifests file, and keep it",
+      "since": "0.11.0"
+    },
+    {
       "id": "auto-update",
       "area": "App",
       "name": "Update the app by itself",

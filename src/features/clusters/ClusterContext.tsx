@@ -44,15 +44,27 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
 
   // Fetch current context on mount and after cluster list changes
   useEffect(() => {
+    let superseded = false;
     const fetchCurrentContext = async () => {
       const result = await api.getCurrentContext();
+      if (superseded) return;
       if (result.success) {
         setCurrentContext(result.data);
+        return;
       }
+      // No current context is an answer too. A kubectl that failed is not: the
+      // one before is still active, unless it is of another kubeconfig.
+      const none = /current-context is not set/.test(result.error ?? '');
+      setCurrentContext((current) =>
+        !none && clusters?.includes(current) ? current : ''
+      );
     };
     fetchCurrentContext().catch((err) =>
       handleError(err, 'Failed to read the current context')
     );
+    return () => {
+      superseded = true;
+    };
   }, [api, clusters]);
 
   const deleteCluster = useCallback(

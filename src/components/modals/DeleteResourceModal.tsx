@@ -10,6 +10,9 @@ import type { ResourceType } from '../../lib/resources/resource-definitions';
 interface DeleteResourceModalProps {
   resourceType: ResourceType;
   resourceName: string;
+  /** Empty for what belongs to the whole cluster. */
+  namespace: string;
+  clusterName: string;
   onClose: () => void;
   onDelete: (force: boolean) => void;
 }
@@ -18,10 +21,15 @@ interface DeleteResourceModalProps {
 export function DeleteResourceModal({
   resourceType,
   resourceName,
+  namespace,
+  clusterName,
   onClose,
   onDelete,
 }: DeleteResourceModalProps) {
   const [force, setForce] = useState(false);
+  const where = namespace
+    ? `the namespace "${namespace}" of "${clusterName}"`
+    : `"${clusterName}"`;
 
   return (
     <ConfirmModal
@@ -32,7 +40,7 @@ export function DeleteResourceModal({
         onClose();
       }}
       title={`Delete ${resourceType}`}
-      message={`Are you sure you want to delete ${resourceType}/${resourceName}? This action cannot be undone.`}
+      message={`Are you sure you want to delete ${resourceType}/${resourceName} from ${where}? This action cannot be undone.`}
       confirmLabel={`Delete ${resourceType}`}
       variant="danger"
     >

@@ -23,14 +23,14 @@ import {
   assertResourceType,
   assertResourceName,
   assertNamespace,
+  assertObjectNamespace,
   DEFAULT_LOG_TAIL_LINES,
 } from './ipc-utils';
 
-/** Namespace args for single-resource commands ('all'/empty → none). */
+/** Namespace args for single-resource commands (empty → none). */
 function optionalNamespaceArgs(namespace?: string): string[] {
-  if (!namespace || namespace === 'all') return [];
-  assertNamespace(namespace);
-  return ['-n', namespace];
+  assertObjectNamespace(namespace);
+  return namespace ? ['-n', namespace] : [];
 }
 
 /** The longest name whose pods can still carry it in a label. */
@@ -266,7 +266,7 @@ export function registerResourcesIpcHandlers(): void {
         assertContext(contextName);
         assertResourceType(resourceType);
         assertResourceName(resourceName);
-        if (namespace && namespace !== 'all') assertNamespace(namespace);
+        assertObjectNamespace(namespace);
         if (!Number.isInteger(replicas) || replicas < 0) {
           throw new Error(`Invalid replica count: "${replicas}"`);
         }
@@ -292,7 +292,7 @@ export function registerResourcesIpcHandlers(): void {
         assertContext(contextName);
         assertResourceType(resourceType);
         assertResourceName(resourceName);
-        if (namespace && namespace !== 'all') assertNamespace(namespace);
+        assertObjectNamespace(namespace);
         return await kubernetesService.deleteResource(
           resourceType,
           resourceName,

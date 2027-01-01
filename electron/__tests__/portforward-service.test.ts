@@ -278,4 +278,20 @@ describe('PortForwardService', () => {
     expect(second.child.kill).toHaveBeenCalled();
     expect(service.listForwards()).toEqual([]);
   });
+
+  it('stopAll kills a forward that is still starting', async () => {
+    const child = new FakeChild();
+    vi.mocked(spawn).mockReturnValueOnce(
+      child as unknown as ReturnType<typeof spawn>
+    );
+    const starting = service.startForward(validArgs);
+
+    service.stopAll();
+
+    expect(child.kill).toHaveBeenCalledTimes(1);
+    await expect(starting).rejects.toThrow('kubectl port-forward exited');
+    // It is not killed again once it is gone.
+    service.stopAll();
+    expect(child.kill).toHaveBeenCalledTimes(1);
+  });
 });

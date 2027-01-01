@@ -1,6 +1,7 @@
 import { Card, Button, Animate } from '../components/ui';
 import { useSettings } from '../features/settings';
 import { useNamespaces } from '../hooks';
+import { NamespaceInput } from '../components/common/NamespaceInput';
 import { useClusterContext } from '../features/clusters/ClusterContext';
 import { AboutCard } from '../features/settings/AboutCard';
 import { Globe, FolderOpen, Activity, RefreshCw, Check } from 'lucide-react';
@@ -22,8 +23,11 @@ export function Settings() {
 
   const { currentContext } = useClusterContext();
 
-  const { namespaces, loading: loadingNamespaces } =
-    useNamespaces(currentContext);
+  const {
+    namespaces,
+    mustType: mustTypeNamespace,
+    loading: loadingNamespaces,
+  } = useNamespaces(currentContext);
 
   // The renderer has no process.platform; the user agent names the OS.
   const kubeconfigPlaceholder = navigator.userAgent.includes('Windows')
@@ -76,25 +80,36 @@ export function Settings() {
                 <label className="settings-form__label">
                   Default Namespace
                 </label>
-                <select
-                  value={defaultNamespace || 'all'}
-                  onChange={(e) => setDefaultNamespace(e.target.value)}
-                  className="settings-form__input"
-                  aria-label="Default Namespace"
-                  disabled={loadingNamespaces}
-                >
-                  <option value="all">All Namespaces</option>
-                  {/* The real namespace called "default"; an empty value used to
+                {mustTypeNamespace ? (
+                  <NamespaceInput
+                    value={defaultNamespace || 'all'}
+                    onChange={setDefaultNamespace}
+                    className="settings-form__input"
+                    aria-label="Default Namespace"
+                  />
+                ) : (
+                  <select
+                    value={defaultNamespace || 'all'}
+                    onChange={(e) => setDefaultNamespace(e.target.value)}
+                    className="settings-form__input"
+                    aria-label="Default Namespace"
+                    disabled={loadingNamespaces}
+                  >
+                    <option value="all">All Namespaces</option>
+                    {/* The real namespace called "default"; an empty value used to
                       stand for it but was read back as "all". */}
-                  <option value="default">default</option>
-                  {namespaces
-                    .filter((ns) => ns !== 'all' && ns !== 'default')
-                    .map((ns) => (
-                      <option key={ns} value={ns}>
-                        {ns}
-                      </option>
-                    ))}
-                </select>
+                    <option value="default">default</option>
+                    {/* The one in use may not be in this cluster. Without its
+                      option the field would say "All Namespaces". */}
+                    {[...new Set([defaultNamespace, ...namespaces])]
+                      .filter((ns) => !['', 'all', 'default'].includes(ns))
+                      .map((ns) => (
+                        <option key={ns} value={ns}>
+                          {ns}
+                        </option>
+                      ))}
+                  </select>
+                )}
                 <p className="settings-form__hint">
                   The namespace used by default when exploring a cluster.
                 </p>

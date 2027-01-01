@@ -31,5 +31,15 @@ export function Notifications() {
     document.addEventListener('mouseover', endHover);
     return () => document.removeEventListener('mouseover', endHover);
   }, []);
-  return <Toaster position="top-right" closeButton richColors />;
+  return (
+    <Toaster
+      position="top-right"
+      closeButton
+      richColors
+      toastOptions={{
+        // The reasons of kubectl are one per line.
+        classNames: { description: 'whitespace-pre-line' },
+      }}
+    />
+  );
 }

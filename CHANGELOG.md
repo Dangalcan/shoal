@@ -191,6 +191,68 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- Describe, YAML and Delete work on objects with a colon or an at sign in their
+  name, such as the ClusterRole `system:node`. They said that the name was not
+  valid.
+- The manifest editor no longer closes when you select text and let the mouse go
+  outside of it, and neither does any other dialog. A click outside, Escape and
+  the cross ask before they lose what you typed, and two clicks on **Save** store
+  one manifest and not two.
+- If your account may not list the namespaces of a cluster, you can type the one
+  you have, in the page of the cluster and in **Settings → Default Namespace**.
+  There was only **All Namespaces**, which such an account may not read either.
+- The question before a deletion says the namespace and the cluster. All the
+  dialogs take the keyboard when they open, keep it, and give it back when they
+  close, and a screen reader says their name.
+- After the active context is removed, or with a kubeconfig that has no current
+  context, Shoal says that none is active. It went on showing the one before,
+  and stored new manifests for it. A manifest that you edit then keeps its own
+  context.
+- Migrate saves the manifests for the context that is active when you import them.
+  It used the one of when the page opened, so choosing another did nothing, also
+  after Shoal asked for one.
+- When kubectl, helm, kind or docker gives a warning and then fails, the message
+  has the reason of the failure and not the warning. When kubectl fails for
+  several objects, the message names up to three.
+- When kubectl or helm runs out of time, the message has what it was waiting for,
+  such as the code to type in the browser to sign in to the cluster. A context
+  whose user has no credentials says so at once, and not after 30 seconds.
+- Shoal works with the contexts whose name has a `#`, a `+`, spaces or accents,
+  such as the ones of OpenShift in IBM Cloud. It listed them and then said that
+  their name was not valid.
+- The logs of a pod that writes in colour no longer have the codes of the colours
+  between the words, and neither has what you copy or filter.
+- A port forward that closes by itself is told on any page, and not only on **Port
+  Forwards**.
+- **Settings → Default Namespace** shows a namespace that the active cluster does
+  not have. It said **All Namespaces** while the tables showed the other one.
+- Leaving the kubeconfig path empty in Settings goes back at once to the
+  `KUBECONFIG` of your system. Its clusters were missing until you started Shoal
+  again.
+- The Migrate page reads Nomad jobs and Compose files in UTF-16, which is what
+  `>` writes in the PowerShell that comes with Windows, and the ones that start
+  with a byte order mark. The same goes for the configuration files of kind and
+  k3d.
+- If the settings file is damaged, Shoal says so when it starts, keeps the file,
+  and leaves the automatic updates off. It used to replace the file without a
+  word, and to look for updates again even if you had turned that off.
+- If the kubeconfig that you chose in Settings is gone, Shoal says so instead of
+  **No clusters found**.
+- **Retry** in the Manifests page works when the library was locked while Shoal
+  started. An import from Migrate that fails halfway leaves no folder behind.
+- A `.json` file can be uploaded to the library of manifests, or dropped on it.
+- **Create the namespace if it does not exist** works for a namespace that is
+  there when your account may not create namespaces.
+- The window no longer grows some pixels at every start on Windows with the screen
+  at 125 %.
+- Closing Shoal while a port forward is starting stops it. Its `kubectl` went on
+  running.
+- What you do to an object of a namespace called `all` is refused. Shoal left the
+  namespace out, and kubectl acted on the object of the same name in the default
+  namespace. It is the same for plugins now: they get an error when they read,
+  delete or run a command in one object with the namespace `all`. For an object
+  that has no namespace, such as a Node, they give none. The lists still take
+  `all`.
 
 ### Security
 
