@@ -243,12 +243,17 @@ test('a plugin whose process ends is started again twice, and then says that it 
 
   const seen = new Set<number>();
   for (let restarts = 0; restarts < 2; restarts++) {
-    const pid = await endProcess();
-    seen.add(pid);
+    seen.add(await endProcess());
+    // For a moment the one that was killed is still there.
     await expect
-      .poll(() => processOf('resource-monitor'), { timeout: 20_000 })
-      .not.toBe(undefined);
-    expect(seen).not.toContain(await processOf('resource-monitor'));
+      .poll(
+        async () => {
+          const pid = await processOf('resource-monitor');
+          return pid !== undefined && !seen.has(pid);
+        },
+        { timeout: 20_000 }
+      )
+      .toBe(true);
     await expect(state).toHaveText('Enabled', { timeout: 20_000 });
     await expect(sidebarEntry()).toBeVisible({ timeout: 10_000 });
     await expect(stopped).toHaveCount(0);
