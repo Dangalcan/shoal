@@ -7,9 +7,12 @@ import { useApi } from '../../services/api-context';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
 import { useClusterContext } from '../clusters/ClusterContext';
 import { MIGRATION_SOURCES } from './sources';
+import { NO_OWN_FILES, useOwnVariableFiles } from './useOwnVariableFiles';
+import type { OwnVariableFiles } from './useOwnVariableFiles';
 import type {
   MigrationConversion,
   MigrationImportResult,
+  MigrationOwnVariableFiles,
   MigrationSelection,
   MigrationSource,
   MigrationVariableValue,
@@ -30,13 +33,19 @@ export interface UseMigrationResult {
   variableFilePaths: string[];
   selectVariableFiles: () => Promise<void>;
   clearVariableFiles: () => void;
+  /** The variable files of single files, by the index in `filePaths`. */
+  ownVariableFilePaths: Record<number, string[]>;
+  selectOwnVariableFiles: (file: number) => Promise<void>;
+  clearOwnVariableFiles: (file: number) => void;
+  /** The variable files are not the ones of the conversion on the page. */
+  variableFilesChanged: boolean;
   /**
    * What was typed for the variables that the files of the conversion lack,
    * by name. Kept while those files are on the page, and nowhere else.
    */
   variableValues: Record<string, string>;
   setVariableValue: (name: string, value: string) => void;
-  /** Converts the same files again, with the values typed. */
+  /** Converts the same files again, with the values and files of now. */
   convertAgain: () => Promise<void>;
   conversion: MigrationConversion | null;
   converting: boolean;
@@ -93,7 +102,8 @@ let lastToast: string | number | undefined;
 /**
  * Runs a conversion under one toast: loading, then what came of it. A
  * conversion that gave no manifest did not fail (its files only lack
- * values, which the page asks for), and did not succeed either.
+ * values or have files of another one, which the page asks for), and did not
+ * succeed either.
  *
  * The toast of the conversion before goes away: a failure next to the files
  * that did convert reads as if it were about them.
@@ -113,7 +123,7 @@ async function convertUnderToast(
       return null;
     }
     if (result.data.manifests.length === 0) {
-      toast.info('Nothing converted yet: values are missing', { id });
+      toast.info('Nothing converted yet: check the variables', { id });
     } else {
       toast.success(texts.converted, { id });
     }
@@ -130,6 +140,13 @@ function typedValues(values: Record<string, string>): MigrationVariableValue[] {
     .map(([name, value]) => ({ name, value: value.trim() }))
     .filter(({ value }) => value !== '');
 }
+
+/** The own variable files, as they are sent. */
+const ownFilesSent = (own: OwnVariableFiles) =>
+  Object.entries(own).map(([file, { token }]) => ({
+    file: Number(file),
+    token,
+  }));
 
 /** The edits of the review step: a manifest changed by hand, or left out. */
 function useManifestEdits(
@@ -181,22 +198,38 @@ function useConversion(source: MigrationSource) {
     {}
   );
   const { variablesToken, ...variableFiles } = useVariableFiles(source);
+  const {
+    own,
+    clearAll: clearOwn,
+    ...ownVariableFiles
+  } = useOwnVariableFiles(source);
+  // The variable files of the conversion on the page.
+  const [used, setUsed] = useState({ variablesToken, own });
 
   const convert = useCallback(
-    async (picked: MigrationSelection, typed: Record<string, string>) => {
+    async (
+      picked: MigrationSelection,
+      typed: Record<string, string>,
+      files: OwnVariableFiles
+    ) => {
       const values = typedValues(typed);
+      const ownFiles = ownFilesSent(files);
+      const given: [MigrationVariableValue[]?, MigrationOwnVariableFiles[]?] =
+        ownFiles.length > 0
+          ? [values, ownFiles]
+          : values.length > 0
+            ? [values]
+            : [];
       setConverting(true);
       try {
         const converted = await convertUnderToast(
-          () =>
-            values.length > 0
-              ? api.migrationConvert(picked.token, variablesToken, values)
-              : api.migrationConvert(picked.token, variablesToken),
+          () => api.migrationConvert(picked.token, variablesToken, ...given),
           { converting: convertingMessage, converted: convertedMessage }
         );
         if (converted) {
           setSelection(picked);
           setConversion(converted);
+          setUsed({ variablesToken, own: files });
         }
       } finally {
         setConverting(false);
@@ -216,12 +249,13 @@ function useConversion(source: MigrationSource) {
 
     // Other files, other variables: what was typed was for the last ones.
     setVariableValues({});
-    await convert(picked, {});
-  }, [api, source, convert]);
+    clearOwn();
+    await convert(picked, {}, NO_OWN_FILES);
+  }, [api, source, convert, clearOwn]);
 
   const convertAgain = useCallback(async () => {
-    if (selection) await convert(selection, variableValues);
-  }, [convert, selection, variableValues]);
+    if (selection) await convert(selection, variableValues, own);
+  }, [convert, selection, variableValues, own]);
 
   const setVariableValue = useCallback((name: string, value: string) => {
     setVariableValues((prev) => ({ ...prev, [name]: value }));
@@ -233,11 +267,18 @@ function useConversion(source: MigrationSource) {
     setSelection(null);
     setConversion(null);
     setVariableValues({});
-  }, []);
+    clearOwn();
+  }, [clearOwn]);
 
   return {
     filePaths: selection?.filePaths ?? [],
     ...variableFiles,
+    ...ownVariableFiles,
+    ownVariableFilePaths: Object.fromEntries(
+      Object.entries(own).map(([file, { filePaths }]) => [file, filePaths])
+    ),
+    variableFilesChanged:
+      used.variablesToken !== variablesToken || used.own !== own,
     variableValues,
     setVariableValue,
     convertAgain,

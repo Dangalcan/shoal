@@ -40,6 +40,7 @@ import type {
   MigrationConversion,
   MigrationImportArgs,
   MigrationImportResult,
+  MigrationOwnVariableFiles,
   MigrationSelection,
   MigrationSource,
   MigrationVariableValue,
@@ -378,12 +379,14 @@ export interface ElectronAPI {
   /**
    * Converts the files of a selection. `variableValues` fill the variables
    * that the variable files leave without a value; a file that still lacks
-   * one comes back as a failure with `missingVariables`.
+   * one comes back as a failure with `missingVariables`. `ownVariableFiles`
+   * are for one file each, after the ones of `variablesToken`.
    */
   migrationConvert: (
     token: string,
     variablesToken?: string,
-    variableValues?: MigrationVariableValue[]
+    variableValues?: MigrationVariableValue[],
+    ownVariableFiles?: MigrationOwnVariableFiles[]
   ) => Promise<Result<MigrationConversion>>;
   migrationImportManifests: (
     args: MigrationImportArgs

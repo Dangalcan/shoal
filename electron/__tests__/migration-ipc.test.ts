@@ -456,6 +456,90 @@ describe('migration-ipc handlers', () => {
       expect(migrationService.convert).not.toHaveBeenCalled();
     });
 
+    it('gives single job files the variable files of their own, by index', async () => {
+      const filePaths = ['C:/jobs/web.nomad.hcl', 'C:/jobs/api.nomad.hcl'];
+      const jobs = await pick('migration:select-files', 'nomad', filePaths);
+      const first = await pickVariables(['C:/jobs/b.vars']);
+      const own = await pickVariables(['C:/jobs/a.vars'], first.token);
+
+      await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        undefined,
+        [],
+        [{ file: 1, token: own.token }]
+      );
+
+      expect(migrationService.convert).toHaveBeenCalledWith(
+        'nomad',
+        filePaths,
+        {
+          ownVariableFiles: new Map([
+            ['C:/jobs/api.nomad.hcl', ['C:/jobs/b.vars', 'C:/jobs/a.vars']],
+          ]),
+        }
+      );
+    });
+
+    it('remembers the variable files of as many job files as one pick can have', async () => {
+      const filePaths = Array.from({ length: 50 }, (_, i) => `C:/j/${i}.hcl`);
+      const jobs = await pick('migration:select-files', 'nomad', filePaths);
+      const own = [];
+      for (let file = 0; file < filePaths.length; file++) {
+        let token: string | undefined;
+        for (let i = 0; i < 10; i++) {
+          ({ token } = await pickVariables([`C:/j/${file}-${i}.vars`], token));
+        }
+        own.push({ file, token });
+      }
+
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        undefined,
+        [],
+        own
+      );
+
+      expect(result.success).toBe(true);
+      const input = vi.mocked(migrationService.convert).mock.calls[0][2];
+      expect(input?.ownVariableFiles?.size).toBe(50);
+    });
+
+    it.each([
+      ['something that is not a list', () => ({ file: 0 })],
+      ['an entry that is nothing', () => [null]],
+      ['a file without a token', () => [{ file: 0 }]],
+      ['a path for the file', (token: string) => [{ file: 'C:/x.hcl', token }]],
+      ['a file that was not picked', (token: string) => [{ file: 1, token }]],
+      ['a negative index', (token: string) => [{ file: -1, token }]],
+      [
+        'one file twice',
+        (token: string) => [
+          { file: 0, token },
+          { file: 0, token },
+        ],
+      ],
+      ['a token it does not know', () => [{ file: 0, token: 'C:/x.vars' }]],
+    ])('refuses %s for the files of one job', async (_what, sent) => {
+      const jobs = await pickJobs();
+      const { token } = await pickVariables(['C:/jobs/prod.vars']);
+
+      const result = await getHandler('migration:convert')(
+        mockEvent,
+        jobs.token,
+        undefined,
+        [],
+        sent(token)
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(
+        /^(Invalid variable files|Variable file selection expired: .*)$/
+      );
+      expect(migrationService.convert).not.toHaveBeenCalled();
+    });
+
     it('converts the jobs with the values typed for their variables', async () => {
       const variables = await pickVariables(['C:/jobs/common.vars']);
       const jobs = await pickJobs();
@@ -580,9 +664,11 @@ describe('migration-ipc handlers', () => {
       expect(migrationService.convert).not.toHaveBeenCalled();
     });
 
-    it('forgets the oldest picks of variable files, like the others', async () => {
+    it('forgets the oldest picks of variable files too', async () => {
       const first = await pickVariables(['C:/jobs/first.vars']);
-      for (let i = 0; i < 8; i++) await pickVariables([`C:/jobs/${i}.vars`]);
+      for (let i = 0; i < 512; i++) {
+        await pickVariables([`C:/jobs/${i}.vars`]);
+      }
       const jobs = await pickJobs();
 
       const result = await getHandler('migration:convert')(

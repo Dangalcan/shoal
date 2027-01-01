@@ -176,8 +176,14 @@ const electronApi: ElectronAPI = {
   migrationSelectFiles: (source) => invoke('migration:select-files', source),
   migrationSelectVariableFiles: (source, addTo) =>
     invoke('migration:select-variable-files', source, addTo),
-  migrationConvert: (token, variablesToken, variableValues) =>
-    invoke('migration:convert', token, variablesToken, variableValues),
+  migrationConvert: (token, variablesToken, variableValues, ownVariableFiles) =>
+    invoke(
+      'migration:convert',
+      token,
+      variablesToken,
+      variableValues,
+      ownVariableFiles
+    ),
   migrationImportManifests: (args) => invoke('migration:import', args),
 
   // Terminal

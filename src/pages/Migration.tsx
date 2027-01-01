@@ -8,6 +8,7 @@ import { useClusterContext } from '../features/clusters/ClusterContext';
 import { useImageLoad } from '../features/images/ImageLoadContext';
 import { useMigration } from '../features/migration/useMigration';
 import type { UseMigrationResult } from '../features/migration/useMigration';
+import type { JobVariableFilesControl } from '../features/migration/components/JobVariableFilesBox';
 import type { VariableValuesControl } from '../features/migration/components/VariableValuesBox';
 import {
   MIGRATION_SOURCES,
@@ -58,6 +59,16 @@ const filesControlOf = (migration: UseMigrationResult) => ({
   filePaths: migration.variableFilePaths,
   onAdd: migration.selectVariableFiles,
   onClear: migration.clearVariableFiles,
+});
+
+const jobFilesControlOf = (
+  migration: UseMigrationResult
+): JobVariableFilesControl => ({
+  shared: filesControlOf(migration),
+  own: migration.ownVariableFilePaths,
+  onAddOwn: migration.selectOwnVariableFiles,
+  onClearOwn: migration.clearOwnVariableFiles,
+  changed: migration.variableFilesChanged,
 });
 
 /** Loads an image into the cluster of `context`, or null when it cannot. */
@@ -155,6 +166,7 @@ export function Migration() {
             onReset={migration.reset}
             onOpenWarningDocs={() => api.openExternal(NOMAD_WARNINGS_URL)}
             variableValues={valuesControlOf(migration)}
+            variableFiles={jobFilesControlOf(migration)}
             onLoadImage={onLoadImage}
           />
         )}

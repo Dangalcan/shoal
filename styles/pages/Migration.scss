@@ -133,6 +133,40 @@
   color: var(--color-info);
 }
 
+summary.migration-page__values-title {
+  cursor: pointer;
+}
+
+.migration-page__job-files {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.migration-page__job-files-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.migration-page__job-files-name {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.migration-page__job-files-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .migration-page__values-text {
   margin: 0;
   color: var(--text-secondary);

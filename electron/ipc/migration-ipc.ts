@@ -30,11 +30,16 @@ import type {
  */
 const MAX_SELECTIONS = 8;
 const selections = new Map<string, MigrationSelection>();
-/** The variable files picked for a conversion, kept the same way. */
+/**
+ * The variable files picked for a conversion, kept the same way. Each of its
+ * 50 job files can have ten of its own, and every pick of one is a selection.
+ */
+const MAX_VARIABLE_SELECTIONS = 512;
 const variableSelections = new Map<string, MigrationSelection>();
 
 function rememberSelection(
   kept: Map<string, MigrationSelection>,
+  limit: number,
   source: MigrationSource,
   filePaths: string[]
 ): MigrationSelection {
@@ -46,7 +51,7 @@ function rememberSelection(
   kept.set(selection.token, selection);
   // A Map keeps insertion order: the first keys are the oldest selections.
   for (const oldest of kept.keys()) {
-    if (kept.size <= MAX_SELECTIONS) break;
+    if (kept.size <= limit) break;
     kept.delete(oldest);
   }
   return selection;
@@ -69,6 +74,30 @@ function variableFilesOf(
     throw new Error('Variable file selection expired: pick the files again');
   }
   return selection.filePaths;
+}
+
+/**
+ * The variable files that single files of the selection have of their own,
+ * from what the renderer sends: which file by its index, never by its path.
+ */
+function ownVariableFilesOf(
+  value: unknown,
+  selection: MigrationSelection
+): Map<string, string[]> {
+  const own = new Map<string, string[]>();
+  if (value === undefined || value === null) return own;
+  if (!Array.isArray(value)) throw new Error('Invalid variable files');
+  for (const entry of value as unknown[]) {
+    const { file, token } = (entry ?? {}) as Record<string, unknown>;
+    const filePath =
+      typeof file === 'number' ? selection.filePaths[file] : undefined;
+    const files = variableFilesOf(token, selection.source);
+    if (filePath === undefined || !files || own.has(filePath)) {
+      throw new Error('Invalid variable files');
+    }
+    own.set(filePath, files);
+  }
+  return own;
 }
 
 /** More than a job declares; each a name of the job file language. */
@@ -165,7 +194,10 @@ export function registerMigrationIpcHandlers(): void {
   handleIpc('migration:select-files', async (_event, source: unknown) => {
     assertSource(source);
     const filePaths = await pickFiles(migrationService.picker(source));
-    return filePaths && rememberSelection(selections, source, filePaths);
+    return (
+      filePaths &&
+      rememberSelection(selections, MAX_SELECTIONS, source, filePaths)
+    );
   });
 
   handleIpc(
@@ -184,9 +216,12 @@ export function registerMigrationIpcHandlers(): void {
       const added = [...picked].sort((a, b) =>
         path.basename(a).localeCompare(path.basename(b))
       );
-      return rememberSelection(variableSelections, source, [
-        ...new Set([...earlier, ...added]),
-      ]);
+      return rememberSelection(
+        variableSelections,
+        MAX_VARIABLE_SELECTIONS,
+        source,
+        [...new Set([...earlier, ...added])]
+      );
     }
   );
 
@@ -196,7 +231,8 @@ export function registerMigrationIpcHandlers(): void {
       _event,
       token: unknown,
       variablesToken: unknown,
-      typedValues: unknown
+      typedValues: unknown,
+      ownVariables: unknown
     ) => {
       if (typeof token !== 'string' || !token.trim()) {
         throw new Error('Selection token is required');
@@ -207,12 +243,14 @@ export function registerMigrationIpcHandlers(): void {
       }
       const variableFiles = variableFilesOf(variablesToken, selection.source);
       const variableValues = variableValuesOf(typedValues, selection.source);
+      const ownVariableFiles = ownVariableFilesOf(ownVariables, selection);
       return await migrationService.convert(
         selection.source,
         selection.filePaths,
         {
           ...(variableFiles ? { variableFiles } : {}),
           ...(variableValues.length > 0 ? { variableValues } : {}),
+          ...(ownVariableFiles.size > 0 ? { ownVariableFiles } : {}),
         }
       );
     }
