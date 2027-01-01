@@ -383,8 +383,10 @@ describe('ClusterDetails Page', () => {
       await waitFor(() => {
         expect(mockApi.deleteResource).toHaveBeenCalled();
         expect(mockToast.success).toHaveBeenCalledWith(
-          'Resource deleted successfully',
-          expect.any(Object)
+          'Deletion of pods/pod-1 accepted',
+          expect.objectContaining({
+            description: 'Its row stays until it is gone.',
+          })
         );
       });
 

@@ -214,6 +214,12 @@ Windows against the app copied out of each `.dmg`: Apple silicon on
 `macos-15`, Intel on `macos-15-intel`. GitHub's macOS runners cannot run
 Docker either.
 
+GitHub has few Apple silicon runners. A job that gets none in about 15 minutes
+ends cancelled, with no steps, and the whole run is red. `rerun.yml` looks at
+every run that ends red and starts such a job again, up to three attempts in
+all. A job that started and failed is not started again. After the third
+attempt, **Re-run failed jobs** does it by hand.
+
 ### What a run checked
 
 A skipped test does not fail, so a run on a computer without `nomad` would look
@@ -376,7 +382,9 @@ committing it, for the same reasons as the screenshots.
   testDir: './e2e',
   testIgnore: ['**/explore.spec.ts', '**/screenshots/**'], // excluded from automated runs
   timeout: 120_000,                      // 2 min per test (kubectl calls are slow)
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,       // only to inform: see below
+  failOnFlakyTests: Boolean(process.env.CI),
+  preserveOutput: 'failures-only',
   workers: 1,                            // sequential — parallel runs cause kubectl conflicts
   fullyParallel: false,
   globalSetup: './scripts/e2e-setup.js', // looks for kubectl, kind and a container engine
@@ -388,7 +396,21 @@ Key decisions:
 
 - **`workers: 1`** — multiple Electron instances fighting over the same kubeconfig causes flakiness.
 - **`timeout: 120_000`** — kubectl operations (especially cluster creation with `kind`) can take 1–3 minutes.
-- **`retries: 0`** — E2E tests should be deterministic. Retrying hides real failures.
+- **`retries: 1` in CI, only to inform** — a test that fails is repeated once. If it passes the second time the run is red all the same (`failOnFlakyTests`) and the test is listed as flaky: it fails now and then, so look at how it waits, or for a race in the app. One that fails both times is broken. On your computer nothing is repeated.
+
+### The recording of a test that failed in CI
+
+In CI each launch of the app is recorded: the screen, the DOM and the calls of
+the test (`record` in `e2e/fixtures/launch.ts`). Only the ones of the attempts
+that failed are kept. Download the `e2e-report-...` artifact of the run, which
+has the report and a folder for each of those attempts in `test-results`, and
+open its recording:
+
+```bash
+npx playwright show-trace test-results/<test>/trace-1.zip
+```
+
+An app that closed by itself before the end of the test has none.
 
 ---
 
@@ -953,6 +975,6 @@ Other pitfalls the suite ran into:
 1. Create a new file under `e2e/features/` named after the feature area.
 2. End the title of each test with the features it proves: `test('a pod opens a shell @pod-shell', …)`. They are in `compatibility/features.json`, and CI fails on a test without one ([COMPATIBILITY.md](COMPATIBILITY.md#for-contributors)).
 3. Import the shared fixture if you need a single test: `import { test, expect } from '../fixtures/app.fixture'`
-4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
+4. For suites that share state, manage `app`/`window` directly with `beforeAll`/`afterAll` and add `test.describe.configure({ mode: 'serial' })`: without it a failed test makes Playwright start a new worker and run `beforeAll` again (a second cluster, for a cluster spec), and in CI the repeated test fails again because the ones before it did not run, so one that fails now and then looks broken. Leave serial mode out only when each test passes alone (`npx playwright test features/<name>.spec.ts:<line>`). A spec that creates a cluster also launches the app with a throwaway `KUBECONFIG` (`writeKubeconfig`) and runs `kind delete cluster` in a `finally` block or `afterAll` (see `cluster-workloads.spec.ts`).
 5. A spec that creates a cluster starts with `test.skip(Boolean(NO_CLUSTER), NO_CLUSTER)` (`e2e/fixtures/needs.ts`). A test that needs another tool skips itself with `<tool> is not installed`, and `INSTALL` in `scripts/e2e-summary.js` says how to get it. One that only a development build can run skips itself when `SHOAL_E2E_EXECUTABLE` is set (see `marketplace.spec.ts`).
 6. Use `npm run test:e2e:interactive` to explore the UI and identify selectors before writing assertions.

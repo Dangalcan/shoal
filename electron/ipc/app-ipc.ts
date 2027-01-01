@@ -4,8 +4,10 @@
  * About & Support: app/runtime information, opening the logs folder, reading,
  * exporting and deleting the main log file for the Application logs page, how
  * much it holds, and writing to it the renderer's errors and the ones it shows.
+ * Also saving a table of the app to a file.
  */
 
+import { writeFile } from 'fs/promises';
 import { app, BrowserWindow, dialog, shell } from 'electron';
 import type { SaveDialogOptions } from 'electron';
 import log, {
@@ -51,28 +53,73 @@ function assertLogCursor(value: unknown): AppLogCursor | undefined {
 /** Local time as "2026-12-20 15:40:00": Swedish writes dates that way. */
 const localTime = (): string => new Date().toLocaleString('sv-SE');
 
+/** The end of a file name that no other export has: "2026-12-20-154000". */
+const asFileName = (time: string): string =>
+  time.replace(' ', '-').replaceAll(':', '');
+
+/** Asks where to save a file. Null when the user cancels. */
+async function askWhereToSave(
+  window: BrowserWindow | null,
+  options: SaveDialogOptions
+): Promise<string | null> {
+  const { canceled, filePath } = window
+    ? await dialog.showSaveDialog(window, options)
+    : await dialog.showSaveDialog(options);
+  return canceled || !filePath ? null : filePath;
+}
+
 /** Asks where to save the log. Resolves to the file, or null if cancelled. */
 async function exportLogs(
   window: BrowserWindow | null
 ): Promise<string | null> {
   const now = localTime();
-  const options: SaveDialogOptions = {
+  const file = await askWhereToSave(window, {
     title: 'Export logs',
-    defaultPath: `shoal-logs-${now.replace(' ', '-').replaceAll(':', '')}.txt`,
+    defaultPath: `shoal-logs-${asFileName(now)}.txt`,
     filters: [{ name: 'Text', extensions: ['txt', 'log'] }],
-  };
-  const { canceled, filePath } = window
-    ? await dialog.showSaveDialog(window, options)
-    : await dialog.showSaveDialog(options);
-  if (canceled || !filePath) return null;
+  });
+  if (!file) return null;
   await appLogService.exportTo(
-    filePath,
+    file,
     [
       `Shoal v${app.getVersion()} · ${process.platform} ${process.arch} · Electron ${process.versions.electron ?? ''}`.trimEnd(),
       `Exported ${now}`,
     ].join('\n')
   );
-  return tildify(filePath);
+  return tildify(file);
+}
+
+/** Without it, Excel reads the file in the old encoding of the computer. */
+const BYTE_ORDER_MARK = '\uFEFF';
+
+/** Asks where to save a table. Resolves to the file, or null if cancelled. */
+async function exportTable(
+  window: BrowserWindow | null,
+  table: { name?: unknown; csv?: unknown } | undefined
+): Promise<string | null> {
+  const { name, csv } = table ?? {};
+  if (typeof name !== 'string' || typeof csv !== 'string') {
+    throw new Error('Invalid table');
+  }
+  // The name has the one of a context, which can be a URL.
+  const safeName = name.replace(/[^\w.-]+/g, '-').slice(0, 100);
+  const file = await askWhereToSave(window, {
+    title: 'Export table',
+    defaultPath: `${safeName}-${asFileName(localTime())}.csv`,
+    filters: [{ name: 'CSV', extensions: ['csv'] }],
+  });
+  if (!file) return null;
+  try {
+    await writeFile(file, BYTE_ORDER_MARK + csv, 'utf8');
+  } catch (error: unknown) {
+    // Excel keeps the file that it shows for itself.
+    if ((error as NodeJS.ErrnoException).code !== 'EBUSY') throw error;
+    throw new Error(
+      `Another program is using ${tildify(file)}. Close it there, or choose another name`,
+      { cause: error }
+    );
+  }
+  return tildify(file);
 }
 
 export function registerAppIpcHandlers(): void {
@@ -99,6 +146,10 @@ export function registerAppIpcHandlers(): void {
 
   handleIpc('app-logs:export', async (event) =>
     exportLogs(BrowserWindow.fromWebContents(event.sender))
+  );
+
+  handleIpc('export-table', async (event, table) =>
+    exportTable(BrowserWindow.fromWebContents(event.sender), table)
   );
 
   handleIpc('app-logs:clear', async () => {

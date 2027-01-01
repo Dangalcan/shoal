@@ -6,7 +6,12 @@ export default defineConfig({
   // Looks for kubectl, kind and a container engine.
   globalSetup: './scripts/e2e-setup.js',
   timeout: 120_000,
-  retries: 0,
+  // Only to tell a test that fails now and then from one that always fails:
+  // the run stays red in both cases.
+  retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
+  // The recordings (e2e/fixtures/launch.ts) of the attempts that failed.
+  preserveOutput: 'failures-only',
   workers: 1,
   fullyParallel: false,
   // No --reporter on the command line: it would leave out the summary.

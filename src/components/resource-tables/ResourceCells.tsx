@@ -11,6 +11,8 @@ import {
   Play,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { StatusBadge } from '../ui/StatusBadge';
+import { TERMINATING } from '../../lib/resources/resource-status';
 
 interface ActionProps {
   onDescribe?: () => void;
@@ -118,12 +120,14 @@ const ROW_ACTIONS: RowAction[] = [
 export const NameCell: React.FC<
   {
     name: string;
+    /** It is being deleted, and no other cell says so. */
+    isTerminating?: boolean;
     onLogClick?: () => void;
     actions: ActionProps;
     /** Plugin-contributed action buttons rendered after the built-in ones. */
     extraActions?: React.ReactNode;
   } & React.HTMLAttributes<HTMLTableCellElement>
-> = ({ name, onLogClick, actions, extraActions, ...props }) => {
+> = ({ name, isTerminating, onLogClick, actions, extraActions, ...props }) => {
   return (
     <td className="table-cell table-cell-name" {...props} title={name}>
       <div className="table-cell-name-content">
@@ -135,6 +139,7 @@ export const NameCell: React.FC<
         ) : (
           <span className="pod-name-text">{name}</span>
         )}
+        {isTerminating && <StatusBadge label={TERMINATING} variant="neutral" />}
         <div className="row-actions">
           {ROW_ACTIONS.map(({ id, handler, flag, label, title, Icon }) => {
             const onClick = actions[handler];

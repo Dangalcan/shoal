@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '../../utils';
 import { ResourceTable } from '../../../components/resource-tables/ResourceTable';
 
+type ResourceTableProps = Parameters<typeof ResourceTable>[0];
+
 describe('ResourceTable', () => {
   const columns = [
     { id: 'name', label: 'Name', minWidth: 100 },
@@ -71,5 +73,28 @@ describe('ResourceTable', () => {
       </ResourceTable>
     );
     expect(screen.getByText('Child Row')).toBeInTheDocument();
+  });
+
+  it('starts at the first row with another order or filter, and not with other rows', () => {
+    const table = (props: Partial<ResourceTableProps>) => (
+      <ResourceTable {...defaultProps} {...props}>
+        {(index) => <tr key={index} />}
+      </ResourceTable>
+    );
+    const { container, rerender } = render(table({ filter: 'all web' }));
+    const scroller = container.querySelector('.table-scroll')!;
+    const show = (props: Partial<ResourceTableProps>) => {
+      scroller.scrollTop = 500;
+      rerender(table(props));
+      return scroller.scrollTop;
+    };
+    expect(show({ filter: 'all web', rowCount: 7 })).toBe(500);
+    expect(show({ filter: 'all api' })).toBe(0);
+    expect(
+      show({
+        filter: 'all api',
+        sortConfig: { key: 'age', direction: 'asc' },
+      })
+    ).toBe(0);
   });
 });

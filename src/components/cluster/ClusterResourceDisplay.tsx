@@ -3,11 +3,13 @@ import { Box, SearchX } from 'lucide-react';
 import { Button, EmptyState, ErrorState, LoadingState } from '../ui';
 import { ResourceTable } from '../resource-tables/ResourceTable';
 import { ResourceRow } from '../resource-tables/ResourceRows';
+import { TableExport } from '../resource-tables/TableExport';
 import { StaleDataNotice } from './StaleDataNotice';
 import {
   COLUMN_DEFINITIONS,
   ResourceType,
 } from '../../lib/resources/resource-definitions';
+import { resourceTextTable } from '../../lib/resources/cell-text';
 import { K8sResource } from '../../types/k8s-types';
 import { SortConfig } from '../../lib/sorting/types';
 import type { NameSearchState } from '../../features/clusters/useNameSearch';
@@ -19,6 +21,7 @@ import {
 interface ClusterResourceDisplayProps {
   loading: boolean;
   error: string | null;
+  clusterName: string;
   /** When `items` was read (epoch milliseconds). */
   updatedAt: number | null;
   items: K8sResource[];
@@ -63,6 +66,7 @@ interface ResourcesProps extends ClusterResourceDisplayProps {
 const Resources: React.FC<ResourcesProps> = ({
   loading,
   error,
+  clusterName,
   updatedAt,
   items,
   sortedItems,
@@ -144,6 +148,15 @@ const Resources: React.FC<ResourcesProps> = ({
             onResizeTo={onResizeTo}
             resizingId={resizingId}
             rowCount={sortedItems.length}
+            filter={`${selectedNamespace} ${nameSearch.applied}`}
+            actions={
+              <TableExport
+                name={`${activeTab}-${clusterName}`}
+                getTable={() =>
+                  resourceTextTable(sortedItems, activeTab, visibleColumns)
+                }
+              />
+            }
           >
             {(index) => {
               const item = sortedItems[index]!;

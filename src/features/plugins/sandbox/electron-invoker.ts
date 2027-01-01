@@ -36,9 +36,12 @@ export function createElectronInvoker(
   electron: ElectronAPI
 ): (method: string, args: unknown[]) => Promise<unknown> {
   type Route = (args: unknown[]) => Promise<unknown>;
+  type ListArgs = Parameters<ElectronAPI['getResources']>[0];
   // Every method of the table and nothing else, or this does not compile.
   const routed: Record<RoutedMethod, Route> = {
-    'kubernetes.getResources': (a) => electron.getResources(a[0] as never),
+    // Never `fresh`: what several plugins poll is read once for all of them.
+    'kubernetes.getResources': (a) =>
+      electron.getResources({ ...(a[0] as ListArgs), fresh: undefined }),
     'kubernetes.getPods': (a) => electron.getPods(a[0] as string),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
     'kubernetes.getLogs': (a) => electron.getLogs(a[0] as never),

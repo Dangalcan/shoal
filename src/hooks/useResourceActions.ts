@@ -6,12 +6,13 @@ interface UseResourceActionsResult {
   handleRestart: (resName: string, ns: string, type: string) => Promise<void>;
   /** Runs a CronJob now. */
   handleRun: (resName: string, ns: string) => Promise<void>;
+  /** Whether the cluster has accepted it. What is deleted can go later. */
   handleDelete: (
     resName: string,
     ns: string,
     type: string,
     force?: boolean
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   handleScale: (
     resName: string,
     ns: string,
@@ -74,9 +75,9 @@ export function useResourceActions(
 
   const handleDelete = useCallback(
     async (resName: string, ns: string, type: string, force = false) => {
-      if (!contextName) return;
+      if (!contextName) return false;
 
-      await handleAsyncOperation(
+      const { success } = await handleAsyncOperation(
         () =>
           api.deleteResource({
             contextName,
@@ -84,14 +85,19 @@ export function useResourceActions(
             resourceName: resName,
             namespace: ns,
             ...(force && { force }),
+            // Something can hold it for ever (a volume in use): its row says
+            // that it is going, and not a message that never ends.
+            wait: false,
           }),
         {
           loadingMessage: `Deleting ${type}/${resName}...`,
-          successMessage: 'Resource deleted successfully',
+          successMessage: `Deletion of ${type}/${resName} accepted`,
+          successDescription: 'Its row stays until it is gone.',
           errorTitle: 'Failed to delete resource',
           onSuccess: onActionComplete,
         }
       );
+      return success;
     },
     [api, contextName, onActionComplete]
   );

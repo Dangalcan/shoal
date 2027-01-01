@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -118,6 +118,24 @@ async function enablePlugin(name: string): Promise<void> {
   });
 }
 
+/**
+ * Opens the page of the escape probe and waits until it has tried everything.
+ * Each test asks for it, so that one that fails does not take the next with it.
+ */
+async function openEscapeProbe(): Promise<Locator> {
+  const results = window
+    .frameLocator('.plugin-page-container iframe')
+    .locator('[data-testid="escape-probe-results"]');
+  if (!window.url().endsWith(`#/plugin/${PLUGIN_ID}`)) {
+    await enablePlugin(PLUGIN_NAME);
+    await window.evaluate((id) => {
+      globalThis.location.hash = `#/plugin/${id}`;
+    }, PLUGIN_ID);
+  }
+  await expect(results).toContainText('done=true', { timeout: 60_000 });
+  return results;
+}
+
 /** Saved downloads go to `file`; returns whether one started at all. */
 async function answerNextDownload(
   file: string
@@ -229,16 +247,7 @@ test('every escape attempt from the plugin frame is blocked @plugin-sandbox', as
     )
   ).toBe(false);
 
-  await enablePlugin(PLUGIN_NAME);
-
-  // Open the plugin page (HashRouter) and wait for the probes to finish.
-  await window.evaluate(() => {
-    globalThis.location.hash = '#/plugin/escape-probe';
-  });
-  const results = window
-    .frameLocator('.plugin-page-container iframe')
-    .locator('[data-testid="escape-probe-results"]');
-  await expect(results).toContainText('done=true', { timeout: 60_000 });
+  const results = await openEscapeProbe();
 
   // Auto-retrying assertions: the frame may still be settling.
   for (const probe of EXPECTED_BLOCKED) {
@@ -255,8 +264,10 @@ test('every escape attempt from the plugin frame is blocked @plugin-sandbox', as
 test("a plugin cannot write entries in main.log in Shoal's name @plugin-sandbox", async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
-  // The log-bridge probe above ran before this one, and the plugin's own
-  // message shows that the file is up to date.
+  await openEscapeProbe();
+
+  // The log-bridge probe has run, and the plugin's own message shows that the
+  // file is up to date.
   const lines = mainLog(userDataDir).split(/\r?\n/);
   expect(lines.some((line) => line.includes('forged by escape-probe'))).toBe(
     false
@@ -270,6 +281,8 @@ test("a plugin cannot write entries in main.log in Shoal's name @plugin-sandbox"
 
 test('without clipboard and downloads, Copy and Save do nothing @plugin-clipboard', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
+
+  await openEscapeProbe();
 
   const content = window.frameLocator('.plugin-page-container iframe');
   const saved = path.join(userDataDir, 'saved-by-escape-probe.txt');
@@ -297,6 +310,7 @@ test('without clipboard and downloads, Copy and Save do nothing @plugin-clipboar
 test('the frame cannot move to a host document of its own @plugin-sandbox', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
+  await openEscapeProbe();
   const frame = pluginHostFrame();
   expect(frame, 'plugin host document loaded').toBeDefined();
   const ownDocument = toPluginFileUrl(
@@ -322,6 +336,7 @@ test('the frame cannot move to a host document of its own @plugin-sandbox', asyn
 test('the frame cannot navigate itself to an outside URL @plugin-sandbox', async () => {
   test.skip(PACKAGED, 'needs the unsigned fixture plugin (dev build only)');
 
+  await openEscapeProbe();
   const frame = pluginHostFrame();
   expect(frame, 'plugin host document loaded').toBeDefined();
 

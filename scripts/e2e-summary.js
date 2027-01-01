@@ -64,6 +64,8 @@ function howToInstall(reason, platform) {
     .join('\n');
 }
 
+const PASSED_LATER = ' (flaky: it passed the second time)';
+
 const NEW_TERMINAL =
   'After you install something, open a new terminal: this one may not see it.';
 
@@ -118,7 +120,12 @@ function summary(tests, platform = process.platform) {
 
   const failed = chosen.filter(({ id }) => result.get(id) === false);
   if (failed.length > 0) {
-    lines.push('', 'Failed:', ...failed.map(({ name }) => `  ${name}`));
+    lines.push('', 'Failed:');
+    for (const { id, name } of failed) {
+      const rest = tests.filter((test) => test.status !== 'flaky');
+      const again = outcome(id, rest) === false ? '' : PASSED_LATER;
+      lines.push(`  ${name}${again}`);
+    }
   }
   if (notRun.length > 0) {
     lines.push(
@@ -154,7 +161,8 @@ function summary(tests, platform = process.platform) {
 /** What Playwright knows of a test, as `summary` wants it. */
 function read(test) {
   const last = test.results.at(-1);
-  const status = last?.status ?? 'skipped';
+  const status =
+    test.outcome() === 'flaky' ? 'flaky' : (last?.status ?? 'skipped');
   const why = [...test.annotations, ...(last?.annotations ?? [])].find(
     ({ type }) => type === 'skip' || type === 'fixme'
   );

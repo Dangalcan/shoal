@@ -121,6 +121,12 @@
       "since": "0.10.0"
     },
     {
+      "id": "copy-table",
+      "area": "Resources",
+      "name": "Copy a table or export it to a CSV file",
+      "since": "0.11.0"
+    },
+    {
       "id": "choose-columns",
       "area": "Resources",
       "name": "Choose which kinds and columns are shown",

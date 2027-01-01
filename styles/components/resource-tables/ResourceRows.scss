@@ -38,7 +38,9 @@
 /* Over the end of the row and not in the cell of the name, which would lose
    the room of the buttons also while they are hidden. In a table that scrolls
    to the side, the end is the one of what is seen: `cqw` before it scrolls, and
-   the animation, which the scroll of .table-scroll moves, from there on. */
+   the animation, which the scroll of .table-scroll moves, from there on. Never
+   past the end of the table, which would scroll to the side for them: `cqw`
+   counts the scrollbar at the side as room. */
 @keyframes row-actions-in-sight {
   to {
     right: 0;
@@ -50,7 +52,7 @@
   top: 0;
   /* The line between the rows */
   bottom: 1px;
-  right: calc(100% - 100cqw);
+  right: max(0px, 100% - 100cqw);
   display: flex;
   align-items: center;
   gap: var(--spacing-xs);
