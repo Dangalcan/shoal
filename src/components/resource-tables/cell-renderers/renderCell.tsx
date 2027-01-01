@@ -14,13 +14,9 @@ import {
   fieldColumnText,
   getFieldColumn,
 } from '../../../lib/resources/field-columns';
-import {
-  formatFieldValue,
-  toFieldValue,
-  type FieldValue,
-} from '../../../lib/resources/field-values';
+import { genericFieldValue } from '../../../lib/resources/cell-text';
+import { formatFieldValue } from '../../../lib/resources/field-values';
 import { ingressAddresses } from '../../../lib/resources/ingress-addresses';
-import { isRecord } from '../../../lib/type-guards';
 import { TextCell } from '../ResourceCells';
 import { AddressCell } from './AddressCell';
 import { NamespaceCell } from './NamespaceCell';
@@ -80,19 +76,6 @@ export const renderCell = ({
     />
   );
 };
-
-/**
- * The first string, number or boolean named like the column on the
- * resource, its spec or its status. Objects and lists never qualify: they
- * need a field column of their own.
- */
-function genericFieldValue(resource: K8sResource, colId: string): FieldValue {
-  for (const source of [resource, resource.spec, resource.status]) {
-    const value = isRecord(source) ? toFieldValue(source[colId]) : undefined;
-    if (value !== undefined) return value;
-  }
-  return undefined;
-}
 
 /**
  * Fallback for a column declared without an entry of its own: shows a

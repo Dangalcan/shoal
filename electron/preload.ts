@@ -88,6 +88,7 @@ const electronApi: ElectronAPI = {
   openLogsFolder: () => invoke('open-logs-folder'),
   readAppLogs: (cursor) => invoke('app-logs:read', cursor),
   exportAppLogs: () => invoke('app-logs:export'),
+  exportTable: (table) => invoke('export-table', table),
   clearAppLogs: () => invoke('app-logs:clear'),
   getAutomaticUpdates: () => invoke('get-automatic-updates'),
   setAutomaticUpdates: (enabled) => invoke('set-automatic-updates', enabled),
