@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Checkbox } from '../../components/ui';
+import { Checkbox, RadioGroup } from '../../components/ui';
 import { cn } from '../../lib/utils';
 import { useApi } from '../../services/api-context';
 import type { ManifestApplyOptions } from '../../types.d';
@@ -69,26 +69,6 @@ function noteAbout(
     return `This cluster has no namespace "${name}" yet.`;
   }
   return '';
-}
-
-interface ChoiceProps {
-  group: string;
-  checked: boolean;
-  onChoose: () => void;
-  title: string;
-  hint: string;
-}
-
-function Choice({ group, checked, onChoose, title, hint }: ChoiceProps) {
-  return (
-    <label className="apply-modal__choice">
-      <input type="radio" name={group} checked={checked} onChange={onChoose} />
-      <span className="apply-modal__choice-text">
-        <span className="apply-modal__choice-title">{title}</span>
-        <span className="apply-modal__hint">{hint}</span>
-      </span>
-    </label>
-  );
 }
 
 interface NamespaceFieldProps {
@@ -234,24 +214,22 @@ export function NamespaceChoice({
   writtenHint,
   namespaceHint,
 }: NamespaceChoiceProps) {
-  const group = useId();
   const list = useClusterNamespaces(context);
   return (
     <fieldset className="apply-modal" disabled={disabled}>
       <legend className="apply-modal__legend">Namespace</legend>
-      <Choice
-        group={group}
-        checked={!choice.intoNamespace}
-        onChoose={() => choice.setIntoNamespace(false)}
-        title="As written in the manifest"
-        hint={writtenHint}
-      />
-      <Choice
-        group={group}
-        checked={choice.intoNamespace}
-        onChoose={() => choice.setIntoNamespace(true)}
-        title="Into this namespace"
-        hint={namespaceHint}
+      <RadioGroup
+        value={choice.intoNamespace ? 'one' : 'written'}
+        onChange={(where) => choice.setIntoNamespace(where === 'one')}
+        ariaLabel="Where to apply it"
+        options={[
+          {
+            value: 'written',
+            label: 'As written in the manifest',
+            hint: writtenHint,
+          },
+          { value: 'one', label: 'Into this namespace', hint: namespaceHint },
+        ]}
       />
       <NamespaceField
         active={choice.intoNamespace}

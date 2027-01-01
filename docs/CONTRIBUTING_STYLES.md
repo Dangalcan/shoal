@@ -59,6 +59,7 @@ Before you write the styles of something, look for the component that has it:
 | Something that could not be loaded, with a retry             | `ErrorState` of the kit, with the class `page-error` where it fills in for a page or a list |
 | A warning over what is on the page, with or without a button | `Notice` of the kit                                                                         |
 | A checkbox with its text                                     | `Checkbox` of the kit                                                                       |
+| One of a few, with all of them in sight                      | `RadioGroup` of the kit                                                                     |
 | An icon that turns                                           | `Loader2` of Lucide with `icon-spin`                                                        |
 | The column of a page, with the background up to the edges    | `@include page-column($width)`                                                              |
 

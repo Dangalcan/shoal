@@ -161,6 +161,16 @@ K8sUI.PageHeader.icon?: ReactNode
 K8sUI.PageHeader.subtitle?: ReactNode
 K8sUI.PageHeader.title: ReactNode
 K8sUI.PageHeader.tone?: "error" | "info" | "neutral" | "primary" | "purple" | "success" | "warning"
+K8sUI.RadioGroup
+K8sUI.RadioGroup.ariaLabel: string
+K8sUI.RadioGroup.autoFocus?: boolean
+K8sUI.RadioGroup.className?: string
+K8sUI.RadioGroup.disabled?: boolean
+K8sUI.RadioGroup.onChange(value: string): void
+K8sUI.RadioGroup.options[].hint?: ReactNode
+K8sUI.RadioGroup.options[].label: ReactNode
+K8sUI.RadioGroup.options[].value: string
+K8sUI.RadioGroup.value: string | undefined
 K8sUI.SearchInput
 K8sUI.SearchInput.ariaLabel?: string
 K8sUI.SearchInput.autoFocus?: boolean
