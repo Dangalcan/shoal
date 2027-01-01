@@ -115,8 +115,12 @@ export function PodViewerModal({
   const api = useApi();
   // Fetched on every opening and whenever the cluster changes while open.
   const { data, loading, error } = useAsyncData<Pod[]>({
-    // get-pods lists the pods kind only, so the rows are Pods.
-    fetchFn: () => api.getPods(clusterName) as Promise<Result<Pod[]>>,
+    fetchFn: () =>
+      api.getResources({
+        contextName: clusterName,
+        resourceType: 'pods',
+        namespace: 'all',
+      }) as Promise<Result<Pod[]>>,
     skipInitialFetch: !isOpen || !clusterName,
     dependencies: [isOpen, clusterName],
   });

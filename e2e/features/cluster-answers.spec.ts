@@ -45,8 +45,7 @@ const rowCount = () => window.locator('.table-foot .row-count');
 
 /**
  * The details page of a context with one of its tabs open, and what the cluster
- * has now in the table: a list just read is kept for a moment, and it may be the
- * one of the test before.
+ * has now in the table: a read that the test before left under way is shared.
  */
 async function open(context: string, tab: string): Promise<void> {
   await window.getByRole('link', { name: 'Clusters' }).click();
@@ -177,9 +176,9 @@ test('what takes time to go stays as Terminating until it is gone, also without 
     await expect(going).toContainText('Terminating', { timeout: 15_000 });
     await expect(
       window.locator('[data-sonner-toast]', {
-        hasText: `Deletion of ${kind === 'pods' ? kind : 'clusterrole'}/${name} accepted`,
+        hasText: `Deleting ${kind === 'pods' ? kind : 'clusterrole'}/${name}`,
       })
-    ).toContainText('Its row stays until it is gone.');
+    ).toContainText('Its row disappears when the cluster has finished.');
 
     cluster.objects[kind] = cluster.objects[kind].filter((o) => o !== object);
     await expect(going).toHaveCount(0, { timeout: 30_000 });
@@ -215,6 +214,30 @@ test('the restarts of a pod are the ones of all its containers @browse-resources
   await expect(
     row('worker').getByRole('cell', { name: '5', exact: true })
   ).toBeVisible({ timeout: 30_000 });
+});
+
+test('a table that is opened again has what the cluster has by then @browse-resources', async () => {
+  await window.evaluate(() =>
+    localStorage.setItem('k8s_desktop_auto_refresh', 'false')
+  );
+  await window.reload();
+  await open(PROD, 'Pods');
+  await expect(rows()).toHaveCount(3, { timeout: 30_000 });
+  const tab = (name: string) =>
+    window.locator('.tab-button', { hasText: new RegExp(`^\\s*${name}\\s*$`) });
+
+  // Without waiting: a plugin would get the list of a moment ago.
+  cluster.objects.pods.push(fakePod('new', 'shop'));
+  await tab('ClusterRoles').click();
+  await expect(row('admin')).toBeVisible({ timeout: 30_000 });
+  await tab('Pods').click();
+  await expect(row('new')).toBeVisible({ timeout: 30_000 });
+  await expect(rows()).toHaveCount(4);
+
+  await window.evaluate(() =>
+    localStorage.removeItem('k8s_desktop_auto_refresh')
+  );
+  await window.reload();
 });
 
 test('who may only see one namespace can type it @filter-namespace', async () => {
@@ -287,7 +310,6 @@ test('two thousand pods open without the window standing still @browse-resources
 });
 
 test('a long table is copied and exported whole, as it is filtered and sorted @copy-table', async () => {
-  // Not as many as in the test before: a list just read is kept for a moment.
   cluster.objects.pods = Array.from({ length: 1_500 }, (_, index) =>
     fakePod(`${index % 2 ? 'api' : 'web'}-${index}`, 'shop')
   );

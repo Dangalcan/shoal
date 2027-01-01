@@ -1,6 +1,7 @@
 /**
- * The table of a cluster after something in it is deleted, with the real cache
- * of the lists in between: only kubectl is a stand-in.
+ * When the table of a cluster asks kubectl, above all after something in it is
+ * deleted. With the real cache of the lists in between: only kubectl is a
+ * stand-in.
  */
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,20 +14,20 @@ import { createMockElectronAPI } from '../utils/mocks';
 
 const pod = { metadata: { name: 'web', uid: 'a' } } as K8sResource;
 
-describe('the reads of a table after a deletion', () => {
+describe('the reads of a table', () => {
   const kubectl = vi.fn(async () => pods);
   let pods: K8sResource[];
 
-  function renderTable() {
-    const cache = new ResourceReadCache();
+  function renderTable(cache = new ResourceReadCache()) {
     const electron = createMockElectronAPI();
+    // As get-resources: only who says so gets the answer of a moment ago.
     vi.mocked(electron.getResources).mockImplementation(
-      async ({ resourceType, fresh }) => ({
+      async ({ resourceType, fresh = true }) => ({
         success: true,
         data: await cache.getOrFetch(resourceType, kubectl, { fresh }),
       })
     );
-    const { result } = renderHook(
+    const { result, unmount } = renderHook(
       () => {
         const table = useClusterData('kind-dev', 'pods', 'all');
         const { items, loading, fetchData } = table;
@@ -43,6 +44,7 @@ describe('the reads of a table after a deletion', () => {
     );
     return {
       table: result,
+      close: unmount,
       /** What a plugin or a widget does: the list, as recent as it may be. */
       poll: () => cache.getOrFetch('pods', kubectl),
       /** As the main process: a change empties the cache. */
@@ -67,7 +69,49 @@ describe('the reads of a table after a deletion', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('ask the cluster, and not the answer of a moment ago', async () => {
+  it('ask the cluster when it opens, also right after somebody read the list', async () => {
+    const cache = new ResourceReadCache();
+    await cache.getOrFetch('pods', kubectl);
+    pods = [];
+    const first = renderTable(cache);
+    await seconds(1);
+    expect(first.table.current.items).toEqual([]);
+    first.close();
+
+    pods = [pod];
+    const again = renderTable(cache);
+    await seconds(1);
+    expect(again.table.current.items).toEqual([pod]);
+    expect(kubectl).toHaveBeenCalledTimes(3);
+  });
+
+  it('ask the cluster when it refreshes by itself', async () => {
+    localStorage.setItem('k8s_desktop_auto_refresh', 'true');
+    const { table, poll } = renderTable();
+    await seconds(9);
+    await poll();
+    pods = [];
+
+    await seconds(1);
+    expect(table.current.items).toEqual([]);
+  });
+
+  it('share the one that a plugin has under way', async () => {
+    const cache = new ResourceReadCache();
+    let answer = (_rows: K8sResource[]): void => {};
+    kubectl.mockReturnValueOnce(
+      new Promise<K8sResource[]>((resolve) => (answer = resolve))
+    );
+    void cache.getOrFetch('pods', kubectl);
+    const { table } = renderTable(cache);
+    answer([pod]);
+    await seconds(1);
+
+    expect(table.current.items).toEqual([pod]);
+    expect(kubectl).toHaveBeenCalledTimes(1);
+  });
+
+  it('ask the cluster after a deletion, and not the answer of a moment ago', async () => {
     const { deletePod } = renderTable();
     await seconds(10);
     await deletePod();

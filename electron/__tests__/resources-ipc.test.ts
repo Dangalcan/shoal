@@ -73,7 +73,7 @@ describe('resource IPC handlers', () => {
       'deployments',
       'default',
       'kind-dev',
-      { fresh: undefined }
+      { fresh: true }
     );
   });
 
@@ -352,7 +352,7 @@ describe('resource IPC handlers', () => {
       'services',
       'all',
       'kind-dev',
-      { fresh: undefined }
+      { fresh: true }
     );
 
     const bad = await getHandler('get-resources')(mockEvent, {

@@ -957,7 +957,10 @@ test('a pod that does not stop stays as Terminating, and goes at once when its d
   const pod = row(STUBBORN);
   await expect(pod).toContainText('Running', { timeout: 60_000 });
   const dialog = window.locator('.confirm-modal-body');
-  const accepted = toast(`Deletion of pods/${STUBBORN} accepted`);
+  // While the cluster is asked the title is the same, without this text.
+  const accepted = toast(`Deleting pods/${STUBBORN}`).filter({
+    hasText: 'Its row disappears when the cluster has finished',
+  });
 
   // Its 600 seconds do not keep Shoal waiting.
   await podAction(STUBBORN, 'Delete');

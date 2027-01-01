@@ -9,7 +9,7 @@
  * Correctness rules:
  *  - concurrent identical reads share one promise (in-flight dedup)
  *  - a resolved entry is served for at most `ttlMs`, and never to who asks for
- *    a fresh one (a table that waits for a row to go)
+ *    a fresh one (what the app itself shows)
  *  - rejected fetches are never cached
  *  - every cluster mutation calls `clear()` so the next read is fresh
  */
