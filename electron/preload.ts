@@ -59,6 +59,7 @@ const electronApi: ElectronAPI = {
   cancelImageLoad: () => invoke('image-load:cancel'),
   onImageLoadChanged: (callback) => listen('image-load:changed', callback),
   getCurrentContext: () => invoke('get-current-context'),
+  getContextNamespaces: () => invoke('get-context-namespaces'),
   switchContext: (contextName) => invoke('switch-context', contextName),
   getPods: (contextName) => invoke('get-pods', contextName),
   getNamespaces: (contextName) => invoke('get-namespaces', contextName),

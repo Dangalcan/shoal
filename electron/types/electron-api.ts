@@ -107,6 +107,8 @@ export interface ElectronAPI {
     callback: (load: ImageLoad | null) => void
   ) => () => void;
   getCurrentContext: () => Promise<Result<string>>;
+  /** By context, the namespace that the kubeconfig gives it, if it does. */
+  getContextNamespaces: () => Promise<Result<Record<string, string>>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
   getPods: (contextName: string) => Promise<Result<K8sResource[]>>;
   getNamespaces: (contextName: string) => Promise<Result<string[]>>;

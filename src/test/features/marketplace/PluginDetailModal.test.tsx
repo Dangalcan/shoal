@@ -100,9 +100,10 @@ describe('PluginDetailModal', () => {
       renderModal({ ...paidEntry, rating: 4.5, reviews: 12 });
 
       const badge = screen.getByText('DevTools');
-      expect(badge).toHaveStyle({
-        color: 'rgb(217, 119, 6)',
-      });
+      // Half of it is the text of the theme, or it could not be read.
+      expect(badge.style.color).toBe(
+        'color-mix(in srgb, #d97706 50%, var(--text-primary))'
+      );
       expect(badge.style.background).toBe(
         'color-mix(in srgb, rgb(217, 119, 6) 13%, transparent 87%)'
       );
@@ -119,7 +120,9 @@ describe('PluginDetailModal', () => {
       renderModal({ ...freeEntry, category: 'FinOps' });
 
       const badge = screen.getByText('FinOps');
-      expect(badge.style.color).toBe('var(--color-primary)');
+      expect(badge.style.color).toBe(
+        'color-mix(in srgb, var(--color-primary) 50%, var(--text-primary))'
+      );
       expect(badge.style.background).toBe(
         'color-mix(in srgb, var(--color-primary) 13%, transparent)'
       );

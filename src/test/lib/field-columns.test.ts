@@ -106,7 +106,28 @@ const CASES: Case[] = [
   {
     type: 'pods',
     col: 'readiness-gates',
-    name: 'two gates',
+    name: 'one gate met of two',
+    resource: res({
+      spec: {
+        readinessGates: [
+          { conditionType: 'www/ready' },
+          { conditionType: 'db/ready' },
+        ],
+      },
+      status: {
+        conditions: [
+          { type: 'Ready', status: 'True' },
+          { type: 'www/ready', status: 'True' },
+          { type: 'db/ready', status: 'False' },
+        ],
+      },
+    }),
+    text: '1/2',
+  },
+  {
+    type: 'pods',
+    col: 'readiness-gates',
+    name: 'two gates that nothing has answered',
     resource: res({
       spec: {
         readinessGates: [
@@ -115,7 +136,7 @@ const CASES: Case[] = [
         ],
       },
     }),
-    text: 'www/ready, db/ready',
+    text: '0/2',
   },
   {
     type: 'deployments',
@@ -1497,6 +1518,20 @@ describe('field columns', () => {
           res({ status: { ...status, completionTime: '2026-10-02T10:00:00Z' } })
         )
       ).toBe('26h');
+    });
+
+    it('names the readiness gates, and says which ones are met', () => {
+      const gates = ['www/ready', 'db/ready'].map((conditionType) => ({
+        conditionType,
+      }));
+      const resource = res({
+        spec: { readinessGates: gates },
+        status: { conditions: [{ type: 'www/ready', status: 'True' }] },
+      });
+      expect(title('pods', 'readiness-gates', resource)).toBe(
+        'www/ready: met, db/ready: not met'
+      );
+      expect(title('pods', 'readiness-gates', res())).toBeUndefined();
     });
 
     it('shows the restarts with how long ago the last one was', () => {

@@ -83,21 +83,30 @@ export function Settings() {
                 {mustTypeNamespace ? (
                   <NamespaceInput
                     value={defaultNamespace || 'all'}
-                    onChange={setDefaultNamespace}
+                    // Leaving it empty is to have no default.
+                    onChange={(ns) =>
+                      setDefaultNamespace(ns === 'all' ? '' : ns)
+                    }
+                    placeholder={
+                      defaultNamespace === 'all'
+                        ? 'All namespaces, or type one'
+                        : 'The one of the kubeconfig, or type one'
+                    }
                     className="settings-form__input"
                     aria-label="Default Namespace"
                   />
                 ) : (
                   <select
-                    value={defaultNamespace || 'all'}
+                    value={defaultNamespace}
                     onChange={(e) => setDefaultNamespace(e.target.value)}
                     className="settings-form__input"
                     aria-label="Default Namespace"
                     disabled={loadingNamespaces}
                   >
+                    <option value="">The one of the kubeconfig</option>
                     <option value="all">All Namespaces</option>
-                    {/* The real namespace called "default"; an empty value used to
-                      stand for it but was read back as "all". */}
+                    {/* The real namespace called "default", which is not the
+                      same as having no default. */}
                     <option value="default">default</option>
                     {/* The one in use may not be in this cluster. Without its
                       option the field would say "All Namespaces". */}
@@ -111,7 +120,9 @@ export function Settings() {
                   </select>
                 )}
                 <p className="settings-form__hint">
-                  The namespace used by default when exploring a cluster.
+                  The namespace used by default when exploring a cluster. The
+                  one of the kubeconfig is that of each context, or all when it
+                  names none.
                 </p>
               </div>
             </div>

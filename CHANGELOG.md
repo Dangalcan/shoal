@@ -90,6 +90,13 @@ All notable changes to Shoal are documented here. The format follows
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
   dialog says what can go wrong: its containers may still run, and a StatefulSet
   can have two copies of it at once.
+- The lines of the log of a pod have the colour of their level: red for errors,
+  amber for warnings, blue for information and grey for debugging, with a letter
+  beside each one. They are the colours of the page of Shoal's own log, where
+  the information is blue too now. Shoal reads the level from JSON, `level=error`,
+  `[ERROR]`, `ERROR` after a date, the lines of Kubernetes itself (`E1231 ...`) and
+  other usual ways to write it. A line that only mentions an error, or does not
+  say its level, stays as it was.
 
 ### Changed
 
@@ -109,12 +116,30 @@ All notable changes to Shoal are documented here. The format follows
   even when it was stopped. The Dashboard also says which clusters are stopped,
   and no longer calls the other ones **Available**.
 - The terminal keeps the last 10,000 lines above the screen. It kept 1,000.
+- A cluster opens in the namespace that your kubeconfig gives to its context, as
+  `kubectl` does, if you have not chosen a **Default Namespace** in Settings. It
+  opened with all of them, which an account of one namespace may not read. To see
+  all of them always, choose **All Namespaces** there.
+- A manifest that you edit stays in its context. It moved to the active one, even
+  if that was another cluster.
+- A manifest that you write or import while no context is active is stored without
+  one, and Shoal asks for the context when you apply it. It was stored for a
+  context called `default`, which is the name that k3s gives to its own. Shoal
+  also asks when the context of a manifest is not in the kubeconfig any more.
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
+- The Readiness Gates column of the Pods table shows how many are met (`1/2`), as
+  `kubectl get pods -o wide` does. Their names, and which ones are met, are in the
+  tooltip.
+- The notification of Resource Monitor about pods that restart too much names the
+  five that restarted most, and counts the rest. It named all of them.
 - The buttons of a row of the resource tables show at the end of the row, over
   the last columns, and stay in sight when the table scrolls to the side. They
   were beside the name and took its room, also while they were hidden.
+- The notifications open at the bottom right. At the top right they covered the
+  buttons of the page and the search box of the tables for some seconds. They
+  keep clear of the last buttons of a page, and of those of an open dialog.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
 
@@ -200,6 +225,13 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- The **Live Pulse** widget of the Dashboard says that no context is active, or
+  why it could not read the pods. It showed zeros, as if the cluster had none. It
+  does not show a CPU of zero any more in a cluster without a metrics server.
+- A context with `%2F` in its name opens its own page. It opened the one of the
+  context with a `/` in that place.
+- When a helm command fails, the tables show at once what it had changed. They
+  could show what was there before for five seconds.
 - Describe, YAML and Delete work on objects with a colon or an at sign in their
   name, such as the ClusterRole `system:node`. They said that the name was not
   valid.
@@ -215,8 +247,7 @@ All notable changes to Shoal are documented here. The format follows
   close, and a screen reader says their name.
 - After the active context is removed, or with a kubeconfig that has no current
   context, Shoal says that none is active. It went on showing the one before,
-  and stored new manifests for it. A manifest that you edit then keeps its own
-  context.
+  and stored new manifests for it.
 - Migrate saves the manifests for the context that is active when you import them.
   It used the one of when the page opened, so choosing another did nothing, also
   after Shoal asked for one.
@@ -231,6 +262,8 @@ All notable changes to Shoal are documented here. The format follows
   their name was not valid.
 - The logs of a pod that writes in colour no longer have the codes of the colours
   between the words, and neither has what you copy or filter.
+- **Follow** in the log of a pod says why it ended when `kubectl` cannot start.
+  Now and then it said **Live** for ever.
 - A port forward that closes by itself is told on any page, and not only on **Port
   Forwards**.
 - **Settings → Default Namespace** shows a namespace that the active cluster does

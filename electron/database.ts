@@ -1,11 +1,11 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import { app } from 'electron';
-import { assertContext } from './utils/k8s-validate';
 import log from './logger';
 import {
   applyManifestContent,
   applyManifestsTogether,
+  contextToApplyTo,
 } from './services/manifests/manifest-apply';
 import type {
   FolderDeleteMode,
@@ -285,8 +285,9 @@ class ManifestDatabase {
   }
 
   /**
-   * Applies a stored manifest to the cluster of its context: as written, or
-   * into the namespace of `options` (services/manifests/manifest-apply.ts).
+   * Applies a stored manifest to the cluster of its context, or of the one in
+   * `options`: as written, or into the namespace of `options`
+   * (services/manifests/manifest-apply.ts).
    */
   async applyManifest(
     id: number,
@@ -299,11 +300,9 @@ class ManifestDatabase {
     ).get(id) as Manifest;
     if (!manifest) throw new Error('Manifest not found');
 
-    assertContext(manifest.cluster_context);
-
     return await applyManifestContent(
       manifest.content,
-      manifest.cluster_context,
+      contextToApplyTo([manifest], options),
       options
     );
   }
@@ -311,7 +310,8 @@ class ManifestDatabase {
   /**
    * Applies every manifest directly inside a folder (not the ones of its
    * subfolders) to their cluster, each with its own outcome. They must all
-   * belong to the same context: a folder is applied to one cluster.
+   * belong to the same context: a folder is applied to one cluster. Those
+   * that have none go with the rest.
    */
   async applyManifestFolder(
     folderId: number,
@@ -331,15 +331,7 @@ class ManifestDatabase {
       throw new Error('This folder has no manifests to apply');
     }
 
-    const contexts = [...new Set(manifests.map((m) => m.cluster_context))];
-    if (contexts.length > 1) {
-      throw new Error(
-        `This folder has manifests of ${contexts.length} clusters (${contexts.join(', ')}). A folder is applied to one cluster: apply them one by one, or keep the manifests of each cluster in a folder of their own.`
-      );
-    }
-    const [context] = contexts;
-    assertContext(context);
-
+    const context = contextToApplyTo(manifests, options);
     const outcomes = await applyManifestsTogether(
       manifests.map(({ id, name, content }) => ({ id, name, content })),
       context,

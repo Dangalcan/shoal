@@ -52,7 +52,7 @@ describe('useManifestsPage', () => {
     api = createMockElectronAPI();
   });
 
-  it('stores a new manifest under "default" when no context is active', async () => {
+  it('stores a new manifest without a context when none is active', async () => {
     api.getCurrentContext.mockResolvedValue({
       success: false,
       error: 'kubectl not found',
@@ -70,12 +70,12 @@ describe('useManifestsPage', () => {
       id: undefined,
       name: 'web',
       content: 'kind: Pod',
-      cluster_context: 'default',
+      cluster_context: '',
       folder_id: null,
     });
   });
 
-  it('imports files under "default" when no context is active', async () => {
+  it('imports files without a context when none is active', async () => {
     api.getCurrentContext.mockResolvedValue({ success: true, data: '' });
     const { result } = renderPage();
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -90,7 +90,7 @@ describe('useManifestsPage', () => {
       expect(api.saveManifest).toHaveBeenCalledWith({
         name: 'batch',
         content: 'kind: Job',
-        cluster_context: 'default',
+        cluster_context: '',
         folder_id: null,
       })
     );
@@ -126,7 +126,7 @@ describe('useManifestsPage', () => {
   it('saves under the context the app already knows, without waiting for a read of its own', async () => {
     // The first read answers; every later one hangs, like kubectl busy
     // behind other calls. A page that read the context itself would still
-    // be waiting when the user saves, and store the manifest as "default".
+    // be waiting when the user saves, and store the manifest without one.
     api.getCurrentContext
       .mockResolvedValueOnce({ success: true, data: 'kind-dev' })
       .mockReturnValue(new Promise(() => {}));
