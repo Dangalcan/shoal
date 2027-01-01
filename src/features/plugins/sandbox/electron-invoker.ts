@@ -45,7 +45,12 @@ export function createElectronInvoker(
   // Every method of the table and nothing else, or this does not compile.
   const routed: Record<RoutedMethod, Route> = {
     'kubernetes.getResources': ([args]) =>
-      electron.getResources({ ...(args as ListArgs), ...isFresh(args) }),
+      electron.getResources({
+        ...(args as ListArgs),
+        ...isFresh(args),
+        // For the tables of the app.
+        withoutValues: undefined,
+      }),
     'kubernetes.getPods': ([contextName, options]) =>
       electron.getPods(contextName as string, isFresh(options)),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),

@@ -285,8 +285,9 @@ Fetches resources of a specific type from a namespace.
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
   - `fresh`: `boolean` (optional, `true`) — `false` when an answer of the last 5 seconds will do. The calls of the plugins have it so, unless the plugin asks with `fresh: true`
+  - `withoutValues`: `boolean` (optional) — for `secrets` and `configmaps`, only what a table shows: of `metadata` the name, namespace, uid, labels and the times of creation and deletion, then `type`, and the keys of `data` and `binaryData` with `null` as their value. Other kinds come whole. Plugins cannot set it
 - **Returns**: `Promise<Result<any[]>>`
-- **Shared reads**: who asks for the same list while it is being read gets the same answer. So does a plugin in the 5 seconds after, unless it asks for a `fresh` one, because several of them poll the same lists; any change made from Shoal forgets that answer. What the app itself shows is always asked to the cluster.
+- **Shared reads**: who asks for the same list, with the same `withoutValues`, while it is being read gets the same answer. So does a plugin in the 5 seconds after, unless it asks for a `fresh` one, because several of them poll the same lists; any change made from Shoal forgets that answer. What the app itself shows is always asked to the cluster.
 - **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 The methods below that name one object (`getLogs`, `describeResource`,

@@ -125,6 +125,8 @@ export interface ElectronAPI {
     namespace: string;
     /** False when an answer of the last seconds will do. */
     fresh?: boolean;
+    /** Secrets and ConfigMaps with their keys and no values, for a table. */
+    withoutValues?: boolean;
   }) => Promise<Result<K8sResource[]>>;
   getLogs: (args: {
     contextName: string;
