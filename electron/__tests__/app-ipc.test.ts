@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { writeFile } from 'fs/promises';
 import type { IpcMainInvokeEvent } from 'electron';
 import { BrowserWindow, dialog, shell } from 'electron';
+import type { SaveDialogOptions } from 'electron';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -15,6 +17,11 @@ vi.mock('electron', () => ({
   dialog: { showSaveDialog: vi.fn() },
   ipcMain: { handle: vi.fn() },
   shell: { openPath: vi.fn() },
+}));
+
+vi.mock('fs/promises', async (original) => ({
+  ...(await original<typeof import('fs/promises')>()),
+  writeFile: vi.fn(async () => undefined),
 }));
 
 vi.mock('../services/logs/app-log-service', () => ({
@@ -125,6 +132,89 @@ describe('app IPC handlers', () => {
       data: null,
     });
     expect(appLogService.exportTo).not.toHaveBeenCalled();
+  });
+
+  describe('export-table', () => {
+    const save = (table: unknown) =>
+      getHandler('export-table')(mockEvent, table);
+    const choose = (filePath: string) =>
+      vi
+        .mocked(dialog.showSaveDialog)
+        .mockResolvedValue({ canceled: !filePath, filePath });
+
+    it('writes the table where the user chooses, for Excel too', async () => {
+      const window = {} as BrowserWindow;
+      vi.mocked(BrowserWindow.fromWebContents).mockReturnValueOnce(window);
+      choose('/tmp/pods.csv');
+
+      expect(
+        await save({ name: 'pods-kind-dev', csv: 'Name\r\nñ\r\n' })
+      ).toEqual({ success: true, data: '/tmp/pods.csv' });
+      expect(dialog.showSaveDialog).toHaveBeenCalledWith(
+        window,
+        expect.objectContaining({
+          defaultPath: expect.stringMatching(
+            /^pods-kind-dev-\d{4}-\d{2}-\d{2}-\d{6}\.csv$/
+          ),
+        })
+      );
+      expect(writeFile).toHaveBeenCalledExactlyOnceWith(
+        '/tmp/pods.csv',
+        '\uFEFFName\r\nñ\r\n',
+        'utf8'
+      );
+    });
+
+    it('gives a name that is one, whatever the context is called', async () => {
+      choose('');
+      await save({ name: 'pods-dev/c1.example:31234/IAM#a@b', csv: '' });
+      await save({ name: 'x'.repeat(5000), csv: '' });
+      const names = vi
+        .mocked(dialog.showSaveDialog)
+        .mock.calls.map(
+          (call) => (call.at(-1) as SaveDialogOptions).defaultPath
+        );
+      expect(names[0]).toMatch(/^pods-dev-c1\.example-31234-IAM-a-b-\d{4}-/);
+      expect(names[1]!.length).toBeLessThan(150);
+    });
+
+    it('writes nothing when the user cancels', async () => {
+      choose('');
+      expect(await save({ name: 'pods', csv: 'Name' })).toEqual({
+        success: true,
+        data: null,
+      });
+      expect(writeFile).not.toHaveBeenCalled();
+    });
+
+    it.each([[undefined], [{ name: 'pods' }], [{ name: 3, csv: '' }]])(
+      'refuses %j',
+      async (table) => {
+        expect(await save(table)).toEqual({
+          success: false,
+          error: 'Invalid table',
+        });
+        expect(dialog.showSaveDialog).not.toHaveBeenCalled();
+      }
+    );
+
+    it('says that another program has the file open, or why it failed', async () => {
+      choose('/tmp/pods.csv');
+      const fails = (code: string) =>
+        vi
+          .mocked(writeFile)
+          .mockRejectedValueOnce(
+            Object.assign(new Error(`${code}: open`), { code })
+          );
+      fails('EBUSY');
+      expect((await save({ name: 'pods', csv: '' })).error).toBe(
+        'Another program is using /tmp/pods.csv. Close it there, or choose another name'
+      );
+      fails('ENOSPC');
+      expect((await save({ name: 'pods', csv: '' })).error).toBe(
+        'ENOSPC: open'
+      );
+    });
   });
 
   it('app-logs:clear deletes the log and reports a failure', async () => {

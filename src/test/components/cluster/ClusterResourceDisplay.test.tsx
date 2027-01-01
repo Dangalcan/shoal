@@ -1,7 +1,9 @@
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { K8sResource } from '../../../types/k8s-types';
+import { ApiProvider } from '../../../services/api-context';
+import { createMockElectronAPI } from '../../utils/mocks';
 
 const plugin = {
   manifest: {
@@ -27,6 +29,8 @@ vi.mock('../../../features/plugins/sandbox/PluginFrame', () => ({
 }));
 
 import { ClusterResourceDisplay } from '../../../components/cluster/ClusterResourceDisplay';
+
+const api = createMockElectronAPI();
 
 const pods = Array.from(
   { length: 300 },
@@ -54,8 +58,13 @@ const display = (rows: K8sResource[]) => {
     getColumnWidth: (_id: string, width: number) => width,
     resizingId: null,
     selectedNamespace: 'all',
+    clusterName: 'kind-dev',
   } as unknown as ComponentProps<typeof ClusterResourceDisplay>;
-  return <ClusterResourceDisplay {...props} />;
+  return (
+    <ApiProvider api={api}>
+      <ClusterResourceDisplay {...props} />
+    </ApiProvider>
+  );
 };
 
 const inspect = () =>
@@ -75,4 +84,17 @@ describe('the modal of a plugin that a row opened', () => {
     expect(inspect()).toBeNull();
     expect(screen.getByTestId('modal-frame')).toBeInTheDocument();
   });
+});
+
+it('exports every row, in the order of the table and with its columns', async () => {
+  render(display([...pods].reverse()));
+  expect(screen.queryByText('pod-0')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+  const names = pods.map(({ metadata }) => metadata.name).reverse();
+  await waitFor(() =>
+    expect(api.exportTable).toHaveBeenCalledWith({
+      name: 'pods-kind-dev',
+      csv: ['Name', ...names, ''].join('\r\n'),
+    })
+  );
 });

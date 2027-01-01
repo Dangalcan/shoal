@@ -1,8 +1,12 @@
+import { useMemo } from 'react';
 import { Box, Loader2, AlertCircle } from 'lucide-react';
 import { BaseModal } from './BaseModal';
 import { useApi } from '../../services/api-context';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { StatusBadge } from '../ui';
+import { RowCount, RowsInSight } from '../resource-tables/RowsInSight';
+import { TableExport } from '../resource-tables/TableExport';
+import { useRowWindow } from '../resource-tables/useRowWindow';
 import {
   getPodStatus,
   getStatusVariant,
@@ -14,6 +18,93 @@ interface PodViewerModalProps {
   isOpen: boolean;
   onClose: () => void;
   clusterName: string;
+}
+
+const COLUMNS = ['Namespace', 'Name', 'Status', 'Ready'];
+
+interface PodRow {
+  key: string;
+  namespace: string;
+  name: string;
+  status: string;
+  /** `1/2`: the containers that are ready, of all of them. */
+  ready: string;
+}
+
+function podRow(pod: Pod): PodRow {
+  const { name, namespace = '', uid } = pod.metadata;
+  const ready = pod.status?.containerStatuses?.filter((s) => s.ready).length;
+  return {
+    key: uid ?? `${namespace}/${name}`,
+    namespace,
+    name,
+    status: getPodStatus(pod),
+    ready: `${ready ?? 0}/${pod.spec?.containers.length ?? 0}`,
+  };
+}
+
+function PodTable({
+  pods,
+  clusterName,
+}: {
+  pods: PodRow[];
+  clusterName: string;
+}) {
+  const rows = useRowWindow(pods.length);
+  return (
+    <div className="modal-table-container">
+      <div className="modal-table-scroll">
+        <table className="modal-table" aria-rowcount={pods.length + 1}>
+          <thead className="modal-table-head">
+            <tr aria-rowindex={1}>
+              {COLUMNS.map((column) => (
+                <th key={column}>{column}</th>
+              ))}
+            </tr>
+          </thead>
+          <RowsInSight className="modal-table-body" rows={rows}>
+            {(index) => {
+              const { key, namespace, name, status, ready } = pods[index]!;
+              return (
+                <tr
+                  key={key}
+                  className="modal-table-row"
+                  aria-rowindex={index + 2}
+                >
+                  <td className="modal-mono-cell">{namespace}</td>
+                  <td title={name} style={{ fontWeight: 500 }}>
+                    {name}
+                  </td>
+                  <td>
+                    <StatusBadge
+                      label={status}
+                      variant={getStatusVariant(status, 'pods')}
+                    />
+                  </td>
+                  <td className="modal-mono-cell">{ready}</td>
+                </tr>
+              );
+            }}
+          </RowsInSight>
+        </table>
+      </div>
+      <div className="table-foot">
+        <RowCount watcher={rows.watcher} count={pods.length} />
+        <TableExport
+          name={`pods-${clusterName}`}
+          getTable={() => ({
+            columns: COLUMNS,
+            rows: pods.map(({ namespace, name, status, ready }) => [
+              namespace,
+              name,
+              status,
+              ready,
+            ]),
+          })}
+        />
+      </div>
+    </div>
+  );
 }
 
 export function PodViewerModal({
@@ -29,7 +120,7 @@ export function PodViewerModal({
     skipInitialFetch: !isOpen || !clusterName,
     dependencies: [isOpen, clusterName],
   });
-  const pods = data ?? [];
+  const pods = useMemo(() => (data ?? []).map(podRow), [data]);
 
   const footerContent = (
     <button onClick={onClose} className="close-footer-button">
@@ -62,46 +153,7 @@ export function PodViewerModal({
           <p className="error-message">{error}</p>
         </div>
       ) : pods.length > 0 ? (
-        <div className="modal-table-container">
-          <table className="modal-table">
-            <thead className="modal-table-head">
-              <tr>
-                <th>Namespace</th>
-                <th>Name</th>
-                <th>Status</th>
-                <th>Ready</th>
-              </tr>
-            </thead>
-            <tbody className="modal-table-body">
-              {pods.map((pod, idx) => {
-                const status = getPodStatus(pod);
-                const readyCount =
-                  pod.status?.containerStatuses?.filter((s) => s.ready)
-                    .length || 0;
-                const totalCount = pod.spec?.containers.length ?? 0;
-                return (
-                  <tr key={idx} className="modal-table-row">
-                    <td className="modal-mono-cell">
-                      {pod.metadata.namespace}
-                    </td>
-                    <td title={pod.metadata.name} style={{ fontWeight: 500 }}>
-                      {pod.metadata.name}
-                    </td>
-                    <td>
-                      <StatusBadge
-                        label={status}
-                        variant={getStatusVariant(status, 'pods')}
-                      />
-                    </td>
-                    <td className="modal-mono-cell">
-                      {readyCount}/{totalCount}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <PodTable pods={pods} clusterName={clusterName} />
       ) : (
         <div className="state-container">
           <Box size={48} className="pod-empty-icon" />

@@ -418,6 +418,10 @@ only when a token does not already cover it.
 | `ModalLayout({ title, icon, footer, onClose })`                                                                                                                                             | The inside of a modal, with the app's dialog header and footer.                                                                                                                                                                                                        |
 | `CodeBlock({ wrap, fill, maxHeight })`                                                                                                                                                      | Monospace text: YAML, logs, command output.                                                                                                                                                                                                                            |
 
+A `DataTable` with more than 150 rows draws only the ones in sight. It scrolls in
+a box of its own, under its header, and says how many rows there are. Give it all
+your rows: it needs no pages.
+
 `tone` is one of `neutral`, `primary`, `success`, `warning`, `error`,
 `info`, `purple`. A typical page:
 

@@ -2,6 +2,7 @@ import React, { useId, useLayoutEffect, useRef } from 'react';
 
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { useRowWindow } from './useRowWindow';
+import { RowCount, RowsInSight } from './RowsInSight';
 import { activateOnKey } from '../../lib/a11y';
 import {
   MIN_COLUMN_WIDTH,
@@ -28,6 +29,10 @@ interface ResourceTableProps {
   resizingId: string | null;
   /** How many rows the table has. Those out of sight may not be drawn. */
   rowCount: number;
+  /** Which rows are shown, as a text that changes when others are asked for. */
+  filter?: string;
+  /** What goes beside the count, under the rows. */
+  actions?: React.ReactNode;
   /** The row at a position, which it says as its `aria-rowindex`. */
   children: (index: number) => React.ReactNode;
 }
@@ -59,38 +64,6 @@ function widthAfterKey(
   }
 }
 
-/** The room of the rows that are not drawn, so that the page scrolls the same. */
-const Gap = ({ height }: { height: number }) =>
-  height > 0 ? (
-    <tr aria-hidden="true" style={{ height: `${height}px` }} />
-  ) : null;
-
-/**
- * Keeps the keyboard in the rows when the one that has it goes: it is no longer
- * near the screen, or a refresh took it elsewhere. The focus would fall on the
- * page, where Page Down scrolls nothing.
- */
-function useFocusOfRows() {
-  // Set while something in the rows has the focus. React tells of no blur for
-  // what it takes away itself.
-  const rows = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (document.activeElement === document.body) {
-      rows.current?.focus({ preventScroll: true });
-    }
-  });
-  return {
-    tabIndex: -1,
-    style: { outline: 'none' },
-    onFocus: (e: React.FocusEvent<HTMLElement>) => {
-      rows.current = e.currentTarget;
-    },
-    onBlur: () => {
-      rows.current = null;
-    },
-  };
-}
-
 export const ResourceTable: React.FC<ResourceTableProps> = ({
   columns,
   visibleColumns,
@@ -101,10 +74,18 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
   onResizeTo,
   resizingId,
   rowCount,
+  filter,
+  actions,
   children,
 }) => {
-  const { start, end, before, after, setBody } = useRowWindow(rowCount);
-  const focusOfRows = useFocusOfRows();
+  const rows = useRowWindow(rowCount);
+
+  // With another order or filter, the rows to look at are the first ones.
+  const scroller = useRef<HTMLDivElement>(null);
+  const order = sortConfig && `${sortConfig.key} ${sortConfig.direction}`;
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [order, filter]);
 
   // The resize handle sits inside the header cell with its own aria-label,
   // which the cell's name-from-content would swallow ("Name Resize Name
@@ -129,7 +110,7 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
 
   return (
     <div className="table-container">
-      <div className="table-scroll">
+      <div className="table-scroll" ref={scroller}>
         <table className="resource-table" aria-rowcount={rowCount + 1}>
           <thead className="table-head">
             <tr aria-rowindex={1}>
@@ -188,12 +169,14 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
               })}
             </tr>
           </thead>
-          <tbody className="table-body" ref={setBody} {...focusOfRows}>
-            <Gap height={before} />
-            {Array.from({ length: end - start }, (_, i) => children(start + i))}
-            <Gap height={after} />
-          </tbody>
+          <RowsInSight className="table-body" rows={rows}>
+            {children}
+          </RowsInSight>
         </table>
+      </div>
+      <div className="table-foot">
+        <RowCount watcher={rows.watcher} count={rowCount} />
+        {actions}
       </div>
     </div>
   );

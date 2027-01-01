@@ -41,6 +41,8 @@ const rows = () => window.locator('.table-row');
 const row = (...texts: string[]) =>
   texts.reduce((found, text) => found.filter({ hasText: text }), rows());
 
+const rowCount = () => window.locator('.table-foot .row-count');
+
 /** The details page of a context, read again, with one of its tabs open. */
 async function open(context: string, tab: string): Promise<void> {
   await window.getByRole('link', { name: 'Clusters' }).click();
@@ -219,6 +221,61 @@ test('two thousand pods open without the window standing still @browse-resources
   // Around 2 s on a laptop, and the runners are slower: this is to notice when
   // it gets several times worse, not to measure it.
   expect(longest).toBeLessThan(15_000);
+
+  // At the last of two thousand, the header and the count are in sight.
+  await expect(window.locator('.table-head')).toBeInViewport();
+  await expect(rowCount()).toBeInViewport();
+  await expect(rowCount()).toHaveText(/^Rows 1,9\d\d–2,000 of 2,000$/);
+});
+
+test('a table of two thousand pods is copied and exported whole, as it is filtered and sorted @copy-table', async () => {
+  cluster.objects.pods = Array.from({ length: 2_000 }, (_, index) =>
+    fakePod(`${index % 2 ? 'api' : 'web'}-${index}`, 'shop')
+  );
+  await clearToasts(window);
+  await open(PROD, 'Pods');
+  await expect(rowCount()).toHaveText(/ of 2,000$/, { timeout: 60_000 });
+  await window.getByRole('searchbox').fill('web-');
+  await expect(rowCount()).toHaveText(/ of 1,000$/);
+  const name = window.getByRole('columnheader', { name: /^Name\b/ });
+  while ((await name.getAttribute('aria-sort')) !== 'descending') {
+    await name.click();
+  }
+
+  await window.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', {
+      hasText: '1,000 rows copied to the clipboard',
+    })
+  ).toBeVisible();
+  // Windows gives its own line ends back.
+  const copied = (
+    await app.evaluate(({ clipboard }) => clipboard.readText())
+  ).split(/\r?\n/);
+  expect(copied).toHaveLength(1_001);
+  const columns = copied[0]!.split('\t');
+  expect(columns.slice(0, 3)).toEqual(['Namespace', 'Name', 'Status']);
+  expect(copied[1]).toMatch(/^shop\tweb-1998\tRunning\t/);
+  expect(copied[1]!.split('\t')).toHaveLength(columns.length);
+  expect(copied[1_000]).toMatch(/^shop\tweb-0\t/);
+
+  const target = path.join(kubeconfig.dir, 'pods.csv');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath,
+    })) as unknown as typeof dialog.showSaveDialog;
+  }, target);
+  await window.getByRole('button', { name: 'Export CSV' }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', { hasText: 'Table exported' })
+  ).toContainText('pods.csv');
+  const lines = fs.readFileSync(target, 'utf8').split('\r\n');
+  expect(lines[0]).toBe(`\uFEFF${columns.join(',')}`);
+  expect(lines[1]).toMatch(/^shop,web-1998,Running,/);
+  // The line after the last one is empty.
+  expect(lines).toHaveLength(1_002);
+  await window.getByRole('searchbox').fill('');
 });
 
 test('no context is active after the active one is removed @remove-context', async () => {

@@ -32,6 +32,30 @@ $log-levels: (
   letter-spacing: $letter-spacing;
 }
 
+/* The header of a table that scrolls in a box of its own. With collapsed borders,
+   the one of the header would scroll away, so a shadow makes it. */
+@mixin table-head-in-sight($border-width: 2px) {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: none;
+  box-shadow: inset 0 (-$border-width) var(--border-color);
+}
+
+/* Under the rows: how many there are, and what can be done with them */
+@mixin table-foot() {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs) var(--spacing-md);
+  flex-shrink: 0;
+  padding: var(--spacing-sm) var(--spacing-lg);
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
 @mixin glass(
   $bg: var(--plugin-glass-bg),
   $border: var(--plugin-glass-border),

@@ -189,6 +189,14 @@ export interface ElectronAPI {
   /** Asks where to save the whole log; null when the user cancels. */
   exportAppLogs: () => Promise<Result<string | null>>;
   clearAppLogs: () => Promise<Result<boolean>>;
+  /**
+   * Asks where to save a table, with `name` and the time as the name of the
+   * file; null when the user cancels.
+   */
+  exportTable: (table: {
+    name: string;
+    csv: string;
+  }) => Promise<Result<string | null>>;
   /** Null when this build never updates itself. */
   getAutomaticUpdates: () => Promise<Result<boolean | null>>;
   setAutomaticUpdates: (enabled: boolean) => Promise<Result<void>>;

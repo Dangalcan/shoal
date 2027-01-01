@@ -9,6 +9,13 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- **Copy** and **Export CSV** under the tables of a cluster and the list of View
+  Pods. They take every row, not only the ones on screen, with the search, the
+  order and the columns that the table has. What is copied can be pasted into a
+  spreadsheet.
+- The tables say which rows you see and how many there are, as in
+  `Rows 120–142 of 6,547`. That line and the header stay in sight while you
+  scroll.
 - Create Cluster shows the step kind or k3d is at while it creates a cluster,
   and says when it is downloading an image, which can take several minutes. You
   can leave the page: the creation goes on, and the page shows it again when you
@@ -343,7 +350,8 @@ All notable changes to Shoal are documented here. The format follows
 - Tables with thousands of rows no longer stop the window. With 6,500 pods it
   took 24 seconds to show them and 13 to sort them, and stopped again at every
   refresh, because every row was drawn, those out of sight too. Now only the
-  ones on screen are.
+  ones on screen are, also in the list of View Pods and in the tables of the
+  plugins.
 - A notification with a very long text (a plugin that lists thousands of pods)
   no longer covers the window: it takes a third of it at most and its text
   scrolls.

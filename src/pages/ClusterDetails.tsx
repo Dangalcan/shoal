@@ -70,6 +70,7 @@ export function ClusterDetails() {
           <ClusterResourceDisplay
             loading={view.loading}
             error={view.error}
+            clusterName={name ?? ''}
             updatedAt={view.updatedAt}
             items={view.items}
             sortedItems={view.sortedItems}

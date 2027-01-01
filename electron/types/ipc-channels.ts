@@ -66,6 +66,7 @@ export interface IpcChannels {
   'open-logs-folder': ElectronAPI['openLogsFolder'];
   'app-logs:read': ElectronAPI['readAppLogs'];
   'app-logs:export': ElectronAPI['exportAppLogs'];
+  'export-table': ElectronAPI['exportTable'];
   'app-logs:clear': ElectronAPI['clearAppLogs'];
   'get-automatic-updates': ElectronAPI['getAutomaticUpdates'];
   'set-automatic-updates': ElectronAPI['setAutomaticUpdates'];

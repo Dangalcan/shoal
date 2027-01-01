@@ -397,6 +397,13 @@ Asks where to save the log and writes it there: `main.old.log` and `main.log`, w
 
 - **Returns**: `Promise<Result<string | null>>`: the file, with the home folder as `~`, or `null` when the user cancels
 
+### `exportTable(table)`
+
+Asks where to save a table and writes it there, as UTF-8 with the mark that Excel needs to read it so. The name proposed is `name` with the date and the time, without what a file name cannot have.
+
+- **Arguments**: `{ name: string, csv: string }`
+- **Returns**: `Promise<Result<string | null>>`: the file, with the home folder as `~`, or `null` when the user cancels
+
 ### `clearAppLogs()`
 
 Empties `main.log`, deletes `main.old.log` and writes an entry that says so.
