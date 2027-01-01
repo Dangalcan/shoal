@@ -331,7 +331,7 @@ shoal/
 - **Frontend**: [React 19](https://react.dev/)
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
 - **Build Tool**: [Vite](https://vitejs.dev/) + [electron-builder](https://www.electron.build/)
-- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) + SCSS
+- **Styling**: SCSS, and [Tailwind CSS v4](https://tailwindcss.com/) for plugins
 - **Icons**: [Lucide React](https://lucide.dev/)
 - **Routing**: [React Router v7](https://reactrouter.com/)
 - **Database**: [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) (manifests & plugin key-value storage)

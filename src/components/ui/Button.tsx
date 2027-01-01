@@ -55,7 +55,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       >
         {loading ? (
-          <Loader2 className="animate-spin" size={size === 'sm' ? 14 : 18} />
+          <Loader2 className="icon-spin" size={size === 'sm' ? 14 : 18} />
         ) : (
           icon
         )}

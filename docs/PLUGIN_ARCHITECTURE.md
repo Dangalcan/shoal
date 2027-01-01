@@ -207,12 +207,11 @@ in this order:
 3. the plugin's `styles` from its manifest;
 
 and mirrors the host's `data-theme` on its `<html>`, then again on every
-toggle (`host:theme`). Tailwind only writes utilities it finds in the app's
-sources, and plugins are never scanned, so `styles/tailwind.css` lists the
-utilities plugins may use with `@source inline` (the plugin utility
-contract; `docs/plugin-utilities.txt` is the generated list and
-`src/test/styles/tailwind-contract.test.ts` keeps it) and maps the semantic
-colours onto the tokens with `@theme inline reference`. Cascade layers keep
+toggle (`host:theme`). Tailwind looks for classes nowhere, neither in the app
+nor in plugins: `styles/tailwind.css` lists the utilities plugins may use with
+`@source inline` (the plugin utility contract; `docs/plugin-utilities.txt` is
+the generated list and `src/test/styles/tailwind-contract.test.ts` keeps it)
+and maps the semantic colours onto the tokens with `@theme inline reference`. Cascade layers keep
 the order predictable: Tailwind's `theme`, `base`, `components` (the K8sUI
 kit styles) and `utilities` layers, then the unlayered app and plugin CSS,
 so a utility or a plugin rule overrides the kit without `!important`.

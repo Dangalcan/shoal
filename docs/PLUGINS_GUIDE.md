@@ -480,10 +480,10 @@ The full list is
 [`docs/plugin-utilities.txt`](plugin-utilities.txt); copy it into your
 repository to check your renderer against it.
 
-Any other Tailwind class (an arbitrary value such as `text-[10px]`,
-`font-black`, `text-slate-400`, `backdrop-blur`) is only there if the app
-happens to use it, and can disappear in any release: do not rely on it.
-Put anything else in your own `styles.css`.
+No other Tailwind class exists (an arbitrary value such as `text-[10px]`,
+`font-black`, `text-slate-400`, `backdrop-blur`). Up to 0.10, one could be
+there because the app happened to use it. Put anything else in your own
+`styles.css`.
 
 **Your own `styles.css`.** Prefix your classes with your plugin's initials
 (`hm-`, `la-`) and use the design tokens instead of colours:

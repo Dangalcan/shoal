@@ -142,6 +142,10 @@ All notable changes to Shoal are documented here. The format follows
   keep clear of the last buttons of a page, and of those of an open dialog.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
+- Plugins get the Tailwind classes that the
+  [plugin guide](docs/PLUGINS_GUIDE.md#styling-and-theming) lists, and no others.
+  The guide already said not to rely on the rest: they were there only because
+  the app used them, and now it uses none.
 
 ### Fixed
 

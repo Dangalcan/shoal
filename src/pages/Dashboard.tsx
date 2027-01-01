@@ -220,7 +220,7 @@ export function Dashboard() {
               <Button
                 onClick={() => navigate('/create-cluster')}
                 variant="primary"
-                className="w-full"
+                className="btn--full"
                 icon={<Plus size={18} />}
               >
                 Create New Cluster
@@ -228,7 +228,7 @@ export function Dashboard() {
               <div className="divider-text">or</div>
               <Button
                 variant="secondary"
-                className="w-full"
+                className="btn--full"
                 onClick={() => navigate('/clusters')}
               >
                 Manage Existing Clusters

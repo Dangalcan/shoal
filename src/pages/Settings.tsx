@@ -189,7 +189,7 @@ export function Settings() {
         <div className="settings-footer__content">
           {localSettingsSaved ? (
             <>
-              <Check size={12} className="text-success" />
+              <Check size={12} className="settings-footer__done" />
               Settings saved.
             </>
           ) : (

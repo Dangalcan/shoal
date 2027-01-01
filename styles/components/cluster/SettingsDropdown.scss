@@ -2,6 +2,10 @@
 @use '../../mixins' as *;
 @use '../../variables' as *;
 
+.settings-menu {
+  position: relative;
+}
+
 .settings-button {
   padding: var(--spacing-sm);
   border: 1px solid;

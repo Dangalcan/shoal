@@ -5,8 +5,8 @@
  *
  * - Every class a renderer sets is one Shoal guarantees to plugin frames
  *   (docs/plugin-utilities.txt), a K8sUI kit class (`ui-`), or the plugin's
- *   own (its prefix), defined in its styles.css. Any other Tailwind class only
- *   exists if the app happens to use it, so it could vanish in any release.
+ *   own (its prefix), defined in its styles.css. No other Tailwind class
+ *   exists.
  * - Colours come from the design tokens, never literals, so both themes work;
  *   and nothing needs !important (kit styles sit in a cascade layer).
  *
