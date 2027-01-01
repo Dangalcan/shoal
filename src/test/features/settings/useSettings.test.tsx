@@ -132,7 +132,7 @@ describe('useSettings', () => {
 
   it('stores the auto-refresh switch and flashes the saved indicator', async () => {
     const { result } = renderSettings();
-    await waitFor(() => expect(api.getKubeconfigPath).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.kubeconfigPath).not.toBe(''));
 
     act(() => {
       result.current.setAutoRefresh(false);

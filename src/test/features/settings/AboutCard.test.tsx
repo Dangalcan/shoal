@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '../../utils';
+import { act, render, screen, fireEvent, waitFor } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { AboutCard } from '../../../features/settings/AboutCard';
 import { toast } from 'sonner';
@@ -18,7 +18,7 @@ describe('AboutCard', () => {
     vi.clearAllMocks();
     api = createMockElectronAPI();
     api.onUpdateStatus = vi.fn((cb: (s: UpdateStatus) => void) => {
-      emitStatus = cb;
+      emitStatus = (status) => act(() => cb(status));
       return () => {};
     });
   });
@@ -109,8 +109,9 @@ describe('AboutCard', () => {
     });
   });
 
-  it('links to the application logs', () => {
+  it('links to the application logs', async () => {
     render(<AboutCard />, { api });
+    await screen.findByText(/Shoal v1\.0\.0-test/);
     expect(screen.getByRole('link', { name: 'View logs' })).toHaveAttribute(
       'href',
       '/app-logs'
@@ -230,8 +231,9 @@ describe('AboutCard', () => {
     expect(url.searchParams.get('version')).toBe('v1.0.0-test');
   });
 
-  it('opens the repository to star it', () => {
+  it('opens the repository to star it', async () => {
     render(<AboutCard />, { api });
+    await screen.findByText(/Shoal v1\.0\.0-test/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Star on GitHub' }));
 

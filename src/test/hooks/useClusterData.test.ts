@@ -1,5 +1,5 @@
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { useClusterData } from '../../hooks/useClusterData';
 import { useApi } from '../../services/api-context';
 
@@ -89,7 +89,10 @@ describe('useClusterData', () => {
     expect(wasFresh()).toEqual([undefined, true, undefined, undefined]);
   });
 
-  it('should not set autoRefreshInterval if autoRefresh is false', async () => {
+  it('asks once when the refresh is off', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    mockApi.getResources.mockResolvedValue([]);
     const { useLocalStorage } = await import('../../hooks/useLocalStorage');
     vi.mocked(useLocalStorage).mockImplementation(
       (key: string, initialValue: any) => {
@@ -99,9 +102,8 @@ describe('useClusterData', () => {
       }
     );
 
-    const { result } = renderHook(() =>
-      useClusterData('my-context', 'pods', 'default')
-    );
-    expect(result.current.loading).toBe(true);
+    renderHook(() => useClusterData('my-context', 'pods', 'default'));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(mockApi.getResources).toHaveBeenCalledTimes(1);
   });
 });
