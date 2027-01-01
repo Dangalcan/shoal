@@ -51,12 +51,15 @@ e2e/
 │   ├── cluster-lifecycle.spec.ts # Create (with options or a file too), stop, start, load an image into and delete a cluster end-to-end, with kind and with k3d
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
+│   ├── kubeconfig-contexts.spec.ts # What a kubeconfig says of its contexts: the namespace, and the context of a manifest
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
 │   ├── manifest-editor.spec.ts   # The mouse and the keyboard in the manifest editor: nothing typed is lost
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
 │   ├── nomad-manifests.spec.ts   # The manifests the Nomad converter must give, put to a real API server (dry run)
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
 │   ├── marketplace.spec.ts       # Marketplace catalogue of a dev build: list, categories, search, detail
+│   ├── marketplace-install.spec.ts # Installing plugins that need others, from a marketplace of the test
+│   ├── pod-logs.spec.ts          # The log viewer: levels, and a log that does not stop
 │   ├── terminal.spec.ts          # Local shell sessions, Ctrl+C on a running command
 │   ├── sandbox-theme.spec.ts     # Theme toggle with a frame mounted; theme, kit CSS and utility contract inside it
 │   ├── sandbox-widget.spec.ts    # Plugin widget and page frame stability, widget frame size and background
@@ -98,8 +101,9 @@ Tests that use the fixture get a fresh app per test. Tests that need shared stat
 
 `kubeconfig.ts` writes throwaway kubeconfig files into a temporary folder:
 `writeKubeconfig(name, content)`, `EMPTY_KUBECONFIG` and
-`unreachableKubeconfig(context | contexts, { server?, currentContext? })`
-(the first context is the current one); `currentContextOf(file)` reads back
+`unreachableKubeconfig(context | contexts, { server?, currentContext?, namespace?, servers? })`
+(the first context is the current one, and `servers` gives a context a server
+of its own); `currentContextOf(file)` reads back
 what `kubectl config use-context` wrote. Pass the file as `KUBECONFIG` in
 `launchApp({ env })` so a spec never reads or changes the kubeconfig of the
 machine running it; a kind cluster created by the app then writes its context

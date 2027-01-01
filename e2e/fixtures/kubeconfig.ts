@@ -38,7 +38,8 @@ export const EMPTY_KUBECONFIG = [
  * connection either hangs until a timeout or fails at once, depending on the
  * network. The first context is the current one; `currentContext` false
  * leaves every context listed but none selected, so nothing tries to reach
- * them until a test asks. `namespace` is the one of every context.
+ * them until a test asks. `namespace` is the one of every context. `servers`
+ * has the contexts with a server of their own, by name.
  */
 export function unreachableKubeconfig(
   context: string | string[],
@@ -46,22 +47,38 @@ export function unreachableKubeconfig(
     server = 'https://203.0.113.1:6443',
     currentContext = true,
     namespace,
-  }: { server?: string; currentContext?: boolean; namespace?: string } = {}
+    servers = {},
+  }: {
+    server?: string;
+    currentContext?: boolean;
+    namespace?: string;
+    servers?: Record<string, string>;
+  } = {}
 ): string {
   const contexts = Array.isArray(context) ? context : [context];
+  const clusterOf = (name: string) =>
+    name in servers ? `cluster-of-${name}` : 'nowhere';
+  const clusters = {
+    nowhere: server,
+    ...Object.fromEntries(
+      Object.entries(servers).map(([name, url]) => [clusterOf(name), url])
+    ),
+  };
   return [
     'apiVersion: v1',
     'kind: Config',
     'clusters:',
-    '  - name: nowhere',
-    '    cluster:',
-    `      server: ${server}`,
-    '      insecure-skip-tls-verify: true',
+    ...Object.entries(clusters).flatMap(([name, url]) => [
+      `  - name: ${name}`,
+      '    cluster:',
+      `      server: ${url}`,
+      '      insecure-skip-tls-verify: true',
+    ]),
     'contexts:',
     ...contexts.flatMap((name) => [
       `  - name: ${name}`,
       '    context:',
-      '      cluster: nowhere',
+      `      cluster: ${clusterOf(name)}`,
       '      user: nobody',
       ...(namespace ? [`      namespace: ${namespace}`] : []),
     ]),

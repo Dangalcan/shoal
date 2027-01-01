@@ -23,6 +23,9 @@ import type { FakeCluster } from '../fixtures/fake-cluster';
 test.describe.configure({ mode: 'serial' });
 
 const [SHOP, OTHER] = ['e2e-shop', 'e2e-other'];
+/** A context with a server of its own, where nobody answers. */
+const AWAY = 'e2e-away';
+const AWAY_ADDRESS = '127.0.0.1:1';
 
 let cluster: FakeCluster;
 let app: ElectronApplication;
@@ -53,8 +56,9 @@ test.beforeAll(async () => {
   ];
   kubeconfig = writeKubeconfig(
     'contexts',
-    unreachableKubeconfig([SHOP, OTHER], {
+    unreachableKubeconfig([SHOP, OTHER, AWAY], {
       server: cluster.server,
+      servers: { [AWAY]: `https://${AWAY_ADDRESS}` },
       currentContext: false,
       namespace: 'team-a',
     })
@@ -115,5 +119,67 @@ test('a manifest written with no active context is asked for one when it is appl
     })
   ).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(card).toContainText('Context: asked when applied');
+});
+
+test('a manifest goes to another context when the editor says so, and not before @change-manifest-context', async () => {
+  await window.getByRole('link', { name: 'Manifests' }).click();
+  const card = window.locator('.manifest-card', { hasText: 'travels' });
+  const editor = window.getByRole('dialog', { name: /Manifest$/ });
+  const context = editor.getByLabel('Context');
+  const edit = async () => {
+    await card.hover();
+    await card.locator('button[title="Edit Manifest"]').click();
+  };
+  const update = async () => {
+    await editor.getByRole('button', { name: 'Update Manifest' }).click();
+    await expect(editor).toHaveCount(0);
+  };
+
+  await window.getByRole('button', { name: 'New Manifest' }).click();
+  await expect(context).toHaveValue('');
+  await editor.getByLabel('Name').fill('travels');
+  await editor.getByLabel('YAML Configuration').fill('kind: ConfigMap');
+  await context.selectOption(SHOP);
+  await editor.getByRole('button', { name: 'Save Manifest' }).click();
+  await expect(card).toContainText(`Context: ${SHOP}`);
+
+  // Another change leaves it where it is.
+  await edit();
+  await expect(context).toHaveValue(SHOP);
+  await editor
+    .getByLabel('YAML Configuration')
+    .fill(
+      'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: travels\ndata: {}\n'
+    );
+  await update();
+  await expect(card).toContainText('name: travels');
+  await expect(card).toContainText(`Context: ${SHOP}`);
+
+  await edit();
+  await context.selectOption(AWAY);
+  await expect(editor).toContainText(
+    `If you applied it to ${SHOP}, it is still there.`
+  );
+  await update();
+  await expect(card).toContainText(`Context: ${AWAY}`);
+
+  // And kubectl goes there, without asking where.
+  await card.hover();
+  await card.locator('button[title="Apply to Cluster"]').click();
+  const dialog = window.getByRole('dialog', { name: 'Apply Manifest' });
+  await expect(dialog).toContainText(`travels → ${AWAY}`);
+  await expect(dialog.getByLabel('Context to apply to')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(
+    window.locator('[data-sonner-toast]', {
+      hasText: 'Error applying manifest',
+    })
+  ).toContainText(AWAY_ADDRESS, { timeout: 30_000 });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await edit();
+  await context.selectOption('');
+  await update();
   await expect(card).toContainText('Context: asked when applied');
 });
