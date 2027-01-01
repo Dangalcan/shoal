@@ -3,6 +3,7 @@ import { fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '../../utils';
 import {
+  Checkbox,
   SearchInput,
   Select,
   TextArea,
@@ -154,5 +155,43 @@ describe('SearchInput keys', () => {
     render(<SearchInput value="" onChange={vi.fn()} onKeyDown={onKeyDown} />);
     fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
     expect(onKeyDown).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Checkbox', () => {
+  it('gives the new state, also with a click on its text', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Checkbox checked={false} onChange={onChange}>
+        Delete what is inside
+      </Checkbox>
+    );
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Delete what is inside',
+    });
+    expect(checkbox).not.toBeChecked();
+
+    fireEvent.click(screen.getByText('Delete what is inside'));
+    expect(onChange).toHaveBeenLastCalledWith(true);
+
+    rerender(
+      <Checkbox checked onChange={onChange}>
+        Delete what is inside
+      </Checkbox>
+    );
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('can be disabled', () => {
+    render(
+      <Checkbox checked={false} onChange={() => {}} disabled className="off">
+        Create the namespace
+      </Checkbox>
+    );
+    const checkbox = screen.getByRole('checkbox');
+    expect(checkbox).toBeDisabled();
+    expect(checkbox.parentElement).toHaveClass('ui-checkbox', 'off');
   });
 });

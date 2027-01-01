@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readManifestFile } from '../../../features/manifests/manifest-file-import';
 
 /**
- * Reading a picked or dropped YAML file: only .yaml/.yml names are read, the
- * extension is dropped from the name, and a reader that fails or hands back
+ * Reading a picked or dropped file: only .yaml, .yml and .json names are read,
+ * the extension is dropped from the name, and a reader that fails or hands back
  * something other than text rejects with the file name.
  */
 
@@ -49,11 +49,20 @@ describe('readManifestFile', () => {
     });
   });
 
-  it('rejects a file that is not YAML', async () => {
-    const file = new File(['{}'], 'deployment.json');
+  it('reads JSON, which kubectl takes too', async () => {
+    const file = new File(['{"kind":"Pod"}'], 'web.JSON');
+
+    await expect(readManifestFile(file)).resolves.toEqual({
+      name: 'web',
+      content: '{"kind":"Pod"}',
+    });
+  });
+
+  it('rejects a file that is not a manifest', async () => {
+    const file = new File(['{}'], 'deployment.json.txt');
 
     await expect(readManifestFile(file)).rejects.toThrow(
-      'Invalid file type: deployment.json'
+      'Invalid file type: deployment.json.txt'
     );
   });
 

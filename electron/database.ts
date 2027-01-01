@@ -41,10 +41,24 @@ class ManifestDatabase {
     const userData = app.getPath('userData');
     const dbPath = path.join(userData, 'manifests.db');
 
-    this.db = new Database(dbPath);
-    this.db.pragma('foreign_keys = ON');
+    const db = new Database(dbPath);
+    try {
+      this.createTables(db);
+    } catch (error) {
+      // The file may be in use by a backup or an antivirus. The connection is
+      // not kept, so that the next request starts again from the beginning.
+      db.close();
+      throw error;
+    }
+    this.db = db;
 
-    this.db.exec(`
+    log.info('[Database] Manifest database initialized at', dbPath);
+  }
+
+  private createTables(db: Database.Database) {
+    db.pragma('foreign_keys = ON');
+
+    db.exec(`
       CREATE TABLE IF NOT EXISTS manifests (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -55,7 +69,7 @@ class ManifestDatabase {
       )
     `);
 
-    this.db.exec(`
+    db.exec(`
       CREATE TABLE IF NOT EXISTS manifest_folders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -65,21 +79,19 @@ class ManifestDatabase {
       )
     `);
 
-    this.migrateManifestsFolderColumn();
-
-    log.info('[Database] Manifest database initialized at', dbPath);
+    this.migrateManifestsFolderColumn(db);
   }
 
   /**
    * Idempotent migration: databases created before the folders feature lack
    * the manifests.folder_id column.
    */
-  private migrateManifestsFolderColumn() {
-    const columns = this.db!.pragma('table_info(manifests)') as {
+  private migrateManifestsFolderColumn(db: Database.Database) {
+    const columns = db.pragma('table_info(manifests)') as {
       name: string;
     }[];
     if (!columns.some((c) => c.name === 'folder_id')) {
-      this.db!.exec(
+      db.exec(
         'ALTER TABLE manifests ADD COLUMN folder_id INTEGER REFERENCES manifest_folders(id) ON DELETE SET NULL'
       );
       log.info('[Database] Migrated manifests table: added folder_id column');
@@ -117,23 +129,23 @@ class ManifestDatabase {
     if (id) {
       // folder_id is only touched when the caller provides it, so edits from
       // the manifest form don't move the manifest back to the root.
-      if (folder_id !== undefined) {
-        this.db!.prepare(
-          `
+      const { changes } =
+        folder_id !== undefined
+          ? this.db!.prepare(
+              `
           UPDATE manifests
           SET name = ?, cluster_context = ?, content = ?, folder_id = ?, updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
         `
-        ).run(name, cluster_context, content, folder_id, id);
-      } else {
-        this.db!.prepare(
-          `
+            ).run(name, cluster_context, content, folder_id, id)
+          : this.db!.prepare(
+              `
           UPDATE manifests
           SET name = ?, cluster_context = ?, content = ?, updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
         `
-        ).run(name, cluster_context, content, id);
-      }
+            ).run(name, cluster_context, content, id);
+      if (changes === 0) throw new Error('Manifest not found');
       return id;
     } else {
       const result = this.db!.prepare(
@@ -144,6 +156,22 @@ class ManifestDatabase {
       ).run(name, cluster_context, content, folder_id ?? null);
       return result.lastInsertRowid as number;
     }
+  }
+
+  /** A new folder with its manifests: all of it, or nothing. */
+  importFolder(
+    name: string,
+    manifests: Pick<Manifest, 'name' | 'cluster_context' | 'content'>[]
+  ): { folderId: number; manifestIds: number[] } {
+    this.ensureInitialized();
+    const run = this.db!.transaction(() => {
+      const folderId = this.saveFolder({ name, parent_id: null });
+      const manifestIds = manifests.map((manifest) =>
+        this.saveManifest({ ...manifest, folder_id: folderId })
+      );
+      return { folderId, manifestIds };
+    });
+    return run();
   }
 
   deleteManifest(id: number): void {

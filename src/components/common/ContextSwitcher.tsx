@@ -50,7 +50,9 @@ export function ContextSwitcher() {
         title="Switch the active context (runs kubectl config use-context, so your terminal switches too)"
       >
         <span className="context-switcher__label">Context:</span>
-        <span className="context-switcher__current">{displayName}</span>
+        <span className="context-switcher__current" title={displayName}>
+          {displayName}
+        </span>
         {isSwitching ? (
           <Loader2
             size={16}

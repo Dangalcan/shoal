@@ -119,7 +119,7 @@ describe('ClusterDetailsModals', () => {
     const { modals, onDeleteItem } = renderModals('delete', deployment);
     expect(
       screen.getByText(
-        'Are you sure you want to delete deployments/web? This action cannot be undone.'
+        'Are you sure you want to delete deployments/web from the namespace "shop" of "kind-dev"? This action cannot be undone.'
       )
     ).toBeInTheDocument();
 
@@ -127,6 +127,16 @@ describe('ClusterDetailsModals', () => {
 
     expect(onDeleteItem).toHaveBeenCalledWith(deployment, false);
     expect(modals.closeAll).toHaveBeenCalled();
+  });
+
+  it('names only the cluster of what has no namespace', () => {
+    const node = { metadata: { name: 'worker' } } as unknown as K8sResource;
+    renderModals('delete', node, 'nodes');
+    expect(
+      screen.getByRole('dialog', { name: 'Delete nodes' })
+    ).toHaveAccessibleDescription(
+      'Are you sure you want to delete nodes/worker from "kind-dev"? This action cannot be undone.'
+    );
   });
 
   it('offers to force the deletion of a pod only, and warns before it', () => {

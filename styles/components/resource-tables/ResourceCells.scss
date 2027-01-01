@@ -4,21 +4,28 @@
 /* Table Cells */
 .table-cell {
   @include table-cell();
+  /* One line in every cell: the text that does not fit is cut, and all the rows
+     have the same height. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
-  &-namespace {
-    font-family: ui-monospace, 'Cascadia Code', monospace;
-    color: var(--text-muted);
+  /* A badge is cut inside its border, and not by the edge of the cell */
+  .status-badge {
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  &-namespace {
+    font-family: var(--font-mono);
+    color: var(--text-muted);
   }
 
   &-name {
     font-weight: 700;
     color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     letter-spacing: -0.01em;
 
     &-content {
@@ -30,24 +37,15 @@
 
   &-text {
     color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     &-mono {
-      font-family: ui-monospace, 'Cascadia Code', monospace;
+      font-family: var(--font-mono);
       color: var(--text-muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       font-size: 0.8125rem;
     }
 
     &-muted {
       color: var(--text-muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
   }
 }
@@ -64,7 +62,7 @@
   flex: 1;
 
   &:hover {
-    color: var(--color-primary);
+    color: var(--color-info);
 
     .pod-terminal-icon {
       opacity: 1;

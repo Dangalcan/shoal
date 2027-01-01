@@ -1,6 +1,5 @@
 /* ApplyManifestModal.scss: where a manifest, or a folder of them, goes when
    it is applied, and what became of each manifest of a folder. */
-@use '../../mixins' as *;
 
 .apply-modal {
   display: flex;
@@ -73,25 +72,10 @@
     margin: 0;
     font-size: var(--font-size-xs);
     line-height: 1.4;
-    color: var(--color-warning);
+    color: var(--badge-warning-text);
 
     &--error {
-      color: var(--color-error);
-    }
-  }
-
-  &__create {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-sm);
-    font-size: var(--font-size-sm);
-    color: var(--text-primary);
-    cursor: pointer;
-
-    input {
-      flex: none;
-      margin: 0;
-      accent-color: var(--color-primary);
+      color: var(--badge-error-text);
     }
   }
 
@@ -190,9 +174,7 @@
     overflow-wrap: anywhere;
   }
 
-  &:disabled &__choice,
-  &:disabled &__create,
-  &__namespace--off &__create {
+  &:disabled &__choice {
     cursor: default;
   }
 }

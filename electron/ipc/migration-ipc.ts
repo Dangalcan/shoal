@@ -240,20 +240,14 @@ export function registerMigrationIpcHandlers(): void {
         assertContext(args.contextName);
         assertManifestEntries(args.manifests);
 
-        const folderId = manifestDb.saveFolder({
-          name: args.projectName.trim(),
-          parent_id: null,
-        });
-        const manifestIds = args.manifests.map((manifest) =>
-          manifestDb.saveManifest({
+        const result: MigrationImportResult = manifestDb.importFolder(
+          args.projectName.trim(),
+          args.manifests.map((manifest) => ({
             name: manifest.name.trim(),
             cluster_context: args.contextName,
             content: manifest.content,
-            folder_id: folderId,
-          })
+          }))
         );
-
-        const result: MigrationImportResult = { folderId, manifestIds };
         return result;
       }
     )

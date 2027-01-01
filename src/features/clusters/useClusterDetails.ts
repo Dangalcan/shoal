@@ -22,8 +22,12 @@ import type { K8sResource } from '../../types/k8s-types';
 export function useClusterDetails(name: string | undefined) {
   const { activeTab, setActiveTab, tabs, visibleResources, toggleResource } =
     useClusterTabs(name);
-  const { namespaces, selectedNamespace, setSelectedNamespace } =
-    useNamespaces(name);
+  const {
+    namespaces,
+    mustType: mustTypeNamespace,
+    selectedNamespace,
+    setSelectedNamespace,
+  } = useNamespaces(name);
 
   // Data, row actions, modals and table state
   const { items, loading, error, updatedAt, fetchData } = useClusterData(
@@ -103,6 +107,7 @@ export function useClusterDetails(name: string | undefined) {
     setActiveTab,
     tabs,
     namespaces,
+    mustTypeNamespace,
     selectedNamespace,
     setSelectedNamespace,
     items,

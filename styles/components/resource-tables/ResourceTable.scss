@@ -17,14 +17,18 @@
 .table-scroll {
   flex: 1;
   overflow: auto;
+  /* What is seen of the table, for `.row-actions` */
+  container-type: inline-size;
+  scroll-timeline: --table-scroll-x x;
 }
 
 .resource-table {
+  /* The columns have the width they ask for: they share what is left, and the
+     table scrolls when they do not fit. With `max-content` the longest text
+     would set the width of its column. */
   width: 100%;
-  text-align: left;
   table-layout: fixed;
-  width: max-content;
-  min-width: 100%;
+  text-align: left;
   border-collapse: collapse;
 }
 
@@ -36,7 +40,9 @@
 }
 
 .table-head-cell {
-  padding: var(--spacing-md) var(--spacing-lg);
+  /* On the right, the arrow of the sorted column takes the padding */
+  padding: var(--spacing-md) var(--spacing-xs) var(--spacing-md)
+    var(--spacing-lg);
   position: relative;
   user-select: none;
   cursor: pointer;
@@ -51,11 +57,18 @@
 .table-head-cell-content {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
-  padding-right: 0.75rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  gap: var(--spacing-xs);
   white-space: nowrap;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* The last one stays inside, or the table would scroll to the side for it. */
+.table-head-cell:last-child .resize-handle {
+  right: 0;
 }
 
 .sort-icon {

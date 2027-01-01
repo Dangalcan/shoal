@@ -4,13 +4,17 @@ export interface ImportedManifest {
   content: string;
 }
 
-/** Reads a YAML file the user picked or dropped. */
+/** What kubectl takes: JSON is YAML too. */
+const EXTENSIONS = ['.yaml', '.yml', '.json'];
+
+/** For the file picker. */
+export const MANIFEST_FILES = EXTENSIONS.join(',');
+
+/** Reads a YAML or JSON file the user picked or dropped. */
 export function readManifestFile(file: File): Promise<ImportedManifest> {
   return new Promise((resolve, reject) => {
-    if (
-      !file.name.toLowerCase().endsWith('.yaml') &&
-      !file.name.toLowerCase().endsWith('.yml')
-    ) {
+    const fileName = file.name.toLowerCase();
+    if (!EXTENSIONS.some((extension) => fileName.endsWith(extension))) {
       reject(new Error(`Invalid file type: ${file.name}`));
       return;
     }

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '../ui/Button';
@@ -48,17 +49,28 @@ export function ConfirmModal({
   };
 
   const { iconColor, bgClass, btnVariant } = variantMap[variant];
+  const id = useId();
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} title="">
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title=""
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-message`}
+    >
       <div className="confirm-modal-body">
         <div className="confirm-modal-header">
           <div className={`confirm-modal-icon-wrapper ${bgClass}`}>
             <AlertTriangle className={iconColor} size={24} />
           </div>
           <div className="confirm-modal-content">
-            <h3 className="confirm-modal-title">{title}</h3>
-            <p className="confirm-modal-message">{message}</p>
+            <h3 id={`${id}-title`} className="confirm-modal-title">
+              {title}
+            </h3>
+            <p id={`${id}-message`} className="confirm-modal-message">
+              {message}
+            </p>
             {children}
           </div>
         </div>

@@ -215,9 +215,15 @@ describe('applyManifestContent', () => {
   });
 
   it('stops when the namespace cannot be created', async () => {
-    vi.mocked(safeExec).mockRejectedValueOnce(
-      kubectlFails('Error from server (Forbidden): namespaces is forbidden')
-    );
+    vi.mocked(safeExec)
+      .mockRejectedValueOnce(
+        kubectlFails('Error from server (Forbidden): namespaces is forbidden')
+      )
+      .mockRejectedValueOnce(
+        kubectlFails(
+          'Error from server (NotFound): namespaces "team-a" not found'
+        )
+      );
 
     await expect(
       applyManifestContent(CONFIG_MAP, 'kind-test', {
@@ -225,8 +231,26 @@ describe('applyManifestContent', () => {
         createNamespace: true,
       })
     ).rejects.toThrow('namespaces is forbidden');
-    expect(calls()).toEqual([
-      ['create', 'namespace', 'team-a', '--context', 'kind-test'],
+    expect(calls().map(([command]) => command)).toEqual(['create', 'get']);
+  });
+
+  it('goes on when who may not create namespaces asks for one that is there', async () => {
+    vi.mocked(safeExec).mockRejectedValueOnce(
+      kubectlFails(
+        'Error from server (Forbidden): namespaces is forbidden: User "dev" cannot create resource "namespaces"'
+      )
+    );
+
+    await expect(
+      applyManifestContent(CONFIG_MAP, 'kind-test', {
+        namespace: 'team-a',
+        createNamespace: true,
+      })
+    ).resolves.toEqual({ stdout: 'ok', stderr: '' });
+    expect(calls().map(([command]) => command)).toEqual([
+      'create',
+      'get',
+      'apply',
     ]);
   });
 

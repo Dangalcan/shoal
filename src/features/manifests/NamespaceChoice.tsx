@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Checkbox } from '../../components/ui';
 import { cn } from '../../lib/utils';
 import { useApi } from '../../services/api-context';
 import type { ManifestApplyOptions } from '../../types.d';
@@ -152,15 +153,9 @@ function NamespaceField({
       >
         {active ? noteAbout(name, problem, list) : ''}
       </p>
-      <label className="apply-modal__create">
-        <input
-          type="checkbox"
-          checked={create}
-          disabled={!active}
-          onChange={(event) => onCreateChange(event.target.checked)}
-        />
+      <Checkbox checked={create} disabled={!active} onChange={onCreateChange}>
         Create the namespace if it does not exist
-      </label>
+      </Checkbox>
     </div>
   );
 }

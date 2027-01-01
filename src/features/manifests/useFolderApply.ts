@@ -79,7 +79,7 @@ export function useFolderApply(
     setRunning(false);
     if (!result.success) {
       // Nothing was tried. The dialog stays: the choice can be changed.
-      errorToast(`Error applying folder: ${result.error}`);
+      errorToast('Error applying folder', { description: result.error });
       return;
     }
     // For the whole folder, the manifests kubectl refused too: what failed

@@ -88,6 +88,8 @@ describe('frame-runtime bootstrap message handler', { shuffle: false }, () => {
       'SearchInput',
       'DataTable',
       'EmptyState',
+      'Checkbox',
+      'Notice',
       'ModalLayout',
     ]) {
       expect(kit[name], name).toBeDefined();

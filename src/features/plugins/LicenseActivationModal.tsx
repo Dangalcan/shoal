@@ -107,8 +107,8 @@ export function LicenseActivationModal({
         </div>
       )}
 
-      <form onSubmit={handleActivate} className="license-modal__form">
-        <div className="form-group">
+      <form onSubmit={handleActivate}>
+        <div className="license-modal__field">
           <label htmlFor="licenseKey">License Key</label>
           <input
             type="text"
@@ -117,7 +117,7 @@ export function LicenseActivationModal({
             onChange={(e) => setLicenseKey(e.target.value.toUpperCase())}
             onBlur={() => setKeyTouched(true)}
             placeholder="PRO-XXXX-XXXX-XXXX"
-            className={`form-input${showKeyError ? ' form-input--error' : ''}`}
+            className={`license-modal__input${showKeyError ? ' license-modal__input--error' : ''}`}
             disabled={loading || !!success}
             autoComplete="off"
             spellCheck={false}
@@ -134,15 +134,13 @@ export function LicenseActivationModal({
           )}
         </div>
 
-        <div className="license-modal__actions">
-          <button
-            type="submit"
-            className="btn btn--primary btn--full"
-            disabled={loading || !keyValid || !!success}
-          >
-            {loading ? 'Activating...' : 'Activate License'}
-          </button>
-        </div>
+        <button
+          type="submit"
+          className="btn btn--primary btn--full"
+          disabled={loading || !keyValid || !!success}
+        >
+          {loading ? 'Activating...' : 'Activate License'}
+        </button>
       </form>
 
       {plugin.manifest.license.type === 'paid' && pricing && (
@@ -159,13 +157,13 @@ export function LicenseActivationModal({
 
       {trialAvailable && !success && (
         <div className="license-modal__trial">
-          <div className="divider">
+          <div className="license-modal__divider">
             <span>OR</span>
           </div>
           <button
             onClick={handleStartTrial}
             disabled={loading}
-            className="btn btn--secondary btn--full btn--icon"
+            className="btn btn--secondary btn--full"
           >
             <Clock size={16} />
             Start {pricing?.trialDays}-Day Free Trial

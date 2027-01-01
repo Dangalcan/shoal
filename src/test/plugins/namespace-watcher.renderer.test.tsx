@@ -384,7 +384,7 @@ describe('namespace-watcher renderer', () => {
     expect(alert).toHaveTextContent('Failed to load namespaces');
     expect(alert).toHaveTextContent('no kubeconfig');
 
-    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('team-a')).toBeInTheDocument();
   });
 

@@ -75,7 +75,11 @@ export function useManifestsPage() {
         id: editingId || undefined,
         name: form.name,
         content: form.content,
-        cluster_context: activeContext || 'default',
+        // With none active, one that is edited keeps its own.
+        cluster_context:
+          activeContext ||
+          manifests.find(({ id }) => id === editingId)?.cluster_context ||
+          'default',
         // Only new manifests land in the current folder; edits keep their location.
         ...(editingId ? {} : { folder_id: currentFolderId }),
       }),

@@ -35,6 +35,7 @@ export function ClusterDetails() {
             <div className="header-actions">
               <NamespaceSelector
                 namespaces={view.namespaces}
+                mustType={view.mustTypeNamespace}
                 selectedNamespace={view.selectedNamespace}
                 onNamespaceChange={view.setSelectedNamespace}
               />

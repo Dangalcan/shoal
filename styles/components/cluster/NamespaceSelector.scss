@@ -29,6 +29,11 @@
     border-top-color: var(--color-primary);
   }
 
+  /* A field to type in has no list to open. */
+  &--typed::after {
+    content: none;
+  }
+
   &:focus-within .namespace-selector-icon {
     color: var(--color-primary);
   }

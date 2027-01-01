@@ -340,6 +340,28 @@ test('Nomad jobs exported as JSON are converted, reviewed and imported @migrate-
   await expect(window.locator('.manifest-card')).toHaveCount(6);
 });
 
+test('a conversion takes away what the one before said @migrate-nomad', async () => {
+  const notAJob = path.join(projectDir, 'not-a-job.json');
+  fs.writeFileSync(notAJob, JSON.stringify({ hello: 'world' }));
+  await openNomad();
+  const select = window.getByRole('button', { name: 'Select job files' });
+  const failure = window
+    .locator('[data-sonner-toast][data-type="error"]')
+    .filter({ hasText: 'not-a-job.json' });
+
+  await answerFilePicker(notAJob);
+  await select.click();
+  await expect(failure).toContainText('This is not a Nomad job');
+
+  await answerFilePicker(path.join(NOMAD_FIXTURES, 'web.json'));
+  await select.click();
+  const review = window.locator('.migration-page__review');
+  await expect(review).toBeVisible({ timeout: 60_000 });
+  // By itself it stays for 4 seconds.
+  await expect(failure).toHaveCount(0, { timeout: 1500 });
+  await review.getByRole('button', { name: 'Start over' }).click();
+});
+
 test('without the nomad CLI the page says what it is for @migrate-nomad', async () => {
   await openNomad();
   test.skip(await nomadFound(), 'nomad is installed on this machine');

@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import { handleError } from '../../lib/error-handler';
 import { errorToast } from '../../lib/error-toast';
 import { useApi } from '../../services/api-context';
-import { useAsyncData } from '../../hooks/useAsyncData';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
+import { useClusterContext } from '../clusters/ClusterContext';
 import { MIGRATION_SOURCES } from './sources';
 import type {
   MigrationConversion,
@@ -49,9 +49,6 @@ export interface UseMigrationResult {
   reset: () => void;
 }
 
-/** No usable kubectl context — getCurrentContext returns this literal. */
-const NO_CONTEXT = 'None';
-
 /**
  * The files that give values to the variables of the files of a source
  * (what Nomad takes as `-var-file`). Picked before those files, kept across
@@ -90,16 +87,25 @@ function useVariableFiles(source: MigrationSource) {
 
 const CONVERSION_FAILED = 'Conversion failed';
 
+/** The toast of the last conversion. It outlives the page. */
+let lastToast: string | number | undefined;
+
 /**
  * Runs a conversion under one toast: loading, then what came of it. A
  * conversion that gave no manifest did not fail (its files only lack
  * values, which the page asks for), and did not succeed either.
+ *
+ * The toast of the conversion before goes away: a failure next to the files
+ * that did convert reads as if it were about them.
  */
 async function convertUnderToast(
   run: () => Promise<Result<MigrationConversion>>,
   texts: { converting: string; converted: string }
 ): Promise<MigrationConversion | null> {
+  // Without an id, dismiss takes away the toasts of the whole app.
+  if (lastToast !== undefined) toast.dismiss(lastToast);
   const id = toast.loading(texts.converting);
+  lastToast = id;
   try {
     const result = await run();
     if (!result.success) {
@@ -247,9 +253,8 @@ function useConversion(source: MigrationSource) {
 /** Review step: save the manifests as a folder of the manifest library. */
 function useManifestImport(conversion: MigrationConversion | null) {
   const api = useApi();
-  const { data: currentContext } = useAsyncData<string>({
-    fetchFn: () => api.getCurrentContext(),
-  });
+  // The one of the sidebar, which can change while the files are on the page.
+  const { currentContext } = useClusterContext();
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] =
     useState<MigrationImportResult | null>(null);
@@ -260,7 +265,7 @@ function useManifestImport(conversion: MigrationConversion | null) {
         errorToast('Nothing to import');
         return { success: false };
       }
-      if (!currentContext || currentContext === NO_CONTEXT) {
+      if (!currentContext) {
         errorToast(
           'No active cluster context. Create or select a cluster first.'
         );
@@ -298,7 +303,13 @@ function useManifestImport(conversion: MigrationConversion | null) {
 
   const clear = useCallback(() => setImportResult(null), []);
 
-  return { currentContext, importing, importResult, importManifests, clear };
+  return {
+    currentContext: currentContext || null,
+    importing,
+    importResult,
+    importManifests,
+    clear,
+  };
 }
 
 /**

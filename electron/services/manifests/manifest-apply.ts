@@ -182,7 +182,10 @@ function refusal(others: NamespacedObject[], namespace: string): Error {
   );
 }
 
-/** Creates the namespace; one that is already there is what was asked for. */
+/**
+ * Creates the namespace; one that is already there is what was asked for. Who
+ * may not create namespaces is told so before being told that it exists.
+ */
 async function ensureNamespace(
   context: string,
   namespace: string
@@ -197,7 +200,15 @@ async function ensureNamespace(
     ]);
   } catch (error: unknown) {
     // The reason the API server gives; kubectl prints it as it comes.
-    if (!stderrOf(error).includes('AlreadyExists')) throw error;
+    const reason = stderrOf(error);
+    if (reason.includes('AlreadyExists')) return;
+    if (
+      reason.includes('(Forbidden)') &&
+      (await namespaceIsThere(context, namespace))
+    ) {
+      return;
+    }
+    throw error;
   }
 }
 

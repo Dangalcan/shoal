@@ -60,8 +60,8 @@
     }
 
     &.active {
-      background: var(--color-info-bg);
-      color: var(--color-primary);
+      background: var(--badge-active-bg);
+      color: var(--badge-active-text);
       font-weight: 700;
 
       .marketplace-sidebar__item-count {
@@ -177,7 +177,6 @@
 }
 
 /* Shared Selects */
-.category-filter select,
 .select-input {
   appearance: none;
   background: var(--bg-primary);
@@ -388,8 +387,8 @@
   &__category {
     font-size: 0.68rem;
     font-weight: 800;
-    color: var(--color-primary);
-    background: var(--color-info-bg);
+    color: var(--badge-active-text);
+    background: var(--badge-active-bg);
     padding: 3px 9px;
     border-radius: 8px;
     text-transform: uppercase;
@@ -439,23 +438,15 @@
     gap: 2px;
 
     &.free {
-      color: var(--color-success);
+      color: var(--badge-success-text);
     }
     &.paid {
-      color: var(--color-warning);
+      color: var(--badge-warning-text);
     }
   }
 
   &__rating {
     margin-top: 2px;
-  }
-
-  &__error {
-    font-size: 0.8rem;
-    color: var(--color-error);
-    padding: 6px 10px;
-    background: var(--color-error-bg);
-    border-radius: 8px;
   }
 
   &__footer {
@@ -512,43 +503,6 @@
       0 0 0 1px inset rgba(255, 255, 255, 0.05);
   }
 
-  .modal-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    padding: var(--spacing-xl) var(--spacing-2xl);
-    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-
-    [data-theme='dark'] & {
-      border-bottom-color: rgba(255, 255, 255, 0.06);
-    }
-  }
-
-  .modal-close-btn {
-    flex-shrink: 0;
-    padding: var(--spacing-sm);
-    margin-top: -0.25rem;
-    margin-right: -0.5rem;
-    background: transparent;
-    border: none;
-    border-radius: 0.625rem;
-    cursor: pointer;
-    color: var(--text-secondary);
-    @include smooth-transition(all, 150ms);
-    @include flex-center();
-
-    &:hover {
-      background: var(--border-color);
-      color: var(--text-primary);
-    }
-  }
-
-  &__title-row {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-lg);
-  }
-
   &__icon {
     width: 76px;
     height: 76px;
@@ -584,19 +538,6 @@
       height: 44px;
       object-fit: contain;
     }
-  }
-
-  .modal-title {
-    font-size: 1.6rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 2px;
-  }
-
-  .modal-subtitle {
-    font-size: 0.95rem;
-    color: var(--text-muted);
-    font-weight: 500;
   }
 
   &__body {
@@ -804,7 +745,7 @@
     .price-free {
       font-size: 1.4rem;
       font-weight: 900;
-      color: var(--color-success);
+      color: var(--badge-success-text);
       letter-spacing: -0.02em;
     }
 
@@ -828,12 +769,12 @@
       font-size: 1.05rem;
       font-weight: 700;
       border-radius: 14px;
-      box-shadow: 0 8px 20px var(--shadow-color, rgba(0, 0, 0, 0.15));
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
       @include smooth-transition(all, 0.3s);
 
       &:hover:not(:disabled) {
         transform: translateY(-3px) scale(1.02);
-        box-shadow: 0 12px 24px var(--shadow-color, rgba(0, 0, 0, 0.25));
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
       }
 
       &:active:not(:disabled) {
@@ -954,22 +895,4 @@
     color: var(--text-muted);
     padding-left: 14px;
   }
-}
-
-/* ── States ────────────────────────────────────────────────── */
-.loading-state,
-.error-state,
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-md);
-  padding: 64px;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.error-state p {
-  color: var(--color-error);
 }

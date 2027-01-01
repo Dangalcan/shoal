@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
+import { toast } from 'sonner';
 import { useNamespaces } from '../../hooks/useNamespaces';
 import { ApiProvider } from '../../services/api-context';
 import { createMockElectronAPI } from '../utils/mocks';
@@ -133,5 +134,34 @@ describe('useNamespaces', () => {
     rerender({ ctx: 'ctx-2' });
     expect(result.current.selectedNamespace).toBe('team-a');
     window.localStorage.removeItem('k8s_desktop_default_namespace');
+  });
+
+  it.each([
+    [
+      'has to type one, with no notification over the field',
+      'kubectl: Error from server (Forbidden): namespaces is forbidden: User "dev" cannot list resource "namespaces"',
+      true,
+    ],
+    [
+      'is told when the cluster does not answer',
+      'kubectl: Unable to connect to the server',
+      false,
+    ],
+  ])('a user %s', async (_what, error, mustType) => {
+    const toastError = vi.spyOn(toast, 'error');
+    mockApi.getNamespaces = vi
+      .fn()
+      .mockResolvedValue({ success: false, error });
+
+    const { result } = renderHook(() => useNamespaces('test-context'), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <ApiProvider api={mockApi}>{children}</ApiProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.error).toBe(error));
+
+    expect(result.current.mustType).toBe(mustType);
+    expect(toastError).toHaveBeenCalledTimes(mustType ? 0 : 1);
+    toastError.mockRestore();
   });
 });

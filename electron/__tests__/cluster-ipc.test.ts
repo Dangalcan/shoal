@@ -42,14 +42,16 @@ vi.mock('../services/cluster/chosen-config-file', () => ({
 }));
 vi.mock('../ipc/pick-files', () => ({ pickFiles: vi.fn() }));
 vi.mock('../services/settings/app-settings', () => ({
-  appSettings: { update: vi.fn() },
+  appSettings: { get: vi.fn(() => ({})), update: vi.fn() },
   assertKubeconfigPath: vi.fn(),
+  missingKubeconfig: vi.fn(async () => null),
 }));
 
 import { registerClusterIpcHandlers } from '../ipc/cluster-ipc';
 import {
   appSettings,
   assertKubeconfigPath,
+  missingKubeconfig,
 } from '../services/settings/app-settings';
 import { safeExec } from '../utils/safe-exec';
 import log from '../logger';
@@ -417,9 +419,19 @@ describe('cluster IPC handlers', () => {
       expect(result).toEqual({ success: true, data: ['kind-dev', 'k3d-test'] });
     });
 
+    it('says when the kubeconfig chosen in Settings is gone', async () => {
+      vi.mocked(missingKubeconfig).mockResolvedValueOnce('/usb/prod.yaml');
+
+      expect(await getHandler('get-clusters')(mockEvent)).toEqual({
+        success: false,
+        error: 'The kubeconfig chosen in Settings is not there: /usb/prod.yaml',
+      });
+      expect(safeExec).not.toHaveBeenCalled();
+    });
+
     it('reads the current context', async () => {
       vi.mocked(safeExec).mockResolvedValue({
-        stdout: 'kind-dev\n',
+        stdout: 'kind-dev\nkind-dev\n',
         stderr: '',
       });
 
@@ -441,7 +453,7 @@ describe('cluster IPC handlers', () => {
         'config',
         'view',
         '-o',
-        'jsonpath={.current-context}',
+        expect.stringContaining('{.current-context}'),
       ]);
       expect(log.error).not.toHaveBeenCalled();
     });

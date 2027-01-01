@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { withoutTerminalCodes } from '../../lib/terminal-codes';
 import { useApi } from '../../services/api-context';
 
 /** Lines kept while following; older ones are dropped. */
@@ -25,7 +26,7 @@ export const EMPTY_LOG_BUFFER: LogBuffer = {
 
 /** Appends streamed lines, keeping only the newest MAX_BUFFERED_LINES. */
 export function appendLogLines(buffer: LogBuffer, lines: string[]): LogBuffer {
-  const all = buffer.lines.concat(lines);
+  const all = buffer.lines.concat(lines.map(withoutTerminalCodes));
   if (all.length <= MAX_BUFFERED_LINES) {
     return { lines: all, truncated: buffer.truncated, source: 'stream' };
   }

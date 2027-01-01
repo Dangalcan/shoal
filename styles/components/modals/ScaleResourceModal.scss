@@ -9,7 +9,7 @@
   &__resource {
     font-size: var(--font-size-sm);
     color: var(--text-primary);
-    font-family: monospace;
+    font-family: var(--font-mono);
   }
 
   &__current {
@@ -19,7 +19,7 @@
 
   &__warning {
     font-size: var(--font-size-xs);
-    color: var(--color-warning);
+    color: var(--badge-warning-text);
   }
 
   &__controls {

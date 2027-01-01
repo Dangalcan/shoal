@@ -10,6 +10,7 @@ import type { Plugin } from '../../../electron/types/plugin-types';
 import { usePlugins } from './PluginProvider';
 import { PluginConfigurationForm } from '../../components/plugins/PluginConfigurationForm';
 import { BaseModal } from '../../components/modals/BaseModal';
+import { LoadingState } from '../../components/ui';
 
 interface PluginSettingsModalProps {
   plugin: Plugin;
@@ -115,9 +116,7 @@ function PluginSettingsDialog({ plugin, onClose }: PluginSettingsModalProps) {
           )}
 
           {loading ? (
-            <div className="plugins__loading">
-              <div className="spinner"></div>
-            </div>
+            <LoadingState label="Loading settings..." />
           ) : (
             <PluginConfigurationForm
               schema={schema}

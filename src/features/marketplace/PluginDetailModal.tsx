@@ -10,6 +10,7 @@ import {
   Clock,
   AlertTriangle,
   X,
+  Loader2,
 } from 'lucide-react';
 import type { MarketplaceEntry } from '../../types';
 import { StarRating } from './StarRating';
@@ -210,7 +211,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
           {purchasing ? (
             <div className="plugin-detail-modal__purchase-row">
               <button className="btn btn--primary btn--full" disabled>
-                <span className="spinner spinner--small" />
+                <Loader2 size={16} className="animate-spin" />
                 {awaitingPayment ? 'Waiting for payment...' : 'Purchasing...'}
               </button>
               {awaitingPayment && (
@@ -256,7 +257,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
             >
               {installing ? (
                 <>
-                  <span className="spinner spinner--small" /> Installing...
+                  <Loader2 size={16} className="animate-spin" /> Installing...
                 </>
               ) : (
                 <>
@@ -313,7 +314,7 @@ export function PluginDetailModal({ entry, onClose }: PluginDetailModalProps) {
             >
               {installing ? (
                 <>
-                  <span className="spinner spinner--small" /> Installing...
+                  <Loader2 size={16} className="animate-spin" /> Installing...
                 </>
               ) : (
                 <>

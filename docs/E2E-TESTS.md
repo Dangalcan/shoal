@@ -22,6 +22,7 @@ e2e/
 │   ├── launch.ts                 # launchApp() + mainWindow(): dev build or packaged app
 │   ├── app.fixture.ts            # Shared Electron launch fixture (app + window)
 │   ├── kubeconfig.ts             # Throwaway kubeconfig files (empty, unreachable contexts)
+│   ├── fake-cluster.ts           # A Kubernetes server for the real kubectl, without Docker
 │   ├── tool-stubs.ts             # Stand-ins for kind, k3d, docker… first on the app's PATH
 │   ├── toasts.ts                 # Waits until no notification covers the page
 │   ├── kubernetes-version.ts     # The Kubernetes version a run asks for, and the one it got
@@ -35,6 +36,8 @@ e2e/
 ├── features/
 │   ├── navigation.spec.ts        # Sidebar navigation, theme toggle, window guards
 │   ├── first-run.spec.ts         # Empty kubeconfig, unreachable context, kubectl missing
+│   ├── startup.spec.ts           # A second start, damaged files, a kubeconfig that is gone, a window that crashes
+│   ├── cluster-answers.spec.ts   # Names with a colon, no permissions, an expired login, 2,000 pods, no cluster
 │   ├── repeated-errors.spec.ts   # A cluster that is down: one readable error, one toast, one log entry
 │   ├── network.spec.ts           # Net log of a first run: only GitHub Releases, no install id
 │   ├── settings.spec.ts          # About & Support, kubeconfig path, preferences across a restart
@@ -48,6 +51,7 @@ e2e/
 │   ├── cluster-details.spec.ts   # Cluster details UI: tabs, sorting, filters, logs, settings; the bundled plugins on the cluster
 │   ├── cluster-workloads.spec.ts # A workload on kind: apply (one manifest, a folder), exec, logs, scale, restart, forward, delete
 │   ├── manifests.spec.ts         # Manifest library: create, edit, Apply dialogs (manifest, folder), templates, folders, move, upload
+│   ├── manifest-editor.spec.ts   # The mouse and the keyboard in the manifest editor: nothing typed is lost
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
 │   ├── nomad-manifests.spec.ts   # The manifests the Nomad converter must give, put to a real API server (dry run)
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
@@ -100,6 +104,16 @@ machine running it; a kind cluster created by the app then writes its context
 into that file too. Every spec that creates a kind cluster does this, and
 ends with a `kind delete cluster` in a `finally` block (or `afterAll`) so a
 failed run leaves no containers behind.
+
+`fake-cluster.ts` is a Kubernetes server in the test itself, for what a real
+cluster hardly ever does: `startFakeCluster()` gives its address for
+`unreachableKubeconfig(contexts, { server })`, `objects` holds what it lists, and
+`access` says what the user may do (`'all'`, `'expired'` or `{ onlyNamespace }`).
+The `kubectl` is the real one, so its messages are too. It needs no Docker and
+runs on Windows and macOS. It lists, reads and deletes a few kinds and checks
+nothing: what Kubernetes accepts is for the specs with a real cluster. Set
+`KUBECACHEDIR` to a temporary folder, or `kubectl` writes what it learnt about
+the server in the home folder.
 
 `tool-stubs.ts` makes the app see a CLI tool as missing (`stubTools({ kind:
 'missing', docker: 'stopped' })`): small stand-ins in a folder that goes

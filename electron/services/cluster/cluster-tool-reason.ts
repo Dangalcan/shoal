@@ -9,7 +9,7 @@
 
 import { getErrorMessage } from '../../utils/error-utils';
 import { stderrOf } from '../../utils/safe-exec';
-import { readableLines } from '../../utils/tool-output';
+import { failureIn, readableLines } from '../../utils/tool-output';
 import type { ClusterTool } from './cluster-tool';
 
 /** kind's steps (`• Preparing nodes ...`) and what it says around them. */
@@ -178,9 +178,11 @@ export function clusterToolReason(
   tool: ClusterTool,
   error: unknown
 ): string | null {
-  const lines = readableLines(stderrOf(error));
-  // Only the first line of stderr is replaced, never safeExec's own words.
-  if (getErrorMessage(error) !== `${tool}: ${lines[0]}`) return null;
-  if (tool === 'docker') return withoutNoise(lines[0]);
+  const stderr = stderrOf(error);
+  const shown = failureIn(stderr);
+  // Only what it took from stderr is replaced, never safeExec's own words.
+  if (!shown || getErrorMessage(error) !== `${tool}: ${shown}`) return null;
+  if (tool === 'docker') return withoutNoise(shown);
+  const lines = readableLines(stderr);
   return tool === 'kind' ? kindReason(lines) : k3dReason(lines);
 }

@@ -198,6 +198,13 @@ failed to start containers: demo-control-plane
         'docker: failed to set up container networking: driver failed programming external connectivity on endpoint demo-control-plane: Bind for 127.0.0.1:4670 failed: port is already allocated',
       ],
       [
+        'a container has its port, in the Docker of a server',
+        `Error response from daemon: driver failed programming external connectivity on endpoint demo-control-plane (5e790f81d4da1281bea71fbefaba0bf2095e744106343f56a2d76770758cd1d3): Bind for 127.0.0.1:4670 failed: port is already allocated
+Error: failed to start containers: demo-control-plane
+`,
+        'docker: driver failed programming external connectivity on endpoint demo-control-plane: Bind for 127.0.0.1:4670 failed: port is already allocated',
+      ],
+      [
         'a program has its port',
         `Error response from daemon: ports are not available: exposing port TCP 127.0.0.1:4670 -> 127.0.0.1:0: listen tcp4 127.0.0.1:4670: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
 failed to start containers: demo-control-plane

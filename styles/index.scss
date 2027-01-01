@@ -15,6 +15,7 @@
 @use 'components/ui/Tabs';
 @use 'components/ui/Field';
 @use 'components/ui/States';
+@use 'components/ui/Notice';
 @use 'components/ui/Table';
 @use 'components/ui/Misc';
 
@@ -23,6 +24,7 @@
 @use 'components/ContextSwitcher';
 @use 'components/ExampleTemplatesModal';
 @use 'components/common/ErrorBoundary';
+@use 'components/common/PageError';
 @use 'components/common/ToolMissingPanel';
 @use 'components/cluster/DetailsHeader';
 @use 'components/cluster/NameSearch';
@@ -74,6 +76,14 @@ body,
   background-color: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-sans);
+}
+
+/* The colour of the browser, half of the one of the text, cannot be read. In
+   the layer, so that a `placeholder:` utility goes over it. */
+@layer components {
+  ::placeholder {
+    color: var(--text-muted);
+  }
 }
 
 /* Global Scrollbar Styles */
