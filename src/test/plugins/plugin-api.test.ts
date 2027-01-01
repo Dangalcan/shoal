@@ -4,7 +4,7 @@
  * The list comes from the types plugins are given: the K8sUI kit and its
  * props, the `k8sPlugin` SDK of the frames, the `context` of index.js, the
  * fields of plugin.json, the permissions, the CSS variables the guide names,
- * and the older `window.electron` and `pluginUIRegistry`. A change to any of them changes the file, and
+ * and `pluginUIRegistry`. A change to any of them changes the file, and
  * `node scripts/compatibility.js check` refuses a line that is gone or
  * different unless compatibility/changes.json says why.
  *
@@ -15,10 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { PLUGIN_PERMISSIONS } from '../../../electron/shared/plugin-permissions';
-import {
-  makeElectronShim,
-  makeRegistryShim,
-} from '../../features/plugins/sandbox/frame-runtime';
+import { makeRegistryShim } from '../../features/plugins/sandbox/frame-runtime';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const KIT = path.join(ROOT, 'src/components/ui/index.ts');
@@ -173,9 +170,6 @@ const lines = [
   ...describeObject(declared(SDK, 'K8sPluginSdk'), 'k8sPlugin'),
   ...kit(),
   ...variables,
-  ...Object.keys(makeElectronShim({} as never)).map(
-    (name) => `window.electron.${name}`
-  ),
   ...Object.keys(makeRegistryShim({ kind: 'page' }, null, () => {})).map(
     (name) => `pluginUIRegistry.${name}`
   ),
@@ -195,7 +189,6 @@ describe('what plugins may use', () => {
       'CSS --color-error-bg',
       'CSS --series-8',
       'CSS --plugin-gradient-enabled',
-      'window.electron.getPods',
       'pluginUIRegistry.registerPage',
     ]) {
       expect(lines).toContain(line);

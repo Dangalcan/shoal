@@ -281,10 +281,20 @@ Add `"renderer": "renderer.js"` to your `plugin.json`. This file is loaded autom
 `renderer.js` runs inside an isolated, opaque-origin iframe with no access to
 the host DOM or to the real IPC bridge. The following globals are injected;
 all host access goes through `window.k8sPlugin` (see API reference), which
-resolves with plain data and throws on failure. A `window.electron` shim that
-mirrors the old `{ success, data }` IPC surface still exists for plugins
-written before the sandbox, but it is legacy: new code and the bundled
-examples use `window.k8sPlugin`.
+resolves with plain data and throws on failure. There is no `window.electron`:
+Shoal 0.10 still gave one to plugins written before the sandbox, and 0.11 took
+it out. To move such a plugin, call the method of `window.k8sPlugin` that does
+the same and use what it gives instead of `result.data`:
+
+| Before (`window.electron`)                                                    | Now (`window.k8sPlugin`)                                          |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `getResources`, `getLogs`, `getCurrentContext`, `deleteResource` and the like | `kubernetes.` with the same name                                  |
+| `saveManifest(manifest)`, `applyManifest(id)`                                 | `manifests.save(manifest)`, `manifests.apply(id)`                 |
+| `helmInstall`, `helmUpgrade`, `helmRollback`, `helmUninstall`                 | `helm.install`, `helm.upgrade`, `helm.rollback`, `helm.uninstall` |
+| `helmRepoAdd`, `helmRepoList`                                                 | `helm.repoAdd`, `helm.repoList`                                   |
+| `getPluginSettings(id)`, `setPluginSettings(id, settings)`                    | `settings.get()`, `settings.set(settings)`                        |
+| `openExternal(url)`                                                           | `ui.openExternal(url)`                                            |
+| `if (!result.success) show(result.error)`                                     | `try { … } catch (error) { show(error.message) }`                 |
 
 | Global                    | Description                                                                       |
 | ------------------------- | --------------------------------------------------------------------------------- |
