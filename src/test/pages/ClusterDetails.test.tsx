@@ -335,7 +335,12 @@ describe('ClusterDetails Page', () => {
           'Restart triggered successfully',
           expect.any(Object)
         );
-        expect(mockApi.getResources).toHaveBeenCalledTimes(3); // Initial + Tab Change + after restart
+        // When the tab opened, and after the restart.
+        expect(
+          vi
+            .mocked(mockApi.getResources)
+            .mock.calls.filter(([args]) => args.resourceType === 'deployments')
+        ).toHaveLength(2);
       });
 
       // StatefulSet restart

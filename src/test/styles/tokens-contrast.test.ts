@@ -87,6 +87,8 @@ const PAIRS: [texts: string[], surfaces: string[]][] = [
   [['--badge-success-text'], ['--badge-success-bg', '--color-success-bg']],
   [['--badge-warning-text'], ['--color-warning-bg']],
   [['--badge-error-text'], ['--color-error-bg']],
+  // The lines of a log that only inform
+  [['--color-info'], ['--bg-primary', '--card-bg']],
   [['--badge-active-text'], ['--badge-active-bg']],
   // The sidebar is dark in both themes
   [

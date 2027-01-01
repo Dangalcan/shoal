@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { clearToasts } from '../fixtures/toasts';
+import { unreachableKubeconfig, writeKubeconfig } from '../fixtures/kubeconfig';
+import type { KubeconfigFile } from '../fixtures/kubeconfig';
+import { startFakeCluster } from '../fixtures/fake-cluster';
+import type { FakeCluster } from '../fixtures/fake-cluster';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -11,7 +15,8 @@ import fs from 'fs';
  * template, folder management, moving a manifest between folders and
  * uploading YAML files, and the Apply dialogs of a manifest and of a folder
  * up to their Cancel. No cluster required (applying is covered by
- * cluster-workloads.spec.ts).
+ * cluster-workloads.spec.ts): the kubeconfig has one context, which a manifest
+ * needs to have somewhere to go, of a server of these tests.
  *
  * The app is launched with an isolated, throwaway userData directory (via the
  * Electron `--user-data-dir` switch) so the manifest SQLite database starts
@@ -25,6 +30,8 @@ const MANIFEST_NAME = `e2e-manifest-${RUN_ID}`;
 const FOLDER_NAME = `e2e-folder-${RUN_ID}`;
 
 let userDataDir: string;
+let cluster: FakeCluster;
+let kubeconfig: KubeconfigFile;
 
 const SAMPLE_YAML = `apiVersion: v1
 kind: ConfigMap
@@ -39,7 +46,18 @@ let window: Page;
 
 test.beforeAll(async () => {
   userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-manifests-'));
-  app = await launchApp({ userDataDir });
+  cluster = await startFakeCluster();
+  kubeconfig = writeKubeconfig(
+    'manifests',
+    unreachableKubeconfig('e2e-manifests', { server: cluster.server })
+  );
+  app = await launchApp({
+    userDataDir,
+    env: {
+      KUBECONFIG: kubeconfig.file,
+      KUBECACHEDIR: path.join(kubeconfig.dir, 'cache'),
+    },
+  });
   window = await mainWindow(app);
 
   await window.getByRole('link', { name: 'Manifests' }).click();
@@ -49,8 +67,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app.close();
-  fs.rmSync(userDataDir, { recursive: true, force: true });
+  await app?.close();
+  cluster?.close();
+  for (const dir of [userDataDir, kubeconfig?.dir]) {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('creates a manifest through the editor modal @edit-manifests', async () => {

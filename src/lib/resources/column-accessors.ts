@@ -279,4 +279,35 @@ export const readyOfReplicas: FieldColumn = {
     `${num(at(r, 'status', 'readyReplicas')) ?? 0} / ${num(at(r, 'spec', 'replicas')) ?? 0}`,
 };
 
+/** The readiness gates of a pod, and whether the condition of each is true. */
+const gatesOf = (r: K8sResource) => {
+  const isTrue = new Set(
+    records(at(r, 'status', 'conditions'))
+      .filter((condition) => condition.status === 'True')
+      .map((condition) => condition.type)
+  );
+  return strings(
+    records(at(r, 'spec', 'readinessGates')).map((gate) => gate.conditionType)
+  ).map((name) => ({ name, met: isTrue.has(name) }));
+};
+
+/** How many readiness gates are met (`1/2`), and which ones in the tooltip. */
+export const readinessGates: FieldColumn = orNone({
+  value: (r) => {
+    const gates = gatesOf(r);
+    return gates.length > 0 ? gates.filter(({ met }) => met).length : undefined;
+  },
+  text: (r) => {
+    const gates = gatesOf(r);
+    return gates.length > 0
+      ? `${gates.filter(({ met }) => met).length}/${gates.length}`
+      : undefined;
+  },
+  title: (r) =>
+    joined(
+      gatesOf(r).map(({ name, met }) => `${name}: ${met ? 'met' : 'not met'}`),
+      ', '
+    ),
+});
+
 export const webhookCount = countAt('webhooks');

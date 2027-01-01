@@ -14,6 +14,7 @@ import { Result } from '../../types/result';
 import { ClusterContextValue } from './types';
 import { isToolMissingMessage } from '../../lib/tool-errors';
 import { useClusterPower } from './useClusterPower';
+import { useContextNamespaces } from './useContextNamespaces';
 
 const ClusterContext = createContext<ClusterContextValue | null>(null);
 
@@ -41,6 +42,7 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
   });
 
   const power = useClusterPower(clusters ?? []);
+  const contextNamespaces = useContextNamespaces(clusters);
 
   // Fetch current context on mount and after cluster list changes
   useEffect(() => {
@@ -126,6 +128,7 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     loading,
     clustersError: error && !isToolMissingMessage(error) ? error : null,
     currentContext,
+    contextNamespaces,
     switching,
     deleting,
     fetchClusters,

@@ -58,6 +58,8 @@ describe('folderApplyProblem', () => {
     expect(folderApplyProblem([])).toBe(
       'This folder has no manifests to apply'
     );
+    const none = { ...library[0]!, cluster_context: '' };
+    expect(folderApplyProblem([library[0]!, none])).toBeNull();
     expect(folderApplyProblem(library.slice(3))).toBe(
       'This folder has manifests of 2 clusters (kind-dev, prod). A folder is applied to one cluster: apply them one by one.'
     );

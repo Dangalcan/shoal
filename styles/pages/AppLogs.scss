@@ -1,4 +1,5 @@
 /* AppLogs.scss — Shoal's own log */
+@use 'sass:list';
 @use '../mixins' as *;
 
 .app-logs {
@@ -140,30 +141,26 @@
     font-size: var(--font-size-xs);
     line-height: 1.25rem;
     color: var(--text-primary);
-
-    &--error {
-      background-color: var(--color-error-bg);
-    }
-
-    &--warn {
-      background-color: var(--color-warning-bg);
-    }
   }
 
   &__time,
-  &__level,
   &__source {
     color: var(--text-secondary);
   }
 
-  &__entry--error &__level {
-    font-weight: 700;
-    color: var(--badge-error-text);
+  @each $level, $colors in $log-levels {
+    &__entry--#{$level} {
+      background-color: list.nth($colors, 2);
+    }
+
+    &__entry--#{$level} &__level {
+      color: list.nth($colors, 1);
+    }
   }
 
+  &__entry--error &__level,
   &__entry--warn &__level {
     font-weight: 700;
-    color: var(--badge-warning-text);
   }
 
   &__source,

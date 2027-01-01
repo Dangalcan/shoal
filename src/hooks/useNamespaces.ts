@@ -6,7 +6,8 @@ import { useLocalStorage } from './useLocalStorage';
 
 interface UseNamespacesResult {
   namespaces: string[];
-  selectedNamespace: string;
+  /** Null until it is known where to start. */
+  selectedNamespace: string | null;
   setSelectedNamespace: (ns: string) => void;
   /** The user may not list the namespaces, and has to type one. */
   mustType: boolean;
@@ -14,7 +15,7 @@ interface UseNamespacesResult {
   error: string | null;
 }
 
-/** A namespace the user picked, with the context and default it was picked under. */
+/** A namespace the user picked, with what it was picked in place of. */
 interface NamespaceChoice {
   contextName: string | undefined;
   defaultNamespace: string;
@@ -24,8 +25,15 @@ interface NamespaceChoice {
 /** The user may not list the namespaces. */
 const isForbidden = (message: string) => /\bforbidden\b/i.test(message);
 
+/**
+ * The namespaces of a cluster and the one that is selected. It starts from the
+ * Default Namespace of Settings or, with none, from the one that the kubeconfig
+ * gives to the context (`contextNamespace`: undefined when it gives none, null
+ * while that is not known), as kubectl does. With neither, from all of them.
+ */
 export function useNamespaces(
-  contextName: string | undefined
+  contextName: string | undefined,
+  contextNamespace?: string | null
 ): UseNamespacesResult {
   const api = useApi();
   const [defaultNamespace] = useLocalStorage<string>(
@@ -33,15 +41,16 @@ export function useNamespaces(
     ''
   );
   // The selection is derived: it holds while the context and the default
-  // setting stay the same, and falls back to the default (or "all") as soon
-  // as either changes.
+  // setting stay the same, and falls back to where it starts as soon as either
+  // changes.
   const [choice, setChoice] = useState<NamespaceChoice | null>(null);
   const selectedNamespace =
     choice &&
     choice.contextName === contextName &&
     choice.defaultNamespace === defaultNamespace
       ? choice.namespace
-      : defaultNamespace || 'all';
+      : defaultNamespace ||
+        (contextNamespace === null ? null : contextNamespace || 'all');
   const setSelectedNamespace = useCallback(
     (namespace: string) =>
       setChoice({ contextName, defaultNamespace, namespace }),
