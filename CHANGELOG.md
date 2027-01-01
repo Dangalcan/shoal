@@ -112,6 +112,11 @@ All notable changes to Shoal are documented here. The format follows
 - The Last Seen column of the Events table shows how long ago an event was
   last seen (`29s`, `5m30s`, `3d4h`), as `kubectl get events` does, instead of
   the local date and time.
+- The Readiness Gates column of the Pods table shows how many are met (`1/2`), as
+  `kubectl get pods -o wide` does. Their names, and which ones are met, are in the
+  tooltip.
+- The notification of Resource Monitor about pods that restart too much names the
+  five that restarted most, and counts the rest. It named all of them.
 - The buttons of a row of the resource tables show at the end of the row, over
   the last columns, and stay in sight when the table scrolls to the side. They
   were beside the name and took its room, also while they were hidden.
@@ -200,6 +205,13 @@ All notable changes to Shoal are documented here. The format follows
 - Escape closes only the dialog on top when there are several, such as the
   question about restarting that comes when an image is loaded. It closed all of
   them, and what was typed in the ones below was lost.
+- The **Live Pulse** widget of the Dashboard says that no context is active, or
+  why it could not read the pods. It showed zeros, as if the cluster had none. It
+  does not show a CPU of zero any more in a cluster without a metrics server.
+- A context with `%2F` in its name opens its own page. It opened the one of the
+  context with a `/` in that place.
+- When a helm command fails, the tables show at once what it had changed. They
+  could show what was there before for five seconds.
 - Describe, YAML and Delete work on objects with a colon or an at sign in their
   name, such as the ClusterRole `system:node`. They said that the name was not
   valid.
