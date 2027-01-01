@@ -1018,31 +1018,83 @@ describe('start-up activation budget', () => {
     expect(await pending).toBe(false);
   });
 
-  it('initialize moves on when a plugin keeps activating', async () => {
+  /** Starts the app with these plugins; `activated` has the order. */
+  function start(
+    plugins: { id: string; dependencies?: Record<string, string> }[],
+    activate: (id: string) => Promise<void>
+  ) {
     const manager = new PluginManager();
     vi.mocked(pluginRegistry.initialize).mockResolvedValue(undefined);
     vi.mocked(pluginLoader.discoverPlugins).mockResolvedValue([]);
-    vi.mocked(pluginRegistry.getEnabledPlugins).mockReturnValue([
-      { manifest: { id: 'slow' }, config: { enabled: true } } as any,
-      { manifest: { id: 'fast' }, config: { enabled: true } } as any,
-    ]);
-    const activateSpy = vi
-      .spyOn(
-        manager as unknown as { activatePlugin: (id: string) => Promise<void> },
-        'activatePlugin'
-      )
-      .mockImplementation(async (id) => {
-        // A hanging activation is the point of this test.
-        if (id === 'slow') await new Promise(() => {});
-      });
+    vi.mocked(pluginRegistry.getEnabledPlugins).mockReturnValue(
+      plugins.map((manifest) => ({ manifest }) as any)
+    );
+    const activated: string[] = [];
+    vi.spyOn(
+      manager as unknown as { activatePlugin: (id: string) => Promise<void> },
+      'activatePlugin'
+    ).mockImplementation((id) => {
+      activated.push(id);
+      return activate(id);
+    });
+    return { init: manager.initialize(), activated };
+  }
+  const never = () => new Promise<void>(() => {});
+
+  it('activates a plugin after the ones it needs, and the rest at once', async () => {
+    const { init, activated } = start(
+      [
+        { id: 'page', dependencies: { base: '^1.0.0' } },
+        { id: 'base' },
+        { id: 'other' },
+      ],
+      (id) =>
+        id === 'base'
+          ? new Promise((resolve) => setTimeout(resolve, 1_000))
+          : Promise.resolve()
+    );
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(activated).toEqual(['base', 'other']);
+    await vi.advanceTimersByTimeAsync(1);
+    await init;
+    expect(activated).toEqual(['base', 'other', 'page']);
+  });
+
+  it('activates a plugin all the same when one it needs fails or hangs', async () => {
+    const { init, activated } = start(
+      [
+        { id: 'after-failed', dependencies: { failed: '*' } },
+        { id: 'after-hung', dependencies: { hung: '*', 'not-enabled': '*' } },
+        { id: 'failed' },
+        { id: 'hung' },
+      ],
+      (id) =>
+        id === 'hung'
+          ? never()
+          : id === 'failed'
+            ? Promise.reject(new Error('no cluster'))
+            : Promise.resolve()
+    );
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(activated).toEqual(['failed', 'hung', 'after-failed']);
+    await vi.advanceTimersByTimeAsync(STARTUP_ACTIVATION_WAIT_MS);
+    await init;
+    expect(activated).toContain('after-hung');
+  });
+
+  it('initialize moves on when a plugin keeps activating', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const init = manager.initialize();
-    await vi.advanceTimersByTimeAsync(STARTUP_ACTIVATION_WAIT_MS + 1);
+    const { init, activated } = start([{ id: 'slow' }, { id: 'fast' }], (id) =>
+      id === 'slow' ? never() : Promise.resolve()
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(activated).toEqual(['slow', 'fast']);
+    await vi.advanceTimersByTimeAsync(STARTUP_ACTIVATION_WAIT_MS);
     await init;
 
-    expect(activateSpy).toHaveBeenCalledWith('slow');
-    expect(activateSpy).toHaveBeenCalledWith('fast');
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('slow is still activating')
     );

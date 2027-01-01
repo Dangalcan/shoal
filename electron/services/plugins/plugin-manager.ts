@@ -72,7 +72,7 @@ const LIFECYCLE_HOOKS = new Set([
   'afterDeactivate',
 ]);
 
-/** How long start-up waits for one plugin to activate before moving on. */
+/** How long start-up waits for the plugins, and one plugin for what it needs. */
 export const STARTUP_ACTIVATION_WAIT_MS = 5_000;
 
 /**
@@ -133,25 +133,7 @@ export class PluginManager {
         `[PluginManager] Auto-enabling ${enabledPlugins.length} plugins`
       );
 
-      for (const plugin of enabledPlugins) {
-        const pluginId = plugin.manifest.id;
-        const activation = this.activatePlugin(pluginId).catch(
-          (error: unknown) => {
-            log.error(
-              `[PluginManager] Failed to auto-enable ${pluginId}:`,
-              getErrorMessage(error)
-            );
-          }
-        );
-        // A plugin whose activate() hangs (kubectl waiting on an unreachable
-        // cluster, a credential prompt) must not hold up the others: it keeps
-        // activating in the background and the UI follows its state events.
-        if (!(await settledWithin(activation, STARTUP_ACTIVATION_WAIT_MS))) {
-          log.warn(
-            `[PluginManager] ${pluginId} is still activating after ${STARTUP_ACTIVATION_WAIT_MS} ms; continuing start-up`
-          );
-        }
-      }
+      await this.activateAtStart(enabledPlugins);
 
       this.initialized = true;
       log.info('[PluginManager] Plugin system initialized successfully');
@@ -162,6 +144,45 @@ export class PluginManager {
       );
       throw error;
     }
+  }
+
+  /**
+   * Activates the plugins at the same time, each one after the ones it needs.
+   * Most of what one takes is its process starting, and one that hangs (kubectl
+   * waiting on an unreachable cluster, a credential prompt) holds up nobody but
+   * those: it keeps activating and the UI follows its state events.
+   */
+  private async activateAtStart(plugins: Plugin[]): Promise<void> {
+    const activations = new Map<string, Promise<unknown>>();
+    const activate = async ({ manifest }: Plugin): Promise<void> => {
+      const needed = Object.keys(manifest.dependencies ?? {}).flatMap(
+        (id) => activations.get(id) ?? []
+      );
+      await settledWithin(Promise.all(needed), STARTUP_ACTIVATION_WAIT_MS);
+      await this.activatePlugin(manifest.id);
+    };
+    for (const plugin of plugins) {
+      const { id } = plugin.manifest;
+      // In a later turn, when the map has them all.
+      const activation = Promise.resolve(plugin).then(activate);
+      activations.set(
+        id,
+        activation.catch((error: unknown) => {
+          log.error(
+            `[PluginManager] Failed to auto-enable ${id}:`,
+            getErrorMessage(error)
+          );
+        })
+      );
+    }
+    await Promise.all(
+      Array.from(activations, async ([id, activation]) => {
+        if (await settledWithin(activation, STARTUP_ACTIVATION_WAIT_MS)) return;
+        log.warn(
+          `[PluginManager] ${id} is still activating after ${STARTUP_ACTIVATION_WAIT_MS} ms; continuing start-up`
+        );
+      })
+    );
   }
 
   private async registerPlugins(): Promise<void> {

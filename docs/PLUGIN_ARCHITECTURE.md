@@ -298,13 +298,13 @@ All plugin-related IPC methods are exposed on `window.electron`. See [API_REFERE
 ```
 
 Start-up does not wait for the plugins: the window opens first and the
-enabled plugins are then activated one at a time, each with a 5-second budget
-(`STARTUP_ACTIVATION_WAIT_MS` in `plugin-manager.ts`). A plugin whose
+enabled plugins are then activated at the same time, each one after the plugins
+it depends on. Start-up, and a plugin for the ones it needs, waits 5 seconds at
+most (`STARTUP_ACTIVATION_WAIT_MS` in `plugin-manager.ts`). A plugin whose
 `activate()` takes longer (a `kubectl` call against an unreachable cluster,
-say) keeps activating in the background while the next one starts, and the
-renderer follows every state change through the `plugin-state-changed` event
-(`onPluginStateChanged` in the API reference), so the plugin list and the
-sidebar catch up when it finishes.
+say) keeps activating in the background, and the renderer follows every state
+change through the `plugin-state-changed` event (`onPluginStateChanged` in the
+API reference), so the plugin list and the sidebar catch up when it finishes.
 
 Two more things follow from plugins starting before the page. A notification
 a plugin raises in those first seconds has no listener yet, so
