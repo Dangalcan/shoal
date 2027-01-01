@@ -274,6 +274,62 @@ describe('ManifestDatabase', () => {
     });
   });
 
+  describe('setFolderContext', () => {
+    const contexts = () =>
+      Object.fromEntries(
+        manifestDb.getManifests().map((m) => [m.name, m.cluster_context])
+      );
+
+    it('moves what Apply folder applies: what is directly inside, whatever its context', () => {
+      const shop = manifestDb.saveFolder({ name: 'shop' });
+      const inner = manifestDb.saveFolder({ name: 'inner', parent_id: shop });
+      saveManifest('own', shop, 'kind-test');
+      saveManifest('gone', shop, 'deleted-long-ago');
+      saveManifest('none', shop, '');
+      saveManifest('there', shop, 'prod');
+      saveManifest('nested', inner, 'kind-test');
+      saveManifest('loose', null, 'kind-test');
+
+      // The one that was there does not count.
+      expect(manifestDb.setFolderContext(shop, 'prod')).toBe(3);
+      expect(contexts()).toEqual({
+        own: 'prod',
+        gone: 'prod',
+        none: 'prod',
+        there: 'prod',
+        nested: 'kind-test',
+        loose: 'kind-test',
+      });
+
+      expect(manifestDb.setFolderContext(shop, 'prod')).toBe(0);
+      expect(manifestDb.setFolderContext(shop, '')).toBe(4);
+      expect(contexts()).toMatchObject({ own: '', there: '' });
+    });
+
+    it('moves none of them when one cannot be written', () => {
+      const shop = manifestDb.saveFolder({ name: 'shop' });
+      saveManifest('a', shop);
+      saveManifest('b', shop);
+      const other = new Database(dbFile());
+      other.exec(`
+        CREATE TRIGGER refuse_b BEFORE UPDATE ON manifests WHEN OLD.name = 'b'
+        BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END
+      `);
+      other.close();
+
+      expect(() => manifestDb.setFolderContext(shop, 'prod')).toThrow(
+        'disk I/O error'
+      );
+      expect(contexts()).toEqual({ a: 'kind-test', b: 'kind-test' });
+    });
+
+    it('refuses a folder that is not there', () => {
+      expect(() => manifestDb.setFolderContext(999, 'prod')).toThrow(
+        'Folder not found'
+      );
+    });
+  });
+
   describe('applyManifest', () => {
     /** The temp file kubectl was given, read while the command "runs". */
     function captureKubectlInput() {

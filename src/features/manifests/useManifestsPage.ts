@@ -10,6 +10,7 @@ import { useManifestImport } from './useManifestImport';
 import { useManifestActions } from './useManifestActions';
 import { useApplyNamespaceMemory } from './apply-namespace-memory';
 import { useFolderApply } from './useFolderApply';
+import { useFolderContext } from './useFolderContext';
 import { useManifestFolderDialogs } from './useManifestFolderDialogs';
 
 /** Folder id to the number of manifests and subfolders directly inside. */
@@ -44,19 +45,10 @@ function contextsBeside(
   return contextsOf(visible.filter(({ id }) => id !== editingId));
 }
 
-/**
- * The manifest library page: the manifests of the current folder, the
- * folder tree and its dialogs, the editor, file import, apply (one manifest
- * or a whole folder) and delete.
- */
-export function useManifestsPage() {
+/** Every manifest of the library, in all the folders. */
+function useManifestList() {
   const api = useApi();
-  const {
-    data: manifestsData,
-    loading,
-    error: manifestsError,
-    refetch: fetchManifests,
-  } = useAsyncData<Manifest[]>({
+  const { data, loading, error, refetch } = useAsyncData<Manifest[]>({
     fetchFn: async () => {
       const result = await api.getManifests();
       if (!result.success) {
@@ -66,7 +58,23 @@ export function useManifestsPage() {
     },
     errorTitle: 'Failed to fetch manifests',
   });
-  const manifests = useMemo(() => manifestsData ?? [], [manifestsData]);
+  const manifests = useMemo(() => data ?? [], [data]);
+  return { manifests, loading, error, refetch };
+}
+
+/**
+ * The manifest library page: the manifests of the current folder, the
+ * folder tree and its dialogs, the editor, file import, apply (one manifest
+ * or a whole folder) and delete.
+ */
+export function useManifestsPage() {
+  const api = useApi();
+  const {
+    manifests,
+    loading,
+    error: manifestsError,
+    refetch: fetchManifests,
+  } = useManifestList();
 
   const folders = useManifestFolders({ onManifestsChanged: fetchManifests });
   const { currentFolderId, foldersError, refetchFolders } = folders;
@@ -113,6 +121,7 @@ export function useManifestsPage() {
   const applyMemory = useApplyNamespaceMemory();
   const actions = useManifestActions(fetchManifests, applyMemory);
   const folderApply = useFolderApply(manifests, applyMemory);
+  const folderContext = useFolderContext(manifests, fetchManifests);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
 
   const visibleManifests = useMemo(
@@ -145,6 +154,7 @@ export function useManifestsPage() {
     importer,
     actions,
     folderApply,
+    folderContext,
     isExamplesOpen,
     setIsExamplesOpen,
   };

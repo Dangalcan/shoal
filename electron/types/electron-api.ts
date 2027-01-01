@@ -337,6 +337,14 @@ export interface ElectronAPI {
     id: number,
     parentId: number | null
   ) => Promise<Result<boolean>>;
+  /**
+   * Gives one context ('' for none) to every manifest directly inside a
+   * folder, all at once, and says how many were of another one.
+   */
+  setManifestFolderContext: (
+    folderId: number,
+    context: string
+  ) => Promise<Result<number>>;
 
   // Migration (to Kubernetes, by source)
   migrationSelectFiles: (

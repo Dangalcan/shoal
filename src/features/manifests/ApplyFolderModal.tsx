@@ -10,10 +10,8 @@ import type {
 } from '../../types.d';
 import type { RecalledNamespace } from './apply-namespace-memory';
 import { ContextChoice, contextsOf, useContextChoice } from './ContextChoice';
+import { manifestCount } from './folder-manifests';
 import { NamespaceChoice, useNamespaceChoice } from './NamespaceChoice';
-
-const manifestCount = (count: number) =>
-  `${count} manifest${count === 1 ? '' : 's'}`;
 
 function Outcomes({ outcomes }: { outcomes: ManifestApplyOutcome[] }) {
   const failed = outcomes.filter((outcome) => !outcome.applied).length;

@@ -33,6 +33,7 @@ vi.mock('../database', () => ({
     deleteFolder: vi.fn(),
     moveManifest: vi.fn(),
     moveFolder: vi.fn(),
+    setFolderContext: vi.fn(),
   },
 }));
 
@@ -307,6 +308,39 @@ describe('manifests-ipc folder handlers', () => {
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/invalid manifest id/i);
       expect(manifestDb.moveManifest).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('set-manifest-folder-context', () => {
+    it.each(['prod', ''])(
+      'gives the context "%s" to a folder, and says how many changed',
+      async (context) => {
+        vi.mocked(manifestDb.setFolderContext).mockReturnValue(3);
+
+        const result = await getHandler('set-manifest-folder-context')(
+          mockEvent,
+          4,
+          context
+        );
+
+        expect(result).toEqual({ success: true, data: 3 });
+        expect(manifestDb.setFolderContext).toHaveBeenCalledWith(4, context);
+      }
+    );
+
+    it.each([
+      ['a bad folder id', ['4', 'prod'], /invalid folder id/i],
+      ['no context at all', [4, undefined], /invalid cluster context/i],
+      ['a context that is too long', [4, 'x'.repeat(201)], /cluster context/i],
+    ])('refuses %s', async (_what, args, why) => {
+      const result = await getHandler('set-manifest-folder-context')(
+        mockEvent,
+        ...args
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(why);
+      expect(manifestDb.setFolderContext).not.toHaveBeenCalled();
     });
   });
 

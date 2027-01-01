@@ -256,7 +256,13 @@ To move it, open it in the editor and choose another **Context**. That is the on
 
 - Moving a manifest does nothing in the clusters. If you applied it to the old one, it is still there, and the editor says so: delete it from that cluster if you do not want it in both.
 - When its context is no longer in the kubeconfig, the editor shows it as **not in the kubeconfig**. It keeps that name until you choose another one.
-- A folder is applied to one cluster. The editor warns you when the folder also has manifests of another one, because then you can only apply them one by one.
+- A folder is applied to one cluster. The editor warns you when the folder also has manifests of another one, because then it cannot be applied as a whole.
+
+To move all the manifests of a folder at once, open it and click **Change context**, beside **Apply folder**. The dialog says how many there are of each context and asks where they go: another context, or **None**. Then:
+
+- It moves what **Apply folder** applies: every manifest directly inside the folder, whatever its context. That includes those without one and those whose context is no longer in the kubeconfig. The ones of its subfolders stay as they are: open the subfolder to move them.
+- All of them move, or none if something fails.
+- As with one manifest, nothing changes in the clusters: what you applied to the old one is still there, and the dialog says so.
 
 ### Applying a Manifest
 
@@ -265,7 +271,7 @@ Click the **play** icon (▶) next to a manifest. A dialog names the manifest an
 - **As written in the manifest**: `kubectl apply` as the file says. Objects that name no namespace go to the default one of the context.
 - **Into this namespace**: the objects that name no namespace go to the one you type or pick from the cluster's (`kubectl apply -n`). Tick **Create the namespace if it does not exist** for a new one. This is how the manifests of a migration, which name no namespace, are kept together. A manifest with objects that name another namespace is not applied this way, so that it is never split between two: apply it as written, or take the namespace out of it.
 
-It also asks for the context when the manifest has none, and when its own is no longer in the kubeconfig. The answer is for that time: the manifest stays as it was, and Shoal asks again the next time, unless you give it one in the editor.
+It also asks for the context when the manifest has none, and when its own is no longer in the kubeconfig. The answer is for that time: the manifest stays as it was, and Shoal asks again the next time, unless you give it one in the editor or with **Change context** in its folder.
 
 **Apply** runs kubectl against the manifest's context. A toast reports the result, with kubectl's error message when the apply fails; the dialog then stays open for another try. The next time, the dialog starts from the namespace that manifest went to, and offers the last one used in that cluster.
 
@@ -279,7 +285,7 @@ The dialog lists the manifests and asks the same question as for one manifest: *
 - Each manifest gets its own result. One that kubectl refuses does not stop the ones after it; the dialog ends with the list of manifests, what kubectl answered for each and how many could not be applied. Fix those and apply the folder again: applying what is already there changes nothing.
 - With a namespace chosen, nothing is applied at all when one of the manifests names another namespace, or when the namespace does not exist and you did not ask for it to be created.
 
-A folder is applied to one cluster. Manifests without a context go with the others, and if none has one, the dialog asks for it. If its manifests belong to different contexts, Shoal says so and applies nothing: apply them one by one, [give them the same context](#moving-a-manifest-to-another-cluster), or keep the manifests of each cluster in a folder of their own.
+A folder is applied to one cluster. Manifests without a context go with the others, and if none has one, the dialog asks for it. If its manifests belong to different contexts, Shoal says so and applies nothing: move them all to one with [**Change context**](#moving-a-manifest-to-another-cluster), apply them one by one, or keep the manifests of each cluster in a folder of their own.
 
 ### Deleting a Manifest
 

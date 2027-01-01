@@ -261,6 +261,25 @@ class ManifestDatabase {
     if (result.changes === 0) throw new Error('Folder not found');
   }
 
+  /**
+   * Gives a context ('' for none) to the manifests directly inside a folder,
+   * the ones that `applyManifestFolder` applies. It is one statement: all of
+   * them change, or none.
+   *
+   * @returns how many were of another one
+   */
+  setFolderContext(folderId: number, context: string): number {
+    this.ensureInitialized();
+    this.assertFolderExists(folderId);
+    return this.db!.prepare(
+      `
+      UPDATE manifests
+      SET cluster_context = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE folder_id = ? AND cluster_context <> ?
+    `
+    ).run(context, folderId, context).changes;
+  }
+
   private assertFolderExists(id: number): void {
     const exists = this.db!.prepare(
       'SELECT 1 FROM manifest_folders WHERE id = ?'

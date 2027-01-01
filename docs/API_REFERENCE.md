@@ -556,6 +556,13 @@ Moves a folder under a new parent, or to the root when `parentId` is `null`. Mov
 - **Parameters**: `id`: `number`, `parentId`: `number | null`
 - **Returns**: `Promise<Result<boolean>>`
 
+### `setManifestFolderContext(folderId, context)`
+
+Gives one context to every manifest directly inside a folder (not the ones of its subfolders), whatever the one they had: the manifests that `applyManifestFolder` applies. It is one write to the database: all of them change, or none. Nothing changes in the clusters.
+
+- **Parameters**: `folderId`: `number`, `context`: `string` (the name of a context, which is not checked against the kubeconfig; empty for none)
+- **Returns**: `Promise<Result<number>>` (how many manifests were of another context)
+
 ---
 
 ## Plugin System
