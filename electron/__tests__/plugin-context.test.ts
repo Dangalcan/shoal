@@ -360,15 +360,26 @@ describe('Plugin Context', () => {
       vi.mocked(fs.writeFile).mockResolvedValue(undefined);
 
       await context.kubernetes.updateResource('pods', 'p1', { kind: 'Pod' });
-      expect(fs.writeFile).toHaveBeenCalled();
+
+      const file = vi.mocked(fs.writeFile).mock.calls[0]![0];
+      expect(mockSafeExec).toHaveBeenCalledExactlyOnceWith(
+        'kubectl',
+        expect.arrayContaining(['apply', '-f', file])
+      );
     });
 
     it('deleteResource should handle namespace', async () => {
       mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
 
-      await context.kubernetes.deleteResource('nodes', 'n1', '');
-      await context.kubernetes.deleteResource('pods', 'p1', 'default');
-      expect(mockSafeExec).toHaveBeenCalledTimes(2);
+      await context.kubernetes.deleteResource('nodes', 'p1', '');
+      await context.kubernetes.deleteResource('pods', 'p1', 'shop');
+
+      const [node, one] = mockSafeExec.mock.calls.map(([, args]) => args);
+      expect(node).toEqual(expect.arrayContaining(['delete', 'nodes', 'p1']));
+      expect(node).not.toContain('-n');
+      expect(one).toEqual(
+        expect.arrayContaining(['delete', 'pods', 'p1', '-n', 'shop'])
+      );
     });
 
     it('executeCommand should call kubectl exec', async () => {

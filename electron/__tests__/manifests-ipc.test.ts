@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain } from 'electron';
+
 import { registerManifestsIpcHandlers } from '../ipc/manifests-ipc';
 import { manifestDb } from '../database';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import { getHandler } from './ipc-handlers';
 
 vi.mock('../logger', () => ({
   default: {
@@ -35,20 +36,7 @@ vi.mock('../database', () => ({
   },
 }));
 
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 describe('manifests-ipc manifest CRUD handlers', () => {
   beforeEach(() => {
@@ -329,7 +317,7 @@ describe('manifests-ipc folder handlers', () => {
     });
 
     it('surfaces database errors as failures', async () => {
-      vi.mocked(manifestDb.moveFolder).mockImplementation(() => {
+      vi.mocked(manifestDb.moveFolder).mockImplementationOnce(() => {
         throw new Error('Cannot move a folder into its own descendant');
       });
 
@@ -342,9 +330,6 @@ describe('manifests-ipc folder handlers', () => {
     it.each([null, undefined])(
       'moves a folder to the root with a %s parent',
       async (parentId) => {
-        // clearAllMocks keeps the throwing implementation of the test above.
-        vi.mocked(manifestDb.moveFolder).mockImplementation(() => undefined);
-
         const result = await getHandler('move-manifest-folder')(
           mockEvent,
           4,

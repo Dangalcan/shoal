@@ -60,9 +60,9 @@ describe('AppLogList', () => {
   }
 
   it('shows time, level, source and message of each entry', () => {
-    render(<AppLogList rows={[row(1), WITH_STACK]} query="" />);
+    render(<AppLogList rows={[row(0), WITH_STACK]} query="" />);
     const [first, second] = screen.getAllByTestId('app-log-entry');
-    expect(first).toHaveTextContent('14:18:09.580infoMainmessage 1');
+    expect(first).toHaveTextContent('14:18:09.580infoMainmessage 0');
     expect(second).toHaveTextContent('error');
     expect(second).toHaveClass('app-logs__entry--error');
   });

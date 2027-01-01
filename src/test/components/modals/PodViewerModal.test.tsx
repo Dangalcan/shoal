@@ -113,23 +113,13 @@ describe('PodViewerModal', () => {
     });
   });
 
-  it('should handle API exception (unhandled rejection)', async () => {
+  it('shows why the call itself failed', async () => {
     mockElectronAPI.getPods.mockRejectedValue(new Error('Network error'));
 
-    // Note: The component logic:
-    // window.electron.getPods(clusterName).then(...).finally(...)
-    // It lacks a .catch() block!
-    // This will likely cause "Unhandled Exception" in test.
-    // We should fix the component first if we want this test to pass safely,
-    // OR expecting the test to fail/warn if we strictly simulate it.
-    // Let's implement the test assuming we WILL fix the component or verify the crash behavior if that was the intent.
-    // But for coverage upgrade, we should fix the bug.
-
-    // I will add the test case. It might fail. I'll use try-catch in the component fix step.
-    // For now, let's render it.
     render(<PodViewerModal {...defaultProps} />);
 
-    // If unhandled, Vitest catches it.
+    expect(await screen.findByText('Network error')).toBeInTheDocument();
+    expect(screen.queryByText('Fetching pods details...')).toBeNull();
   });
 
   it('shows Unknown and 0/0 for a pod without status or spec', async () => {

@@ -150,22 +150,30 @@ test('a kubeconfig chosen in Settings that is gone is named @kubeconfig-problems
 });
 
 test('the window opens where it was closed @settings', async () => {
-  const bounds = { x: 48, y: 64, width: 1000, height: 720 };
   await start();
-  await app.evaluate(
-    ({ BrowserWindow }, wanted) =>
-      BrowserWindow.getAllWindows()[0].setBounds(wanted),
-    bounds
-  );
+  const closed = await app.evaluate(({ BrowserWindow, screen }) => {
+    // It has to fit: macOS moves a window that is wider than the screen, and the
+    // one of a CI runner is small. The size is not the one of a first start.
+    const { workArea } = screen.getPrimaryDisplay();
+    const bounds = {
+      x: workArea.x + 24,
+      y: workArea.y + 24,
+      width: 980,
+      height: 620,
+    };
+    BrowserWindow.getAllWindows()[0].setBounds(bounds);
+    return { bounds, workArea };
+  });
   await app.close();
   await start();
   const opened = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].getBounds()
   );
   // A screen at 125 % rounds, and a window manager can move it by its frame.
-  for (const side of ['x', 'y', 'width', 'height'] as const) {
-    expect(Math.abs(opened[side] - bounds[side]), side).toBeLessThan(40);
-  }
+  const moved = (['x', 'y', 'width', 'height'] as const).filter(
+    (side) => Math.abs(opened[side] - closed.bounds[side]) >= 40
+  );
+  expect(moved, JSON.stringify({ closed, opened })).toEqual([]);
 });
 
 test('a window that crashes can be loaded again @window-crash', async () => {

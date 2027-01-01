@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EventEmitter } from 'events';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain, app } from 'electron';
+import { app } from 'electron';
 import { registerLogsIpcHandlers } from '../ipc/logs-ipc';
 import { logStreamService } from '../services/logs/log-stream-service';
 import type { LogStreamCallbacks } from '../services/logs/log-stream-service';
+import { getHandler } from './ipc-handlers';
 
 vi.mock('../logger', () => ({
   default: {
@@ -28,19 +29,6 @@ vi.mock('../services/logs/log-stream-service', () => ({
     stopAll: vi.fn(),
   },
 }));
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 /** A webContents stand-in: real events, a main frame that records sends. */
 class FakeSender extends EventEmitter {

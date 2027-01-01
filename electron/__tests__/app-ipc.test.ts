@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { BrowserWindow, dialog, shell } from 'electron';
 
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -24,21 +24,9 @@ vi.mock('../services/logs/app-log-service', () => ({
 import log, { clearLogs, isVerbose, setVerbose } from '../logger';
 import { appLogService } from '../services/logs/app-log-service';
 import { registerAppIpcHandlers } from '../ipc/app-ipc';
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
+import { getHandler } from './ipc-handlers';
 
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 describe('app IPC handlers', () => {
   beforeEach(() => {

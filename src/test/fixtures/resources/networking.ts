@@ -87,5 +87,3 @@ export const mockNetworkPolicies: GenericResource[] = [
     spec: { podSelector: {}, policyTypes: ['Ingress'] },
   },
 ];
-
-export const mockService = mockServices[0]!;

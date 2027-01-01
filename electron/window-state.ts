@@ -87,6 +87,9 @@ export function trackWindowState(
   const onBoundsChange = () => {
     if (win.isMaximized() || win.isMinimized() || win.isFullScreen()) return;
     state.bounds = currentBounds();
+    // macOS calls a window maximized when it fills the screen, as the first one
+    // does on a small screen, and sends no `unmaximize` when it is resized.
+    state.maximized = false;
     schedule();
   };
   const onMaximize = () => {

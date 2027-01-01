@@ -128,6 +128,18 @@ describe('Settings Page', () => {
     );
   });
 
+  it('offers each namespace once', () => {
+    render(<Settings />, { api: mockApi });
+
+    const select =
+      screen.getByLabelText<HTMLSelectElement>('Default Namespace');
+    expect([...select.options].map((option) => option.text)).toEqual([
+      'All Namespaces',
+      'default',
+      'kube-system',
+    ]);
+  });
+
   it('should disabled namespace selector when loading namespaces', () => {
     vi.mocked(useNamespaces).mockReturnValue({
       namespaces: [],

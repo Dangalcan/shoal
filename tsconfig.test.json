@@ -20,8 +20,6 @@
     "vitest.config.mts",
     "vite.config.mts"
   ],
-  // The main-process tests under src/test/electron are checked with
-  // electron/tsconfig.json (see electron/__tests__), not with the renderer
-  // settings.
-  "exclude": ["src/test/electron"]
+  // Not the list of tsconfig.json, which leaves src/test out.
+  "exclude": []
 }

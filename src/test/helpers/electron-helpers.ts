@@ -6,7 +6,6 @@
  */
 
 import { vi } from 'vitest';
-import { mockElectronAPI } from '../setup';
 
 /**
  * Configure mock cluster state
@@ -62,84 +61,5 @@ export const mockToolStatus = (
         running: value === true,
       },
     };
-  });
-};
-
-/**
- * Reset all Electron API mocks to their default successful state
- *
- * Call this in beforeEach to ensure clean state between tests.
- *
- * @example
- * ```typescript
- * beforeEach(() => {
- *   resetElectronMocks()
- * })
- * ```
- */
-export const resetElectronMocks = () => {
-  mockElectronAPI.createCluster.mockResolvedValue({
-    success: true,
-    data: 'created',
-  });
-  mockElectronAPI.getClusters.mockResolvedValue({ success: true, data: [] });
-  mockElectronAPI.deleteCluster.mockResolvedValue({
-    success: true,
-    data: undefined,
-  });
-  mockElectronAPI.getCurrentContext.mockResolvedValue({
-    success: true,
-    data: 'None',
-  });
-  mockElectronAPI.getPods.mockResolvedValue({ success: true, data: [] });
-  mockElectronAPI.getNamespaces.mockResolvedValue({
-    success: true,
-    data: [],
-  });
-  mockElectronAPI.getResources.mockResolvedValue({ success: true, data: [] });
-  mockElectronAPI.getLogs.mockResolvedValue({ success: true, data: '' });
-  mockElectronAPI.describeResource.mockResolvedValue({
-    success: true,
-    data: '',
-  });
-  mockElectronAPI.getResourceYaml.mockResolvedValue({
-    success: true,
-    data: '',
-  });
-  mockElectronAPI.rolloutRestart.mockResolvedValue({
-    success: true,
-    data: undefined,
-  });
-  mockElectronAPI.deleteResource.mockResolvedValue({
-    success: true,
-    data: undefined,
-  });
-};
-
-/**
- * Mock a successful cluster creation
- *
- * @param clusterName - Name of the cluster to create
- * @param provider - Cluster provider (kind or k3d)
- */
-export const mockSuccessfulClusterCreation = (
-  _clusterName: string,
-  _provider: 'kind' | 'k3d' = 'kind'
-) => {
-  mockElectronAPI.createCluster.mockResolvedValue({
-    success: true,
-    data: 'created',
-  });
-};
-
-/**
- * Mock a failed cluster creation
- *
- * @param errorMessage - Error message to return
- */
-export const mockFailedClusterCreation = (errorMessage: string) => {
-  mockElectronAPI.createCluster.mockResolvedValue({
-    success: false,
-    error: errorMessage,
   });
 };

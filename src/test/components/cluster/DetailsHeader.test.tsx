@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { Route, Routes } from 'react-router-dom';
 import { screen, fireEvent, render } from '../../utils';
 import { DetailsHeader } from '../../../components/cluster/DetailsHeader';
 
@@ -9,12 +10,21 @@ describe('DetailsHeader', () => {
     expect(screen.getByText('Cluster Detailed View')).toBeInTheDocument();
   });
 
-  it('navigates back when the back button is clicked', () => {
-    render(<DetailsHeader name="test-cluster" />);
-    const backButton = screen.getByRole('button', { name: 'Go back' });
-    fireEvent.click(backButton);
-    // Since we use useNavigate(-1), we can't easily verify the navigation in this unit test
-    // without spying on the internal navigate function, but customRender uses MemoryRouter.
-    // However, the test confirms the button is clickable and matches the expected icon/style context.
+  it('goes back to the page the user came from', () => {
+    render(
+      <Routes>
+        <Route path="/dashboard" element={<p>Dashboard page</p>} />
+        <Route
+          path="/cluster/:name"
+          element={<DetailsHeader name="test-cluster" />}
+        />
+      </Routes>,
+      { initialEntries: ['/dashboard', '/cluster/test-cluster'] }
+    );
+    expect(screen.queryByText('Dashboard page')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+
+    expect(screen.getByText('Dashboard page')).toBeInTheDocument();
   });
 });

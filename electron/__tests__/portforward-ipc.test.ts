@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain, app } from 'electron';
+import { app } from 'electron';
 import { registerPortForwardIpcHandlers } from '../ipc/portforward-ipc';
 import { portForwardService } from '../services/portforward/portforward-service';
+import { getHandler } from './ipc-handlers';
 
 vi.mock('../logger', () => ({
   default: {
@@ -30,19 +31,6 @@ vi.mock('../services/portforward/portforward-service', () => ({
     stopAll: vi.fn(),
   },
 }));
-
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 const forwardInfo = {
   id: 'fwd-1',

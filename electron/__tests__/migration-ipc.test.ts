@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
-import { ipcMain, dialog } from 'electron';
+import { dialog } from 'electron';
 import { registerMigrationIpcHandlers } from '../ipc/migration-ipc';
 import { migrationService } from '../services/migration/migration-service';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { manifestDb } from '../database';
+import { getHandler } from './ipc-handlers';
 
 vi.mock('../logger', () => ({
   default: {
@@ -48,20 +49,7 @@ vi.mock('../database', () => ({
   },
 }));
 
-type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  ...args: unknown[]
-) => Promise<{ success: boolean; data?: unknown; error?: string }>;
-
 const mockEvent = {} as IpcMainInvokeEvent;
-
-function getHandler(channel: string): IpcHandler {
-  const call = vi
-    .mocked(ipcMain.handle)
-    .mock.calls.find(([name]) => name === channel);
-  if (!call) throw new Error(`No handler registered for ${channel}`);
-  return call[1] as IpcHandler;
-}
 
 const composePicker = {
   title: 'Select Docker Compose File',

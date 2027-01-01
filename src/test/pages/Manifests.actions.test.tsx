@@ -69,6 +69,7 @@ describe('Manifests page actions', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     api = createMockElectronAPI({
       getCurrentContext: vi
         .fn()
@@ -500,7 +501,6 @@ describe('Manifests page actions', () => {
     });
 
     it('applies into a namespace, and starts from it the next time', async () => {
-      localStorage.clear();
       renderWith([makeManifest({ id: 4 })]);
 
       let dialog = await openApply();
