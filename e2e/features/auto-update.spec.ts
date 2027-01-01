@@ -106,6 +106,15 @@ function restarted(): number[] {
     .map(Number);
 }
 
+/** Ends a process that may have ended already, with the one that started it. */
+function end(pid: number): void {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+}
+
 test.beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-e2e-update-'));
   const kubeconfig = writeKubeconfig('update', EMPTY_KUBECONFIG);
@@ -120,12 +129,15 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // First the one the update started: it keeps the output of the old one
-  // open, and Playwright waits for that.
-  for (const pid of restarted()) process.kill(pid, 'SIGKILL');
-  await app?.close();
-  await server?.close();
-  if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  try {
+    // First the one the update started: it keeps the output of the old one
+    // open, and Playwright waits for that.
+    restarted().forEach(end);
+    await app?.close();
+  } finally {
+    await server?.close();
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('the last release finds this version, downloads it and installs it when it closes @auto-update', async () => {
