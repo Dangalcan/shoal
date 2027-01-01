@@ -99,10 +99,12 @@ module.exports = {
     // Register a notification
     context.ui.showNotification(PLUGIN_NAME + ' is ready!', 'info');
     
-    // Example: Watch for pods (if permitted)
-    // context.kubernetes.watchResources('pods', (event) => {
-    //   context.logger.debug('Pod event:', event.type, event.object.metadata.name);
-    // });
+    // Example: Watch the pods of every namespace (if permitted)
+    // context.kubernetes.watchResources(
+    //   'pods',
+    //   (pod) => context.logger.debug('Pod:', pod.metadata.name),
+    //   'all'
+    // );
   },
 
   /**

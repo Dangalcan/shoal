@@ -48,6 +48,7 @@ import type {
   Plugin,
   PluginConfigProblem,
   PluginExtensionsChange,
+  PluginInstallPlan,
   PluginInstallation,
   PluginModalData,
   PluginNotificationData,
@@ -235,7 +236,15 @@ export interface ElectronAPI {
   startPluginTrial: (pluginId: string) => Promise<Result<void>>;
   deactivatePluginLicense: (pluginId: string) => Promise<Result<void>>;
   getMarketplacePlugins: () => Promise<Result<MarketplaceEntry[]>>;
-  installPlugin: (pluginId: string) => Promise<Result<PluginInstallation>>;
+  /**
+   * Brings a plugin and the ones it needs, and installs nothing yet. The answer
+   * is for `installPlugin` or `cancelPluginInstall`.
+   */
+  preparePluginInstall: (
+    pluginId: string
+  ) => Promise<Result<PluginInstallPlan>>;
+  installPlugin: (planId: string) => Promise<Result<PluginInstallation>>;
+  cancelPluginInstall: (planId: string) => Promise<Result<void>>;
   createCheckout: (
     pluginId: string
   ) => Promise<Result<{ sessionId: string; url: string }>>;

@@ -50,7 +50,8 @@ export function temporaryPathOf(target: string): string {
   return `${target}.tmp`;
 }
 
-function worthRetrying(error: unknown): boolean {
+/** Whether a file or a folder could not be moved because a program has it. */
+export function isHeldByAProgram(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException | null)?.code;
   return (
     process.platform === 'win32' &&
@@ -76,7 +77,7 @@ export async function whenFree<T>(action: () => Promise<T>): Promise<T> {
     try {
       return await action();
     } catch (error: unknown) {
-      if (!worthRetrying(error)) throw error;
+      if (!isHeldByAProgram(error)) throw error;
       await sleep(delay);
     }
   }
@@ -89,7 +90,7 @@ export function whenFreeSync<T>(action: () => T): T {
     try {
       return action();
     } catch (error: unknown) {
-      if (!worthRetrying(error)) throw error;
+      if (!isHeldByAProgram(error)) throw error;
       sleepSync(delay);
     }
   }

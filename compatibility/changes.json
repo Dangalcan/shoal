@@ -9,5 +9,10 @@
       "why": "It has no kubeconfig, and a folder is not applied until there is a context to apply it to. Before, Apply could be pressed and kubectl gave an error."
     }
   ],
-  "pluginApi": []
+  "pluginApi": [
+    {
+      "was": "context.kubernetes.watchResources(type: string, callback: (event: unknown) => void): () => void",
+      "why": "It takes an optional namespace at the end. A plugin that does not give one watches the same as before."
+    }
+  ]
 }
