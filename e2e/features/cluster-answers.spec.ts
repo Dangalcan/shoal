@@ -226,6 +226,15 @@ test('two thousand pods open without the window standing still @browse-resources
   await expect(window.locator('.table-head')).toBeInViewport();
   await expect(rowCount()).toBeInViewport();
   await expect(rowCount()).toHaveText(/^Rows 1,9\d\d–2,000 of 2,000$/);
+  // Nothing sticks out of the table, so it scrolls to the side only to show it.
+  const sides = await window.locator('.table-scroll').evaluate((seen) => ({
+    scrolled: seen.scrollWidth,
+    needed: Math.max(
+      seen.clientWidth,
+      seen.querySelector('table')!.offsetWidth
+    ),
+  }));
+  expect(sides.scrolled).toBeLessThanOrEqual(sides.needed + 1);
 });
 
 test('a long table is copied and exported whole, as it is filtered and sorted @copy-table', async () => {
