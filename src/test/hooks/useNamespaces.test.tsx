@@ -164,4 +164,36 @@ describe('useNamespaces', () => {
     expect(toastError).toHaveBeenCalledTimes(mustType ? 0 : 1);
     toastError.mockRestore();
   });
+
+  it('starts in the namespace of the kubeconfig when Settings has no default', async () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <ApiProvider api={mockApi}>{children}</ApiProvider>
+    );
+    const start = (contextNamespace?: string | null) =>
+      renderHook(() => useNamespaces('ctx', contextNamespace), { wrapper });
+    const startsIn = async (contextNamespace?: string | null) => {
+      const { result, unmount } = start(contextNamespace);
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      const { selectedNamespace } = result.current;
+      unmount();
+      return selectedNamespace;
+    };
+
+    localStorage.removeItem('k8s_desktop_default_namespace');
+    expect(await startsIn('shop')).toBe('shop');
+    expect(await startsIn(undefined)).toBe('all');
+    // Not known yet, which is not the same as none.
+    expect(await startsIn(null)).toBeNull();
+
+    // What was chosen in Settings goes first, all of them too.
+    for (const chosen of ['team-a', 'all']) {
+      localStorage.setItem(
+        'k8s_desktop_default_namespace',
+        JSON.stringify(chosen)
+      );
+      expect(await startsIn('shop')).toBe(chosen);
+      expect(await startsIn(null)).toBe(chosen);
+    }
+    localStorage.removeItem('k8s_desktop_default_namespace');
+  });
 });

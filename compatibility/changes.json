@@ -3,6 +3,10 @@
     {
       "was": "plugins.spec.ts › an imported plugin is uninstalled with its files",
       "why": "The question before uninstalling names what is deleted: the settings, the license and what the plugin has stored."
+    },
+    {
+      "was": "manifests.spec.ts › moves a manifest into a folder and back to the root",
+      "why": "It has no kubeconfig, and a folder is not applied until there is a context to apply it to. Before, Apply could be pressed and kubectl gave an error."
     }
   ],
   "pluginApi": []

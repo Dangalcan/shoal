@@ -9,6 +9,7 @@ import type {
   ManifestFolder,
 } from '../../types.d';
 import type { RecalledNamespace } from './apply-namespace-memory';
+import { ContextChoice, contextsOf, useContextChoice } from './ContextChoice';
 import { NamespaceChoice, useNamespaceChoice } from './NamespaceChoice';
 
 const manifestCount = (count: number) =>
@@ -57,7 +58,7 @@ function Outcomes({ outcomes }: { outcomes: ManifestApplyOutcome[] }) {
 
 interface ApplyFolderModalProps {
   folder: ManifestFolder;
-  /** The manifests directly inside it, which all belong to one context. */
+  /** The manifests directly inside it, which belong to one context at most. */
   manifests: Manifest[];
   /** Where this folder went last time, and the cluster's last namespace. */
   recalled: RecalledNamespace;
@@ -83,12 +84,12 @@ export function ApplyFolderModal({
   onClose,
   onApply,
 }: ApplyFolderModalProps) {
+  const target = useContextChoice(contextsOf(manifests)[0] ?? '');
   const choice = useNamespaceChoice(recalled);
-  const context = manifests[0]?.cluster_context ?? '';
-  const canApply = !running && choice.options !== null;
+  const options = target.applyTo(choice.options);
 
   const apply = () => {
-    if (!running && choice.options) onApply(choice.options);
+    if (!running && options) onApply(options);
   };
 
   return (
@@ -96,7 +97,7 @@ export function ApplyFolderModal({
       isOpen
       onClose={onClose}
       title="Apply Folder"
-      subtitle={`${folder.name} → ${context}`}
+      subtitle={`${folder.name}${target.context && ` → ${target.context}`}`}
       icon={<FolderOpen size={20} />}
       maxWidth="560px"
       data-testid="apply-folder-modal"
@@ -118,7 +119,7 @@ export function ApplyFolderModal({
               variant="primary"
               autoFocus
               onClick={apply}
-              disabled={!canApply}
+              disabled={running || !options}
               loading={running}
             >
               {running
@@ -147,9 +148,10 @@ export function ApplyFolderModal({
               workloads after. Subfolders are not included.
             </p>
           </div>
+          <ContextChoice choice={target} disabled={running} />
           <NamespaceChoice
             choice={choice}
-            context={context}
+            context={target.context}
             disabled={running}
             onEnter={apply}
             writtenHint="Objects that name no namespace go to the default one of the context."

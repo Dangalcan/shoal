@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ApiProvider } from '../../../services/api-context';
+import { ClusterProvider } from '../../../features/clusters/ClusterContext';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { ApplyManifestModal } from '../../../features/manifests/ApplyManifestModal';
 import { namespaceProblem } from '../../../features/manifests/NamespaceChoice';
@@ -30,7 +31,9 @@ describe('ApplyManifestModal', () => {
   const onClose = vi.fn();
 
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <ApiProvider api={api}>{children}</ApiProvider>
+    <ApiProvider api={api}>
+      <ClusterProvider>{children}</ClusterProvider>
+    </ApiProvider>
   );
 
   function open(props: Partial<Parameters<typeof ApplyManifestModal>[0]> = {}) {

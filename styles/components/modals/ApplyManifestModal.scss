@@ -79,13 +79,15 @@
     }
   }
 
-  /* What a folder holds, above the namespace choice. */
-  &--contents {
+  /* What a folder holds and the context, above the namespace choice. */
+  &--contents,
+  &--context {
     gap: var(--spacing-xs);
     margin-bottom: var(--spacing-lg);
   }
 
-  &--contents &__legend {
+  &--contents &__legend,
+  &--context &__legend {
     margin: 0;
   }
 

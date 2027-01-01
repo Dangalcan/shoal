@@ -38,14 +38,15 @@ export const EMPTY_KUBECONFIG = [
  * connection either hangs until a timeout or fails at once, depending on the
  * network. The first context is the current one; `currentContext` false
  * leaves every context listed but none selected, so nothing tries to reach
- * them until a test asks.
+ * them until a test asks. `namespace` is the one of every context.
  */
 export function unreachableKubeconfig(
   context: string | string[],
   {
     server = 'https://203.0.113.1:6443',
     currentContext = true,
-  }: { server?: string; currentContext?: boolean } = {}
+    namespace,
+  }: { server?: string; currentContext?: boolean; namespace?: string } = {}
 ): string {
   const contexts = Array.isArray(context) ? context : [context];
   return [
@@ -62,6 +63,7 @@ export function unreachableKubeconfig(
       '    context:',
       '      cluster: nowhere',
       '      user: nobody',
+      ...(namespace ? [`      namespace: ${namespace}`] : []),
     ]),
     'users:',
     '  - name: nobody',

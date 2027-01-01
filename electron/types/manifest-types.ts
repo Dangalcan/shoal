@@ -9,6 +9,8 @@ export interface ManifestApplyOptions {
   namespace?: string;
   /** Create that namespace first, when the cluster does not have it. */
   createNamespace?: boolean;
+  /** The context to apply to, for one that has none or whose own is gone. */
+  contextName?: string;
 }
 
 /** What became of one manifest of a folder that was applied. */
@@ -32,6 +34,7 @@ export interface ManifestFolderApplyResult {
 export interface Manifest {
   id: number;
   name: string;
+  /** Empty for one that has none: the context is asked when it is applied. */
   cluster_context: string;
   content: string;
   folder_id: number | null;

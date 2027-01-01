@@ -62,11 +62,12 @@ export function useManifestActions(
       errorToast('Error applying manifest', { description: result.error });
       return;
     }
-    memory.remember(manifest, options.namespace);
+    const { contextName = manifest.cluster_context, namespace } = options;
+    memory.remember({ ...manifest, cluster_context: contextName }, namespace);
     setTarget(null);
     toast.success(
-      options.namespace
-        ? `Manifest applied to namespace ${options.namespace}`
+      namespace
+        ? `Manifest applied to namespace ${namespace}`
         : 'Manifest applied successfully!'
     );
   };
