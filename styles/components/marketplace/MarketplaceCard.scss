@@ -1,0 +1,228 @@
+/* MarketplaceCard.scss: a plugin in the grid */
+@use '../../mixins' as *;
+
+.marketplace-card {
+  @include glass(
+    var(--plugin-glass-bg, var(--card-bg)),
+    var(--plugin-glass-border, var(--border-color)),
+    var(--plugin-glass-shadow, var(--shadow-md))
+  );
+  border-radius: 20px;
+  padding: var(--spacing-xl);
+  display: flex;
+  flex-direction: column;
+  @include smooth-transition(all, 0.3s);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+
+  &:hover {
+    transform: translateY(-6px);
+    border-color: var(--color-primary);
+    box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.15);
+
+    [data-theme='dark'] & {
+      box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  &--featured {
+    background: linear-gradient(
+      135deg,
+      var(--bg-secondary) 0%,
+      var(--bg-tertiary) 100%
+    );
+    border-color: var(--color-primary);
+  }
+
+  /* Card badges */
+  &__badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    z-index: 1;
+
+    &--installed {
+      background: var(--color-success);
+      color: white;
+    }
+
+    &--update {
+      background: var(--color-warning);
+      color: white;
+    }
+
+    &--licensed {
+      background: var(--color-info);
+      color: white;
+    }
+
+    &--trial {
+      background: var(--color-purple);
+      color: white;
+    }
+
+    &--expired {
+      background: var(--color-error);
+      color: white;
+    }
+  }
+
+  /* Purchase-in-progress row: waiting button + cancel side by side */
+  &__purchase-row {
+    display: flex;
+    gap: var(--spacing-sm);
+    width: 100%;
+
+    .btn--full {
+      flex: 1;
+    }
+  }
+
+  &__cancel-btn {
+    flex-shrink: 0;
+  }
+
+  /* Card inner sections */
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+    padding-right: 80px;
+  }
+
+  &__icon {
+    width: 64px;
+    height: 64px;
+    min-width: 64px;
+    background: var(--bg-tertiary);
+    border-radius: 16px;
+    @include flex-center();
+    overflow: hidden;
+
+    img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+
+    &-placeholder {
+      color: var(--color-primary);
+    }
+  }
+
+  &__title-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+  }
+
+  &__version {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-weight: 500;
+  }
+
+  &__category {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--badge-active-text);
+    background: var(--badge-active-bg);
+    padding: 3px 9px;
+    border-radius: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    width: fit-content;
+  }
+
+  &__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+  }
+
+  &__description {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  &__meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: var(--spacing-sm);
+    margin-top: auto;
+    border-top: 1px solid var(--border-color);
+  }
+
+  &__author {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  &__price {
+    font-size: 0.95rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+
+    &.free {
+      color: var(--badge-success-text);
+    }
+    &.paid {
+      color: var(--badge-warning-text);
+    }
+  }
+
+  &__rating {
+    margin-top: 2px;
+  }
+
+  &__footer {
+    margin-top: var(--spacing-lg);
+
+    .btn {
+      width: 100%;
+      justify-content: center;
+      align-items: center;
+      display: flex;
+      gap: 8px;
+      height: 44px;
+      font-size: 0.95rem;
+    }
+  }
+}
