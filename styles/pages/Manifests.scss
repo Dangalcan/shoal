@@ -167,7 +167,7 @@
 /* Grid & Cards */
 .manifests-grid-container {
   min-height: 400px;
-  border-radius: 1.5rem;
+  border-radius: var(--border-radius-xl);
   @include smooth-transition();
   padding: var(--spacing-md);
   margin: -1rem;
@@ -188,7 +188,7 @@
 .manifest-card {
   background: var(--card-bg);
   border: 1px solid var(--border-color);
-  border-radius: 1.25rem;
+  border-radius: var(--border-radius-xl);
   overflow: hidden;
   @include smooth-transition();
   position: relative;
@@ -219,7 +219,7 @@
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 1.1rem;
+    font-size: var(--font-size-title);
     font-weight: 600;
     color: var(--text-primary);
   }
@@ -294,7 +294,7 @@
   color: var(--text-secondary);
   padding: var(--spacing-md);
   border-radius: var(--border-radius-lg);
-  font-size: 0.8rem;
+  font-size: var(--font-size-code);
   font-family: var(--font-mono);
   max-height: 120px;
   overflow: hidden;
@@ -312,7 +312,7 @@
   height: 16px;
   border: 2px solid var(--border-color);
   border-top-color: var(--color-primary);
-  border-radius: 50%;
+  border-radius: var(--border-radius-round);
   @include spin-animation(0.8s);
 }
 
@@ -321,7 +321,7 @@
   @include empty-dashed();
   grid-column: 1 / -1;
   padding: 6rem 2rem;
-  border-radius: 1.5rem;
+  border-radius: var(--border-radius-xl);
   text-align: center;
   cursor: pointer;
   @include smooth-transition(all, 0.2s);

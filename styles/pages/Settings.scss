@@ -57,7 +57,7 @@
     flex: 1;
     background-color: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--border-radius-sm);
     padding: var(--spacing-sm) var(--spacing-md);
     font-size: var(--font-size-sm);
     color: var(--text-primary);
@@ -100,7 +100,7 @@
       width: 16px;
       height: 16px;
       background: var(--color-primary);
-      border-radius: 50%;
+      border-radius: var(--border-radius-round);
       cursor: pointer;
       @include smooth-transition(transform, 0.1s);
 

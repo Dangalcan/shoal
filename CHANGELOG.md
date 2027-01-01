@@ -167,6 +167,14 @@ All notable changes to Shoal are documented here. The format follows
   deletion, and the row stays as **Terminating** until the resource goes, also for
   the kinds that have no Status column. Before, the message stayed on loading, for
   ever when something held the resource, such as a volume in use.
+- The corners are the same all over the app: 8px for buttons, fields and tabs, and
+  16px for cards and dialogs. There were 14 different ones, and a field had another
+  than the button beside it. The text has nine sizes, where it had 24, and none
+  under 12px: the version in the sidebar and the headings of the columns menu were
+  smaller.
+- Plugins get those corners and sizes too. `--border-radius-md` is 8px, where it was
+  10px, and there are five tokens more: `--font-size-code`, `--font-size-md`,
+  `--font-size-title`, `--border-radius-xs` and `--border-radius-round`.
 - The grey of the secondary text (`--text-muted`) is darker in light and lighter
   in dark. Plugins that use it get the new one.
 - The two plugins that come with Shoal run in a process each, as the ones that you

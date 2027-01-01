@@ -73,7 +73,7 @@
 
       .ui-page-header__icon {
         padding: 0.5rem;
-        border-radius: 0.625rem;
+        border-radius: var(--border-radius-sm);
       }
 
       .ui-page-header__title {

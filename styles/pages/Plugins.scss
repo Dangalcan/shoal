@@ -135,7 +135,7 @@
   }
 
   &__version {
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     font-weight: 500;
     color: var(--text-muted);
     font-family: var(--font-mono);
@@ -143,7 +143,7 @@
 
   &__description {
     color: var(--text-secondary);
-    font-size: 0.95rem;
+    font-size: var(--font-size-md);
     line-height: 1.6;
     margin-bottom: var(--spacing-xl);
     flex-grow: 1;
@@ -167,7 +167,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.85rem;
+      font-size: var(--font-size-sm);
     }
 
     &-label {

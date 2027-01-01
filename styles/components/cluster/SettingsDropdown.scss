@@ -75,7 +75,7 @@
   color: var(--text-muted);
   @include smooth-transition(all, 150ms);
   padding: var(--spacing-xs);
-  border-radius: 0.375rem;
+  border-radius: var(--border-radius-sm);
 
   &:hover {
     color: var(--text-primary);
@@ -118,7 +118,7 @@
 
 .settings-section-title {
   padding: 0.75rem 1.25rem var(--spacing-sm);
-  font-size: 0.625rem;
+  font-size: var(--font-size-xs);
   font-weight: 800;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -210,7 +210,7 @@
 .settings-toggle {
   width: 2rem;
   height: 1.125rem;
-  border-radius: 1rem;
+  border-radius: var(--border-radius-round);
   padding: 2px;
   @include smooth-transition(all, 200ms);
   position: relative;
@@ -235,7 +235,7 @@
   width: 0.875rem;
   height: 0.875rem;
   background-color: white;
-  border-radius: 50%;
+  border-radius: var(--border-radius-round);
   @include smooth-transition(transform, 200ms);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 

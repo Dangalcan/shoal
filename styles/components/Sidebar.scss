@@ -75,14 +75,14 @@
   }
 
   &-version {
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     color: var(--sidebar-text-muted);
     text-align: center;
     margin-top: var(--spacing-sm);
   }
 
   &-divider {
-    font-size: 10px;
+    font-size: var(--font-size-xs);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--sidebar-text-muted);

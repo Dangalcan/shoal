@@ -93,7 +93,7 @@
     padding: var(--spacing-md);
     background-color: var(--color-info-bg);
     color: var(--color-info);
-    border-radius: 0.875rem;
+    border-radius: var(--border-radius-lg);
 
     [data-theme='dark'] & {
       background-color: rgb(30 64 175 / 0.2);

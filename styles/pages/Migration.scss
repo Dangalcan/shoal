@@ -416,7 +416,7 @@
 
 .migration-page__input {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--border-radius-sm);
   border: 1px solid var(--border-color);
   background: var(--bg-primary);
   color: var(--text-primary);

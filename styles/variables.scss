@@ -75,11 +75,11 @@ $ease-bounce: cubic-bezier(
     ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas,
     'Liberation Mono', monospace;
 
-  /* Radius scale: what is inside a control, controls, tabs and selects, cards,
-     tables and stat cards, and what is a pill or a circle */
+  /* Radius scale: what is inside a control (xs), controls (sm), a box inside a
+     card (lg), cards, dialogs and tables (xl), pills and circles (round) */
   --border-radius-xs: 0.25rem;
   --border-radius-sm: 0.5rem;
-  --border-radius-md: 0.625rem;
+  --border-radius-md: var(--border-radius-sm); /* for the plugins that use it */
   --border-radius-lg: 0.75rem;
   --border-radius-xl: 1rem;
   --border-radius-round: 9999px;

@@ -129,6 +129,9 @@ text token, or a new surface.
   | `--border-radius-xl`    | 16    | Cards, dialogs and tables                              |
   | `--border-radius-round` | round | Pills and circles                                      |
 
+  `--border-radius-md` is the same as `--border-radius-sm`. It is there for the
+  plugins that use it.
+
 - **Shadows**: `--card-shadow`, `--shadow-sm` to `--shadow-xl`.
 - **Series**: `--series-1` to `--series-8`, categorical colours readable on both themes (charts, per-item colours).
 

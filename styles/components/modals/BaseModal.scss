@@ -13,7 +13,7 @@
 
 .base-modal-container {
   background-color: var(--card-bg);
-  border-radius: 1.25rem;
+  border-radius: var(--border-radius-xl);
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   width: 95%;
   max-width: 900px;
@@ -162,7 +162,7 @@
 
 /* Footer info text */
 .modal-footer-info {
-  font-size: 0.6875rem;
+  font-size: var(--font-size-xs);
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
