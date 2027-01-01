@@ -274,11 +274,12 @@ export class PluginHostRuntime {
         method
       );
     return {
-      getResources: (type, namespace) => {
+      getResources: (type, namespace, options) => {
         gate('getResources');
         return this.request('kubernetes.getResources', [
           type,
           namespace,
+          options,
         ]) as Promise<unknown[]>;
       },
       getCurrentContext: () => {
@@ -301,12 +302,13 @@ export class PluginHostRuntime {
           manifest,
         ]) as Promise<void>;
       },
-      deleteResource: (type, name, namespace) => {
+      deleteResource: (type, name, namespace, options) => {
         gate('deleteResource');
         return this.request('kubernetes.deleteResource', [
           type,
           name,
           namespace,
+          options,
         ]) as Promise<void>;
       },
       executeCommand: (pod, namespace, command) => {

@@ -15,6 +15,26 @@
       "why": "It takes an optional namespace at the end. A plugin that does not give one watches the same as before."
     },
     {
+      "was": "context.kubernetes.getResources(type: string, namespace: string): Promise<unknown[]>",
+      "why": "It takes options at the end: with `fresh`, the cluster is asked. A plugin that does not give them gets the same as before."
+    },
+    {
+      "was": "context.kubernetes.deleteResource(type: string, name: string, namespace: string): Promise<void>",
+      "why": "It takes options at the end: with `wait: false`, it ends when the cluster accepts the deletion. A plugin that does not give them waits as before."
+    },
+    {
+      "was": "k8sPlugin.kubernetes.getResources(args: { contextName: string; resourceType: string; namespace: string; }): Promise<unknown>",
+      "why": "Its arguments take `fresh`: the cluster is asked then. A plugin that does not give it gets the same as before."
+    },
+    {
+      "was": "k8sPlugin.kubernetes.getPods(contextName: string): Promise<unknown>",
+      "why": "It takes options at the end: with `fresh`, the cluster is asked. A plugin that does not give them gets the same as before."
+    },
+    {
+      "was": "k8sPlugin.kubernetes.deleteResource(args: unknown): Promise<unknown>",
+      "why": "Its arguments are written down, with `wait`: with false, it ends when the cluster accepts the deletion. A plugin that does not give it waits as before."
+    },
+    {
       "was": "window.electron.applyManifest",
       "why": "`window.electron` is gone from the plugin frame: call `k8sPlugin.manifests.apply`, which gives the data itself and throws when it fails."
     },

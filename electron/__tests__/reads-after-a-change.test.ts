@@ -7,7 +7,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 
 type Handler = (
   event: IpcMainInvokeEvent,
-  args?: unknown
+  ...args: unknown[]
 ) => Promise<{ success: boolean }>;
 
 const handlers = vi.hoisted(() => new Map<string, unknown>());
@@ -23,6 +23,7 @@ vi.mock('electron', () => ({
 vi.mock('../logger', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
+vi.mock('../services/plugins/storage-service', () => ({ storageService: {} }));
 vi.mock('../utils/safe-exec', () => ({ safeExec: vi.fn() }));
 vi.mock('../services/settings/app-settings', () => ({
   appSettings: { get: vi.fn(() => ({})), update: vi.fn() },
@@ -33,14 +34,15 @@ vi.mock('../services/settings/app-settings', () => ({
 import { registerClusterIpcHandlers } from '../ipc/cluster-ipc';
 import { registerResourcesIpcHandlers } from '../ipc/resources-ipc';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
+import { createPluginContext } from '../services/plugins/plugin-context';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { safeExec } from '../utils/safe-exec';
 
-const send = async (channel: string, args?: unknown): Promise<void> => {
+const send = async (channel: string, ...args: unknown[]): Promise<void> => {
   const handler = handlers.get(channel) as Handler;
-  await expect(handler({} as IpcMainInvokeEvent, args)).resolves.toMatchObject({
-    success: true,
-  });
+  await expect(
+    handler({} as IpcMainInvokeEvent, ...args)
+  ).resolves.toMatchObject({ success: true });
 };
 
 const web = {
@@ -91,6 +93,43 @@ describe('a list read again within seconds', () => {
     await send('get-resources', { ...pods, fresh: false });
     await send('get-pods', pods.contextName);
     expect(safeExec).toHaveBeenCalledTimes(2);
+  });
+
+  describe('by a plugin that wants it fresh', () => {
+    const plugin = () =>
+      createPluginContext('p', '/p', ['kubernetes']).kubernetes;
+    const names = ['deployments', 'all'] as const;
+
+    it('is asked again, and then it is for everybody', async () => {
+      await read();
+      rows = ['after'];
+      await expect(plugin().getResources(...names)).resolves.toEqual([
+        'before',
+      ]);
+      await expect(
+        plugin().getResources(...names, { fresh: true })
+      ).resolves.toEqual(['after']);
+      await expect(read()).resolves.toEqual(['after']);
+      expect(safeExec).toHaveBeenCalledTimes(2);
+    });
+
+    it('is asked once by those that want it at the same time', async () => {
+      await Promise.all([
+        plugin().getResources(...names, { fresh: true }),
+        plugin().getResources(...names, { fresh: true }),
+      ]);
+      expect(safeExec).toHaveBeenCalledOnce();
+    });
+
+    it('is asked again for the pods of its page', async () => {
+      const context = 'kind-dev';
+      await send('get-pods', context);
+      await send('get-pods', context);
+      await send('get-pods', context, { fresh: false });
+      expect(safeExec).toHaveBeenCalledOnce();
+      await send('get-pods', context, { fresh: true });
+      expect(safeExec).toHaveBeenCalledTimes(2);
+    });
   });
 
   it.each([

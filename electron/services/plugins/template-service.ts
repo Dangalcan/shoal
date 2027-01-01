@@ -197,11 +197,11 @@ module.exports = {
       pods: [],
     });
 
-    const load = React.useCallback(async () => {
+    const load = React.useCallback(async (options) => {
       setState((s) => ({ ...s, loading: true, error: null }));
       try {
         const context = await api.kubernetes.getCurrentContext();
-        const pods = await api.kubernetes.getPods(context);
+        const pods = await api.kubernetes.getPods(context, options);
         setState({
           loading: false,
           error: null,
@@ -217,13 +217,16 @@ module.exports = {
       load();
     }, [load]);
 
+    // Ask the cluster, and not for the list that the plugins share
+    const refresh = () => load({ fresh: true });
+
     const running = state.pods.filter(
       (p) => p.status && p.status.phase === 'Running'
     ).length;
 
     let body;
     if (state.error) {
-      body = h(ErrorState, { message: state.error, onRetry: load });
+      body = h(ErrorState, { message: state.error, onRetry: refresh });
     } else if (state.loading) {
       body = h(LoadingState, { label: 'Loading pods…' });
     } else {
@@ -258,7 +261,7 @@ module.exports = {
         icon: h(LucideIcons.Puzzle, { size: 20 }),
         actions: h(
           Button,
-          { variant: 'secondary', size: 'sm', onClick: load },
+          { variant: 'secondary', size: 'sm', onClick: refresh },
           'Refresh'
         ),
       }),

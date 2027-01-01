@@ -333,6 +333,21 @@ describe('Plugin Context', () => {
       );
     });
 
+    it('getResources and deleteResource take no options as null, as it comes from the process of a plugin', async () => {
+      mockSafeExec.mockResolvedValue({
+        stdout: JSON.stringify({ items: [] }),
+        stderr: '',
+      });
+
+      await context.kubernetes.getResources('pods', 'shop', null as never);
+      await context.kubernetes.getResources('pods', 'shop');
+      await context.kubernetes.deleteResource('pods', 'p', 's', null as never);
+
+      const commands = mockSafeExec.mock.calls.map(([, args]) => args[0]);
+      expect(commands).toEqual(['get', 'delete']);
+      expect(mockSafeExec.mock.calls[1]![1]).not.toContain('--wait=false');
+    });
+
     it('createResource should call kubectl apply', async () => {
       mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
       vi.mocked(fs.writeFile).mockResolvedValue(undefined);
@@ -371,6 +386,21 @@ describe('Plugin Context', () => {
       expect(one).toEqual(
         expect.arrayContaining(['delete', 'pods', 'p1', '-n', 'shop'])
       );
+    });
+
+    it('deleteResource waits for the object to go, unless the plugin does not want to', async () => {
+      mockSafeExec.mockResolvedValue({ stdout: '', stderr: '' });
+      const pod = ['pods', 'p1', 'shop'] as const;
+
+      await context.kubernetes.deleteResource(...pod);
+      await context.kubernetes.deleteResource(...pod, {});
+      await context.kubernetes.deleteResource(...pod, { wait: true });
+      await context.kubernetes.deleteResource(...pod, { wait: false });
+
+      const waits = mockSafeExec.mock.calls.map(
+        ([, args]) => !args.includes('--wait=false')
+      );
+      expect(waits).toEqual([true, true, true, false]);
     });
 
     it('executeCommand should call kubectl exec', async () => {

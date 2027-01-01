@@ -138,13 +138,17 @@ export function createPluginContext(
     : withoutSecretData;
 
   const kubernetes: KubernetesAPI = {
-    getResources: (type: string, namespace: string) => {
+    getResources: (type, namespace, options) => {
       gate('getResources');
-      return wrapK8sCall(
-        async () =>
-          (await kubernetesService.getResources(type, namespace)).map(redact),
-        'get resources'
-      );
+      return wrapK8sCall(async () => {
+        const list = await kubernetesService.getResources(
+          type,
+          namespace,
+          undefined,
+          { fresh: options?.fresh === true }
+        );
+        return list.map(redact);
+      }, 'get resources');
     },
 
     getCurrentContext: () => {
@@ -171,10 +175,13 @@ export function createPluginContext(
       );
     },
 
-    deleteResource: (type: string, name: string, namespace: string) => {
+    deleteResource: (type, name, namespace, options) => {
       gate('deleteResource');
       return wrapK8sCall(
-        () => kubernetesService.deleteResource(type, name, namespace),
+        () =>
+          kubernetesService.deleteResource(type, name, namespace, undefined, {
+            wait: options?.wait !== false,
+          }),
         'delete resource'
       );
     },

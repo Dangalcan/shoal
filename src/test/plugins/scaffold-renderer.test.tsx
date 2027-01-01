@@ -39,7 +39,7 @@ function sdk(pods: unknown) {
     ready: vi.fn(),
     kubernetes: {
       getCurrentContext: vi.fn(async () => 'kind-dev'),
-      getPods: vi.fn(async () => {
+      getPods: vi.fn(async (..._args: unknown[]) => {
         if (pods instanceof Error) throw pods;
         return pods;
       }),
@@ -96,6 +96,14 @@ describe('scaffolded plugin renderer', () => {
     expect(screen.getByText('Unknown')).toBeInTheDocument();
     expect(screen.getByText('Running', { selector: 'td' })).toBeInTheDocument();
     expect(api.ready).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Refresh' }).click();
+    });
+    expect(api.kubernetes.getPods.mock.calls).toEqual([
+      ['kind-dev', undefined],
+      ['kind-dev', { fresh: true }],
+    ]);
   });
 
   it('shows the empty state, and an error with Retry', async () => {

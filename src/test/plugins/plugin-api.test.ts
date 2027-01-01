@@ -181,7 +181,7 @@ describe('what plugins may use', () => {
       'permission kubernetes:write',
       'plugin.json.configuration?.properties[name].secret?: boolean',
       'plugin.json.extensions?.widgets?[].id: string',
-      'k8sPlugin.kubernetes.getPods(contextName: string): Promise<unknown>',
+      'k8sPlugin.kubernetes.getNamespaces(contextName: string): Promise<unknown>',
       'K8sUI.Button takes HTML attributes',
       'K8sUI.Td.align?: "center" | "left" | "right"',
       'K8sUI.Checkbox.onChange(checked: boolean): void',

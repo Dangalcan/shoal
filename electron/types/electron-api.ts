@@ -112,7 +112,11 @@ export interface ElectronAPI {
   getContextNamespaces: () => Promise<Result<Record<string, string>>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
   /** For the plugins: it can be an answer of the last seconds. */
-  getPods: (contextName: string) => Promise<Result<K8sResource[]>>;
+  /** For the plugins: an answer of the last seconds, unless `fresh`. */
+  getPods: (
+    contextName: string,
+    options?: { fresh?: boolean }
+  ) => Promise<Result<K8sResource[]>>;
   getNamespaces: (contextName: string) => Promise<Result<string[]>>;
   getResources: (args: {
     contextName: string;

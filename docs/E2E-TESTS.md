@@ -57,6 +57,7 @@ e2e/
 │   ├── migration.spec.ts         # Migrate page: Docker Compose with kompose, Nomad jobs as JSON and with the nomad CLI
 │   ├── nomad-manifests.spec.ts   # The manifests the Nomad converter must give, put to a real API server (dry run)
 │   ├── plugins.spec.ts           # Plugins: enable/disable, page, settings, reload, import, license, uninstall
+│   ├── plugin-cluster.spec.ts    # The cluster API of a plugin, from its process and its page, no cluster
 │   ├── marketplace.spec.ts       # Marketplace catalogue of a dev build: list, categories, search, detail
 │   ├── marketplace-install.spec.ts # Installing plugins that need others, from a marketplace of the test
 │   ├── pod-logs.spec.ts          # The log viewer: levels, and a log that does not stop
@@ -824,6 +825,13 @@ change, and the test pressed Disable when it meant Enable. The plugin list
 itself no longer swaps to a spinner on every refresh (a click that landed
 while the cards were being remounted used to be lost), which is what made
 the test flaky against packaged builds.
+
+### `plugin-cluster.spec.ts`
+
+What a plugin asks of the cluster, from its process and from its page, with the
+plugin of `fixtures/plugins/cluster-probe` and a false cluster: a list is shared
+for some seconds, `fresh` brings what is there now, and a deletion with
+`wait: false` ends while the pod is still stopping.
 
 ### `marketplace.spec.ts`
 

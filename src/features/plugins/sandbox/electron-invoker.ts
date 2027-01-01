@@ -11,6 +11,7 @@
  */
 
 import type { ElectronAPI } from '../../../types.d';
+import type { K8sPluginSdk } from './plugin-sdk';
 import type { RoutedMethod } from './protocol';
 
 interface ResultLike {
@@ -36,13 +37,17 @@ export function createElectronInvoker(
   electron: ElectronAPI
 ): (method: string, args: unknown[]) => Promise<unknown> {
   type Route = (args: unknown[]) => Promise<unknown>;
-  type ListArgs = Parameters<ElectronAPI['getResources']>[0];
+  type ListArgs = Parameters<K8sPluginSdk['kubernetes']['getResources']>[0];
+  // What several plugins poll is read once for all of them, unless one says so.
+  const isFresh = (options: unknown) => ({
+    fresh: (options as { fresh?: unknown } | undefined)?.fresh === true,
+  });
   // Every method of the table and nothing else, or this does not compile.
   const routed: Record<RoutedMethod, Route> = {
-    // Never `fresh`: what several plugins poll is read once for all of them.
-    'kubernetes.getResources': (a) =>
-      electron.getResources({ ...(a[0] as ListArgs), fresh: false }),
-    'kubernetes.getPods': (a) => electron.getPods(a[0] as string),
+    'kubernetes.getResources': ([args]) =>
+      electron.getResources({ ...(args as ListArgs), ...isFresh(args) }),
+    'kubernetes.getPods': ([contextName, options]) =>
+      electron.getPods(contextName as string, isFresh(options)),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
     'kubernetes.getLogs': (a) => electron.getLogs(a[0] as never),
     'kubernetes.getPodMetrics': (a) => electron.getPodMetrics(a[0] as never),

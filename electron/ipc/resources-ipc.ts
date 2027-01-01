@@ -31,11 +31,13 @@ function optionalNamespaceArgs(namespace?: string): string[] {
 }
 
 export function registerResourcesIpcHandlers(): void {
-  handleIpc('get-pods', async (_event, contextName) => {
+  handleIpc('get-pods', async (_event, contextName, options) => {
     assertContext(contextName);
     // For the plugins: what several of them poll is read once for all. The
     // app itself reads with get-resources.
-    return await kubernetesService.getResources('pods', 'all', contextName);
+    return await kubernetesService.getResources('pods', 'all', contextName, {
+      fresh: options?.fresh === true,
+    });
   });
 
   handleIpc('get-namespaces', async (_event, contextName) => {
