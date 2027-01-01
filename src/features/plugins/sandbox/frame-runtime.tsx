@@ -2,14 +2,10 @@
  * Plugin Frame Runtime (bundled, runs INSIDE the sandboxed iframe)
  *
  * Built by `npm run build:plugin-runtime` into public/plugin-host/bootstrap.js
- * (IIFE, offline). It provides the same globals the host used to expose to
- * plugin renderers — React, K8sUI, LucideIcons, pluginUIRegistry — but from
- * within the isolated iframe, so existing plugin UIs run unmodified.
- *
- * Crucially, `window.electron` here is NOT the real IPC bridge: it is a shim
- * backed by `window.k8sPlugin` (MessagePort → PluginHostBridge), so every call
- * still passes the host-side permission gate. The iframe has no direct access
- * to Electron.
+ * (IIFE, offline). It gives plugin renderers their globals: React, K8sUI,
+ * LucideIcons, pluginUIRegistry and `k8sPlugin`, the only way to the host
+ * (MessagePort → PluginHostBridge), so every call passes the host-side
+ * permission gate. There is no `window.electron` in the iframe.
  */
 
 import React from 'react';
@@ -48,58 +44,6 @@ interface InitMessage {
   hostStyleHrefs?: string[];
   /** Host color theme (e.g. "dark") to mirror on this document. */
   theme?: string | null;
-}
-
-/** Re-wrap a resolved/rejected SDK call into the { success, data } shape that
- *  legacy plugins expect from `window.electron`.
- *  Exported for unit testing; the bundle uses it internally. */
-export function wrapResult<T>(
-  p: Promise<T>
-): Promise<{ success: boolean; data?: T; error?: string }> {
-  return p.then(
-    (data) => ({ success: true, data }),
-    (err: unknown) => ({
-      success: false,
-      error: err instanceof Error ? err.message : String(err),
-    })
-  );
-}
-
-/** window.electron shim: the legacy IPC surface, routed through the gated SDK.
- *  Exported for unit testing; the bundle uses it internally. */
-export function makeElectronShim(sdk: K8sPluginSdk): Record<string, unknown> {
-  return {
-    getResources: (a: unknown) =>
-      wrapResult(sdk.kubernetes.getResources(a as never)),
-    getPods: (c: string) => wrapResult(sdk.kubernetes.getPods(c)),
-    getNamespaces: (c: string) => wrapResult(sdk.kubernetes.getNamespaces(c)),
-    getLogs: (a: unknown) => wrapResult(sdk.kubernetes.getLogs(a as never)),
-    getPodMetrics: (a: unknown) =>
-      wrapResult(sdk.kubernetes.getPodMetrics(a as never)),
-    describeResource: (a: unknown) =>
-      wrapResult(sdk.kubernetes.describeResource(a)),
-    getResourceYaml: (a: unknown) =>
-      wrapResult(sdk.kubernetes.getResourceYaml(a)),
-    deleteResource: (a: unknown) =>
-      wrapResult(sdk.kubernetes.deleteResource(a)),
-    getCurrentContext: () => wrapResult(sdk.kubernetes.getCurrentContext()),
-    getClusters: () => wrapResult(sdk.kubernetes.getClusters()),
-    applyManifest: (id: number) => wrapResult(sdk.manifests.apply(id)),
-    saveManifest: (m: Record<string, unknown>) =>
-      wrapResult(sdk.manifests.save(m)),
-    helmInstall: (a: unknown) => wrapResult(sdk.helm.install(a as never)),
-    helmUpgrade: (a: unknown) => wrapResult(sdk.helm.upgrade(a as never)),
-    helmRollback: (a: unknown) => wrapResult(sdk.helm.rollback(a as never)),
-    helmUninstall: (a: unknown) => wrapResult(sdk.helm.uninstall(a as never)),
-    helmRepoAdd: (a: unknown) => wrapResult(sdk.helm.repoAdd(a as never)),
-    helmRepoList: () => wrapResult(sdk.helm.repoList()),
-    // Settings are scoped host-side; the plugin's own id is injected there, so
-    // the id the plugin passes here is ignored on purpose.
-    getPluginSettings: () => wrapResult(sdk.settings.get()),
-    setPluginSettings: (_id: string, s: Record<string, unknown>) =>
-      wrapResult(sdk.settings.set(s)),
-    openExternal: (url: string) => wrapResult(sdk.ui.openExternal(url)),
-  };
 }
 
 /**
@@ -351,7 +295,6 @@ window.addEventListener('message', function onInit(event: MessageEvent) {
   globals.K8sUI = K8sUI;
   globals.LucideIcons = LucideIcons;
   globals.k8sPlugin = sdk;
-  globals.electron = makeElectronShim(sdk);
   const sizing: 'content' | 'fill' = data.sizing ?? 'content';
   const view: FrameView = data.view ?? { kind: 'page' };
   globals.pluginUIRegistry = makeRegistryShim(

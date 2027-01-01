@@ -853,9 +853,9 @@ directory as user-installed plugins. The plugin declares no permissions;
 its page tries to reach the host DOM, navigate the top window, open a
 popup, use `fetch`, XHR, WebSocket and WebRTC (also from a script in a nested
 `srcdoc` frame), read the clipboard, find Node
-globals, write to `main.log` through electron-log's `__electronLog` and call the
-bridge beyond its permissions (`k8sPlugin` and the
-legacy `window.electron` shim). It prints one `name=outcome` line per probe
+globals and the app's own `window.electron`, write to `main.log` through
+electron-log's `__electronLog` and call `k8sPlugin` beyond its permissions. It
+prints one `name=outcome` line per probe
 inside the frame; the spec reads them through `frameLocator` and expects
 every one to be `blocked`, the CSP to have reported `connect-src`
 violations and the host window to be the only window. `main.log` must not hold

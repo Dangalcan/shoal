@@ -56,6 +56,7 @@ describe('frame-runtime bootstrap message handler', { shuffle: false }, () => {
 
   it('bootstraps globals, applies theme + host styles, and injects the entry script', () => {
     const channel = new MessageChannel();
+    const { electron } = window; // the mock of the tests: the frame has none
     dispatchInit(
       {
         type: PLUGIN_PORT_INIT,
@@ -73,7 +74,7 @@ describe('frame-runtime bootstrap message handler', { shuffle: false }, () => {
 
     const globals = window as unknown as Record<string, unknown>;
     expect(globals.k8sPlugin).toBeDefined();
-    expect(globals.electron).toBeDefined();
+    expect(globals.electron).toBe(electron);
     expect(globals.React).toBeDefined();
     expect(globals.pluginUIRegistry).toBeDefined();
     // The whole K8sUI kit reaches plugins, including the page building blocks.
