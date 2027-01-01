@@ -186,7 +186,8 @@ export function PluginConfigurationForm({
           <input
             id={fieldId(key)}
             type="number"
-            value={(value as number) ?? ''}
+            // Half a number ("-") is NaN, and writing that back empties the field.
+            value={Number.isNaN(value) ? '' : ((value as number) ?? '')}
             onChange={(e) =>
               handleChange(key, e.target.valueAsNumber, property)
             }

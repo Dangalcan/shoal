@@ -10,6 +10,7 @@ import { clearToasts } from '../fixtures/toasts';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
 import { serverVersion } from '../fixtures/kubernetes-version';
+import { NO_CLUSTER } from '../fixtures/needs';
 
 /**
  * A workload's life on a real cluster, driven only through the UI: a stored
@@ -21,8 +22,7 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  * the addresses of an Ingress open in the browser;
  * the cluster is finally deleted from its own details page.
  *
- * Prerequisites: kubectl and kind on the PATH and a container runtime for
- * kind (the Linux CI smoke job; not the Windows one). The app runs on a
+ * Needs kind and a container engine; skipped without them. The app runs on a
  * throwaway kubeconfig, so the cluster's context never lands in the
  * kubeconfig of the machine running the spec.
  *
@@ -32,6 +32,7 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  */
 
 test.describe.configure({ mode: 'serial' });
+test.skip(Boolean(NO_CLUSTER), NO_CLUSTER);
 
 const CLUSTER = 'workloads-e2e';
 const CONTEXT = `kind-${CLUSTER}`;
