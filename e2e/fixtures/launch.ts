@@ -1,4 +1,4 @@
-import { _electron as electron } from '@playwright/test';
+import { _electron as electron, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import fs from 'fs';
 import os from 'os';
@@ -19,6 +19,25 @@ function deleteProfile(dir: string): void {
   } catch {
     // What is left in the temporary folder is no reason for a test to fail.
   }
+}
+
+let recordings = 0;
+
+/**
+ * Records what the app shows and what the test does to it. `use.trace` of
+ * Playwright is only for browsers. The file is written when the app closes, and
+ * Playwright deletes it if the test passes.
+ */
+async function record(app: ElectronApplication): Promise<void> {
+  const { tracing } = app.context();
+  await tracing.start({ screenshots: true, snapshots: true, sources: true });
+  const close = app.close.bind(app);
+  app.close = async () => {
+    const file = test.info().outputPath(`trace-${++recordings}.zip`);
+    // One that closed by itself has nothing to give, and is no mistake here.
+    await tracing.stop({ path: file }).catch(() => {});
+    await close();
+  };
 }
 
 export interface LaunchOptions {
@@ -83,6 +102,7 @@ export async function launchApp(
   }
 
   if (!options.userDataDir) app.on('close', () => deleteProfile(userDataDir));
+  if (process.env.CI) await record(app);
   return app;
 }
 

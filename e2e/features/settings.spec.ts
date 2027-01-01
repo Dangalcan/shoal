@@ -19,7 +19,12 @@ import type { KubeconfigFile } from '../fixtures/kubeconfig';
  *
  * Both launches share one user data directory, like two runs of an
  * installed app.
+ *
+ * Serial: the tests share one app and the last one restarts it with what the
+ * others saved.
  */
+
+test.describe.configure({ mode: 'serial' });
 
 const PACKAGED = Boolean(process.env.SHOAL_E2E_EXECUTABLE);
 const VERSION = (
