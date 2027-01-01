@@ -1,8 +1,8 @@
 import { Radio } from 'lucide-react';
 import { SearchInput, Select, Toolbar } from '../../components/ui';
 import { cn } from '../../lib/utils';
-import { LOG_LEVELS } from './filter-entries';
-import type { LogFilter, LogLevel } from './filter-entries';
+import { LOG_LEVELS, type LogLevel } from '../../lib/log-level';
+import type { LogFilter } from './filter-entries';
 
 const LEVEL_LABEL: Record<LogLevel, string> = {
   error: 'Errors',

@@ -90,6 +90,13 @@ All notable changes to Shoal are documented here. The format follows
 - The deletion of a pod can be **forced**, for one that stays in Terminating. The
   dialog says what can go wrong: its containers may still run, and a StatefulSet
   can have two copies of it at once.
+- The lines of the log of a pod have the colour of their level: red for errors,
+  amber for warnings, blue for information and grey for debugging, with a letter
+  beside each one. They are the colours of the page of Shoal's own log, where
+  the information is blue too now. Shoal reads the level from JSON, `level=error`,
+  `[ERROR]`, `ERROR` after a date, the lines of Kubernetes itself (`E1231 ...`) and
+  other usual ways to write it. A line that only mentions an error, or does not
+  say its level, stays as it was.
 
 ### Changed
 
@@ -252,6 +259,8 @@ All notable changes to Shoal are documented here. The format follows
   their name was not valid.
 - The logs of a pod that writes in colour no longer have the codes of the colours
   between the words, and neither has what you copy or filter.
+- **Follow** in the log of a pod says why it ended when `kubectl` cannot start.
+  Now and then it said **Live** for ever.
 - A port forward that closes by itself is told on any page, and not only on **Port
   Forwards**.
 - **Settings → Default Namespace** shows a namespace that the active cluster does

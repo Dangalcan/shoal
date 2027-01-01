@@ -1,7 +1,5 @@
+import { LOG_LEVELS, type LogLevel } from '../../lib/log-level';
 import type { AppLogEntry } from '../../types.d';
-
-export const LOG_LEVELS = ['error', 'warn', 'info', 'debug'] as const;
-export type LogLevel = (typeof LOG_LEVELS)[number];
 
 export interface LogFilter {
   levels: ReadonlySet<LogLevel>;
