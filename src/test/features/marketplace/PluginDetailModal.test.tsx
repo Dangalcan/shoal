@@ -298,7 +298,7 @@ describe('PluginDetailModal', () => {
 
       await user.click(screen.getByRole('button', { name: 'Install' }));
 
-      expect(api.installPlugin).toHaveBeenCalledWith('helm-manager');
+      expect(api.installPlugin).toHaveBeenCalledWith('plan-helm-manager');
       expect(
         screen.getByRole('button', { name: 'Installing...' })
       ).toBeDisabled();
@@ -307,7 +307,7 @@ describe('PluginDetailModal', () => {
         success: true,
         data: [installedPlugin()],
       });
-      install.resolve({ success: true, data: { previousVersionAt: null } });
+      install.resolve({ success: true, data: { previousVersionsAt: [] } });
 
       expect(
         await screen.findByRole('button', { name: 'Installed' })
@@ -347,7 +347,7 @@ describe('PluginDetailModal', () => {
         ).not.toBeInTheDocument();
         await user.click(update);
 
-        expect(api.installPlugin).toHaveBeenCalledWith('helm-manager');
+        expect(api.installPlugin).toHaveBeenCalledWith('plan-helm-manager');
         await waitFor(() =>
           expect(mockToast.success).toHaveBeenCalledWith(
             'Helm Manager installed successfully!',
@@ -382,7 +382,7 @@ describe('PluginDetailModal', () => {
         'helm-manager',
         'LIC-MOCK'
       );
-      expect(api.installPlugin).toHaveBeenCalledWith('helm-manager');
+      expect(api.installPlugin).toHaveBeenCalledWith('plan-helm-manager');
       expect(mockToast.success).toHaveBeenCalledWith(
         'Helm Manager purchased and installed!',
         expect.objectContaining({ id: expect.anything() })

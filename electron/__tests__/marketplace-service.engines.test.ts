@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ app: mocks.app }));
 vi.mock('../services/plugins/plugin-manager', () => ({
-  pluginManager: { refreshDiscovery: vi.fn().mockResolvedValue(undefined) },
+  pluginManager: { getPlugins: () => [] },
 }));
 vi.mock('../logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -129,7 +129,7 @@ describe('MarketplaceService and engines', () => {
 
   it('refuses to install a plugin it cannot run, before downloading it', async () => {
     respond(entry({ shoal: '>=0.10.0' }));
-    const result = await service.installPlugin('helm-manager');
+    const result = await service.prepareInstall('helm-manager');
     expect(result).toEqual({ success: false, error: NEEDS });
     // Only the details request: nothing was downloaded.
     expect(fetchSpy).toHaveBeenCalledTimes(1);
