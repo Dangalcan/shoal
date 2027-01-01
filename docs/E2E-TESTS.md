@@ -376,7 +376,9 @@ committing it, for the same reasons as the screenshots.
   testDir: './e2e',
   testIgnore: ['**/explore.spec.ts', '**/screenshots/**'], // excluded from automated runs
   timeout: 120_000,                      // 2 min per test (kubectl calls are slow)
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,       // only to inform: see below
+  failOnFlakyTests: Boolean(process.env.CI),
+  preserveOutput: 'failures-only',
   workers: 1,                            // sequential — parallel runs cause kubectl conflicts
   fullyParallel: false,
   globalSetup: './scripts/e2e-setup.js', // looks for kubectl, kind and a container engine
@@ -388,7 +390,21 @@ Key decisions:
 
 - **`workers: 1`** — multiple Electron instances fighting over the same kubeconfig causes flakiness.
 - **`timeout: 120_000`** — kubectl operations (especially cluster creation with `kind`) can take 1–3 minutes.
-- **`retries: 0`** — E2E tests should be deterministic. Retrying hides real failures.
+- **`retries: 1` in CI, only to inform** — a test that fails is repeated once. If it passes the second time the run is red all the same (`failOnFlakyTests`) and the test is listed as flaky: it fails now and then, so look at how it waits, or for a race in the app. One that fails both times is broken. On your computer nothing is repeated.
+
+### The recording of a test that failed in CI
+
+In CI each launch of the app is recorded: the screen, the DOM and the calls of
+the test (`record` in `e2e/fixtures/launch.ts`). Only the ones of the attempts
+that failed are kept. Download the `e2e-report-...` artifact of the run, which
+has the report and a folder for each of those attempts in `test-results`, and
+open its recording:
+
+```bash
+npx playwright show-trace test-results/<test>/trace-1.zip
+```
+
+An app that closed by itself before the end of the test has none.
 
 ---
 

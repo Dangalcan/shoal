@@ -36,6 +36,7 @@ interface CompatibilityScript {
   apiLines: (text: string) => string[];
   between: (document: string, content: string) => string;
   main: (args: string[]) => string;
+  outcome: (id: string, tests: Result[]) => boolean | null;
   problems: (lists: {
     features: Feature[];
     tests: Result[];
@@ -90,7 +91,7 @@ describe('testsOf', () => {
               title: 'reads logs @logs @pods',
               tags: ['logs', 'pods'],
               tests: [
-                { results: [{ status: 'failed' }, { status: 'passed' }] },
+                { results: [{ status: 'passed' }, { status: 'failed' }] },
               ],
             },
           ],
@@ -128,7 +129,7 @@ describe('testsOf', () => {
         file: 'pods.spec.ts',
         title: 'reads logs',
         tags: ['logs', 'pods'],
-        status: 'passed',
+        status: 'failed',
       },
       {
         file: 'pods.spec.ts',
@@ -144,6 +145,26 @@ describe('testsOf', () => {
       },
     ]);
     expect(script.testsOf({})).toEqual([]);
+  });
+
+  it('does not take for good one that passed when it was repeated', () => {
+    const results = [{ status: 'failed' }, { status: 'passed' }];
+    const tests = script.testsOf({
+      suites: [
+        {
+          specs: [
+            {
+              title: 'reads logs @logs',
+              file: 'pods.spec.ts',
+              tags: ['logs'],
+              tests: [{ status: 'flaky', results }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(tests[0]).toMatchObject({ status: 'flaky' });
+    expect(script.outcome('logs', tests)).toBe(false);
   });
 
   it('falls back to the file of the test', () => {

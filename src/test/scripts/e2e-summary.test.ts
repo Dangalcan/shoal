@@ -53,6 +53,19 @@ describe('the summary', () => {
     expect(text).not.toContain('Not for this computer');
   });
 
+  it('tells a test that fails now and then from one that always fails', () => {
+    const text = summary([
+      { tags: ['pod-logs'], status: 'flaky' },
+      passed('pod-logs'),
+      { tags: ['pod-shell'], status: 'flaky' },
+      { tags: ['pod-shell'], status: 'timedOut' },
+    ]);
+    expect(text).toContain('Checked: 0 of 2 features');
+    expect(text).toMatch(
+      /\nFailed:\n {2}\S.* \(flaky: it passed the second time\)\n {2}[^(\n]+\n/
+    );
+  });
+
   it('is short when everything was checked', () => {
     const { features } = require('../../../compatibility/features.json') as {
       features: { id: string; removed?: object }[];
@@ -174,6 +187,7 @@ describe('the reporter', () => {
     annotations: [],
     expectedStatus: 'passed',
     results: [],
+    outcome: () => 'expected',
     ...more,
   });
 
@@ -206,6 +220,17 @@ describe('the reporter', () => {
     expect(text).toContain('k3d is not installed (2 tests)');
     expect(text).toContain('no reason given (1 test)');
     expect(text).toContain('1 test did not get to run');
+  });
+
+  it('knows when a test passed only the second time', () => {
+    const text = end([
+      test({
+        results: [{ status: 'failed' }, { status: 'passed' }],
+        outcome: () => 'flaky',
+      }),
+    ]);
+    expect(text).toContain('Checked: 0 of 1 feature');
+    expect(text).toContain('(flaky: it passed the second time)');
   });
 
   it('writes nothing when nothing ran', () => {
