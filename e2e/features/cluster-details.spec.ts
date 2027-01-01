@@ -6,6 +6,7 @@ import { launchApp, mainWindow } from '../fixtures/launch';
 import { EMPTY_KUBECONFIG, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
 import { serverVersion } from '../fixtures/kubernetes-version';
+import { NO_CLUSTER } from '../fixtures/needs';
 
 /**
  * The cluster details page on a real kind cluster: tabs, namespaces,
@@ -21,6 +22,7 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  */
 
 test.describe.configure({ mode: 'serial' });
+test.skip(Boolean(NO_CLUSTER), NO_CLUSTER);
 
 const CLUSTER_NAME = 'details-test-cluster';
 

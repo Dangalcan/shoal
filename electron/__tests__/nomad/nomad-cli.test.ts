@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  afterAll,
+  beforeEach,
+  afterEach,
+} from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -18,6 +26,7 @@ vi.mock('../../utils/safe-exec', async (original) => ({
 // Where the copies of the variable files go: a real folder, to see them
 // written and removed.
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoal-nomad-cli-'));
+afterAll(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 vi.mock('electron', () => ({
   app: { getPath: vi.fn(() => tempDir) },
 }));

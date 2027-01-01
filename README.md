@@ -313,7 +313,7 @@ shoal/
 ├── styles/                # 🎨 SCSS stylesheets (variables, animations, components)
 ├── e2e/                   # 🎭 Playwright end-to-end tests and the screenshot capture (npm run screenshots)
 ├── compatibility/         # 🤝 What the app does and what plugins may use, kept from one version to the next
-├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks)
+├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks, e2e summary)
 ├── docs/                  # 📚 Guides (user, plugins, API, release, testing)
 ├── .github/               # CI, release, macOS, gitleaks and CodeQL workflows, issue forms, Dependabot
 ├── dist-electron/          # 📦 Compiled Main Process (output)
@@ -460,6 +460,8 @@ npm run typecheck:test
 # UI mode
 npm run test:ui
 ```
+
+`npm run test:e2e` runs the end-to-end tests. They need `kubectl`, and end with what they checked, what they left out and how to install what is missing.
 
 For more information, see the [Testing Guide](docs/CONTRIBUTING_TESTS.md) and [E2E Tests](docs/E2E-TESTS.md).
 
