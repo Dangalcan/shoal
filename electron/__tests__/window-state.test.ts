@@ -154,6 +154,23 @@ describe('trackWindowState', () => {
     });
   });
 
+  it('is no longer maximized once it is resized, with no unmaximize event', () => {
+    // A Mac whose screen is smaller than the first window of Shoal.
+    win.maximized = true;
+    win.bounds = { x: 0, y: 25, width: 1024, height: 684 };
+    track();
+
+    win.maximized = false;
+    win.bounds = { x: 24, y: 49, width: 980, height: 620 };
+    win.emit('resize');
+    win.emit('close');
+
+    expect(save).toHaveBeenLastCalledWith({
+      bounds: { x: 24, y: 49, width: 980, height: 620 },
+      maximized: false,
+    });
+  });
+
   it('does not grow at every start on a screen that rounds up', () => {
     // At 125 % Electron opens 1001 x 642 as 1008 x 649, and tells of a move.
     const asked = { x: 10, y: 20, width: 1001, height: 642 };

@@ -245,6 +245,9 @@ All notable changes to Shoal are documented here. The format follows
   there when your account may not create namespaces.
 - The window no longer grows some pixels at every start on Windows with the screen
   at 125 %.
+- On a Mac with a small screen, the window opens where you left it and with that
+  size. If the first window did not fit on the screen, Shoal filled the screen at
+  every start, whatever you did with the window.
 - Closing Shoal while a port forward is starting stops it. Its `kubectl` went on
   running.
 - What you do to an object of a namespace called `all` is refused. Shoal left the
