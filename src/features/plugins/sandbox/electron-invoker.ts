@@ -41,7 +41,7 @@ export function createElectronInvoker(
   const routed: Record<RoutedMethod, Route> = {
     // Never `fresh`: what several plugins poll is read once for all of them.
     'kubernetes.getResources': (a) =>
-      electron.getResources({ ...(a[0] as ListArgs), fresh: undefined }),
+      electron.getResources({ ...(a[0] as ListArgs), fresh: false }),
     'kubernetes.getPods': (a) => electron.getPods(a[0] as string),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
     'kubernetes.getLogs': (a) => electron.getLogs(a[0] as never),

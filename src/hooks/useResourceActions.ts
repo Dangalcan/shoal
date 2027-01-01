@@ -91,8 +91,9 @@ export function useResourceActions(
           }),
         {
           loadingMessage: `Deleting ${type}/${resName}...`,
-          successMessage: `Deletion of ${type}/${resName} accepted`,
-          successDescription: 'Its row stays until it is gone.',
+          successMessage: `Deleting ${type}/${resName}`,
+          successDescription:
+            'Its row disappears when the cluster has finished.',
           errorTitle: 'Failed to delete resource',
           onSuccess: onActionComplete,
         }

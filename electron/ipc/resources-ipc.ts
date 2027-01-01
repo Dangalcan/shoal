@@ -33,8 +33,8 @@ function optionalNamespaceArgs(namespace?: string): string[] {
 export function registerResourcesIpcHandlers(): void {
   handleIpc('get-pods', async (_event, contextName) => {
     assertContext(contextName);
-    // Routed through the service so identical plugin/widget polls hit the
-    // shared short-TTL read cache instead of spawning kubectl each time.
+    // For the plugins: what several of them poll is read once for all. The
+    // app itself reads with get-resources.
     return await kubernetesService.getResources('pods', 'all', contextName);
   });
 
@@ -54,7 +54,11 @@ export function registerResourcesIpcHandlers(): void {
 
   handleIpc(
     'get-resources',
-    async (_event, { contextName, resourceType, namespace, fresh }) => {
+    async (
+      _event,
+      // Who does not say gets what is there now: only plugins take less.
+      { contextName, resourceType, namespace, fresh = true }
+    ) => {
       assertContext(contextName);
       assertResourceType(resourceType);
       if (namespace !== 'all') assertNamespace(namespace);

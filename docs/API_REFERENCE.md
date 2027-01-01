@@ -268,7 +268,8 @@ Fetches all namespaces for the given context.
 
 ### `getPods(contextName)`
 
-Fetches all pods across all namespaces for the given context.
+Fetches all pods across all namespaces for the given context. It is for the
+plugins: see **Shared reads** in `getResources`.
 
 - **Parameters**: `contextName`: `string`
 - **Returns**: `Promise<Result<any[]>>`
@@ -281,9 +282,9 @@ Fetches resources of a specific type from a namespace.
   - `contextName`: `string`
   - `resourceType`: `string` (e.g., 'pods', 'deployments', 'services', 'configmaps')
   - `namespace`: `string` (use 'all' for all namespaces)
-  - `fresh`: `boolean` (optional) — ask the cluster, and not for an answer of the last 5 seconds. Plugins cannot set it
+  - `fresh`: `boolean` (optional, `true`) — `false` when an answer of the last 5 seconds will do. The calls of the plugins always have it so
 - **Returns**: `Promise<Result<any[]>>`
-- **Shared reads**: who asks for the same list while it is being read, or in the 5 seconds after, gets the same answer. Any change made from Shoal forgets it. The tables set `fresh` when the user presses Refresh, after an action on a row, and while a deleted row is still there.
+- **Shared reads**: who asks for the same list while it is being read gets the same answer. So does a plugin in the 5 seconds after, because several of them poll the same lists; any change made from Shoal forgets that answer. What the app itself shows is always asked to the cluster.
 - **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
 
 The methods below that name one object (`getLogs`, `describeResource`,

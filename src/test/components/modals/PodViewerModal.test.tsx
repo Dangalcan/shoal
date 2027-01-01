@@ -36,7 +36,7 @@ describe('PodViewerModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockElectronAPI.getPods.mockResolvedValue({
+    mockElectronAPI.getResources.mockResolvedValue({
       success: true,
       data: mockPods,
     });
@@ -56,7 +56,11 @@ describe('PodViewerModal', () => {
     expect(screen.getByText('Fetching pods details...')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(mockElectronAPI.getPods).toHaveBeenCalledWith('test-cluster');
+      expect(mockElectronAPI.getResources).toHaveBeenCalledWith({
+        contextName: 'test-cluster',
+        resourceType: 'pods',
+        namespace: 'all',
+      });
       expect(
         screen.queryByText('Fetching pods details...')
       ).not.toBeInTheDocument();
@@ -86,7 +90,7 @@ describe('PodViewerModal', () => {
   });
 
   it('should display empty state when no pods found', async () => {
-    mockElectronAPI.getPods.mockResolvedValue({
+    mockElectronAPI.getResources.mockResolvedValue({
       success: true,
       data: [],
     });
@@ -101,7 +105,7 @@ describe('PodViewerModal', () => {
   });
 
   it('should handle API failure (success: false)', async () => {
-    mockElectronAPI.getPods.mockResolvedValue({
+    mockElectronAPI.getResources.mockResolvedValue({
       success: false,
       error: 'Failed to fetch pods',
     });
@@ -115,7 +119,7 @@ describe('PodViewerModal', () => {
   });
 
   it('shows why the call itself failed', async () => {
-    mockElectronAPI.getPods.mockRejectedValue(new Error('Network error'));
+    mockElectronAPI.getResources.mockRejectedValue(new Error('Network error'));
 
     render(<PodViewerModal {...defaultProps} />);
 
@@ -124,7 +128,7 @@ describe('PodViewerModal', () => {
   });
 
   it('shows Unknown and 0/0 for a pod without status or spec', async () => {
-    mockElectronAPI.getPods.mockResolvedValue({
+    mockElectronAPI.getResources.mockResolvedValue({
       success: true,
       data: [
         { metadata: { namespace: 'default', name: 'bare-pod' } },
@@ -148,7 +152,7 @@ describe('PodViewerModal', () => {
 
   it('draws the pods in sight, and copies and exports all of them', async () => {
     const layout = layOutTables();
-    mockElectronAPI.getPods.mockResolvedValue({
+    mockElectronAPI.getResources.mockResolvedValue({
       success: true,
       data: Array.from({ length: 1000 }, (_, i) => ({
         metadata: { namespace: 'shop', name: `web-${i}`, uid: `uid-${i}` },
