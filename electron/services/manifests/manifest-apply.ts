@@ -4,8 +4,9 @@
  * `kubectl apply` of a manifest of the library, either as it is written or
  * into a namespace chosen when it is applied. With a namespace, the objects
  * that name none go there (`kubectl apply -n`); a manifest with objects that
- * name another one is refused before kubectl runs, because kubectl would
- * apply the rest and fail on those, leaving half an application behind.
+ * name another one is refused before it is applied, because kubectl would
+ * apply the rest and fail on those, leaving half an application behind. An
+ * object of a kind that has no namespace may name any: Kubernetes ignores it.
  *
  * A folder is applied manifest by manifest, so that each has its own answer,
  * in the order an installer would choose: what the others need (namespaces,
@@ -27,8 +28,8 @@ import type {
   ManifestApplyOutcome,
 } from '../../types/manifest-types';
 
-/** How long the question "is this namespace there?" may take. */
-const NAMESPACE_CHECK_TIMEOUT_MS = 30_000;
+/** How long a question to the cluster before an apply may take. */
+const CHECK_TIMEOUT_MS = 30_000;
 
 /** Throws unless `value` is nothing or the options of an apply. */
 export function assertManifestApplyOptions(
@@ -99,6 +100,7 @@ export interface NamespacedObject {
 
 /** An object of a manifest, as far as applying it needs to know it. */
 interface ManifestObject {
+  apiVersion?: unknown;
   kind?: unknown;
   items?: unknown;
   metadata?: { name?: unknown; namespace?: unknown } | null;
@@ -131,17 +133,28 @@ function objectsOf(content: string): ManifestObject[] {
   return objects;
 }
 
+/** A kind with its API group: two groups can have a kind of the same name. */
+function kindInGroup(apiVersion: unknown, kind: unknown): string {
+  const [group, version] = String(apiVersion).split('/');
+  return `${version === undefined ? '' : group}/${String(kind)}`;
+}
+
 /**
- * The objects of `content` that name a namespace other than `namespace`.
+ * The objects of `content` that name a namespace other than `namespace`,
+ * without those of the kinds in `clusterScoped` (`kindInGroup`).
  */
 export function objectsOfOtherNamespaces(
   content: string,
-  namespace: string
+  namespace: string,
+  clusterScoped: ReadonlySet<string> = new Set()
 ): NamespacedObject[] {
   const found: NamespacedObject[] = [];
   for (const object of objectsOf(content)) {
     const named = object.metadata?.namespace;
     if (typeof named !== 'string' || named === '' || named === namespace) {
+      continue;
+    }
+    if (clusterScoped.has(kindInGroup(object.apiVersion, object.kind))) {
       continue;
     }
     found.push({
@@ -218,6 +231,54 @@ function refusal(others: NamespacedObject[], namespace: string): Error {
   return new Error(
     `${named} is written for namespace "${first.namespace}"${rest}, so this manifest cannot go to "${namespace}". Apply it as written, or take the namespace out of the manifest.`
   );
+}
+
+/**
+ * The kinds of the cluster that have no namespace, custom resources included.
+ * None when the cluster does not say. kubectl fails when one API group does
+ * not answer, after it has printed the others.
+ */
+async function clusterScopedKinds(context: string): Promise<Set<string>> {
+  const printed = await safeExec(
+    'kubectl',
+    [
+      'api-resources',
+      '--namespaced=false',
+      '--no-headers',
+      '--context',
+      context,
+    ],
+    { timeout: CHECK_TIMEOUT_MS }
+  ).then(({ stdout }) => stdout, stdoutOf);
+  const kinds = new Set<string>();
+  for (const line of printed.split(/\r?\n/)) {
+    // NAME, SHORTNAMES (may be empty), APIVERSION, NAMESPACED, KIND
+    const [, apiVersion, kind] = /\s(\S+)\s+false\s+(\S+)\s*$/.exec(line) ?? [];
+    if (kind) kinds.add(kindInGroup(apiVersion, kind));
+  }
+  return kinds;
+}
+
+/**
+ * Throws when one of the manifests has objects of another namespace. The
+ * cluster is asked which kinds have one only if an object names another.
+ */
+async function assertNoOtherNamespace(
+  manifests: { name?: string; content: string }[],
+  context: string,
+  namespace: string
+): Promise<void> {
+  const doubtful = manifests.filter(
+    ({ content }) => objectsOfOtherNamespaces(content, namespace).length > 0
+  );
+  if (doubtful.length === 0) return;
+  const clusterScoped = await clusterScopedKinds(context);
+  for (const { name, content } of doubtful) {
+    const others = objectsOfOtherNamespaces(content, namespace, clusterScoped);
+    if (others.length === 0) continue;
+    const error = refusal(others, namespace);
+    throw name === undefined ? error : new Error(`${name}: ${error.message}`);
+  }
 }
 
 /**
@@ -367,8 +428,7 @@ export async function applyManifestContent(
   const { namespace, createNamespace } = options;
 
   if (namespace !== undefined) {
-    const others = objectsOfOtherNamespaces(content, namespace);
-    if (others.length > 0) throw refusal(others, namespace);
+    await assertNoOtherNamespace([{ content }], context, namespace);
     if (createNamespace) await ensureNamespace(context, namespace);
   }
   return await runApply(content, context, namespace);
@@ -394,7 +454,7 @@ async function namespaceIsThere(
     await safeExec(
       'kubectl',
       ['get', 'namespace', namespace, '--context', context, '-o', 'name'],
-      { timeout: NAMESPACE_CHECK_TIMEOUT_MS }
+      { timeout: CHECK_TIMEOUT_MS }
     );
     return true;
   } catch (error: unknown) {
@@ -424,14 +484,7 @@ export async function applyManifestsTogether(
   const { namespace, createNamespace } = options;
 
   if (namespace !== undefined) {
-    for (const manifest of manifests) {
-      const others = objectsOfOtherNamespaces(manifest.content, namespace);
-      if (others.length > 0) {
-        throw new Error(
-          `${manifest.name}: ${refusal(others, namespace).message}`
-        );
-      }
-    }
+    await assertNoOtherNamespace(manifests, context, namespace);
     if (createNamespace) {
       await ensureNamespace(context, namespace);
     } else if (!(await namespaceIsThere(context, namespace))) {

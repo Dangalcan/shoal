@@ -270,7 +270,7 @@ To move all the manifests of a folder at once, open it and click **Change contex
 Click the **play** icon (▶) next to a manifest. A dialog names the manifest and **its context** and asks where it goes:
 
 - **As written in the manifest**: `kubectl apply` as the file says. Objects that name no namespace go to the default one of the context.
-- **Into this namespace**: the objects that name no namespace go to the one you type or pick from the cluster's (`kubectl apply -n`). Tick **Create the namespace if it does not exist** for a new one. This is how the manifests of a migration, which name no namespace, are kept together. A manifest with objects that name another namespace is not applied this way, so that it is never split between two: apply it as written, or take the namespace out of it.
+- **Into this namespace**: the objects that name no namespace go to the one you type or pick from the cluster's (`kubectl apply -n`). Tick **Create the namespace if it does not exist** for a new one. This is how the manifests of a migration, which name no namespace, are kept together. A manifest with objects that name another namespace is not applied this way, so that it is never split between two: apply it as written, or take the namespace out of it. Objects that live in no namespace, such as a ClusterRole, do not count, whatever they name: Shoal asks the cluster which those are.
 
 It also asks for the context when the manifest has none, and when its own is no longer in the kubeconfig. The answer is for that time: the manifest stays as it was, and Shoal asks again the next time, unless you give it one in the editor or with **Change context** in its folder.
 
