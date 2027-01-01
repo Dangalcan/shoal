@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { render, screen, fireEvent } from '../utils';
+import { renderInApp, screen, fireEvent } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { contextOfPath } from '../../features/clusters/cluster-path';
 import { Clusters } from '../../pages/Clusters';
@@ -38,7 +38,7 @@ describe('Clusters page navigation', () => {
   });
 
   const renderPage = () =>
-    render(
+    renderInApp(
       <Routes>
         <Route path="/clusters" element={<Clusters />} />
         <Route path="/cluster/:name" element={<DetailsOf />} />
@@ -56,7 +56,7 @@ describe('Clusters page navigation', () => {
     'opens the details of %s, and not of another one',
     async (name) => {
       api.getClusters.mockResolvedValue({ success: true, data: [name] });
-      renderPage();
+      await renderPage();
 
       fireEvent.click(await card(name));
 
@@ -65,7 +65,7 @@ describe('Clusters page navigation', () => {
   );
 
   it('opens the cluster details with Enter', async () => {
-    renderPage();
+    await renderPage();
 
     fireEvent.keyDown(await card('kind-dev'), { key: 'Enter' });
 
@@ -75,7 +75,7 @@ describe('Clusters page navigation', () => {
   });
 
   it('opens the cluster details with Space', async () => {
-    renderPage();
+    await renderPage();
 
     fireEvent.keyDown(await card('kind-dev'), { key: ' ' });
 
@@ -85,7 +85,7 @@ describe('Clusters page navigation', () => {
   });
 
   it('ignores other keys on a cluster card', async () => {
-    renderPage();
+    await renderPage();
     const kindDev = await card('kind-dev');
 
     fireEvent.keyDown(kindDev, { key: 'a' });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '../utils';
+import { renderInApp, screen, waitFor } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Layout } from '../../layouts/Layout';
 import { Dashboard } from '../../pages/Dashboard';
@@ -41,7 +41,7 @@ describe('Cluster Lifecycle Integration', () => {
   it('should flow from Dashboard to Create Cluster to Clusters List and Delete', async () => {
     const user = userEvent.setup();
 
-    render(<AppRoutes />, { initialEntries: ['/'], api: mockApi });
+    await renderInApp(<AppRoutes />, { initialEntries: ['/'], api: mockApi });
 
     // 1. Dashboard: Should be empty initially
     expect(

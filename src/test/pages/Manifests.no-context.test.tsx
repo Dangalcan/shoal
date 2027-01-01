@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '../utils';
+import { renderInApp, screen, fireEvent, waitFor, within } from '../utils';
 import { createMockElectronAPI } from '../utils/mocks';
 import { Manifests } from '../../pages/Manifests';
 import type { Manifest } from '../../types.d';
@@ -44,7 +44,7 @@ describe('The context of a manifest', () => {
         .fn()
         .mockResolvedValue({ success: true, data: [manifest(own)] }),
     });
-    render(<Manifests />, { api });
+    await renderInApp(<Manifests />, { api });
     await screen.findByTitle('Edit Manifest');
     // The list and the active context are read when the app starts.
     await waitFor(() => expect(api.getCurrentContext).toHaveBeenCalledTimes(2));
