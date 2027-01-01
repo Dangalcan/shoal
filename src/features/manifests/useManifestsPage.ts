@@ -124,7 +124,7 @@ export function useManifestsPage() {
   const applyMemory = useApplyNamespaceMemory();
   const actions = useManifestActions(manifests, fetchManifests, applyMemory);
   const folderApply = useFolderApply(manifests, applyMemory);
-  const folderContext = useFolderContext(manifests);
+  const folderContext = useFolderContext(manifests, folders.folders);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
 
   const visibleManifests = useMemo(

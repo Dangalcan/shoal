@@ -60,7 +60,8 @@ function ClusterDialogs({
       {folderContext.target && (
         <FolderContextModal
           folder={folderContext.target}
-          manifests={folderContext.manifests}
+          inside={folderContext.inside}
+          below={folderContext.below}
           running={folderContext.running}
           onClose={folderContext.close}
           onMove={folderContext.confirm}

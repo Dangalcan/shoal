@@ -12,11 +12,11 @@ interface ToastWithButton {
   action: { label: string; onClick: () => void };
 }
 
-/** For a notification that undoes the move, by the name of its folder. */
+/** For a notification that undoes the move; `from` says of what it was. */
 export function undoButton(
   api: ElectronAPI,
   move: ManifestContextMove,
-  folder: string,
+  from: string,
   label = 'Undo'
 ): ToastWithButton {
   // The button is still there while the notification goes away.
@@ -28,7 +28,7 @@ export function undoButton(
       onClick: () => {
         if (pressed) return;
         pressed = true;
-        void undo(api, move, folder);
+        void undo(api, move, from);
       },
     },
   };
@@ -37,13 +37,13 @@ export function undoButton(
 async function undo(
   api: ElectronAPI,
   move: ManifestContextMove,
-  folder: string
+  from: string
 ): Promise<void> {
   const result = await api.undoManifestContextMove(move);
   if (!result.success) {
-    errorToast(`The manifests of "${folder}" could not be moved back`, {
+    errorToast(`The manifests of ${from} could not be moved back`, {
       description: result.error,
-      ...undoButton(api, move, folder, 'Try again'),
+      ...undoButton(api, move, from, 'Try again'),
     });
     return;
   }
@@ -51,11 +51,11 @@ async function undo(
   const staying = move.previous.length - back;
   if (back === 0) {
     toast.info(
-      `Nothing to undo: what was moved of "${folder}" was changed or deleted later.`
+      `Nothing to undo: what was moved of ${from} was changed or deleted later.`
     );
   } else {
     toast.success(
-      `${manifestCount(back)} of "${folder}" ${back === 1 ? 'is' : 'are'} back in the context ${back === 1 ? 'it' : 'they'} had.`,
+      `${manifestCount(back)} of ${from} ${back === 1 ? 'is' : 'are'} back in the context ${back === 1 ? 'it' : 'they'} had.`,
       {
         description:
           staying > 0

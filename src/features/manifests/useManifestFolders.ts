@@ -4,6 +4,7 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
 import type { FolderDeleteMode, ManifestFolder } from '../../types.d';
 import type { Result } from '../../types/result';
+import { subtreeOf } from './folder-manifests';
 
 export interface UseManifestFoldersOptions {
   /** Called after an operation that changes manifest rows (moves, recursive deletes). */
@@ -96,24 +97,7 @@ export function useManifestFolders(
   const currentFolder =
     currentFolderId !== null ? (folderById.get(currentFolderId) ?? null) : null;
 
-  const getSubtreeIds = (id: number): Set<number> => {
-    const subtree = new Set<number>([id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const folder of folders) {
-        if (
-          folder.parent_id !== null &&
-          subtree.has(folder.parent_id) &&
-          !subtree.has(folder.id)
-        ) {
-          subtree.add(folder.id);
-          grew = true;
-        }
-      }
-    }
-    return subtree;
-  };
+  const getSubtreeIds = (id: number) => subtreeOf(folders, id);
 
   const createFolder = (name: string) =>
     handleAsyncOperation(

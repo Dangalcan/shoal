@@ -313,27 +313,41 @@ describe('manifests-ipc folder handlers', () => {
   });
 
   describe('set-manifest-folder-context', () => {
-    it.each(['prod', ''])(
-      'gives the context "%s" to a folder, and says which ones changed',
-      async (context) => {
+    it.each([
+      ['prod', false],
+      ['', true],
+    ])(
+      'gives the context "%s" to a folder (subfolders: %s), and says which ones changed',
+      async (context, includeSubfolders) => {
         const move = { context, previous: [{ id: 7, context: 'kind-dev' }] };
         vi.mocked(manifestDb.setFolderContext).mockReturnValue(move);
 
         const result = await getHandler('set-manifest-folder-context')(
           mockEvent,
           4,
-          context
+          context,
+          includeSubfolders
         );
 
         expect(result).toEqual({ success: true, data: move });
-        expect(manifestDb.setFolderContext).toHaveBeenCalledWith(4, context);
+        expect(manifestDb.setFolderContext).toHaveBeenCalledWith(
+          4,
+          context,
+          includeSubfolders
+        );
       }
     );
 
     it.each([
-      ['a bad folder id', ['4', 'prod'], /invalid folder id/i],
-      ['no context at all', [4, undefined], /invalid cluster context/i],
-      ['a context that is too long', [4, 'x'.repeat(201)], /cluster context/i],
+      ['a bad folder id', ['4', 'prod', false], /invalid folder id/i],
+      ['no context at all', [4, undefined, false], /invalid cluster context/i],
+      [
+        'a context that is too long',
+        [4, 'x'.repeat(201), false],
+        /cluster context/i,
+      ],
+      ['no word on the subfolders', [4, 'prod'], /choice of subfolders/i],
+      ['a word that is not one', [4, 'prod', 'yes'], /choice of subfolders/i],
     ])('refuses %s', async (_what, args, why) => {
       const result = await getHandler('set-manifest-folder-context')(
         mockEvent,

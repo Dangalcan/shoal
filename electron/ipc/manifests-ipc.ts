@@ -194,10 +194,18 @@ function registerManifestFoldersIpcHandlers(): void {
 
   handleIpc(
     'set-manifest-folder-context',
-    async (_event, folderId: unknown, context: unknown) => {
+    async (
+      _event,
+      folderId: unknown,
+      context: unknown,
+      includeSubfolders: unknown
+    ) => {
       assertId(folderId, 'folder id');
       assertManifestContext(context);
-      return manifestDb.setFolderContext(folderId, context);
+      if (typeof includeSubfolders !== 'boolean') {
+        throw new Error('Invalid choice of subfolders');
+      }
+      return manifestDb.setFolderContext(folderId, context, includeSubfolders);
     }
   );
 

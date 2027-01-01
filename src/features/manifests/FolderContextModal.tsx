@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRightLeft } from 'lucide-react';
 import { BaseModal } from '../../components/modals/BaseModal';
 import { Button } from '../../components/ui/Button';
-import { Select } from '../../components/ui/Field';
+import { RadioGroup, Select } from '../../components/ui/Field';
 import { useClusterContext } from '../clusters/ClusterContext';
 import type { Manifest, ManifestFolder } from '../../types.d';
 import { contextsOf, isContextGone } from './ContextChoice';
@@ -28,7 +28,7 @@ function origins(manifests: Manifest[], clusters: string[]): string[] {
     : lines;
 }
 
-/** What the chosen context means for the manifests of the folder. */
+/** What the chosen context means for the manifests that are asked about. */
 function notesOn(
   context: string,
   manifests: Manifest[],
@@ -36,6 +36,9 @@ function notesOn(
   clusters: string[]
 ): string[] {
   const staying = manifests.length - moving.length;
+  if (manifests.length === 0) {
+    return ['There is nothing to move: this folder has none of its own.'];
+  }
   if (moving.length === 0) {
     return [
       context
@@ -66,29 +69,120 @@ function notesOn(
   return notes;
 }
 
+interface SubfolderChoiceProps {
+  /** How many there are directly inside the folder, and in its subfolders. */
+  inside: number;
+  below: number;
+  included: boolean;
+  onChange: (included: boolean) => void;
+  disabled: boolean;
+}
+
+/** Asks whether the manifests of the subfolders move too. */
+function SubfolderChoice({
+  inside,
+  below,
+  included,
+  onChange,
+  disabled,
+}: SubfolderChoiceProps) {
+  return (
+    <div className="apply-modal apply-modal--context">
+      <p className="apply-modal__legend">Which manifests move</p>
+      <RadioGroup
+        ariaLabel="Which manifests move"
+        value={included ? 'all' : 'inside'}
+        onChange={(value) => onChange(value === 'all')}
+        disabled={disabled}
+        options={[
+          {
+            value: 'inside',
+            label: 'Only this folder',
+            hint: manifestCount(inside),
+          },
+          {
+            value: 'all',
+            label: 'This folder and its subfolders',
+            hint: manifestCount(inside + below),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
+interface CurrentContextsProps {
+  manifests: Manifest[];
+  clusters: string[];
+  withSubfolders: boolean;
+}
+
+/** How the ones that move compare with the ones that Apply folder applies. */
+function besideApplyFolder(count: number, withSubfolders: boolean): string {
+  if (count === 0) return 'They are all in its subfolders.';
+  return withSubfolders
+    ? 'Apply folder applies only the ones directly inside this folder.'
+    : 'The same ones that Apply folder applies.';
+}
+
+/** From where they move. */
+function CurrentContexts({
+  manifests,
+  clusters,
+  withSubfolders,
+}: CurrentContextsProps) {
+  return (
+    <div className="apply-modal apply-modal--contents">
+      <p className="apply-modal__legend">
+        {manifestCount(manifests.length)} of this folder
+        {withSubfolders && ' and its subfolders'}
+      </p>
+      {manifests.length > 0 && (
+        <ul className="apply-modal__manifests" aria-label="Current contexts">
+          {origins(manifests, clusters).map((line) => (
+            <li key={line} title={line}>
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="apply-modal__hint">
+        {besideApplyFolder(manifests.length, withSubfolders)}
+      </p>
+    </div>
+  );
+}
+
 interface FolderContextModalProps {
   folder: ManifestFolder;
   /** The manifests directly inside it. */
-  manifests: Manifest[];
+  inside: Manifest[];
+  /** The ones of its subfolders, at any depth. */
+  below: Manifest[];
   running: boolean;
   onClose: () => void;
-  onMove: (context: string) => void;
+  onMove: (context: string, includeSubfolders: boolean) => void;
 }
 
 /**
  * Asks to which context the manifests of a folder move, and says from which.
- * No context is proposed: the one in use is of another cluster as often as
- * not. Rendered only while open, so its choice starts empty every time.
+ * When there are more in its subfolders, it asks whether those move too, and
+ * starts at no. No context is proposed: the one in use is of another cluster
+ * as often as not. Rendered only while open, so it starts like this every time.
  */
 export function FolderContextModal({
   folder,
-  manifests,
+  inside,
+  below,
   running,
   onClose,
   onMove,
 }: FolderContextModalProps) {
   const { clusters } = useClusterContext();
+  const [withSubfolders, setWithSubfolders] = useState(false);
   const [choice, setChoice] = useState('');
+
+  const manifests = withSubfolders ? [...inside, ...below] : inside;
 
   const context = choice ? choice.slice(TO.length) : null;
   const moving =
@@ -112,7 +206,7 @@ export function FolderContextModal({
           </button>
           <Button
             variant="primary"
-            onClick={() => context !== null && onMove(context)}
+            onClick={() => context !== null && onMove(context, withSubfolders)}
             disabled={running || moving.length === 0}
             loading={running}
           >
@@ -123,21 +217,20 @@ export function FolderContextModal({
         </>
       }
     >
-      <div className="apply-modal apply-modal--contents">
-        <p className="apply-modal__legend">
-          {manifestCount(manifests.length)} of this folder
-        </p>
-        <ul className="apply-modal__manifests" aria-label="Current contexts">
-          {origins(manifests, clusters).map((line) => (
-            <li key={line} title={line}>
-              {line}
-            </li>
-          ))}
-        </ul>
-        <p className="apply-modal__hint">
-          The same ones that Apply folder applies: subfolders are not included.
-        </p>
-      </div>
+      {below.length > 0 && (
+        <SubfolderChoice
+          inside={inside.length}
+          below={below.length}
+          included={withSubfolders}
+          onChange={setWithSubfolders}
+          disabled={running}
+        />
+      )}
+      <CurrentContexts
+        manifests={manifests}
+        clusters={clusters}
+        withSubfolders={withSubfolders}
+      />
       <div className="apply-modal apply-modal--context">
         <p className="apply-modal__legend">Move them to</p>
         <Select
