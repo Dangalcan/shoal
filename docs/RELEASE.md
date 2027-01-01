@@ -148,15 +148,16 @@ the installer, and the published files on both.
 
 Install the previous version, publish the new one, start the old app and wait
 for the "Update v<version> is ready" toast, then restart. The sidebar must show
-the new version. This only works once the repository is public: electron-updater
-cannot read the releases of a private repository without a token. The beta
-rehearsed it on 2026-10-28, the day the repository went public: an
-installed rc.4 did not offer rc.5, because the service did not recognise
-the wrapped error electron-updater raises when no stable release exists
-and never looked at pre-releases. rc.6 fixed that, and an installed rc.6
-confirmed it by logging "No stable release published yet; checking
-pre-releases" and then that no newer version exists. `rc.6 → 0.9.0` on
-2026-10-31 confirmed that a pre-release moves to the stable channel.
+the new version. On Windows, `%LOCALAPPDATA%\shoal-updater\pending` must hold
+no installer some seconds later. This only works once the repository is public:
+electron-updater cannot read the releases of a private repository without a
+token. The beta rehearsed it on 2026-10-28, the day the repository went public:
+an installed rc.4 did not offer rc.5, because the service did not recognise the
+wrapped error electron-updater raises when no stable release exists and never
+looked at pre-releases. rc.6 fixed that, and an installed rc.6 confirmed it by
+logging "No stable release published yet; checking pre-releases" and then that
+no newer version exists. `rc.6 → 0.9.0` on 2026-10-31 confirmed that a
+pre-release moves to the stable channel.
 
 `0.9.1 → 0.9.2` on 2026-11-14 covered both platforms. On Windows the installed
 0.9.1 found 0.9.2 on its first check, downloaded it, showed the toast, installed

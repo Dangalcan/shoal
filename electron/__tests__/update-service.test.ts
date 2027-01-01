@@ -20,7 +20,7 @@ function makeUpdater(prerelease: ReadonlyArray<string | number> = []) {
     autoDownload: false,
     autoInstallOnAppQuit: false,
     allowPrerelease: true,
-    currentVersion: { prerelease },
+    currentVersion: { version: '0.11.0', prerelease },
     logger: null,
     requestHeaders: null,
     on: vi.fn((event: string, cb: (...a: unknown[]) => void) => {
