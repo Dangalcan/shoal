@@ -122,6 +122,10 @@ test.beforeAll(async () => {
 
   app = await launchApp({ userDataDir, env: { KUBECONFIG: kubeconfig.file } });
   window = await mainWindow(app);
+  // An import needs the context, which is read after the window opens.
+  await expect(
+    window.getByRole('button', { name: `Context: ${CONTEXT}` })
+  ).toBeVisible();
   await window.getByRole('link', { name: 'Migrate' }).click();
   await expect(window.locator('.migration-page__title-text')).toHaveText(
     'Migrate to Kubernetes'

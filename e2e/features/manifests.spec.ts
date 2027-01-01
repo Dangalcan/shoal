@@ -23,7 +23,11 @@ import fs from 'fs';
  * empty every run. Manifests persist in that database, so without isolation
  * failed runs would leave rows behind that accumulate over time — bloating the
  * (unvirtualized) card grid until hovers and re-renders exceed their timeouts.
+ *
+ * Serial: the tests share one app and build on each other's state.
  */
+
+test.describe.configure({ mode: 'serial' });
 
 const RUN_ID = Date.now().toString(36);
 const MANIFEST_NAME = `e2e-manifest-${RUN_ID}`;

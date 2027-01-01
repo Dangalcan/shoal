@@ -258,6 +258,8 @@ test.describe('plugin settings that cannot be read', () => {
   });
 
   test('the file is kept beside a new one, and the notice can be dismissed @plugin-settings', async () => {
+    await window.getByRole('link', { name: 'Plugins' }).click();
+    await expect(window.locator('.plugins-notice')).toBeVisible();
     const kept = fs
       .readdirSync(userDataDir)
       .filter((name) => name.startsWith('plugin-config.json.unreadable-'));
