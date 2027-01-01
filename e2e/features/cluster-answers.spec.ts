@@ -43,7 +43,11 @@ const row = (...texts: string[]) =>
 
 const rowCount = () => window.locator('.table-foot .row-count');
 
-/** The details page of a context, read again, with one of its tabs open. */
+/**
+ * The details page of a context with one of its tabs open, and what the cluster
+ * has now in the table: a list just read is kept for a moment, and it may be the
+ * one of the test before.
+ */
 async function open(context: string, tab: string): Promise<void> {
   await window.getByRole('link', { name: 'Clusters' }).click();
   await window
@@ -53,6 +57,10 @@ async function open(context: string, tab: string): Promise<void> {
   await window
     .locator('.tab-button', { hasText: new RegExp(`^\\s*${tab}\\s*$`) })
     .click();
+  // It can be pressed when no read is under way.
+  const refresh = window.getByRole('button', { name: 'Refresh', exact: true });
+  await refresh.click({ timeout: 60_000 });
+  await expect(refresh).toBeEnabled({ timeout: 60_000 });
 }
 
 test.beforeAll(async () => {

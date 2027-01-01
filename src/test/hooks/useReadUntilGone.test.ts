@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReadUntilGone } from '../../hooks/useReadUntilGone';
 import type { K8sResource } from '../../types/k8s-types';
 
-const pod = (uid?: string) =>
-  ({ metadata: { name: 'web', uid } }) as K8sResource;
+/** One that is not going yet: the table before the next read. */
+const pod = (name: string, metadata = {}) =>
+  ({
+    metadata: { name, namespace: 'shop', uid: `uid of ${name}`, ...metadata },
+  }) as K8sResource;
 
 describe('useReadUntilGone', () => {
   const read = vi.fn(async () => undefined);
@@ -84,10 +87,16 @@ describe('useReadUntilGone', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('reads nothing for an object without a uid', async () => {
-    const { result } = render([pod()]);
-    act(() => result.current(pod()));
+  const going = { uid: 'another', deletionTimestamp: '2027-01-01T00:00:00Z' };
+  it.each([
+    ['the one that is going with that name', pod('a', going), 8],
+    ['another one with that name', pod('a', { uid: 'another' }), 0],
+    ['the same name elsewhere', pod('a', { ...going, namespace: 'dev' }), 0],
+  ])('knows after the next read: %s', async (_which, row, reads) => {
+    const { result, rerender } = render([pod('a')]);
+    act(() => result.current(pod('a')));
+    rerender({ items: [row], loading: false });
     await seconds(300);
-    expect(read).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(reads);
   });
 });
