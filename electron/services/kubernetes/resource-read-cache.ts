@@ -33,11 +33,12 @@ export class ResourceReadCache {
    * in-flight read is shared however long it takes: a kubectl stuck on a
    * credential prompt must not get a new copy from every poll.
    */
-  getOrFetch(key: string, fetch: () => Promise<unknown[]>): Promise<unknown[]> {
+  getOrFetch<T>(key: string, fetch: () => Promise<T[]>): Promise<T[]> {
     const now = Date.now();
     const hit = this.entries.get(key);
     if (hit && (!hit.settled || now - hit.at < this.ttlMs)) {
-      return hit.promise;
+      // A key names one list, so its promise is of the type asked for.
+      return hit.promise as Promise<T[]>;
     }
 
     const promise = fetch();

@@ -21,6 +21,53 @@ import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { Package, Download, Upload, Loader2 } from 'lucide-react';
 import type { Plugin } from '../../electron/types/plugin-types';
 
+/** The plugins that need this one, and the ones that need those. */
+function dependentsOf(pluginId: string, plugins: Plugin[]): Plugin[] {
+  const ids = new Set([pluginId]);
+  // A set gives what is added to it while it is walked, too.
+  for (const id of ids) {
+    for (const { manifest } of plugins) {
+      if (Object.keys(manifest.dependencies ?? {}).includes(id)) {
+        ids.add(manifest.id);
+      }
+    }
+  }
+  ids.delete(pluginId);
+  return plugins.filter((plugin) => ids.has(plugin.manifest.id));
+}
+
+/** Also one that expired, and a key that could not be read (it is empty). */
+const hasLicense = ({ licenseInfo }: Plugin) =>
+  licenseInfo?.isActive === true || licenseInfo?.licenseKey !== undefined;
+
+/** What uninstalling a plugin deletes, said before it is done. */
+function UninstallQuestion({
+  plugin,
+  plugins,
+}: {
+  plugin: Plugin;
+  plugins: Plugin[];
+}) {
+  const others = dependentsOf(plugin.manifest.id, plugins).map((other) =>
+    hasLicense(other)
+      ? `${other.manifest.name} (and its license)`
+      : other.manifest.name
+  );
+  return (
+    <>
+      Uninstall {plugin.manifest.name}?{' '}
+      <strong>
+        {hasLicense(plugin)
+          ? 'Its settings, its license and everything it has stored are deleted'
+          : 'Its settings and everything it has stored are deleted'}
+      </strong>{' '}
+      with its files. If you install it again, it starts from nothing.
+      {others.length > 0 &&
+        ` The plugins that need it are deleted in the same way: ${others.join(', ')}.`}
+    </>
+  );
+}
+
 export default function Plugins() {
   const {
     plugins,
@@ -135,9 +182,6 @@ export default function Plugins() {
     await withAction(
       plugin.manifest.id,
       async () => {
-        if (plugin.state === 'enabled') {
-          await disablePlugin(plugin.manifest.id);
-        }
         await uninstallPlugin(plugin.manifest.id);
         uninstallModal.close();
       },
@@ -291,9 +335,9 @@ export default function Plugins() {
         onConfirm={confirmUninstall}
         title="Uninstall Plugin"
         message={
-          uninstallModal.item
-            ? `Are you sure you want to uninstall ${uninstallModal.item.manifest.name}? This removes the plugin, its files and its stored data.`
-            : ''
+          uninstallModal.item && (
+            <UninstallQuestion plugin={uninstallModal.item} plugins={plugins} />
+          )
         }
         confirmLabel="Uninstall"
         variant="danger"

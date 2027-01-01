@@ -40,8 +40,7 @@ export function usePluginActions(
     const result = await api.enablePlugin(pluginId);
     if (!result.success)
       throw new Error(result.error || 'Failed to enable plugin');
-    const autoDeps: string[] = Array.isArray(result.data) ? result.data : [];
-    const depNames = autoDeps.map(
+    const depNames = result.data.map(
       (id) => plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     );
     await refreshPlugins();
@@ -56,8 +55,8 @@ export function usePluginActions(
     const result = await api.disablePlugin(pluginId);
     if (!result.success)
       throw new Error(result.error || 'Failed to disable plugin');
-    const cascaded = result.data ?? [];
-    const cascadeNames = (cascaded as string[]).map(
+    // One that needs several of them comes once for each.
+    const cascadeNames = [...new Set(result.data)].map(
       (id) => plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     );
     await refreshPlugins();
@@ -97,11 +96,19 @@ export function usePluginActions(
       'Failed to deactivate license'
     );
 
-  const installPlugin = (pluginId: string) =>
-    handleActionResult(
-      () => api.installPlugin(pluginId),
-      'Failed to install plugin'
-    );
+  const installPlugin = async (pluginId: string): Promise<void> => {
+    const result = await api.installPlugin(pluginId);
+    if (!result.success)
+      throw new Error(result.error || 'Failed to install plugin');
+    await refreshPlugins();
+    const { previousVersionAt } = result.data;
+    if (previousVersionAt) {
+      toast.warning('The previous version is still on the disk', {
+        description: `The new one is installed, but Shoal could not delete the old one, perhaps because another program is using it. It tries again each time it starts. It is in ${previousVersionAt}`,
+        duration: 20_000,
+      });
+    }
+  };
 
   const saveSettings = async (
     pluginId: string,

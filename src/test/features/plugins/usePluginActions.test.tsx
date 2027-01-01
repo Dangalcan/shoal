@@ -85,6 +85,7 @@ const ACTIONS: {
     run: (actions) => actions.installPlugin('p1'),
     method: 'installPlugin',
     args: ['p1'],
+    data: { previousVersionAt: null },
     fallback: 'Failed to install plugin',
     refreshes: true,
   },
@@ -209,7 +210,7 @@ describe('usePluginActions', () => {
     });
 
     it('names those disabled with it, and falls back to the id', async () => {
-      answer('disablePlugin', { success: true, data: ['p1', 'ghost'] });
+      answer('disablePlugin', { success: true, data: ['p1', 'ghost', 'p1'] });
 
       await setup().disablePlugin('base');
 
@@ -276,6 +277,22 @@ describe('usePluginActions', () => {
       await expect(setup().importLocalPlugin()).resolves.toBeNull();
       expect(refreshPlugins).not.toHaveBeenCalled();
     });
+  });
+
+  it('says where the version an install replaced is when it could not be deleted', async () => {
+    const previousVersionAt = 'C:\\data\\plugins-incoming\\p1-1\\old';
+    answer('installPlugin', { success: true, data: { previousVersionAt } });
+
+    await setup().installPlugin('p1');
+
+    expect(refreshPlugins).toHaveBeenCalledTimes(1);
+    expect(mockToast.warning).toHaveBeenCalledExactlyOnceWith(
+      'The previous version is still on the disk',
+      {
+        description: expect.stringContaining(previousVersionAt),
+        duration: 20_000,
+      }
+    );
   });
 
   // Reading never rejects: the caller shows an empty list and a toast says why.

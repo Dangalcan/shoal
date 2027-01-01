@@ -7,8 +7,11 @@ import {
 import type { K8sResource } from '../../types/k8s-types';
 import { renderCell } from './cell-renderers/renderCell';
 import { PluginResourceActions } from '../../features/plugins/PluginResourceActions';
+import type { PluginModalController } from '../../features/plugins/sandbox/usePluginModal';
 
 interface ResourceRowProps {
+  /** Its place in the table, where the header is row 1. */
+  rowIndex?: number;
   item: K8sResource;
   activeTab: ResourceType;
   visibleColumns: string[];
@@ -22,9 +25,12 @@ interface ResourceRowProps {
   onScale?: (item: K8sResource) => void;
   onRun?: (item: K8sResource) => void;
   onDelete: (item: K8sResource) => void;
+  /** Opens the modal of a plugin's action, which has to outlive the row. */
+  onPluginAction: PluginModalController['openModal'];
 }
 
 export const ResourceRow: React.FC<ResourceRowProps> = ({
+  rowIndex,
   item,
   activeTab,
   visibleColumns,
@@ -38,6 +44,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
   onScale,
   onRun,
   onDelete,
+  onPluginAction,
 }) => {
   const actions = {
     onDescribe: () => onDescribe(item),
@@ -66,7 +73,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
   const columns = COLUMN_DEFINITIONS[activeTab] || [];
 
   return (
-    <tr className="table-row">
+    <tr className="table-row" aria-rowindex={rowIndex}>
       {columns.map((col) => {
         if (!visibleColumns.includes(col.id)) return null;
 
@@ -85,6 +92,7 @@ export const ResourceRow: React.FC<ResourceRowProps> = ({
                 <PluginResourceActions
                   resource={item}
                   resourceType={activeTab}
+                  onOpen={onPluginAction}
                 />
               }
               style={style}

@@ -3,7 +3,6 @@ import { render, screen, within, waitFor, userEvent } from '../../utils';
 import { createMockElectronAPI } from '../../utils/mocks';
 import { mockToast } from '../../mocks/toast-mock';
 import type { MarketplaceEntry } from '../../../types';
-import type { Result } from '../../../types/result';
 import type {
   Plugin,
   PluginManifest,
@@ -290,7 +289,7 @@ describe('PluginDetailModal', () => {
   describe('install and ownership actions', () => {
     it('installs a free plugin, showing progress until it is installed', async () => {
       const user = userEvent.setup();
-      const install = deferred<Result<void>>();
+      const install = deferred<Awaited<ReturnType<typeof api.installPlugin>>>();
       api.installPlugin.mockReturnValueOnce(install.promise);
       renderModal(freeEntry);
 
@@ -305,7 +304,7 @@ describe('PluginDetailModal', () => {
         success: true,
         data: [installedPlugin()],
       });
-      install.resolve({ success: true, data: undefined });
+      install.resolve({ success: true, data: { previousVersionAt: null } });
 
       expect(
         await screen.findByRole('button', { name: 'Installed' })

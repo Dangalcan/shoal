@@ -294,7 +294,7 @@ shoal/
 │   ├── utils/             # safe-exec, atomic file writes, path helpers, Windows and macOS PATH refresh
 │   ├── data/              # Sample marketplace catalog for development
 │   ├── __tests__/         # Main-process unit tests (Vitest)
-│   ├── types/             # Shared TypeScript types (plugin-types.ts, migration-types.ts, ...)
+│   ├── types/             # TypeScript types shared with the renderer (electron-api.ts, ipc-channels.ts, plugin-types.ts, ...)
 │   └── tsconfig.json      # Main process TS config
 ├── src/                    # ⚛️ Renderer Source (React)
 │   ├── components/        # Reusable UI components (tables, modals, sidebar, terminal)

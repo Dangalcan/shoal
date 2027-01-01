@@ -47,7 +47,7 @@ export interface MethodSpec {
  * not in this table is rejected by the host bridge. This is the security gate:
  * to expose a new capability, add it here deliberately.
  */
-export const METHOD_TABLE: Record<string, MethodSpec> = {
+const METHODS = {
   // Kubernetes reads — require the `kubernetes` permission. Results that can
   // hold Secrets are stripped of their payload unless `secrets` is declared.
   'kubernetes.getResources': {
@@ -87,9 +87,13 @@ export const METHOD_TABLE: Record<string, MethodSpec> = {
   // UI — require the `ui` permission.
   'ui.openExternal': { permission: 'ui' },
   'ui.showNotification': { permission: 'ui', hostLocal: true },
-};
+} satisfies Record<string, MethodSpec>;
 
-export type MethodName = keyof typeof METHOD_TABLE;
+/** The methods that reach the API of the host, which has to route them all. */
+export type RoutedMethod = Exclude<keyof typeof METHODS, 'ui.showNotification'>;
+
+/** The table to look any name up in, as plugins send whatever they like. */
+export const METHOD_TABLE: Record<string, MethodSpec> = METHODS;
 
 /** Envelope: plugin iframe → host, requesting a method call. */
 export interface RpcRequest {

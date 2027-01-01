@@ -44,6 +44,32 @@ describe('PluginEventBus', () => {
     expect(spy).toHaveBeenCalledWith(cluster);
   });
 
+  it('a handler that fails does not stop the others or who tells', async () => {
+    const heard = vi.fn();
+    bus.on('resource:updated', () => {
+      throw new Error('bad handler');
+    });
+    bus.on(
+      'resource:updated',
+      vi.fn().mockRejectedValue(new Error('bad async handler'))
+    );
+    bus.on('resource:updated', heard);
+
+    expect(() => bus.emitResourceUpdated({ name: 'x' })).not.toThrow();
+
+    expect(heard).toHaveBeenCalledWith({ name: 'x' });
+    // The rejection is taken care of too: left alone it would fail this run.
+    await new Promise((resolve) => setImmediate(resolve));
+  });
+
+  it('a handler for one time is called once', () => {
+    const once = vi.fn();
+    bus.once('resource:deleted', once);
+    bus.emitResourceDeleted({ name: 'x' });
+    bus.emitResourceDeleted({ name: 'y' });
+    expect(once.mock.calls).toEqual([[{ name: 'x' }]]);
+  });
+
   it('should emit resource:created', () => {
     const spy = vi.fn();
     const resource = { name: 'test-resource' };

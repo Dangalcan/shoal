@@ -22,6 +22,7 @@
 /* Shared Components */
 @use 'components/Sidebar';
 @use 'components/ContextSwitcher';
+@use 'components/Notifications';
 @use 'components/ExampleTemplatesModal';
 @use 'components/common/ErrorBoundary';
 @use 'components/common/PageError';

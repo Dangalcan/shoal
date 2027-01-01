@@ -11,6 +11,7 @@ import path from 'path';
 import { pluginManager } from './services/plugins/plugin-manager';
 import { pluginHostManager } from './services/plugins/host/plugin-host-manager';
 import { pluginEventBus } from './services/plugins/plugin-events';
+import { deleteReplacedVersions } from './services/marketplace/plugin-installer';
 import { manifestDb } from './database';
 import { getErrorMessage } from './utils/error-utils';
 import { registerClusterIpcHandlers } from './ipc/cluster-ipc';
@@ -43,6 +44,7 @@ import {
 import log, { flushRepeatedMessages } from './logger';
 import { installApplicationMenu } from './menu';
 import { trackWindowState, usableBounds } from './window-state';
+import { sendEvent } from './utils/send-event';
 
 // `shoal --version` answers on the console and exits instead of opening
 // a window.
@@ -284,7 +286,7 @@ function createWindow(): void {
   // Push update status to the renderer, then run a startup check (packaged
   // only, and unless the user turned it off).
   updateService.init((status) => {
-    win?.webContents.send('update-status', status);
+    if (win) sendEvent(win.webContents, 'update-status', status);
   });
   void updateService.checkOnStart(saved.automaticUpdates);
 }
@@ -409,7 +411,10 @@ async function startApp(): Promise<void> {
     return;
   }
 
-  // 6. Initialize the plugin system in the background; the renderer follows
+  // 6. What an update of a plugin could not delete. Nothing waits for it.
+  void deleteReplacedVersions();
+
+  // 7. Initialize the plugin system in the background; the renderer follows
   // each plugin's state through plugin-state-changed events.
   log.info('[Main] Initializing plugin system...');
   pluginManager

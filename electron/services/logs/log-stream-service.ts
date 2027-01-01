@@ -26,6 +26,7 @@ import { LineSplitter } from '../../utils/line-splitter';
 import { startFromPath } from '../../utils/start-from-path';
 import { readableLines } from '../../utils/tool-output';
 import log from '../../logger';
+import type { LogStreamArgs, LogStreamEnd } from '../../types/stream-types';
 
 /** Lines of history kubectl sends before following (same as get-logs). */
 export const LOG_STREAM_TAIL_LINES = 200;
@@ -37,20 +38,6 @@ export const MAX_ACTIVE_STREAMS = 10;
 export const FLUSH_INTERVAL_MS = 100;
 /** kubectl's stderr kept for the end reason (the tail is the useful part). */
 const MAX_STDERR_CHARS = 4 * 1024;
-
-export interface LogStreamArgs {
-  contextName: string;
-  podName: string;
-  namespace: string;
-  /** A container of the pod; kubectl picks the default one when omitted. */
-  container?: string;
-}
-
-/** Why a stream stopped on its own (not through stop()). */
-export interface LogStreamEnd {
-  reason: string;
-  exitCode: number | null;
-}
 
 export interface LogStreamCallbacks {
   onLines: (lines: string[]) => void;
@@ -205,11 +192,6 @@ export class LogStreamService {
       if (session.ownerId === ownerId && this.stop(streamId)) stopped += 1;
     }
     return stopped;
-  }
-
-  /** Number of running streams. */
-  get activeCount(): number {
-    return this.sessions.size;
   }
 
   /** Kills every stream (app quit). */

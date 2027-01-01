@@ -1,0 +1,19 @@
+/* Notifications.scss — what sonner leaves to the app */
+
+/* A plugin or a cluster may say as much as it likes (a list of thousands of
+   pods, for instance): the text scrolls inside the notification, which never
+   covers the window or pushes the others out of it. */
+[data-sonner-toast] [data-content] {
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+/* 4.5 of contrast or more: the ones of sonner have from 3.1 to 4.4. A
+   notification is light in the dark theme too. */
+[data-sonner-toast] {
+  --success-text: hsl(140 100% 25%);
+  --info-text: hsl(210 92% 42%);
+  --warning-text: hsl(31 92% 35%);
+  --error-text: hsl(360 100% 43%);
+}

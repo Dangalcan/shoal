@@ -15,6 +15,7 @@ import log, { getLogsDirectory } from './logger';
 import { openExternalSafe } from './utils/url-utils';
 import { getErrorMessage } from './utils/error-utils';
 import { REPO_URL } from './constants';
+import { sendEvent } from './utils/send-event';
 
 /**
  * The guide as it was when this version was tagged: master may already describe
@@ -55,7 +56,7 @@ export function openLogsFolder(): void {
  */
 export function openLogsPage(window: BaseWindow | undefined): void {
   if (window instanceof BrowserWindow) {
-    window.webContents.send('open-app-logs');
+    sendEvent(window.webContents, 'open-app-logs');
   } else {
     openLogsFolder();
   }

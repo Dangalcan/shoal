@@ -1,6 +1,6 @@
 # API Reference 📚
 
-This document describes all IPC methods available to the renderer process via the `window.electron` API, as defined in `electron/preload.ts`.
+This document describes all IPC methods available to the renderer process via the `window.electron` API, as defined in `electron/preload.ts`. Their types are in `electron/types/electron-api.ts`, and those of the channels behind them in `electron/types/ipc-channels.ts`.
 
 All `invoke` methods return a `Promise<Result<T>>`. See the [Types](#types) section for the definition of `Result<T>`.
 
@@ -560,11 +560,13 @@ Says whether the saved plugin configuration (`plugin-config.json`) could not be 
 Reloads a plugin without restarting the application. Useful during plugin development.
 
 - **Parameters**: `pluginId`: `string`
-- **Returns**: `Promise<Result<boolean>>`
+- **Returns**: `Promise<Result<void>>`
 
 ### `uninstallPlugin(pluginId)`
 
-Removes a plugin from the plugins directory.
+Stops a plugin and removes everything of it: its files, its stored data, its
+settings and its license. The plugins that depend on it go first. A bundled
+plugin is refused.
 
 - **Parameters**: `pluginId`: `string`
 - **Returns**: `Promise<Result<boolean>>`
@@ -620,7 +622,7 @@ Opens a directory picker dialog to load an unpacked plugin from any local path.
 
 Checks the marketplace for available updates for installed plugins.
 
-- **Returns**: `Promise<Result<boolean>>`
+- **Returns**: `Promise<Result<void>>`
 
 ---
 
@@ -657,10 +659,13 @@ Fetches the list of plugins available in the marketplace.
 
 ### `installPlugin(pluginId)`
 
-Downloads and installs a plugin from the marketplace.
+Downloads and installs a plugin from the marketplace, or a newer version of
+one that is installed.
 
 - **Parameters**: `pluginId`: `string`
-- **Returns**: `Promise<Result<void>>`
+- **Returns**: `Promise<Result<PluginInstallation>>`. `previousVersionAt` is the
+  folder of the version it replaced when that could not be deleted, and `null`
+  otherwise. Shoal tries again each time it starts.
 
 ### `createCheckout(pluginId)`
 

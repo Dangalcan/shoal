@@ -18,6 +18,7 @@ import { serverVersion } from '../fixtures/kubernetes-version';
  * are listed from the cluster list, opened in a shell, followed in the log
  * viewer and reached through a port-forward; a port-forward to CoreDNS
  * answers real HTTP requests until it is stopped; a CronJob is run by hand;
+ * the addresses of an Ingress open in the browser;
  * the cluster is finally deleted from its own details page.
  *
  * Prerequisites: kubectl and kind on the PATH and a container runtime for
@@ -967,6 +968,65 @@ test('a pod that does not stop goes at once when its deletion is forced @force-d
   });
   await expect(pod).toHaveCount(0, { timeout: 30_000 });
   expect(kubectl('get', 'pod', STUBBORN).stderr).toContain('NotFound');
+});
+
+test('the addresses of an Ingress open in the browser, from the mouse and the keyboard @browse-resources', async () => {
+  // Nothing in kind gives an Ingress its addresses: the test writes them.
+  const loadBalancer = {
+    ingress: [
+      { ip: '192.0.2.10' },
+      { ip: '192.0.2.11' },
+      { hostname: 'lb.e2e.example.com' },
+    ],
+  };
+  const created = kubectl(
+    ...['create', 'ingress', 'e2e-web'],
+    '--rule=lb.e2e.example.com/*=e2e-web:80,tls=e2e-cert'
+  );
+  expect(created.status, created.stderr).toBe(0);
+  const patched = kubectl(
+    ...['patch', 'ingress', 'e2e-web', '--subresource=status', '--type=merge'],
+    ...['-p', JSON.stringify({ status: { loadBalancer } })]
+  );
+  expect(patched.status, patched.stderr).toBe(0);
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as { __e2eOpened?: string[] }).__e2eOpened = opened;
+    shell.openExternal = async (url: string) => {
+      opened.push(url);
+    };
+  });
+  const opened = () =>
+    app.evaluate(
+      () => (globalThis as { __e2eOpened?: string[] }).__e2eOpened ?? []
+    );
+
+  await openClusterDetails();
+  await openTab('Ingresses');
+  const cell = row('e2e-web').locator('.address-cell');
+  await expect(cell).toContainText('192.0.2.10, 192.0.2.11', {
+    timeout: 30_000,
+  });
+
+  const list = window.getByRole('list', { name: 'Addresses of e2e-web' });
+  await expect(list).toBeHidden();
+  await cell.hover();
+  await expect(list.getByRole('link')).toHaveCount(3);
+  // The mouse goes from the cell to the last one, and the list is still there.
+  await list.getByRole('link', { name: 'lb.e2e.example.com' }).click();
+  await expect.poll(opened).toEqual(['https://lb.e2e.example.com/']);
+  await window.locator('.page-header, h1').first().hover();
+  await expect(list).toBeHidden();
+
+  await cell.getByRole('link', { name: '192.0.2.10' }).focus();
+  await expect(list).toBeVisible();
+  await window.keyboard.press('Tab');
+  await window.keyboard.press('Enter');
+  await expect
+    .poll(opened)
+    .toEqual(['https://lb.e2e.example.com/', 'http://192.0.2.11/']);
+  await window.keyboard.press('Escape');
+  await expect(list).toBeHidden();
 });
 
 test('deleting the Deployment removes it from the cluster @delete-resource', async () => {

@@ -8,29 +8,12 @@ import {
   applyManifestsTogether,
 } from './services/manifests/manifest-apply';
 import type {
+  FolderDeleteMode,
+  Manifest,
   ManifestApplyOptions,
+  ManifestFolder,
   ManifestFolderApplyResult,
 } from './types/manifest-types';
-
-export interface Manifest {
-  id: number;
-  name: string;
-  cluster_context: string;
-  content: string;
-  folder_id: number | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ManifestFolder {
-  id: number;
-  name: string;
-  parent_id: number | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export type FolderDeleteMode = 'move-to-parent' | 'recursive';
 
 class ManifestDatabase {
   private db: Database.Database | null = null;

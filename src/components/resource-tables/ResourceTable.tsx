@@ -1,6 +1,7 @@
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 
 import { ChevronUp, ChevronDown } from 'lucide-react';
+import { useRowWindow } from './useRowWindow';
 import { activateOnKey } from '../../lib/a11y';
 import {
   MIN_COLUMN_WIDTH,
@@ -25,7 +26,10 @@ interface ResourceTableProps {
   /** Sets a column's width directly; the keyboard resizes through it. */
   onResizeTo: (id: string, width: number) => void;
   resizingId: string | null;
-  children: React.ReactNode;
+  /** How many rows the table has. Those out of sight may not be drawn. */
+  rowCount: number;
+  /** The row at a position, which it says as its `aria-rowindex`. */
+  children: (index: number) => React.ReactNode;
 }
 
 /** Pixels an arrow key moves a resize handle, and with Shift held. */
@@ -55,6 +59,38 @@ function widthAfterKey(
   }
 }
 
+/** The room of the rows that are not drawn, so that the page scrolls the same. */
+const Gap = ({ height }: { height: number }) =>
+  height > 0 ? (
+    <tr aria-hidden="true" style={{ height: `${height}px` }} />
+  ) : null;
+
+/**
+ * Keeps the keyboard in the rows when the one that has it goes: it is no longer
+ * near the screen, or a refresh took it elsewhere. The focus would fall on the
+ * page, where Page Down scrolls nothing.
+ */
+function useFocusOfRows() {
+  // Set while something in the rows has the focus. React tells of no blur for
+  // what it takes away itself.
+  const rows = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) {
+      rows.current?.focus({ preventScroll: true });
+    }
+  });
+  return {
+    tabIndex: -1,
+    style: { outline: 'none' },
+    onFocus: (e: React.FocusEvent<HTMLElement>) => {
+      rows.current = e.currentTarget;
+    },
+    onBlur: () => {
+      rows.current = null;
+    },
+  };
+}
+
 export const ResourceTable: React.FC<ResourceTableProps> = ({
   columns,
   visibleColumns,
@@ -64,8 +100,12 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
   onResize,
   onResizeTo,
   resizingId,
+  rowCount,
   children,
 }) => {
+  const { start, end, before, after, setBody } = useRowWindow(rowCount);
+  const focusOfRows = useFocusOfRows();
+
   // The resize handle sits inside the header cell with its own aria-label,
   // which the cell's name-from-content would swallow ("Name Resize Name
   // column"); naming the cell by its label span keeps the name exactly the
@@ -90,9 +130,9 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
   return (
     <div className="table-container">
       <div className="table-scroll">
-        <table className="resource-table">
+        <table className="resource-table" aria-rowcount={rowCount + 1}>
           <thead className="table-head">
-            <tr>
+            <tr aria-rowindex={1}>
               {columns.map((col) => {
                 if (!visibleColumns.includes(col.id)) return null;
                 const width = getColumnWidth(col.id, col.minWidth);
@@ -148,7 +188,11 @@ export const ResourceTable: React.FC<ResourceTableProps> = ({
               })}
             </tr>
           </thead>
-          <tbody className="table-body">{children}</tbody>
+          <tbody className="table-body" ref={setBody} {...focusOfRows}>
+            <Gap height={before} />
+            {Array.from({ length: end - start }, (_, i) => children(start + i))}
+            <Gap height={after} />
+          </tbody>
         </table>
       </div>
     </div>

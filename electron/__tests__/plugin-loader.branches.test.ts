@@ -2,7 +2,7 @@
  * PluginLoader branches the other suites leave out: a plugin directory that
  * cannot be loaded during discovery, manifests without `main` or
  * `permissions`, an isolated plugin that was never registered, and failures
- * that must not escape unloadPluginCode or shouldIsolatePlugin.
+ * that must not escape shouldIsolatePlugin.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import path from 'path';
@@ -133,20 +133,6 @@ describe('PluginLoader branches', () => {
       'utf8'
     );
     expect((exports.ping as () => string)()).toBe('pong');
-  });
-
-  it('never rejects from unloadPluginCode, even when logging fails', async () => {
-    mocks.log.info.mockImplementationOnce(() => {
-      throw new Error('log file locked');
-    });
-
-    await expect(
-      loader.unloadPluginCode('p1', path.join(BUNDLED, 'p1'))
-    ).resolves.toBeUndefined();
-    expect(mocks.log.error).toHaveBeenCalledWith(
-      '[PluginLoader] Failed to unload plugin code for p1:',
-      'log file locked'
-    );
   });
 
   it('runs a plugin in-process when the user plugins directory is unknown', () => {

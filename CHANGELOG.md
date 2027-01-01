@@ -147,6 +147,15 @@ All notable changes to Shoal are documented here. The format follows
 - In a narrow window, the buttons of the Manifests page go to a second line, and
   the lines of the Port Forwards table reach its end. In a wide one, the
   background of Clusters, Create Cluster and Settings fills the page.
+- Sorting DaemonSets by **Current** orders them. It did nothing.
+- The **Data** column of ConfigMaps and Secrets counts the text keys and the binary
+  ones, as kubectl does. It left the binary ones out when there were both.
+- The **Selector** column shows the expressions of a selector
+  (`tier in (backend,web)`). It showed `matchExpressions=[object Object]`, or
+  left them out when there were labels too.
+- IP addresses, node names and versions sort by their numbers: `10.0.0.9` goes
+  before `10.0.0.10`, and `v1.9` before `v1.31`. In every column, the rows
+  without a value stay last in both directions.
 - The Last Schedule column of CronJobs shows how long ago the CronJob last ran,
   as `kubectl get cronjobs` does (`32s`, `5m30s`, `3d4h`), with the full local
   date as the tooltip. A CronJob that has not run shows `<none>` instead of
@@ -256,6 +265,46 @@ All notable changes to Shoal are documented here. The format follows
   delete or run a command in one object with the namespace `all`. For an object
   that has no namespace, such as a Node, they give none. The lists still take
   `all`.
+- The settings of your plugins are no longer lost when another program, such as an
+  antivirus or a backup, has their file open while Shoal starts on Windows. Shoal
+  waits for it. If it takes long, the plugins start with their defaults, Shoal
+  says so, and the file is kept.
+- Uninstalling a plugin deletes its settings and what it stored, and stops one
+  that is still starting, which went on running until Shoal was closed.
+- The question before uninstalling a plugin says that its settings, its license if
+  it has one and everything it has stored are deleted, and names the plugins that
+  need it, which are uninstalled with it. The notification afterwards said that
+  these were disabled.
+- The text of the notifications has enough contrast.
+- A plugin that is imported again while Shoal is open keeps the settings it had
+  a moment ago. It went back to the ones it had when Shoal started.
+- Disabling a plugin whose folder is gone stops it. It went on running and
+  showed as disabled.
+- `watchResources` of the plugin API gives every object. One with a brace in a
+  text, or with an accented letter where the output of kubectl is cut, was lost
+  with those after it, and large objects took more and more time.
+- `onResourceCreated` and `onResourceUpdated` of the plugin API tell of the
+  manifests that are applied, the CronJobs that are run and the workloads that
+  are restarted. Only scaling and deleting told of it.
+- `storage.clear()` of the plugin API no longer takes the plugin's items away
+  from the sidebar.
+- **Ready** of Deployments, StatefulSets and ReplicationControllers counts the
+  replicas they should have, as kubectl. One of 4 replicas that could only
+  create 1 pod said `0 / 1` and now says `0 / 4`.
+- **External IP** of Services shows `<pending>` for a load balancer without an
+  address, the `externalIPs` and the name of an `ExternalName`. It said
+  `<none>`. **Ports** shows the port of the nodes too (`80:30080/TCP`).
+- **Address** of Ingresses shows all the addresses, and not only the first. Each
+  one opens in your browser, by `https` when the Ingress has TLS for it. With
+  several, the mouse or the Tab key over the cell brings up the list of all of
+  them.
+- Tables with thousands of rows no longer stop the window. With 6,500 pods it
+  took 24 seconds to show them and 13 to sort them, and stopped again at every
+  refresh, because every row was drawn, those out of sight too. Now only the
+  ones on screen are.
+- A notification with a very long text (a plugin that lists thousands of pods)
+  no longer covers the window: it takes a third of it at most and its text
+  scrolls.
 
 ### Security
 

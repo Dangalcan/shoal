@@ -7,10 +7,9 @@
  * to the page: `image-load:get` finds it again.
  */
 
-import { ipcMain } from 'electron';
 import type { WebContents } from 'electron';
 import { imageLoadService } from '../services/cluster/image-load-service';
-import { sendToMainFrame, wrapIpcHandler } from './ipc-utils';
+import { sendToMainFrame, handleIpc } from './ipc-utils';
 
 export function registerImageLoadIpcHandlers(): void {
   // The window that shows the load: the last one that asked about it.
@@ -19,32 +18,17 @@ export function registerImageLoadIpcHandlers(): void {
     if (watcher) sendToMainFrame(watcher, 'image-load:changed', load);
   });
 
-  ipcMain.handle(
-    'image-load:images',
-    wrapIpcHandler('image-load:images', async () => imageLoadService.images())
-  );
+  handleIpc('image-load:images', async () => imageLoadService.images());
 
-  ipcMain.handle(
-    'image-load:start',
-    wrapIpcHandler(
-      'image-load:start',
-      async (event, { contextName, image }) => {
-        watcher = event.sender;
-        return await imageLoadService.load(contextName, image);
-      }
-    )
-  );
+  handleIpc('image-load:start', async (event, { contextName, image }) => {
+    watcher = event.sender;
+    return await imageLoadService.load(contextName, image);
+  });
 
-  ipcMain.handle(
-    'image-load:get',
-    wrapIpcHandler('image-load:get', async (event) => {
-      watcher = event.sender;
-      return imageLoadService.current();
-    })
-  );
+  handleIpc('image-load:get', async (event) => {
+    watcher = event.sender;
+    return imageLoadService.current();
+  });
 
-  ipcMain.handle(
-    'image-load:cancel',
-    wrapIpcHandler('image-load:cancel', async () => imageLoadService.cancel())
-  );
+  handleIpc('image-load:cancel', async () => imageLoadService.cancel());
 }

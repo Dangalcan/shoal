@@ -9,6 +9,7 @@
  * run through safeExec (execFile, no shell).
  */
 
+import { randomBytes } from 'crypto';
 import fs from 'fs/promises';
 import { safeExec } from '../../utils/safe-exec';
 import {
@@ -24,6 +25,7 @@ import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { resourceReadCache } from './resource-read-cache';
 import log from '../../logger';
+import type { K8sResource, PodMetrics } from '../../types/k8s-resource';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
 
 /**
@@ -88,15 +90,6 @@ const SCALABLE_RESOURCE_TYPES = new Set([
   'statefulsets',
   'replicasets',
 ]);
-
-export interface PodMetrics {
-  namespace: string;
-  name: string;
-  /** CPU usage in millicores (kubectl top "5m" → 5, "1" core → 1000). */
-  cpuMillicores: number;
-  /** Memory usage in MiB. */
-  memoryMi: number;
-}
 
 /** "250m" → 250; "1" → 1000; "1.5" → 1500. */
 export function parseCpuToMillicores(v: string): number {
@@ -178,6 +171,19 @@ export function kubectlReadType(type: string): string {
   return READ_ALIASES[type] ?? type;
 }
 
+/** The longest name whose pods can still carry it in a label. */
+const MAX_JOB_NAME = 63;
+
+/** A name for a Job that is run by hand: `backup-manual-3f9a1c`. */
+function manualJobName(cronJob: string): string {
+  const suffix = `-manual-${randomBytes(3).toString('hex')}`;
+  // What is left of a long name cannot end in a dot or a hyphen.
+  const start = cronJob
+    .slice(0, MAX_JOB_NAME - suffix.length)
+    .replace(/[^a-z0-9]+$/, '');
+  return start + suffix;
+}
+
 export class KubernetesService {
   /**
    * Get resources of a specific type
@@ -186,7 +192,7 @@ export class KubernetesService {
     type: string,
     namespace: string,
     contextName?: string
-  ): Promise<unknown[]> {
+  ): Promise<K8sResource[]> {
     try {
       assertResourceType(type);
       // Validate eagerly so a cache hit can never bypass validation
@@ -203,7 +209,7 @@ export class KubernetesService {
             { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
           );
           const data = JSON.parse(stdout) as Record<string, unknown>;
-          return (data.items as unknown[]) || [];
+          return (data.items as K8sResource[]) || [];
         }
       );
     } catch (caught: unknown) {
@@ -318,6 +324,55 @@ export class KubernetesService {
     }
   }
 
+  /** Replaces the pods of a workload, one after another, with new ones. */
+  async restartRollout(
+    type: string,
+    name: string,
+    namespace: string,
+    contextName?: string
+  ): Promise<void> {
+    assertResourceType(type);
+    assertResourceName(name);
+    await safeExec('kubectl', [
+      'rollout',
+      'restart',
+      `${type}/${name}`,
+      ...contextArgs(contextName),
+      ...objectNamespaceArgs(namespace),
+    ]);
+    resourceReadCache.clear();
+    pluginEventBus.emitResourceUpdated({ type, name, namespace });
+  }
+
+  /**
+   * Runs a CronJob now, whatever its schedule says.
+   *
+   * @returns the name of the Job
+   */
+  async runCronJob(
+    name: string,
+    namespace: string,
+    contextName?: string
+  ): Promise<string> {
+    assertResourceName(name);
+    const job = manualJobName(name);
+    await safeExec('kubectl', [
+      'create',
+      'job',
+      job,
+      `--from=cronjob/${name}`,
+      ...contextArgs(contextName),
+      ...objectNamespaceArgs(namespace),
+    ]);
+    resourceReadCache.clear();
+    pluginEventBus.emitResourceCreated({
+      apiVersion: 'batch/v1',
+      kind: 'Job',
+      metadata: { name: job, namespace },
+    });
+    return job;
+  }
+
   /**
    * Scale a workload to a number of replicas.
    *
@@ -375,7 +430,7 @@ export class KubernetesService {
     const ctx = contextArgs(contextName);
     const ns = namespaceArgs(namespace);
     try {
-      return (await resourceReadCache.getOrFetch(
+      return await resourceReadCache.getOrFetch(
         `${contextName ?? ''}|top-pods|${namespace}`,
         async () => {
           const { stdout } = await safeExec(
@@ -385,7 +440,7 @@ export class KubernetesService {
           );
           return parseTopPodsOutput(stdout, namespace);
         }
-      )) as PodMetrics[];
+      );
     } catch (error: unknown) {
       const msg = getErrorMessage(error);
       if (

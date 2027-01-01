@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
-import { getSorterForColumn, hasColumnSorter } from '../../../lib/sorting';
+import { sortByColumn } from '../../../lib/sorting';
+import { getFieldColumn } from '../../../lib/resources/field-columns';
 import { RESOURCE_CONFIGS } from '../../../lib/resources/resource-configs';
+import { ApiProvider } from '../../../services/api-context';
+import { createMockElectronAPI } from '../../utils/mocks';
 import { renderCell } from '../../../components/resource-tables/cell-renderers/renderCell';
 import type { ResourceType } from '../../../lib/resources/resource-definitions';
 import type { K8sResource } from '../../../types/k8s-types';
@@ -23,6 +27,22 @@ const annotated = (annotations: object) =>
     },
   });
 
+/** Whether `low` goes before `high` in the column, whichever comes first. */
+function expectOrder(
+  resourceType: ResourceType,
+  colId: string,
+  low: K8sResource,
+  high: K8sResource
+): void {
+  expect(sortByColumn([low, high], colId, resourceType)).toEqual([low, high]);
+  expect(sortByColumn([high, low], colId, resourceType)).toEqual([low, high]);
+}
+
+/** The cells with links open them through the API. */
+const WithApi = ({ children }: { children: ReactNode }) => (
+  <ApiProvider api={createMockElectronAPI()}>{children}</ApiProvider>
+);
+
 /** What the table shows for a column of a resource. */
 function cellText(
   resourceType: ResourceType,
@@ -36,7 +56,8 @@ function cellText(
           {renderCell({ colId, resource, resourceType, style: {} })}
         </tr>
       </tbody>
-    </table>
+    </table>,
+    { wrapper: WithApi }
   );
   const text = screen.getByTestId('row').textContent ?? '';
   unmount();
@@ -435,6 +456,196 @@ const COLUMNS: [
   ],
 ];
 
+const labelled = (labels: object) =>
+  object({ metadata: { name: 'r', labels } });
+const nodeInfo = (fields: object) => status({ nodeInfo: fields });
+const address = (type: string, ip: string) =>
+  status({ addresses: [{ type, address: ip }] });
+
+/**
+ * The columns that had a sorter apart from their cell. Four of them did not
+ * agree with it: a DaemonSet's Current, the keys of a ConfigMap, a selector
+ * with expressions, and the addresses and versions, which sorted as text.
+ */
+const WORKLOAD_COLUMNS: typeof COLUMNS = [
+  [
+    'daemonsets',
+    'current',
+    status({ currentNumberScheduled: 2 }),
+    '2',
+    status({ currentNumberScheduled: 10 }),
+    '10',
+  ],
+  [
+    'daemonsets',
+    'ready',
+    status({ numberReady: 2 }),
+    '2',
+    status({ numberReady: 10 }),
+    '10',
+  ],
+  [
+    'daemonsets',
+    'updated',
+    status({}),
+    '0',
+    status({ updatedNumberScheduled: 1 }),
+    '1',
+  ],
+  [
+    'daemonsets',
+    'available',
+    status({}),
+    '0',
+    status({ numberAvailable: 1 }),
+    '1',
+  ],
+  [
+    'replicasets',
+    'current',
+    status({ replicas: 2 }),
+    '2',
+    status({ replicas: 10 }),
+    '10',
+  ],
+  [
+    'replicasets',
+    'ready',
+    status({ readyReplicas: 2 }),
+    '2',
+    status({ readyReplicas: 10 }),
+    '10',
+  ],
+  [
+    'deployments',
+    'ready',
+    spec({ replicas: 3 }),
+    '0 / 3',
+    { ...spec({ replicas: 3 }), ...status({ readyReplicas: 1 }) },
+    '1 / 3',
+  ],
+  [
+    'deployments',
+    'updated',
+    status({}),
+    '0',
+    status({ updatedReplicas: 1 }),
+    '1',
+  ],
+  [
+    'deployments',
+    'available',
+    status({ availableReplicas: 2 }),
+    '2',
+    status({ availableReplicas: 10 }),
+    '10',
+  ],
+  [
+    'configmap',
+    'data',
+    object({ data: { a: '1' }, binaryData: { b: 'AA==' } }),
+    '2',
+    object({ data: { a: '1' }, binaryData: { b: 'AA==', c: 'AA==' } }),
+    '3',
+  ],
+  ['secrets', 'data', object({}), '0', object({ data: { a: 'AA==' } }), '1'],
+  [
+    'deployments',
+    'selector',
+    spec({
+      selector: {
+        matchLabels: { app: 'a' },
+        matchExpressions: [{ key: 'tier', operator: 'In', values: ['x', 'b'] }],
+      },
+    }),
+    'app=a,tier in (b,x)',
+    spec({
+      selector: { matchExpressions: [{ key: 'web', operator: 'Exists' }] },
+    }),
+    'web',
+  ],
+  [
+    'services',
+    'selector',
+    spec({ selector: { app: 'a' } }),
+    'app=a',
+    spec({}),
+    '<none>',
+  ],
+  [
+    'pods',
+    'ip',
+    status({ podIP: '10.0.0.9' }),
+    '10.0.0.9',
+    status({ podIP: '10.0.0.10' }),
+    '10.0.0.10',
+  ],
+  [
+    'pods',
+    'node',
+    spec({ nodeName: 'node-2' }),
+    'node-2',
+    spec({ nodeName: 'node-10' }),
+    'node-10',
+  ],
+  [
+    'nodes',
+    'version',
+    nodeInfo({ kubeletVersion: 'v1.9.1' }),
+    'v1.9.1',
+    nodeInfo({ kubeletVersion: 'v1.31.0' }),
+    'v1.31.0',
+  ],
+  [
+    'nodes',
+    'internal-ip',
+    address('InternalIP', '172.18.0.9'),
+    '172.18.0.9',
+    address('InternalIP', '172.18.0.10'),
+    '172.18.0.10',
+  ],
+  [
+    'nodes',
+    'external-ip',
+    address('ExternalIP', '1.2.3.4'),
+    '1.2.3.4',
+    address('InternalIP', '172.18.0.10'),
+    '-',
+  ],
+  [
+    'nodes',
+    'os-image',
+    nodeInfo({ osImage: 'Debian GNU/Linux 12' }),
+    'Debian GNU/Linux 12',
+    nodeInfo({ osImage: 'Ubuntu 24.04' }),
+    'Ubuntu 24.04',
+  ],
+  [
+    'nodes',
+    'kernel-version',
+    nodeInfo({ kernelVersion: '5.15.0' }),
+    '5.15.0',
+    nodeInfo({ kernelVersion: '6.1.0' }),
+    '6.1.0',
+  ],
+  [
+    'nodes',
+    'container-runtime',
+    nodeInfo({ containerRuntimeVersion: 'containerd://1.7.0' }),
+    'containerd://1.7.0',
+    nodeInfo({ containerRuntimeVersion: 'containerd://2.0.0' }),
+    'containerd://2.0.0',
+  ],
+  [
+    'nodes',
+    'roles',
+    labelled({ 'node-role.kubernetes.io/control-plane': '' }),
+    'control-plane',
+    labelled({ 'kubernetes.io/hostname': 'a' }),
+    '<none>',
+  ],
+];
+
 const inTemplate = (podSpec: object) => spec({ template: { spec: podSpec } });
 
 /**
@@ -456,19 +667,18 @@ const POD_SPEC_KINDS: [ResourceType, (podSpec: object) => K8sResource][] = [
 ];
 
 describe('sorting the resource tables', () => {
-  it('has a sorter for every column of every kind', () => {
+  it('knows every column of every kind', () => {
     const missing = RESOURCE_CONFIGS.flatMap((config) =>
       config.columns
-        .filter((col) => !hasColumnSorter(col.id, config.id as ResourceType))
+        .filter((col) => !getFieldColumn(config.id as ResourceType, col.id))
         .map((col) => `${config.id}.${col.id}`)
     );
     expect(missing).toEqual([]);
   });
 
   it('leaves the order alone for a column no table declares', () => {
-    const sorter = getSorterForColumn('no-such-column', 'pods');
-    expect(hasColumnSorter('no-such-column', 'pods')).toBe(false);
-    expect(sorter(object({}), object({}))).toBe(0);
+    const rows = [object({ a: 2 }), object({ a: 1 })];
+    expect(sortByColumn(rows, 'no-such-column', 'pods')).toEqual(rows);
   });
 
   describe('each column of COLUMNS', () => {
@@ -482,15 +692,13 @@ describe('sorting the resource tables', () => {
       vi.useRealTimers();
     });
 
-    it.each(COLUMNS)(
+    it.each([...COLUMNS, ...WORKLOAD_COLUMNS])(
       '%s.%s orders its values and matches the cell',
       (resourceType, colId, low, lowText, high, highText) => {
         expect(cellText(resourceType, colId, low)).toBe(lowText);
         expect(cellText(resourceType, colId, high)).toBe(highText);
 
-        const sorter = getSorterForColumn(colId, resourceType);
-        expect(sorter(low, high)).toBeLessThan(0);
-        expect(sorter(high, low)).toBeGreaterThan(0);
+        expectOrder(resourceType, colId, low, high);
       }
     );
   });
@@ -523,9 +731,7 @@ describe('sorting the resource tables', () => {
       expect(cellText(resourceType, 'images', high)).toBe('z:1');
 
       for (const colId of ['containers', 'images']) {
-        const sorter = getSorterForColumn(colId, resourceType);
-        expect(sorter(low, high)).toBeLessThan(0);
-        expect(sorter(high, low)).toBeGreaterThan(0);
+        expectOrder(resourceType, colId, low, high);
       }
     }
   );
@@ -540,21 +746,21 @@ describe('sorting the resource tables', () => {
   ] as [ResourceType, string, K8sResource][])(
     '%s.%s puts a resource without a value last',
     (resourceType, colId, withValue) => {
-      const sorter = getSorterForColumn(colId, resourceType);
-      expect(sorter(withValue, object({}))).toBeLessThan(0);
-      expect(sorter(object({}), withValue)).toBeGreaterThan(0);
+      const without = object({});
+      expectOrder(resourceType, colId, withValue, without);
+      expect(
+        sortByColumn([without, withValue], colId, resourceType, 'desc')
+      ).toEqual([withValue, without]);
     }
   );
 
   it('sorts a running Job by the time it has run so far', () => {
-    const sorter = getSorterForColumn('duration', 'jobs');
     const older = status({ startTime: '2026-01-01T00:00:00Z' });
     const newer = status({ startTime: new Date().toISOString() });
-    expect(sorter(newer, older)).toBeLessThan(0);
+    expectOrder('jobs', 'duration', newer, older);
   });
 
   it('leaves an HPA without a current target value among the unknown', () => {
-    const sorter = getSorterForColumn('targets', 'hpa');
     const noCurrent = object({
       spec: {
         metrics: [
@@ -567,11 +773,10 @@ describe('sorting the resource tables', () => {
       status: { currentMetrics: [] },
     });
     expect(cellText('hpa', 'targets', noCurrent)).toBe('cpu: <unknown>/80%');
-    expect(sorter(hpa(99), noCurrent)).toBeLessThan(0);
+    expectOrder('hpa', 'targets', hpa(99), noCurrent);
   });
 
   it('sorts HPA targets by the first metric current value', () => {
-    const sorter = getSorterForColumn('targets', 'hpa');
     const lower = object({
       spec: {
         metrics: [
@@ -601,6 +806,6 @@ describe('sorting the resource tables', () => {
       },
     });
 
-    expect(sorter(lower, higher)).toBeLessThan(0);
+    expectOrder('hpa', 'targets', lower, higher);
   });
 });

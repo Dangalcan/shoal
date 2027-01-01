@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { RESOURCE_CONFIGS } from '../../lib/resources/resource-definitions';
-import { getSorterForColumn } from '../../lib/sorting';
+import { sortByColumn } from '../../lib/sorting';
 import {
   useClusterData,
   useNamespaces,
@@ -72,12 +72,8 @@ export function useClusterDetails(name: string | undefined) {
 
   const sortedItems = useMemo(() => {
     if (!table.sortConfig) return matches;
-    const sorter = getSorterForColumn(
-      table.sortConfig.key,
-      activeTab,
-      table.sortConfig.direction
-    );
-    return [...matches].sort(sorter);
+    const { key, direction } = table.sortConfig;
+    return sortByColumn(matches, key, activeTab, direction);
   }, [matches, table.sortConfig, activeTab]);
 
   // Row actions take the row; the resource kind is the active tab's.

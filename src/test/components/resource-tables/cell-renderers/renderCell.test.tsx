@@ -37,7 +37,11 @@ describe('renderCell', () => {
         </tbody>
       </table>
     );
-    expect(screen.getByText(mockPod.metadata.namespace!)).toBeInTheDocument();
+    // The title has the whole of it when the column cuts it.
+    expect(screen.getByText(mockPod.metadata.namespace!)).toHaveAttribute(
+      'title',
+      mockPod.metadata.namespace
+    );
   });
 
   it('renders pod specific cells', () => {
@@ -235,12 +239,12 @@ describe('renderCell', () => {
   });
 
   it('renders workload desired/current cells', () => {
-    renderCol('desired', { ...baseMeta, spec: { replicas: 3 } }, 'deployments');
+    renderCol('desired', { ...baseMeta, spec: { replicas: 3 } }, 'replicasets');
     expect(screen.getByText('3')).toBeInTheDocument();
     renderCol(
       'current',
       { ...baseMeta, status: { replicas: 2 } },
-      'deployments'
+      'replicasets'
     );
     expect(screen.getByText('2')).toBeInTheDocument();
   });
@@ -429,6 +433,11 @@ describe('renderCell', () => {
       ).toHaveTextContent('True');
     });
 
+    it('has its whole text as the title, for a column that cuts it', () => {
+      const cell = fieldText('message', 'events', { message: 'Back-off' });
+      expect(cell).toHaveAttribute('title', 'Back-off');
+    });
+
     it('cuts a long endpoint list like kubectl', () => {
       const cell = fieldText('endpoints', 'endpoints', {
         subsets: [
@@ -440,6 +449,10 @@ describe('renderCell', () => {
       });
       expect(cell).toHaveTextContent(
         '10.0.0.1:80,10.0.0.2:80,10.0.0.1:443 + 1 more...'
+      );
+      expect(cell).toHaveAttribute(
+        'title',
+        '10.0.0.1:80, 10.0.0.2:80, 10.0.0.1:443, 10.0.0.2:443'
       );
     });
 
@@ -493,7 +506,7 @@ describe('renderCell', () => {
       expect(screen.getByText('-')).toBeInTheDocument();
       expect(screen.queryByText(/\[object/)).not.toBeInTheDocument();
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('No renderer for column "future"')
+        expect.stringContaining('Column "future" is not in')
       );
     });
 
@@ -518,17 +531,17 @@ describe('renderCell', () => {
       vi.restoreAllMocks();
     });
 
-    it('warns about a column without renderer in development', () => {
+    it('warns about a column without an entry in development', () => {
       vi.stubEnv('DEV', true);
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       renderCol('mystery', baseMeta, 'pods');
       expect(screen.getByText('-')).toBeInTheDocument();
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('No renderer for column "mystery"')
+        expect.stringContaining('Column "mystery" is not in')
       );
     });
 
-    it('stays silent about a column without renderer in production', () => {
+    it('stays silent about a column without an entry in production', () => {
       vi.stubEnv('DEV', false);
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       renderCol('mystery', baseMeta, 'pods');

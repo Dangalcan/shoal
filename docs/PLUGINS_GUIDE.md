@@ -577,13 +577,26 @@ The `EventsAPI` provides a global event bus for the application.
 | `onBroadcast(event, handler)`    | Subscribe to broadcasts (`offBroadcast` to unsubscribe) |
 | `onClusterConnected(handler)`    | Called when Shoal creates a cluster                     |
 | `onClusterDisconnected(handler)` | Called when Shoal deletes a cluster                     |
-| `onResourceCreated(handler)`     | Called when K8s resource is created                     |
-| `onResourceUpdated(handler)`     | Called when K8s resource is updated                     |
-| `onResourceDeleted(handler)`     | Called when K8s resource is deleted                     |
+| `onResourceCreated(handler)`     | Called when Shoal creates a resource                    |
+| `onResourceUpdated(handler)`     | Called when Shoal changes a resource                    |
+| `onResourceDeleted(handler)`     | Called when Shoal deletes a resource                    |
 
 Shoal drops these subscriptions and any running `watchResources` when the plugin is disabled, reloaded or fails to activate, so `deactivate` only has to clear what the plugin started itself, such as timers.
 
-The three resource events need the `kubernetes` permission; a Secret reaches the handler without its data unless the plugin also holds `secrets`.
+The three resource events tell what was done **from Shoal** (its pages and the plugins that call `context.kubernetes`), not everything that happens in the cluster: for that, use `context.kubernetes.watchResources`. What the handler gets depends on what was done:
+
+| What was done                                                        | Event   | The handler gets                                                         |
+| -------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------ |
+| A manifest was applied (`kubectl apply`), once per object it created | created | The object as the manifest has it, with the namespace it went to         |
+| The same, once per object it changed (not for the unchanged ones)    | updated | The same                                                                 |
+| A CronJob was run                                                    | created | `{ apiVersion: 'batch/v1', kind: 'Job', metadata: { name, namespace } }` |
+| A workload was scaled                                                | updated | `{ type, name, namespace, replicas }`                                    |
+| A workload was restarted                                             | updated | `{ type, name, namespace }`                                              |
+| A resource was deleted                                               | deleted | `{ type, name, namespace }`                                              |
+
+Helm changes the cluster on its own, so installing, upgrading or removing a release fires none of them. A handler that throws only fails for its plugin: the others are still called, and the error goes to the log.
+
+These events need the `kubernetes` permission; a Secret reaches the handler without its data unless the plugin also holds `secrets`.
 
 #### context.storage
 

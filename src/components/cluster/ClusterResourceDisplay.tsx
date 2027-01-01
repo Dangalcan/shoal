@@ -11,6 +11,10 @@ import {
 import { K8sResource } from '../../types/k8s-types';
 import { SortConfig } from '../../lib/sorting/types';
 import type { NameSearchState } from '../../features/clusters/useNameSearch';
+import {
+  usePluginModal,
+  type PluginModalController,
+} from '../../features/plugins/sandbox/usePluginModal';
 
 interface ClusterResourceDisplayProps {
   loading: boolean;
@@ -42,7 +46,21 @@ interface ClusterResourceDisplayProps {
   selectedNamespace: string;
 }
 
-export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
+export function ClusterResourceDisplay(props: ClusterResourceDisplayProps) {
+  const { openModal, modalNode } = usePluginModal();
+  return (
+    <>
+      <Resources {...props} onPluginAction={openModal} />
+      {modalNode}
+    </>
+  );
+}
+
+interface ResourcesProps extends ClusterResourceDisplayProps {
+  onPluginAction: PluginModalController['openModal'];
+}
+
+const Resources: React.FC<ResourcesProps> = ({
   loading,
   error,
   updatedAt,
@@ -57,17 +75,9 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
   onResize,
   onResizeTo,
   resizingId,
-  onDescribe,
-  onYaml,
-  onRestart,
-  onLogs,
-  onExec,
-  onForward,
-  onScale,
-  onRun,
-  onDelete,
   onRetry,
   selectedNamespace,
+  ...rowActions
 }) => {
   // With nothing to show yet, a failure stays on screen while the next
   // attempt runs; once a table exists it stays too, under a notice that says
@@ -124,6 +134,7 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
           />
         ) : (
           <ResourceTable
+            key={activeTab}
             columns={COLUMN_DEFINITIONS[activeTab]}
             visibleColumns={visibleColumns}
             sortConfig={sortConfig}
@@ -132,25 +143,22 @@ export const ClusterResourceDisplay: React.FC<ClusterResourceDisplayProps> = ({
             onResize={onResize}
             onResizeTo={onResizeTo}
             resizingId={resizingId}
+            rowCount={sortedItems.length}
           >
-            {sortedItems.map((item, idx) => (
-              <ResourceRow
-                key={`${item.metadata.uid || idx}`}
-                item={item}
-                activeTab={activeTab}
-                visibleColumns={visibleColumns}
-                getColumnWidth={getColumnWidth}
-                onDescribe={onDescribe}
-                onYaml={onYaml}
-                onRestart={onRestart}
-                onLogs={onLogs}
-                onExec={onExec}
-                onForward={onForward}
-                onScale={onScale}
-                onRun={onRun}
-                onDelete={onDelete}
-              />
-            ))}
+            {(index) => {
+              const item = sortedItems[index]!;
+              return (
+                <ResourceRow
+                  key={item.metadata.uid || index}
+                  rowIndex={index + 2}
+                  item={item}
+                  activeTab={activeTab}
+                  visibleColumns={visibleColumns}
+                  getColumnWidth={getColumnWidth}
+                  {...rowActions}
+                />
+              );
+            }}
           </ResourceTable>
         )}
       </>

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('electron', () => ({
   app: {
@@ -15,7 +15,8 @@ vi.mock('fs/promises', () => {
 });
 
 // The write itself is tested on a real disk in atomic-write.test.ts.
-vi.mock('../utils/atomic-write', () => ({
+vi.mock('../utils/atomic-write', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/atomic-write')>()),
   writeFileAtomic: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -164,6 +165,117 @@ describe('PluginRegistry', () => {
       } finally {
         errorSpy.mockRestore();
       }
+    });
+
+    describe('while another program has the file open on Windows', () => {
+      const busy = Object.assign(new Error('EBUSY: locked'), { code: 'EBUSY' });
+      const saved = JSON.stringify({
+        'plugin-a': { enabled: true, settings: { url: 'https://a' } },
+      });
+
+      beforeEach(() => {
+        vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+        vi.spyOn(log, 'error').mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('waits for it, and has the settings', async () => {
+        vi.mocked(fs.readFile)
+          .mockRejectedValueOnce(busy)
+          .mockResolvedValue(saved);
+
+        await registry.initialize();
+
+        expect(registry.getConfigurationProblem()).toBeNull();
+        expect(fs.rename).not.toHaveBeenCalled();
+        await registry.registerPlugin(makePlugin('plugin-a'));
+        expect(registry.getPlugin('plugin-a')?.config.enabled).toBe(true);
+      });
+
+      it('keeps the file aside before the first save, if it could not at the start', async () => {
+        vi.mocked(fs.readFile).mockRejectedValue(busy);
+        vi.mocked(fs.rename).mockRejectedValue(busy);
+        await registry.initialize();
+        expect(registry.getConfigurationProblem()).toEqual({ keptAs: null });
+
+        const order: string[] = [];
+        vi.mocked(fs.rename).mockImplementation(async (_from, to) => {
+          order.push(String(to).replace(/.*\.unreadable-.*/, 'kept'));
+        });
+        vi.mocked(writeFileAtomic).mockImplementation(async () => {
+          order.push('written');
+        });
+        await registry.registerPlugin(makePlugin('plugin-b'));
+        await registry.saveConfiguration();
+
+        // Kept once: what is there afterwards is what Shoal wrote.
+        expect(order).toEqual(['kept', 'written', 'written']);
+        expect(registry.getConfigurationProblem()?.keptAs).toMatch(
+          /^plugin-config\.json\.unreadable-/
+        );
+      });
+
+      it('writes nothing over it while it cannot be kept', async () => {
+        vi.mocked(fs.readFile).mockRejectedValue(busy);
+        vi.mocked(fs.rename).mockRejectedValue(busy);
+        await registry.initialize();
+
+        await expect(registry.saveConfiguration()).rejects.toThrow(
+          'Another program has the file of plugin settings'
+        );
+        expect(writeFileAtomic).not.toHaveBeenCalled();
+      });
+
+      it('saves when the file is gone in the meantime', async () => {
+        vi.mocked(fs.readFile).mockRejectedValue(busy);
+        vi.mocked(fs.rename).mockRejectedValue(
+          Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+        );
+        await registry.initialize();
+
+        await registry.saveConfiguration();
+        expect(writeFileAtomic).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('a licence key that cannot be decrypted this time', () => {
+      const license = async () => {
+        await registry.saveConfiguration();
+        const [, json] = vi.mocked(writeFileAtomic).mock.lastCall!;
+        return JSON.parse(json as string)['paid-plugin'].licenseInfo;
+      };
+
+      beforeEach(async () => {
+        vi.mocked(fs.readFile).mockResolvedValue(
+          JSON.stringify({
+            'paid-plugin': {
+              enabled: true,
+              licenseInfo: { isActive: true, licenseKey: 'bad:KEY-1' },
+            },
+          })
+        );
+        await registry.initialize();
+        await registry.registerPlugin(makePlugin('paid-plugin'));
+      });
+
+      it('is saved as it was', async () => {
+        expect((await license()).licenseKey).toBe('bad:KEY-1');
+      });
+
+      it('gives way to a new one, and goes when the licence is released', async () => {
+        await registry.updatePluginConfig('paid-plugin', {
+          licenseInfo: { isActive: true, licenseKey: 'KEY-2' } as any,
+        });
+        expect((await license()).licenseKey).toBe('enc:KEY-2');
+
+        await registry.updatePluginConfig('paid-plugin', {
+          licenseInfo: { isActive: false, licenseKey: undefined } as any,
+        });
+        expect(await license()).toEqual({ isActive: false });
+      });
     });
 
     it('should log and not throw when initialization itself errors', async () => {
@@ -459,7 +571,6 @@ describe('PluginRegistry', () => {
       await registry.registerPlugin(plugin, { enabled: true, settings: {} });
 
       expect(registry.hasPlugin('p1')).toBe(true);
-      expect(registry.getPluginCount()).toBe(1);
     });
 
     it('stores empty settings when the given config has none', async () => {
@@ -515,6 +626,74 @@ describe('PluginRegistry', () => {
       await registry.registerPlugin(makePlugin('p1'));
       await registry.unregisterPlugin('p1');
       expect(registry.hasPlugin('p1')).toBe(false);
+    });
+
+    /** The configurations as the last write left them on the disk. */
+    const saved = () =>
+      JSON.parse(
+        String(vi.mocked(writeFileAtomic).mock.calls.at(-1)![1])
+      ) as Record<string, PluginConfig>;
+
+    /** A registry that starts with what `configs` says on the disk. */
+    async function startWith(configs: Record<string, unknown>) {
+      vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify(configs));
+      await registry.initialize();
+    }
+
+    it('leaves nothing of an uninstalled plugin on the disk', async () => {
+      await startWith({
+        p1: {
+          enabled: true,
+          settings: { token: 'enc:hunter2', url: 'https://x' },
+          licenseInfo: { licenseKey: 'enc:KEY-1' },
+        },
+        other: { enabled: true, settings: { a: 1 } },
+      });
+      await registry.registerPlugin(makePlugin('p1'));
+
+      await registry.unregisterPlugin('p1');
+
+      expect(saved()).toEqual({ other: { enabled: true, settings: { a: 1 } } });
+      expect(await registry.getPluginConfig('p1')).toBeNull();
+    });
+
+    it('a plugin installed again starts from nothing, and disabled', async () => {
+      await startWith({ p1: { enabled: true, settings: { a: 1 } } });
+      await registry.registerPlugin(makePlugin('p1'));
+      await registry.unregisterPlugin('p1');
+
+      await registry.registerPlugin(makePlugin('p1'));
+
+      expect(registry.getPlugin('p1')?.config.enabled).toBe(false);
+      expect(registry.getPlugin('p1')?.config.settings).toEqual({});
+    });
+
+    it('keeps the settings of a plugin whose folder is missing this time', async () => {
+      await startWith({ gone: { enabled: true, settings: { a: 1 } } });
+      await registry.registerPlugin(makePlugin('p1'));
+      await registry.updatePluginConfig('p1', { settings: { b: 2 } });
+      expect(saved().gone).toEqual({ enabled: true, settings: { a: 1 } });
+    });
+
+    it('a plugin registered again keeps what changed since start-up', async () => {
+      await startWith({ p1: { enabled: true, settings: { a: 'old' } } });
+      await registry.registerPlugin(makePlugin('p1'));
+      await registry.updatePluginConfig('p1', {
+        enabled: false,
+        settings: { a: 'new' },
+      });
+
+      // Discovery registers it again (import, update, reload).
+      await registry.registerPlugin(makePlugin('p1'));
+
+      expect(registry.getPlugin('p1')?.config).toMatchObject({
+        enabled: false,
+        settings: { a: 'new' },
+      });
+      expect(saved().p1).toMatchObject({
+        enabled: false,
+        settings: { a: 'new' },
+      });
     });
   });
 
@@ -668,7 +847,7 @@ describe('PluginRegistry', () => {
     });
   });
 
-  // ── hasPlugin / getPluginCount / clear ───────────────────────────────────
+  // ── hasPlugin / clear ───────────────────────────────────
 
   describe('hasPlugin', () => {
     it('should return true for registered and false for missing', async () => {
@@ -678,20 +857,12 @@ describe('PluginRegistry', () => {
     });
   });
 
-  describe('getPluginCount', () => {
-    it('should reflect number of registered plugins', async () => {
-      expect(registry.getPluginCount()).toBe(0);
-      await registry.registerPlugin(makePlugin('p1'));
-      expect(registry.getPluginCount()).toBe(1);
-    });
-  });
-
   describe('clear', () => {
     it('should remove all plugins from registry', async () => {
       await registry.registerPlugin(makePlugin('p1'));
       await registry.registerPlugin(makePlugin('p2'));
       registry.clear();
-      expect(registry.getPluginCount()).toBe(0);
+      expect(registry.getAllPlugins()).toEqual([]);
     });
   });
 });

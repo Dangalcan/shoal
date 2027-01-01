@@ -16,14 +16,17 @@ describe('ResourceTable', () => {
     onResize: vi.fn(),
     onResizeTo: vi.fn(),
     resizingId: null,
+    rowCount: 1,
   };
 
   it('should render headers correctly', () => {
     render(
       <ResourceTable {...defaultProps}>
-        <tr>
-          <td>Content</td>
-        </tr>
+        {() => (
+          <tr key="row">
+            <td>Content</td>
+          </tr>
+        )}
       </ResourceTable>
     );
     expect(screen.getByText('Name')).toBeInTheDocument();
@@ -33,9 +36,11 @@ describe('ResourceTable', () => {
   it('should handle sorting click', () => {
     render(
       <ResourceTable {...defaultProps}>
-        <tr>
-          <td>Content</td>
-        </tr>
+        {() => (
+          <tr key="row">
+            <td>Content</td>
+          </tr>
+        )}
       </ResourceTable>
     );
     fireEvent.click(screen.getByText('Name'));
@@ -45,9 +50,11 @@ describe('ResourceTable', () => {
   it('should not render hidden columns', () => {
     render(
       <ResourceTable {...defaultProps} visibleColumns={['name']}>
-        <tr>
-          <td>Content</td>
-        </tr>
+        {() => (
+          <tr key="row">
+            <td>Content</td>
+          </tr>
+        )}
       </ResourceTable>
     );
     expect(screen.queryByText('Status')).not.toBeInTheDocument();
@@ -56,9 +63,11 @@ describe('ResourceTable', () => {
   it('should display children content', () => {
     render(
       <ResourceTable {...defaultProps}>
-        <tr>
-          <td>Child Row</td>
-        </tr>
+        {() => (
+          <tr key="row">
+            <td>Child Row</td>
+          </tr>
+        )}
       </ResourceTable>
     );
     expect(screen.getByText('Child Row')).toBeInTheDocument();
