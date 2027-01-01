@@ -8,6 +8,11 @@ import { describe, expect, it } from 'vitest';
 import path from 'node:path';
 import postcss from 'postcss';
 import { compile } from 'sass';
+import {
+  CATEGORY_COLORS,
+  categoryText,
+  categoryTint,
+} from '../../features/marketplace/category-colors';
 
 const VARIABLES = path.resolve(__dirname, '../../../styles/variables.scss');
 const AA = 4.5;
@@ -44,6 +49,18 @@ function paint(value: string, under: Rgb): Rgb {
   return under.map(
     (base, i) => Number(rgb[i + 1]) * alpha + base * (1 - alpha)
   ) as Rgb;
+}
+
+/** `color-mix(in srgb, <colour or token> <n>%, <token or transparent>)` */
+function mix(value: string, theme: Theme, under: Rgb): Rgb {
+  const parts = /^color-mix\(in srgb, (.+) (\d+)%, (.+)\)$/.exec(value)!;
+  const [one, other] = [parts[1], parts[3]].map((part) => {
+    if (part === 'transparent') return under;
+    const token = /^var\((--.+)\)$/.exec(part)?.[1];
+    return paint(token ? valueOf(token, theme) : part, under);
+  });
+  const share = Number(parts[2]) / 100;
+  return one.map((v, i) => v * share + other[i] * (1 - share)) as Rgb;
 }
 
 function luminance(color: Rgb): number {
@@ -94,6 +111,17 @@ describe.each<Theme>(['light', 'dark'])('contrast in the %s theme', (theme) => {
     for (const base of under) {
       const back = paint(valueOf(surface, theme), base);
       const front = paint(valueOf(text, theme), back);
+      expect(contrast(front, back)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it.each([
+    ...Object.entries(CATEGORY_COLORS),
+    ['of a plugin with a new category', 'var(--color-primary)'],
+  ])('the category %s can be read', (_category, color) => {
+    for (const base of under) {
+      const back = mix(categoryTint(color).background, theme, base);
+      const front = mix(categoryText(color), theme, back);
       expect(contrast(front, back)).toBeGreaterThanOrEqual(AA);
     }
   });

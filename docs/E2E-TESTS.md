@@ -931,8 +931,8 @@ Other pitfalls the suite ran into:
   (`End`, arrows).
 - In a terminal (`.xterm`) Escape goes to the shell: close its dialog with
   the close button.
-- Toasts open at the top right, over buttons in a page header such as **Load
-  Unpacked Plugin**, and Sonner keeps a toast while the pointer is on it. A
+- Toasts open at the bottom right, over the rows of a long table or the buttons
+  of a small dialog, and Sonner keeps a toast while the pointer is on it. A
   click there right after a toast can wait forever: move the pointer away and
   wait for the toasts to go first (`clearToasts()` in `e2e/fixtures/toasts.ts`).
 - Native dialogs and the system shell are main-process modules: replace them
