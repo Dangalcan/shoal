@@ -89,6 +89,34 @@ describe('the reads of a table after a deletion', () => {
     expect(table.current.items).toEqual([]);
   });
 
+  // kubectl deletes by name: the pod that was made again after the table was
+  // read, as a StatefulSet does, is the one that goes.
+  it('wait for the one that has the name now', async () => {
+    const { table, deletePod } = renderTable();
+    await seconds(10);
+    const going = {
+      metadata: { ...pod.metadata, uid: 'b', deletionTimestamp: 'now' },
+    } as K8sResource;
+    pods = [going];
+    await deletePod();
+    expect(table.current.items).toEqual([going]);
+    pods = [];
+
+    await seconds(1);
+    expect(table.current.items).toEqual([]);
+  });
+
+  it('end when another one has taken its name', async () => {
+    const { deletePod } = renderTable();
+    await seconds(10);
+    pods = [{ metadata: { ...pod.metadata, uid: 'b' } } as K8sResource];
+    await deletePod();
+    kubectl.mockClear();
+
+    await seconds(60);
+    expect(kubectl).not.toHaveBeenCalled();
+  });
+
   it('serve the widgets that ask for the same list', async () => {
     const { deletePod, poll } = renderTable();
     await seconds(10);
