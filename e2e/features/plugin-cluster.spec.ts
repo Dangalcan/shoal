@@ -195,10 +195,19 @@ test('the page of a plugin gets the pods of now when it asks for them @plugin-pa
         [CONTEXT, options] as const
       )
     );
+  // Shoal keeps a list for five seconds. With its clock stopped they do not go
+  // by, however slow the computer is.
+  await app.evaluate(() => {
+    const now = Date.now();
+    Date.now = () => now;
+  });
   cluster.objects.pods = [fakePod('web', 'shop')];
   expect(await pods({ fresh: true })).toEqual(['web']);
 
   cluster.objects.pods.push(fakePod('late', 'shop'));
   expect(await pods()).toEqual(['web']);
   expect(await pods({ fresh: true })).toEqual(['web', 'late']);
+  await app.evaluate(() => {
+    Date.now = () => new Date().getTime();
+  });
 });

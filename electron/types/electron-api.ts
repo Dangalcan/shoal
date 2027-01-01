@@ -111,7 +111,6 @@ export interface ElectronAPI {
   /** By context, the namespace that the kubeconfig gives it, if it does. */
   getContextNamespaces: () => Promise<Result<Record<string, string>>>;
   switchContext: (contextName: string) => Promise<Result<boolean>>;
-  /** For the plugins: it can be an answer of the last seconds. */
   /** For the plugins: an answer of the last seconds, unless `fresh`. */
   getPods: (
     contextName: string,
