@@ -31,15 +31,19 @@ Job files, up to 50 at a time and 1 MiB each:
 
 **Variable files** are what `nomad job run` takes as `-var-file`: HCL
 (`image = "nginx:1.27"`) under any name, or JSON when the name ends in
-`.json`. Add them on the page before picking the jobs, up to 10 of 1 MiB
-each. They work as they do in Nomad:
+`.json`, up to 1 MiB each. They work as they do in Nomad:
 
-- They apply to **every job file of the selection**, in the order the page
-  lists them, and a later file wins over an earlier one. Files added in one
-  pick are taken by name; add them in separate picks to choose the order.
+- The ones **for every job** are added before picking the jobs, up to 10.
+  They apply to every job file of the selection.
+- The ones **of a single job file** are added in the review, under
+  **Variable files of each job**, up to 10 for each. **Convert with these
+  files** then reads the same job files once more. They come after the ones
+  for every job, which can be changed there too.
+- They are applied in the order the page lists them, and a later file wins
+  over an earlier one. Files added in one pick are taken by name; add them in
+  separate picks to choose the order.
 - A file that sets a variable a job does not declare is an error of that job
-  (Nomad refuses it), so jobs with different variable files are converted
-  apart.
+  (Nomad refuses it): give it to the jobs that declare the variable only.
 - A variable with no default and no value leaves its job out of the
   conversion, and the review asks for it (**values typed on the page**,
   below).
@@ -66,9 +70,9 @@ with what was typed:
 - They reach `nomad` in a private temporary file, as the variable files do,
   and never on its command line. Shoal keeps them for as long as the review
   is open and writes them nowhere: not to its settings, and not to the log.
-- Converting again reads every file of the selection anew, so changes made
-  by hand to manifests that were already converted are not kept. Type the
-  values first.
+- Converting again, here or with other variable files, reads every file of
+  the selection anew, so changes made by hand to manifests that were already
+  converted are not kept. Give the files and the values first.
 
 The values end up in the manifests as plain text, whichever way they came,
 which `nomad.variable-files` says in the review.

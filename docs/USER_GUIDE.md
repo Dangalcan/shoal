@@ -347,7 +347,7 @@ If you already applied the old manifests, delete those workloads from the cluste
 
 [Nomad](https://developer.hashicorp.com/nomad) jobs are converted by Shoal itself. A job and a manifest do not say the same things, so the result is a starting point that tells you what is left to do, not a finished migration: read the warnings.
 
-1. Choose **Nomad**. If your job files take their values from variable files (what you pass to `nomad job run` as `-var-file`), click **"Add variable files"** first: they apply to every job file you pick next, in the order listed, and a later file wins over an earlier one (**Add more** puts a file after the ones already there). Then click **"Select job files"** and pick one or several files, up to 50 at a time and 1 MiB each:
+1. Choose **Nomad**. If your job files take their values from variable files (what you pass to `nomad job run` as `-var-file`), click **"Add variable files"** first: they apply to every job file you pick next, in the order listed, and a later file wins over an earlier one (**Add more** puts a file after the ones already there). Files for one job only are added after the conversion, below. Then click **"Select job files"** and pick one or several files, up to 50 at a time and 1 MiB each:
    - **Job files** (`.nomad.hcl`, `.hcl`, `.nomad`). Their language is Nomad's to read, so Shoal runs `nomad job run -output` on each one, which prints the job as JSON and stops: nothing is submitted and no Nomad server is contacted. The `nomad` CLI has to be on your `PATH` for these; the page says so when it is not.
    - **Jobs exported as JSON** (`nomad job inspect web > web.json`, in any shell). These need nothing installed.
 2. Review the result:
@@ -365,7 +365,7 @@ Things to know:
 
 - A task that does not run a container image (`exec`, `raw_exec`, `java`...) becomes a container without one. Kubernetes rejects that manifest until you build an image and set it.
 - Templates that Nomad renders when a task starts (values from Consul, Vault or Nomad variables) are kept as their text, unrendered. Write the final content, or the workload starts with the template itself as its configuration.
-- A variable of a job file gets its value from the variable files you added, or else its default. One with neither leaves its file out, and the review asks you to type it; a typed value never replaces one that a variable file sets. A variable file that sets a variable a job does not declare is an error of that job too, as it is for Nomad: convert jobs that take different variable files in separate goes. The values are written into the manifests as plain text, and a security warning reminds you.
+- A variable of a job file gets its value from the variable files you added, or else its default. One with neither leaves its file out, and the review asks you to type it; a typed value never replaces one that a variable file sets. A variable file that sets a variable a job does not declare is an error of that job too, as it is for Nomad. To give a job variable files of its own, open **Variable files of each job** in the review, add them to that job and click **Convert with these files**: they come after the ones for every job, and a later file wins. The values are written into the manifests as plain text, and a security warning reminds you.
 
 ---
 

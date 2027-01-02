@@ -1106,7 +1106,7 @@ any other source is refused.
 - **Returns**: `Promise<Result<MigrationSelection | null>>` — `null` when
   cancelled. The `token` goes to `migrationConvert` as `variablesToken`.
 
-### `migrationConvert(token, variablesToken?, variableValues?)`
+### `migrationConvert(token, variablesToken?, variableValues?, ownVariableFiles?)`
 
 Converts a selection made with `migrationSelectFiles`, with the converter of
 the source it was picked for. The renderer never passes a path or a source
@@ -1123,6 +1123,10 @@ refused.
     text (a list or a map as JSON). Each job file gets the ones it lacks. They
     are passed as a list so that the verbose log shows how many there are and
     neither their names nor their lengths.
+  - `ownVariableFiles` (optional): `{ file, token }[]`, the variable files of
+    single job files. `file` is the index of the job file in the `filePaths`
+    of its selection, `token` comes from `migrationSelectVariableFiles`. They
+    are applied after the ones of `variablesToken`.
 - **Returns**: `Promise<Result<MigrationConversion>>`, a union told apart by
   `source`
   - `ComposeConversion` (`source: 'compose'`):
@@ -1142,15 +1146,18 @@ refused.
       and, when there is one, the `manifest` it is about (a `fileName`). The
       codes are listed in [NOMAD_MIGRATION.md](NOMAD_MIGRATION.md#warnings)
     - `jobs`: `{ id, type, fileName }[]` — the jobs that were converted
-    - `failures`: `{ fileName, error, missingVariables? }[]` — the files that
-      were left out, and why. `missingVariables` names the variables of a job
+    - `failures`: `{ fileName, error, missingVariables?, undeclaredVariables? }[]`
+      — the files that were left out, and why. `missingVariables` names the variables of a job
       file that no variable file sets, when that (or a typed value Nomad
       refused) is the reason: ask for them and convert again with
-      `variableValues`. The call itself fails only when no file gives a job
-      and none of them is waiting for values; a conversion with no manifest
-      and such a failure is a successful answer
-    - `variableFiles`: `string[]` — the names of the variable files the job
-      files were read with, in the order they were applied; empty when none
+      `variableValues`. `undeclaredVariables` names the ones a variable file
+      sets and the job file does not declare: convert it with other variable
+      files. The call itself fails only when no file gives a job and none of
+      them has one of the two; a conversion with no manifest and such a
+      failure is a successful answer
+    - `variableFiles`: `string[]` — the names of the variable files for every
+      job file, in the order they were applied; empty when none. The ones of a
+      single job file are in its `nomad.variable-files` warning
     - `typedVariables`: `string[]` — the names of the variables that took a
       value of `variableValues`; never the values
 

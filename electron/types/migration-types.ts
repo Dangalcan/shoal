@@ -57,6 +57,20 @@ export interface MigrationFileFailure {
    * why it was left out. The page asks for them and converts again.
    */
   missingVariables?: string[];
+  /**
+   * The variables that a variable file sets and the file does not declare,
+   * when that is why it was left out. The page lets its variable files be
+   * changed and converts again.
+   */
+  undeclaredVariables?: string[];
+}
+
+/** The variable files of one file of a selection, as the renderer names them. */
+export interface MigrationOwnVariableFiles {
+  /** Which file: its index in `filePaths` of the selection. */
+  file: number;
+  /** The selection of its variable files. */
+  token: string;
 }
 
 /** A value typed on the page for a variable that no variable file sets. */
@@ -89,8 +103,9 @@ export interface NomadConversion {
   jobs: NomadJobSummary[];
   failures: MigrationFileFailure[];
   /**
-   * The variable files the job files were read with, by name and in the
-   * order they were applied. Empty when none was picked.
+   * The variable files every job file was read with, by name and in the
+   * order they were applied. Empty when none was picked. The ones of a
+   * single job file are in its `nomad.variable-files` warning.
    */
   variableFiles: string[];
   /**

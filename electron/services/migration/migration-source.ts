@@ -20,6 +20,11 @@ export type MigrationFilePicker = FilePicker;
 export interface MigrationSourceInput {
   /** Files that give values to the variables of the others, in order. */
   variableFiles?: string[];
+  /**
+   * The same for one of the files only, by its path, in order. They come
+   * after `variableFiles`, so they win.
+   */
+  ownVariableFiles?: ReadonlyMap<string, string[]>;
   /** Values typed for the variables those files leave without one. */
   variableValues?: MigrationVariableValue[];
 }

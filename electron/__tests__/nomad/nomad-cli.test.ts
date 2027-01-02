@@ -172,9 +172,25 @@ describe('parseJobFile', () => {
       )
     );
 
-    await expect(parseJobFile(HCL, 'C:/jobs')).rejects.toThrow(
-      'A variable file sets "datacenter", which this job does not declare, and Nomad refuses that. Convert this job with the variable files written for it.'
+    await expect(parseJobFile(HCL, 'C:/jobs')).rejects.toMatchObject({
+      message:
+        'A variable file sets "datacenter", which this job does not declare, and Nomad refuses that. Give this job only the variable files written for it.',
+      names: ['datacenter'],
+    });
+  });
+
+  it('says so too when the variables of the job have no value because of it', async () => {
+    vi.mocked(safeExec).mockRejectedValue(
+      refusal(
+        unset('image'),
+        '<nil>: Undefined variable; A "datacenter" variable was set but was not found in known variables. To declare variable "datacenter", place this block in your job files'
+      )
     );
+
+    await expect(parseJobFile(HCL, 'C:/jobs')).rejects.toMatchObject({
+      name: 'UndeclaredVariablesError',
+      names: ['datacenter'],
+    });
   });
 
   it('keeps nomad’s own words when the problems are not all of one kind', async () => {

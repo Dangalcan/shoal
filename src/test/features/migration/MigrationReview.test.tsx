@@ -50,6 +50,13 @@ function renderReview(
       onConvertAgain: vi.fn(),
       converting: false,
     },
+    variableFiles: {
+      shared: { filePaths: [], onAdd: vi.fn(), onClear: vi.fn() },
+      own: {},
+      onAddOwn: vi.fn(),
+      onClearOwn: vi.fn(),
+      changed: false,
+    },
     onLoadImage: null,
     ...overrides,
   };

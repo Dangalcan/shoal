@@ -9,6 +9,12 @@ All notable changes to Shoal are documented here. The format follows
 
 ### Added
 
+- Nomad job files that take different variable files can be converted together,
+  into one folder. In the review of the Migrate page, **Variable files of each
+  job** gives a job file variable files of its own, which come after the ones for
+  every job, and **Convert with these files** reads the job files again. When
+  every job is left out because a variable file sets what it does not declare,
+  the review opens too, where the files can be given to the right job.
 - **Copy** and **Export CSV** under the tables of a cluster and the list of View
   Pods. They take every row, not only the ones on screen, with the search, the
   order and the columns that the table has. What is copied can be pasted into a
