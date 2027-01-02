@@ -166,9 +166,9 @@ only; the Windows portable build, the `.deb` and the unsigned macOS build
 never self-update). The check
 asks the stable channel first (`/releases/latest`); only when no stable
 release exists yet and the installed version is a pre-release does it check
-again accepting pre-releases. A release candidate therefore updates to the
-next candidate until `0.9.0` is published and to `0.9.0` after that; stable
-versions never receive pre-releases.
+again accepting pre-releases. There is one since `0.9.0`, so a release
+candidate updates to the next stable version and not to another candidate;
+stable versions never receive pre-releases.
 
 The AppImage is published as `Shoal-x86_64.AppImage`
 (`build.appImage.artifactName` in `package.json`; electron-builder's default

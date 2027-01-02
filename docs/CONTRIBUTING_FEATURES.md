@@ -37,13 +37,15 @@ Our application follows a **clean architecture** pattern with clear separation o
 
 Most features start with a new capability in the Electron main process.
 
-**Example**: the "Port Forwarding" feature, as it exists in the repository.
+**Example**: the "Port Forwarding" feature, shortened from the one in the repository.
 
 #### A. Create a Backend Service
 
 Implement the core logic in `electron/services/`.
 
-**File**: `electron/services/portforward/portforward-service.ts`
+The types that the window uses too are in `electron/types/`.
+
+**File**: `electron/types/stream-types.ts`
 
 ```typescript
 export interface PortForwardArgs {
@@ -54,6 +56,15 @@ export interface PortForwardArgs {
   localPort: number;
   remotePort: number;
 }
+```
+
+**File**: `electron/services/portforward/portforward-service.ts`
+
+```typescript
+import type {
+  PortForwardArgs,
+  PortForwardInfo,
+} from '../../types/stream-types';
 
 export class PortForwardService {
   async startForward(
@@ -125,8 +136,9 @@ mkdir -p src/features/portforward
 
 ```
 src/features/portforward/
-├── usePortForwards.ts     # Business logic hook (list, start, stop)
-└── port-utils.ts          # Pure helpers (port suggestions, validation)
+├── usePortForwards.ts       # Business logic hook (list, start, stop)
+├── usePortForwardNotice.ts  # Says when a tunnel ends by itself
+└── port-utils.ts            # Pure helpers (port suggestions, validation)
 ```
 
 #### B. Implement Business Logic Hook
@@ -144,7 +156,7 @@ import type { PortForwardArgs } from '../../types';
 export function usePortForwards() {
   const api = useApi();
 
-  const start = useCallback(
+  const startForward = useCallback(
     (args: PortForwardArgs) =>
       handleAsyncOperation(() => api.portForwardStart(args), {
         loadingMessage: 'Starting port forward...',
@@ -170,7 +182,7 @@ Use the feature hook and shared UI components from `src/components/ui/`.
 import { usePortForwards } from '../features/portforward/usePortForwards';
 
 export function PortForwards() {
-  const { forwards, stop } = usePortForwards();
+  const { forwards, stopForward } = usePortForwards();
   // ... render the table of tunnels ...
 }
 ```

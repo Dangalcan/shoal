@@ -23,8 +23,12 @@ src/test/
 ├── hooks/            # Custom hook tests
 ├── pages/            # Page-level integration tests
 ├── features/         # Feature hook and component tests
+├── layouts/          # The frame around the pages
 ├── lib/              # Utility logic tests
-├── plugins/          # The bundled plugins' renderer.js (plugin-renderer-harness)
+├── services/         # The API provider
+├── styles/           # Rules of the stylesheets: tokens, sizes, one place per class
+├── plugins/          # The bundled plugins' renderer.js
+├── helpers/          # Builders and harnesses (plugin-renderer-harness, resource factories)
 ├── scripts/          # scripts/*.js (node environment)
 ├── integration/      # Multi-component flow tests
 ├── fixtures/         # Test data and builders

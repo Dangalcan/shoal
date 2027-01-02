@@ -10,15 +10,16 @@ it. Tags are `v` + that version.
 
 | Kind              | Example      | GitHub release           | Who gets it through auto-update                                      |
 | ----------------- | ------------ | ------------------------ | -------------------------------------------------------------------- |
-| Release candidate | `0.9.0-rc.1` | Published as pre-release | Users on a pre-release, while no stable release exists               |
+| Release candidate | `0.9.0-rc.1` | Published as pre-release | Nobody: whoever tests it installs it by hand                         |
 | Stable            | `0.9.0`      | Published as release     | Everyone, pre-release users included (and the landing page download) |
 | Patch             | `0.9.1`      | Published as release     | Everyone                                                             |
 
 The updater asks for the stable channel first (`/releases/latest`); only when
 no stable release exists yet and the installed version is a pre-release does
-it check again accepting pre-releases. So a release candidate updates to the
-next candidate until `0.9.0` is published and to `0.9.0` after that, and a
-stable version never receives a pre-release.
+it check again accepting pre-releases. That was the case before `0.9.0`. Now
+that there is a stable release, a release candidate updates to the next stable
+version and to no other candidate, and a stable version never receives a
+pre-release.
 
 The landing page links to `/releases/latest`, which GitHub resolves to the
 newest **non** pre-release.
@@ -37,7 +38,9 @@ newest **non** pre-release.
    (`[0.9.2]: .../compare/v0.9.1...v0.9.2`). In the same PR, replace
    `docs/COMPATIBILITY.md` with the one in the `compatibility` artifact of the
    run of step 1, so its table is the one of this version, and run
-   `npm run compat:readme` to copy it into the README.
+   `npm run compat:readme` to copy it into the README. If the app looks
+   different from the last release, take the screenshots and the GIF of the
+   README again ([E2E testing guide](E2E-TESTS.md)).
 3. Tag the merge commit and push the tag:
 
    ```bash
