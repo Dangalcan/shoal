@@ -150,6 +150,8 @@ export interface ElectronAPI {
   getPodMetrics: (args: {
     contextName: string;
     namespace: string;
+    /** As in `getPods`. */
+    fresh?: boolean;
   }) => Promise<Result<PodMetrics[]>>;
   describeResource: (args: {
     contextName: string;

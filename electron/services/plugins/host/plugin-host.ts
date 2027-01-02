@@ -333,9 +333,12 @@ export class PluginHostRuntime {
           command,
         ]) as Promise<string>;
       },
-      getPodMetrics: (namespace) => {
+      getPodMetrics: (namespace, options) => {
         gate('getPodMetrics');
-        return this.request('kubernetes.getPodMetrics', [namespace]) as Promise<
+        return this.request('kubernetes.getPodMetrics', [
+          namespace,
+          options,
+        ]) as Promise<
           Array<{
             namespace: string;
             name: string;

@@ -316,11 +316,13 @@ For new lines as the pod writes them, see the [Log Streaming API](#log-streaming
 
 Returns CPU and memory usage for the pods in a namespace via the cluster's
 metrics server (`kubectl top pods`). Returns an empty list when the metrics
-server is not installed.
+server is not installed. It is for the plugins: see **Shared reads** in
+`getResources`.
 
 - **Arguments**:
   - `contextName`: `string`
   - `namespace`: `string` (use 'all' for all namespaces)
+  - `fresh`: `boolean` (optional, `false`) — ask the cluster
 - **Returns**: `Promise<Result<Array<{ namespace: string; name: string; cpuMillicores: number; memoryMi: number }>>>`
 
 ### `describeResource(args)`

@@ -54,6 +54,8 @@ export interface K8sPluginSdk {
     getPodMetrics(args: {
       contextName: string;
       namespace: string;
+      /** As in `getResources`. */
+      fresh?: boolean;
     }): Promise<unknown>;
     describeResource(args: unknown): Promise<unknown>;
     getResourceYaml(args: unknown): Promise<unknown>;

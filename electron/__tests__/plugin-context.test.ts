@@ -594,7 +594,9 @@ describe('Plugin Context', () => {
         await expect(
           context.kubernetes.getPodMetrics('default')
         ).resolves.toEqual(metrics);
-        expect(spy).toHaveBeenCalledWith('default');
+        expect(spy).toHaveBeenCalledWith('default', undefined, {
+          fresh: false,
+        });
         await expect(
           context.kubernetes.getPodMetrics('default')
         ).rejects.toThrow('Failed to get pod metrics: metrics API down');

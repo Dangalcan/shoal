@@ -235,10 +235,13 @@ export function createPluginContext(
       );
     },
 
-    getPodMetrics: (namespace: string) => {
+    getPodMetrics: (namespace, options) => {
       gate('getPodMetrics');
       return wrapK8sCall(
-        () => kubernetesService.getPodMetrics(namespace),
+        () =>
+          kubernetesService.getPodMetrics(namespace, undefined, {
+            fresh: options?.fresh === true,
+          }),
         'get pod metrics'
       );
     },

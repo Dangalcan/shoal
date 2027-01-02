@@ -144,7 +144,7 @@ exports.k8sWrites = async () => {
   await ctx.kubernetes.deleteResource('configmaps', 'cm', 'default', { wait: false });
   await ctx.kubernetes.executeCommand('pod-a', 'default', 'ls /');
   await ctx.kubernetes.getCurrentContext();
-  return ctx.kubernetes.getPodMetrics('default');
+  return ctx.kubernetes.getPodMetrics('default', { fresh: true });
 };
 
 exports.uiCalls = () => {
@@ -634,7 +634,7 @@ describe('PluginHostRuntime', () => {
       ],
       ['kubernetes.executeCommand', ['pod-a', 'default', 'ls /']],
       ['kubernetes.getCurrentContext', []],
-      ['kubernetes.getPodMetrics', ['default']],
+      ['kubernetes.getPodMetrics', ['default', { fresh: true }]],
     ]);
     expect(resultFor(2)).toMatchObject({
       ok: true,

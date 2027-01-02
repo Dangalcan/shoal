@@ -45,6 +45,7 @@ export function createElectronInvoker(
 ): (method: string, args: unknown[]) => Promise<unknown> {
   type Route = (args: unknown[]) => Promise<unknown>;
   type ListArgs = Parameters<K8sPluginSdk['kubernetes']['getResources']>[0];
+  type MetricsArgs = Parameters<K8sPluginSdk['kubernetes']['getPodMetrics']>[0];
   // What several plugins poll is read once for all of them, unless one says so.
   const isFresh = (options: unknown) => ({
     fresh: (options as { fresh?: unknown } | undefined)?.fresh === true,
@@ -64,7 +65,8 @@ export function createElectronInvoker(
       unwrapList(electron.getPods(contextName as string, isFresh(options))),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
     'kubernetes.getLogs': (a) => electron.getLogs(a[0] as never),
-    'kubernetes.getPodMetrics': (a) => electron.getPodMetrics(a[0] as never),
+    'kubernetes.getPodMetrics': ([args]) =>
+      electron.getPodMetrics({ ...(args as MetricsArgs), ...isFresh(args) }),
     'kubernetes.describeResource': (a) =>
       electron.describeResource(a[0] as never),
     'kubernetes.getResourceYaml': (a) =>

@@ -481,10 +481,13 @@ export class KubernetesService {
    * Pod resource usage from the metrics-server (`kubectl top pods`).
    * Returns [] (not an error) when the metrics API is unavailable so callers
    * can degrade gracefully — many local clusters run without metrics-server.
+   *
+   * @param options.fresh As in `getResources`
    */
   async getPodMetrics(
     namespace: string,
-    contextName?: string
+    contextName?: string,
+    { fresh }: { fresh?: boolean } = {}
   ): Promise<PodMetrics[]> {
     const ctx = contextArgs(contextName);
     const ns = namespaceArgs(namespace);
@@ -498,7 +501,8 @@ export class KubernetesService {
             { timeout: READ_TIMEOUT_MS }
           );
           return parseTopPodsOutput(stdout, namespace);
-        }
+        },
+        { fresh }
       );
     } catch (error: unknown) {
       const msg = getErrorMessage(error);

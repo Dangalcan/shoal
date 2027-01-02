@@ -130,7 +130,12 @@ describe('createElectronInvoker', () => {
     await expect(invoke('kubernetes.getPodMetrics', [arg])).resolves.toBe(
       'getPodMetrics-data'
     );
-    expect(fns.getPodMetrics).toHaveBeenCalledWith(arg);
+    expect(fns.getPodMetrics).toHaveBeenLastCalledWith({
+      ...arg,
+      fresh: false,
+    });
+    await invoke('kubernetes.getPodMetrics', [{ ...arg, fresh: true }]);
+    expect(fns.getPodMetrics).toHaveBeenLastCalledWith({ ...arg, fresh: true });
   });
 
   it('routes kubernetes.describeResource', async () => {

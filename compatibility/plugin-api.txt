@@ -304,7 +304,7 @@ context.kubernetes.createResource(manifest: unknown): Promise<void>
 context.kubernetes.deleteResource(type: string, name: string, namespace: string, options?: { wait?: boolean | undefined; } | undefined): Promise<void>
 context.kubernetes.executeCommand(pod: string, namespace: string, command: string): Promise<string>
 context.kubernetes.getCurrentContext(): Promise<string | null>
-context.kubernetes.getPodMetrics(namespace: string): Promise<{ namespace: string; name: string; cpuMillicores: number; memoryMi: number; }[]>
+context.kubernetes.getPodMetrics(namespace: string, options?: { fresh?: boolean | undefined; } | undefined): Promise<{ namespace: string; name: string; cpuMillicores: number; memoryMi: number; }[]>
 context.kubernetes.getResources(type: string, namespace: string, options?: { fresh?: boolean | undefined; } | undefined): Promise<unknown[]>
 context.kubernetes.updateResource(type: string, name: string, manifest: unknown): Promise<void>
 context.kubernetes.watchResources(type: string, callback: (event: unknown) => void, namespace?: string | undefined): () => void
@@ -337,7 +337,7 @@ k8sPlugin.kubernetes.getClusters(): Promise<unknown>
 k8sPlugin.kubernetes.getCurrentContext(): Promise<unknown>
 k8sPlugin.kubernetes.getLogs(args: { contextName: string; podName: string; namespace: string; tailLines?: number | undefined; container?: string | undefined; timestamps?: boolean | undefined; sinceSeconds?: number | undefined; }): Promise<...>
 k8sPlugin.kubernetes.getNamespaces(contextName: string): Promise<unknown>
-k8sPlugin.kubernetes.getPodMetrics(args: { contextName: string; namespace: string; }): Promise<unknown>
+k8sPlugin.kubernetes.getPodMetrics(args: { contextName: string; namespace: string; fresh?: boolean | undefined; }): Promise<unknown>
 k8sPlugin.kubernetes.getPods(contextName: string, options?: { fresh?: boolean | undefined; } | undefined): Promise<unknown>
 k8sPlugin.kubernetes.getResourceYaml(args: unknown): Promise<unknown>
 k8sPlugin.kubernetes.getResources(args: { contextName: string; resourceType: string; namespace: string; fresh?: boolean | undefined; }): Promise<unknown>

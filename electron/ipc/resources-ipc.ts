@@ -87,11 +87,17 @@ export function registerResourcesIpcHandlers(): void {
     }
   );
 
-  handleIpc('get-pod-metrics', async (_event, { contextName, namespace }) => {
-    assertContext(contextName);
-    if (namespace !== 'all') assertNamespace(namespace);
-    return await kubernetesService.getPodMetrics(namespace, contextName);
-  });
+  // Only the plugins read it, as with get-pods.
+  handleIpc(
+    'get-pod-metrics',
+    async (_event, { contextName, namespace, fresh }) => {
+      assertContext(contextName);
+      if (namespace !== 'all') assertNamespace(namespace);
+      return await kubernetesService.getPodMetrics(namespace, contextName, {
+        fresh: fresh === true,
+      });
+    }
+  );
 
   handleIpc(
     'get-logs',

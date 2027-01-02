@@ -257,7 +257,8 @@ describe('resource IPC handlers', () => {
     expect(result).toEqual({ success: true, data: [] });
     expect(kubernetesService.getPodMetrics).toHaveBeenCalledWith(
       'all',
-      'kind-dev'
+      'kind-dev',
+      { fresh: false }
     );
   });
 
@@ -412,7 +413,8 @@ describe('resource IPC handlers', () => {
     expect(ok).toEqual({ success: true, data: [] });
     expect(kubernetesService.getPodMetrics).toHaveBeenCalledWith(
       'default',
-      'kind-dev'
+      'kind-dev',
+      { fresh: false }
     );
 
     const bad = await getHandler('get-pod-metrics')(mockEvent, {

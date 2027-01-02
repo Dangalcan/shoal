@@ -137,6 +137,37 @@ describe('a list read again within seconds', () => {
       expect(safeExec).toHaveBeenCalledOnce();
     });
 
+    it('is asked again for the use of CPU and memory', async () => {
+      const args = { contextName: 'kind-dev', namespace: 'all' };
+      const useOf = (millicores: number) =>
+        vi.mocked(safeExec).mockResolvedValue({
+          stdout: `shop web ${millicores}m 64Mi\n`,
+          stderr: '',
+        });
+      const cpu = async (options?: { fresh?: boolean }) =>
+        (await plugin().getPodMetrics('all', options)).map(
+          ({ cpuMillicores }) => cpuMillicores
+        );
+
+      useOf(1);
+      await expect(cpu()).resolves.toEqual([1]);
+      useOf(2);
+      await expect(cpu({ fresh: false })).resolves.toEqual([1]);
+      await expect(
+        Promise.all([cpu({ fresh: true }), cpu({ fresh: true })])
+      ).resolves.toEqual([[2], [2]]);
+      await expect(cpu()).resolves.toEqual([2]);
+      expect(safeExec).toHaveBeenCalledTimes(2);
+
+      // Its page names the context.
+      await send('get-pod-metrics', args);
+      await send('get-pod-metrics', args);
+      await send('get-pod-metrics', { ...args, fresh: 'yes' });
+      expect(safeExec).toHaveBeenCalledTimes(3);
+      await send('get-pod-metrics', { ...args, fresh: true });
+      expect(safeExec).toHaveBeenCalledTimes(4);
+    });
+
     it('is asked again for the pods of its page', async () => {
       const context = 'kind-dev';
       await send('get-pods', context);
