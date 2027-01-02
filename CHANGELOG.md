@@ -418,6 +418,10 @@ All notable changes to Shoal are documented here. The format follows
   refresh, because every row was drawn, those out of sight too. Now only the
   ones on screen are, also in the list of View Pods and in the tables of the
   plugins.
+- **Follow** in the log of a pod that writes fast no longer stops the window. With
+  the 5,000 lines it keeps, each new batch stopped it up to 1.8 seconds, and now
+  less than a tenth of one. A log that was followed kept a processor core busy even
+  when nothing was written, because of the dot that pulses beside **Live**.
 - A notification with a very long text (a plugin that lists thousands of pods)
   no longer covers the window: it takes a third of it at most and its text
   scrolls.
