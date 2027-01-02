@@ -28,6 +28,7 @@ import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { LIST_TTL_MS, resourceReadCache } from './resource-read-cache';
 import { parseListWithoutValues, WITHOUT_VALUES } from './list-without-values';
+import { DirectPods, type KubectlGet } from './direct-pods';
 import log from '../../logger';
 import type { K8sResource, PodMetrics } from '../../types/k8s-resource';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
@@ -60,12 +61,8 @@ export const LIST_MAX_BUFFER = 128 * 1024 * 1024;
 const cleanUpAfterList = cleanUpAfterLargeText(LIST_TTL_MS + 1_000);
 
 /** What to tell the user when a list is larger than LIST_MAX_BUFFER. */
-function listTooLarge(
-  type: string,
-  namespace: string,
-  error: OutputTooLargeError
-): Error {
-  const limit = Math.round(error.limitBytes / (1024 * 1024));
+function listTooLarge(type: string, namespace: string): Error {
+  const limit = LIST_MAX_BUFFER / (1024 * 1024);
   const advice =
     namespace === 'all'
       ? 'Choose a namespace to list fewer.'
@@ -189,6 +186,8 @@ function manualJobName(cronJob: string): string {
 }
 
 export class KubernetesService {
+  private readonly directPods = new DirectPods(() => this.getCurrentContext());
+
   /**
    * Get resources of a specific type, as the text that kubectl writes: this
    * process only hands it over.
@@ -207,7 +206,18 @@ export class KubernetesService {
       namespace,
       contextName,
       { ...options, variant: '' },
-      async (print) => new ListText(await print('json'))
+      async (get, print) => {
+        const pods =
+          type === 'pods'
+            ? await this.directPods.read(
+                get,
+                namespace,
+                LIST_MAX_BUFFER,
+                contextName
+              )
+            : null;
+        return new ListText(pods ?? (await print('json')));
+      }
     );
   }
 
@@ -226,48 +236,66 @@ export class KubernetesService {
       namespace,
       contextName,
       { ...options, variant: '|light' },
-      async (print) => parseListWithoutValues(await print(WITHOUT_VALUES))
+      async (_get, print) => parseListWithoutValues(await print(WITHOUT_VALUES))
     );
   }
 
   /**
    * Reads a list, or shares the answer of who asked for the same one.
    *
-   * @param read Gets a function that asks kubectl for the list in an output
-   *   format and gives what it prints
+   * @param read Gets `kubectl get`, and a function that asks it for the list in
+   *   an output format. All that it runs has the time of one read.
    */
   private async readList<T>(
     type: string,
     namespace: string,
     contextName: string | undefined,
     { fresh, variant }: { fresh?: boolean; variant: string },
-    read: (print: (format: string) => Promise<string>) => Promise<T>
+    read: (
+      get: KubectlGet,
+      print: (format: string) => Promise<string>
+    ) => Promise<T>
   ): Promise<T> {
     try {
       assertResourceType(type);
       // Validate eagerly so a cache hit can never bypass validation
       const ctx = contextArgs(contextName);
       const ns = namespaceArgs(namespace);
-      const print = async (format: string) => {
-        const { stdout } = await safeExec(
-          'kubectl',
-          ['get', kubectlReadType(type), ...ctx, ...ns, '-o', format],
-          { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
-        );
-        cleanUpAfterList(stdout.length);
-        return stdout;
+      const ask = async (): Promise<T> => {
+        const end = Date.now() + READ_TIMEOUT_MS;
+        let printed = 0;
+        const get: KubectlGet = async (args, maxBytes) => {
+          const { stdout } = await safeExec(
+            'kubectl',
+            ['get', ...args],
+            // 0 would be no limit.
+            { timeout: Math.max(1, end - Date.now()), maxBuffer: maxBytes }
+          );
+          printed += stdout.length;
+          return stdout;
+        };
+        try {
+          return await read(get, (format) =>
+            get(
+              [kubectlReadType(type), ...ctx, ...ns, '-o', format],
+              LIST_MAX_BUFFER
+            )
+          );
+        } finally {
+          cleanUpAfterList(printed);
+        }
       };
       // Identical list reads from plugins/widgets within the TTL window
       // collapse into one kubectl invocation.
       return await resourceReadCache.getOrFetch(
         `${contextName ?? ''}|${type}|${namespace}${variant}`,
-        () => read(print),
+        ask,
         { fresh }
       );
     } catch (caught: unknown) {
       const error =
         caught instanceof OutputTooLargeError
-          ? listTooLarge(type, namespace, caught)
+          ? listTooLarge(type, namespace)
           : caught;
       const msg = getErrorMessage(error);
       log.error(`[KubernetesService] Failed to get resources: ${msg}`);

@@ -837,7 +837,9 @@ the test flaky against packaged builds.
 What a plugin asks of the cluster, from its process and from its page, with the
 plugin of `fixtures/plugins/cluster-probe` and a false cluster: a list is shared
 for some seconds, `fresh` brings what is there now, and a deletion with
-`wait: false` ends while the pod is still stopping.
+`wait: false` ends while the pod is still stopping. The pods, which Shoal asks
+for page by page with `kubectl get --raw`, are the objects that
+`kubectl get -o json` prints, also when the server forgets where a page ended.
 
 ### `marketplace.spec.ts`
 

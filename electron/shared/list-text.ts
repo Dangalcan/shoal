@@ -11,8 +11,22 @@ export class ListText {
   constructor(readonly json: string) {}
 }
 
-/** The objects of a list in the text of a `ListText`. */
+interface ListDocument {
+  apiVersion?: string;
+  kind?: string;
+  items?: object[];
+}
+
+/**
+ * The objects of a list in the text of a `ListText`, as `kubectl get -o json`
+ * gives them. A server says the kind of the objects once, in the list (a
+ * `PodList`).
+ */
 export function readList<T = unknown>(json: string): T[] {
-  const list = JSON.parse(json) as T[] | { items?: T[] };
-  return Array.isArray(list) ? list : (list.items ?? []);
+  const list = JSON.parse(json) as T[] | ListDocument;
+  if (Array.isArray(list)) return list;
+  const { apiVersion, kind = 'List', items = [] } = list;
+  if (kind === 'List') return items as T[];
+  const itemKind = kind.replace(/List$/, '');
+  return items.map((item) => ({ apiVersion, kind: itemKind, ...item })) as T[];
 }

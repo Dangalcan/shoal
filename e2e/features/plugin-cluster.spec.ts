@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
+import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { promisify } from 'util';
 import { launchApp, mainWindow } from '../fixtures/launch';
 import { unreachableKubeconfig, writeKubeconfig } from '../fixtures/kubeconfig';
 import type { KubeconfigFile } from '../fixtures/kubeconfig';
@@ -182,6 +184,36 @@ for (const { side, list, remove } of SIDES) {
     cluster.deletions = [];
   });
 }
+
+test('a plugin gets the pods as kubectl writes them, also over several pages @plugin-pages', async () => {
+  cluster.objects.pods = Array.from({ length: 1_201 }, (_, index) =>
+    fakePod(`web-${index}`, index % 2 ? 'shop' : 'blog', {
+      labels: { note: 'a "b" ]} <&> ü' },
+    })
+  );
+  const { stdout } = await promisify(execFile)(
+    'kubectl',
+    ['get', 'pods', '-A', '-o', 'json'],
+    {
+      env: { ...process.env, KUBECONFIG: kubeconfig.file },
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  );
+  const { items } = JSON.parse(stdout) as { items: FakeObject[] };
+  expect(items).toHaveLength(1_201);
+
+  const fresh = { fresh: true };
+  const inFrame = () => inPage('getResources', { namespace: 'all', ...fresh });
+  expect(await inProcess('list', { options: fresh })).toEqual(items);
+  expect(await inFrame()).toEqual(items);
+
+  // The server forgets where a page ended: once, and every time.
+  for (const times of [1, 2]) {
+    cluster.expiredPages = times;
+    expect(namesOf(await inFrame())).toHaveLength(1_201);
+    expect(cluster.expiredPages).toBe(0);
+  }
+});
 
 test('the page of a plugin gets the pods of now when it asks for them @plugin-pages', async () => {
   const pods = async (options?: Options) =>

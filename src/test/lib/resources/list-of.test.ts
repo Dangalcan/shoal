@@ -16,6 +16,33 @@ describe('listOf', () => {
     });
   });
 
+  it('completes the objects of a server as kubectl does', () => {
+    const data = JSON.stringify({
+      kind: 'PodList',
+      apiVersion: 'v1',
+      items: [
+        {
+          metadata: { name: 'web' },
+          spec: { nodeName: 'node-1' },
+        },
+        // What an object says of itself is what holds.
+        { apiVersion: 'v2', kind: 'Other', metadata: { name: 'odd' } },
+      ],
+    });
+    expect(listOf({ success: true, data })).toEqual({
+      success: true,
+      data: [
+        {
+          apiVersion: 'v1',
+          kind: 'Pod',
+          metadata: { name: 'web' },
+          spec: { nodeName: 'node-1' },
+        },
+        { apiVersion: 'v2', kind: 'Other', metadata: { name: 'odd' } },
+      ],
+    });
+  });
+
   it('leaves the objects and the failures as they come', () => {
     const objects = { success: true, data: [] } as const;
     expect(listOf({ ...objects, data: [] })).toEqual(objects);

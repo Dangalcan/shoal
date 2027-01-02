@@ -44,6 +44,8 @@ export interface FakeCluster {
    * nothing because the login has expired.
    */
   access: 'all' | 'expired' | { onlyNamespace: string };
+  /** How many times more the server forgets where the page before ended. */
+  expiredPages: number;
   /** The deletions that arrived, as paths. */
   deletions: string[];
   /** The log of each pod, by its name. */
@@ -66,6 +68,10 @@ function parse(pathname: string) {
   const [, namespace, kind, name] = match;
   return { namespace, kind, name: name && decodeURIComponent(name) };
 }
+
+/** In a list, the objects do not say their kind: the list does. */
+const listed = ({ apiVersion: _api, kind: _kind, ...object }: FakeObject) =>
+  object;
 
 /** The kinds, as kubectl asks for them before anything else. */
 function discovery(pathname: string): object | null {
@@ -152,9 +158,23 @@ function answer(
       (!(name ?? field) || metadata.name === (name ?? field))
   );
   if (name === undefined) {
+    const from = Number(url.searchParams.get('continue'));
+    if (from > 0 && cluster.expiredPages > 0) {
+      cluster.expiredPages -= 1;
+      return failure(410, 'Expired', 'The provided continue parameter is old');
+    }
+    const end = from + (Number(url.searchParams.get('limit')) || Infinity);
     return {
       code: 200,
-      body: { kind: `${kindName}List`, apiVersion: api, items: found },
+      body: {
+        kind: `${kindName}List`,
+        apiVersion: api,
+        metadata: {
+          resourceVersion: '1',
+          ...(end < found.length && { continue: String(end) }),
+        },
+        items: found.slice(from, end).map(listed),
+      },
     };
   }
   const [object] = found;
@@ -210,6 +230,7 @@ export async function startFakeCluster(): Promise<FakeCluster> {
     server: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     objects: { namespaces: [], pods: [], events: [], clusterroles: [] },
     access: 'all',
+    expiredPages: 0,
     deletions: [],
     logs: {},
     writeLog: (pod, lines) => {
@@ -252,6 +273,17 @@ export function fakeObject(
       ...(labels && { labels }),
       uid: `00000000-0000-4000-8000-${String(made).padStart(12, '0')}`,
       creationTimestamp: '2026-01-01T00:00:00Z',
+      // Who changed each field, which kubectl hides.
+      managedFields: [
+        {
+          manager: 'kube-controller-manager',
+          operation: 'Update',
+          apiVersion: KINDS[kind].api,
+          time: '2026-01-01T00:00:00Z',
+          fieldsType: 'FieldsV1',
+          fieldsV1: { 'f:metadata': { 'f:labels': { '.': {} } } },
+        },
+      ],
     },
     ...rest,
   };

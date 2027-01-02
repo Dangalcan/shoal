@@ -200,7 +200,9 @@ All notable changes to Shoal are documented here. The format follows
   the 128 MiB that Shoal reads of a list, and the Secrets tab gave an error
   with all the namespaces.
 - In a cluster with thousands of pods Shoal takes about a third less memory, and
-  stops for less time while it reads them.
+  stops for less time while it reads them. With kubectl 1.34 or newer the pods
+  also arrive much sooner, and the kubectl that brings them no longer takes more
+  than 1 GB for it.
 
 ### Removed
 

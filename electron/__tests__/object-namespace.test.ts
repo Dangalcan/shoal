@@ -100,7 +100,7 @@ describe('what the main process of a plugin does to one object', () => {
       stdout: '[]',
       stderr: '',
     });
-    await kubernetesService.getResources('pods', 'all');
+    await kubernetesService.getResources('deployments', 'all');
     expect(vi.mocked(safeExec).mock.calls[0][1]).toContain('-A');
   });
 });

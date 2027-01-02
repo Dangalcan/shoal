@@ -54,6 +54,10 @@ const send = async (channel: string, ...args: unknown[]): Promise<void> => {
   ).resolves.toMatchObject({ success: true });
 };
 
+/** How many lists kubectl has read. */
+const timesRead = () =>
+  vi.mocked(safeExec).mock.calls.filter(([, args]) => args[0] === 'get').length;
+
 const web = {
   contextName: 'kind-dev',
   resourceType: 'deployments',
@@ -104,11 +108,11 @@ describe('a list read again within seconds', () => {
     };
     await send('get-resources', pods);
     await send('get-resources', pods);
-    expect(safeExec).toHaveBeenCalledTimes(2);
+    expect(timesRead()).toBe(2);
 
     await send('get-resources', { ...pods, fresh: false });
     await send('get-pods', pods.contextName);
-    expect(safeExec).toHaveBeenCalledTimes(2);
+    expect(timesRead()).toBe(2);
   });
 
   describe('by a plugin that wants it fresh', () => {
@@ -173,9 +177,9 @@ describe('a list read again within seconds', () => {
       await send('get-pods', context);
       await send('get-pods', context);
       await send('get-pods', context, { fresh: false });
-      expect(safeExec).toHaveBeenCalledOnce();
+      expect(timesRead()).toBe(1);
       await send('get-pods', context, { fresh: true });
-      expect(safeExec).toHaveBeenCalledTimes(2);
+      expect(timesRead()).toBe(2);
     });
   });
 

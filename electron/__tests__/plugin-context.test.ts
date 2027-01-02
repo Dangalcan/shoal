@@ -330,6 +330,7 @@ describe('Plugin Context', () => {
     });
 
     it('getResources should call kubectl get', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
       mockSafeExec.mockResolvedValue({
         stdout: '[]',
         stderr: '',
@@ -341,6 +342,7 @@ describe('Plugin Context', () => {
         expect.arrayContaining(['get', 'pods']),
         expect.objectContaining({ timeout: 30_000 })
       );
+      vi.useRealTimers();
     });
 
     it('getResources and deleteResource take no options as null, as it comes from the process of a plugin', async () => {
