@@ -449,7 +449,6 @@ test('a job file with variables is converted with its variable files @migrate-no
   fs.writeFileSync(prod, '{ "replicas": 3 }\n');
   const stray = path.join(projectDir, 'stray.vars.hcl');
   fs.writeFileSync(stray, 'datacenter = "dc1"\n');
-  const errorToast = window.locator('[data-sonner-toast][data-type="error"]');
   const variableFiles = window.getByRole('list', { name: 'Variable files' });
   const selectJobs = window.getByRole('button', { name: 'Select job files' });
 
@@ -477,8 +476,12 @@ test('a job file with variables is converted with its variable files @migrate-no
   await answerFilePicker(jobFile);
   await selectJobs.click();
   await expect(
-    errorToast.filter({ hasText: 'does not declare' })
-  ).toContainText('A variable file sets "datacenter"');
+    review.getByRole('region', { name: 'Files left out (1)' })
+  ).toContainText(
+    'A variable file sets "datacenter", which this job does not declare',
+    { timeout: 60_000 }
+  );
+  await review.getByRole('button', { name: 'Start over' }).click();
 
   // The right ones, in two picks: the second comes after and wins.
   await window.getByRole('button', { name: 'Remove all' }).click();
@@ -522,6 +525,93 @@ test('a job file with variables is converted with its variable files @migrate-no
   await expect(
     window.getByRole('button', { name: 'Add variable files' })
   ).toBeVisible();
+});
+
+test('jobs with variable files of their own are converted together @migrate-nomad', async () => {
+  await openNomad();
+  test.skip(!(await nomadFound()), 'nomad is not installed');
+  const write = (name: string, text: string) => {
+    const file = path.join(projectDir, name);
+    fs.writeFileSync(file, text);
+    return file;
+  };
+  const jobFile = (name: string, variable: string) =>
+    write(
+      `${name}.nomad.hcl`,
+      [
+        `variable "${variable}" {`,
+        '  type = string',
+        '}',
+        `job "${name}" {`,
+        '  group "main" {',
+        '    task "server" {',
+        '      driver = "docker"',
+        '      config {',
+        `        image = var.${variable}`,
+        '      }',
+        '    }',
+        '  }',
+        '}',
+        '',
+      ].join('\n')
+    );
+  const jobs = [jobFile('front', 'front_image'), jobFile('back', 'back_image')];
+  const front = write('front.vars', 'front_image = "nginx:1.27"\n');
+  const back = write('back.vars', 'back_image = "redis:7"\n');
+  const backLater = write('later.vars', 'back_image = "redis:8"\n');
+
+  // For every job, the file of one is wrong for the other.
+  await answerFilePicker(back);
+  await window.getByRole('button', { name: 'Add variable files' }).click();
+  await answerFilePicker(jobs);
+  await window.getByRole('button', { name: 'Select job files' }).click();
+  const review = window.locator('.migration-page__review');
+  await expect(
+    review.getByRole('region', { name: 'Files left out (1)' })
+  ).toContainText(
+    'front.nomad.hcl: A variable file sets "back_image", which this job does not declare',
+    { timeout: 60_000 }
+  );
+
+  // Each to its own job, and a later file for one of them.
+  await review
+    .getByRole('button', { name: 'Remove the variable files of every job' })
+    .click();
+  for (const [name, file] of [
+    ['front', front],
+    ['back', back],
+    ['back', backLater],
+  ]) {
+    await answerFilePicker(file);
+    await review
+      .getByRole('button', { name: `Add variable files to ${name}.nomad.hcl` })
+      .click();
+    await expect(
+      review.getByRole('list', { name: `Variable files of ${name}.nomad.hcl` })
+    ).toContainText(path.basename(file));
+  }
+  await review
+    .getByRole('button', { name: 'Convert with these files' })
+    .click();
+
+  const manifests = review.locator('.migration-page__manifest');
+  await expect(manifests).toHaveCount(2, { timeout: 60_000 });
+  await expect(
+    review.getByRole('region', { name: /^Files left out/ })
+  ).toHaveCount(0);
+  for (const [name, image] of [
+    ['front', /image: nginx:1\.27/],
+    ['back', /image: redis:8/],
+  ] as const) {
+    await manifests
+      .getByRole('button', { name: `${name}-deployment.yaml` })
+      .first()
+      .click();
+    await expect(
+      review.getByLabel(`YAML of ${name}-deployment.yaml`)
+    ).toHaveValue(image);
+  }
+  await review.getByRole('button', { name: 'Start over' }).click();
 });
 
 test('the values a job file lacks are typed on the page @migrate-nomad', async () => {

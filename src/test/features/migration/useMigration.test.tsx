@@ -262,6 +262,124 @@ describe('useMigration', () => {
     });
   });
 
+  describe('variable files of single job files', () => {
+    const picked = (token: string, ...names: string[]) => ({
+      success: true as const,
+      data: {
+        token,
+        source: 'nomad' as const,
+        filePaths: names.map((name) => `C:/jobs/${name}`),
+      },
+    });
+
+    beforeEach(() => {
+      mockApi.migrationSelectFiles = vi
+        .fn()
+        .mockResolvedValue(picked('jobs-token', 'web.hcl', 'api.hcl'));
+      mockApi.migrationSelectVariableFiles = vi
+        .fn()
+        .mockResolvedValueOnce(picked('own-1', 'b.vars'))
+        .mockResolvedValueOnce(picked('own-2', 'b.vars', 'a.vars'));
+    });
+
+    it('go with the next conversion, each pick after the one before', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+      expect(result.current.variableFilesChanged).toBe(false);
+
+      await act(() => result.current.selectOwnVariableFiles(1));
+      await act(() => result.current.selectOwnVariableFiles(1));
+
+      expect(mockApi.migrationSelectVariableFiles).toHaveBeenLastCalledWith(
+        'nomad',
+        'own-1'
+      );
+      expect(result.current.ownVariableFilePaths).toEqual({
+        1: ['C:/jobs/b.vars', 'C:/jobs/a.vars'],
+      });
+      expect(result.current.variableFilesChanged).toBe(true);
+
+      await act(() => result.current.convertAgain());
+
+      expect(mockApi.migrationConvert).toHaveBeenLastCalledWith(
+        'jobs-token',
+        undefined,
+        [],
+        [{ file: 1, token: 'own-2' }]
+      );
+      expect(result.current.variableFilesChanged).toBe(false);
+    });
+
+    it('can be removed again, and count as changed until the jobs are converted', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+      await act(() => result.current.selectOwnVariableFiles(0));
+      await act(() => result.current.selectOwnVariableFiles(1));
+      await act(() => result.current.convertAgain());
+
+      act(() => result.current.clearOwnVariableFiles(0));
+
+      expect(Object.keys(result.current.ownVariableFilePaths)).toEqual(['1']);
+      expect(result.current.variableFilesChanged).toBe(true);
+    });
+
+    it('stay as changed when converting again fails', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+      await act(() => result.current.selectOwnVariableFiles(0));
+      mockApi.migrationConvert = vi
+        .fn()
+        .mockResolvedValue({ success: false, error: 'no' });
+
+      await act(() => result.current.convertAgain());
+
+      expect(result.current.ownVariableFilePaths).toHaveProperty('0');
+      expect(result.current.variableFilesChanged).toBe(true);
+    });
+
+    it('are forgotten with a new pick and on a start over', async () => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+      await act(() => result.current.selectOwnVariableFiles(0));
+
+      await act(() => result.current.selectAndConvert());
+
+      expect(mockApi.migrationConvert).toHaveBeenLastCalledWith(
+        'jobs-token',
+        undefined
+      );
+      expect(result.current.ownVariableFilePaths).toEqual({});
+      expect(result.current.variableFilesChanged).toBe(false);
+
+      await act(() => result.current.selectOwnVariableFiles(0));
+      act(() => result.current.reset());
+      expect(result.current.ownVariableFilePaths).toEqual({});
+    });
+
+    it.each([
+      ['a cancelled dialog', { success: true, data: null }, undefined],
+      ['a failure', { success: false, error: 'No window' }, 'No window'],
+      [
+        'a failure without a reason',
+        { success: false },
+        'Failed to open the file picker',
+      ],
+    ])('keep what they were after %s', async (_what, answer, message) => {
+      const { result } = renderHook(() => useMigration('nomad'));
+      await act(() => result.current.selectAndConvert());
+      await act(() => result.current.selectOwnVariableFiles(0));
+      mockApi.migrationSelectVariableFiles = vi.fn().mockResolvedValue(answer);
+
+      await act(() => result.current.selectOwnVariableFiles(0));
+
+      expect(result.current.ownVariableFilePaths).toEqual({
+        0: ['C:/jobs/b.vars'],
+      });
+      if (message) expect(toast.error).toHaveBeenCalledWith(message);
+      else expect(toast.error).not.toHaveBeenCalled();
+    });
+  });
+
   describe('values typed for variables', () => {
     const lacking: NomadConversion = {
       source: 'nomad',
@@ -310,7 +428,7 @@ describe('useMigration', () => {
       expect(result.current.conversion).toEqual(lacking);
       expect(result.current.variableValues).toEqual({});
       expect(toast.info).toHaveBeenCalledWith(
-        'Nothing converted yet: values are missing',
+        'Nothing converted yet: check the variables',
         { id: 'toast-1' }
       );
       expect(toast.success).not.toHaveBeenCalled();

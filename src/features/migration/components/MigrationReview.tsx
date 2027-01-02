@@ -1,5 +1,7 @@
 import { AlertTriangle, Download, Loader2 } from 'lucide-react';
 import { FailuresBox } from './FailuresBox';
+import { JobVariableFilesBox } from './JobVariableFilesBox';
+import type { JobVariableFilesControl } from './JobVariableFilesBox';
 import { ManifestEditor } from './ManifestEditor';
 import { VariableValuesBox } from './VariableValuesBox';
 import type { VariableValuesControl } from './VariableValuesBox';
@@ -26,6 +28,8 @@ export interface MigrationReviewProps {
   onOpenWarningDocs: () => void;
   /** The values typed for the variables that files left out lack. */
   variableValues: VariableValuesControl;
+  /** The variable files of the jobs. */
+  variableFiles: JobVariableFilesControl;
   /** Loads an image into the current cluster. Null when it cannot take one. */
   onLoadImage: ((image: string) => void) | null;
 }
@@ -318,6 +322,7 @@ export function MigrationReview({
   onReset,
   onOpenWarningDocs,
   variableValues,
+  variableFiles,
   onLoadImage,
 }: MigrationReviewProps) {
   const warningCounts =
@@ -341,6 +346,14 @@ export function MigrationReview({
       ) : (
         <>
           <FailuresBox failures={conversion.failures} />
+          <JobVariableFilesBox
+            filePaths={filePaths}
+            failures={conversion.failures}
+            hasManifests={conversion.manifests.length > 0}
+            converting={variableValues.converting}
+            onConvertAgain={variableValues.onConvertAgain}
+            {...variableFiles}
+          />
           <VariableValuesBox
             failures={conversion.failures}
             hasManifests={conversion.manifests.length > 0}

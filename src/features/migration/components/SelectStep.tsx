@@ -48,6 +48,25 @@ export interface VariableFilesControl {
   onClear: () => void;
 }
 
+/** Variable files by name, in the order they are applied. */
+export function VariableFileList({
+  filePaths,
+  label,
+}: {
+  filePaths: string[];
+  label: string;
+}) {
+  return (
+    <ol className="migration-page__variables-list" aria-label={label}>
+      {filePaths.map((filePath) => (
+        <li key={filePath} title={filePath}>
+          <code>{fileNameOf(filePath)}</code>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function VariableFiles({
   filePaths,
   onAdd,
@@ -59,8 +78,9 @@ function VariableFiles({
       <div className="migration-page__variables">
         <p className="migration-page__variables-text">
           Do your job files take their values from variable files (what you pass
-          as <code>-var-file</code>)? Add them before you pick the jobs. A value
-          no file sets can be typed afterwards.
+          as <code>-var-file</code>)? Add the ones for every job before you pick
+          the jobs. Files for one job only, and values no file sets, can be
+          given afterwards.
         </p>
         <Button variant="secondary" onClick={onAdd} disabled={disabled}>
           Add variable files
@@ -73,16 +93,7 @@ function VariableFiles({
       <p className="migration-page__variables-text">
         Job files will be read with the values of:
       </p>
-      <ol
-        className="migration-page__variables-list"
-        aria-label="Variable files"
-      >
-        {filePaths.map((filePath) => (
-          <li key={filePath} title={filePath}>
-            <code>{fileNameOf(filePath)}</code>
-          </li>
-        ))}
-      </ol>
+      <VariableFileList filePaths={filePaths} label="Variable files" />
       {filePaths.length > 1 && (
         <p className="migration-page__variables-text">
           In this order: a later file wins over an earlier one.

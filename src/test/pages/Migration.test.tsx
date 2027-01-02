@@ -357,6 +357,35 @@ describe('Migration Page', () => {
       ).toBeNull();
     });
 
+    it('converts again with the variable files given to one job', async () => {
+      await renderInApp(<Migration />, { api: mockApi });
+      fireEvent.click(await chooseNomad());
+
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Add variable files to web.nomad.hcl',
+          hidden: true,
+        })
+      );
+      expect(
+        await screen.findByRole('list', {
+          name: 'Variable files of web.nomad.hcl',
+        })
+      ).toHaveTextContent('prod.vars.hcl');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Convert with these files' })
+      );
+
+      await waitFor(() =>
+        expect(mockApi.migrationConvert).toHaveBeenLastCalledWith(
+          'mock-nomad-token',
+          undefined,
+          [],
+          [{ file: 0, token: 'mock-variables-token' }]
+        )
+      );
+    });
+
     it('has no variable files for Docker Compose', async () => {
       await renderInApp(<Migration />, { api: mockApi });
 

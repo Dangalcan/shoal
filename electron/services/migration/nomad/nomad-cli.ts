@@ -87,6 +87,19 @@ export class MissingVariablesError extends Error {
   }
 }
 
+/**
+ * A job file that cannot be read because a variable file sets what the job
+ * does not declare: that file is for another job.
+ */
+export class UndeclaredVariablesError extends Error {
+  constructor(readonly names: string[]) {
+    super(
+      `A variable file sets ${quoted(names)}, which this job does not declare, and Nomad refuses that. Give this job only the variable files written for it.`
+    );
+    this.name = 'UndeclaredVariablesError';
+  }
+}
+
 /** What the copy of the typed values is called in an error of Nomad's. */
 const TYPED_VALUES = 'the values typed';
 
@@ -141,9 +154,10 @@ function describeVariableProblems(problems: string[]): Error | null {
   const undeclared = problems.map(
     (problem) => UNDECLARED_VARIABLE.exec(problem)?.[1]
   );
-  if (undeclared.every((name): name is string => name !== undefined)) {
-    return new Error(
-      `A variable file sets ${quoted(undeclared)}, which this job does not declare, and Nomad refuses that. Convert this job with the variable files written for it.`
+  // The file of another job leaves the variables of this one unset as well.
+  if (problems.every((_, i) => undeclared[i] ?? unset[i])) {
+    return new UndeclaredVariablesError(
+      undeclared.filter((name) => name !== undefined).sort()
     );
   }
   const refused = describeRefusedValues(problems);

@@ -5,6 +5,7 @@ import log from '../../logger';
 import {
   MissingVariablesError,
   parseJobFileWithValues,
+  UndeclaredVariablesError,
 } from '../../services/migration/nomad/nomad-cli';
 import {
   NomadConverter,
@@ -331,6 +332,93 @@ describe('NomadConverter', () => {
         })
       ).rejects.toThrow('Pick at most 10 variable files at a time');
       expect(fs.stat).not.toHaveBeenCalled();
+    });
+
+    it('reads a job file with its own after the ones for every job', async () => {
+      disk({
+        [at('web.nomad.hcl')]: 'job "web" {}',
+        [at('api.nomad.hcl')]: 'job "api" {}',
+        [at('common.vars')]: 'region = "eu"',
+        [at('web.vars')]: 'image = "nginx"',
+      });
+
+      const result = await converter.convert(
+        [at('web.nomad.hcl'), at('api.nomad.hcl')],
+        {
+          variableFiles: [at('common.vars')],
+          ownVariableFiles: new Map([[at('web.nomad.hcl'), [at('web.vars')]]]),
+        }
+      );
+
+      const common = {
+        fileName: 'common.vars',
+        text: 'region = "eu"',
+        json: false,
+      };
+      const web = {
+        fileName: 'web.vars',
+        text: 'image = "nginx"',
+        json: false,
+      };
+      expect(vi.mocked(parseJobFileWithValues).mock.calls).toEqual([
+        ['job "web" {}', DIR, [common, web], []],
+        ['job "api" {}', DIR, [common], []],
+      ]);
+      expect(result.variableFiles).toEqual(['common.vars']);
+      expect(
+        result.warnings
+          .filter((warning) => warning.code === 'nomad.variable-files')
+          .map((warning) => warning.message.split('. They')[0])
+      ).toEqual([
+        'web.nomad.hcl was read with the values of common.vars, web.vars',
+        'api.nomad.hcl was read with the values of common.vars',
+      ]);
+    });
+
+    it('leaves out only the job whose own file cannot be read', async () => {
+      disk({
+        [at('web.nomad.hcl')]: 'job "web" {}',
+        [at('api.nomad.hcl')]: 'job "api" {}',
+      });
+
+      const result = await converter.convert(
+        [at('web.nomad.hcl'), at('api.nomad.hcl')],
+        {
+          ownVariableFiles: new Map([[at('web.nomad.hcl'), [at('web.vars')]]]),
+        }
+      );
+
+      expect(result.jobs.map((converted) => converted.fileName)).toEqual([
+        'api.nomad.hcl',
+      ]);
+      expect(result.failures).toEqual([
+        {
+          fileName: 'web.nomad.hcl',
+          error: 'Variable file web.vars: The file is not there any more',
+        },
+      ]);
+    });
+
+    it('gives no error when every job got a file of another one, and names what it sets', async () => {
+      disk({
+        [at('web.nomad.hcl')]: 'job "web" {}',
+        [at('api.vars')]: 'datacenter = "dc1"',
+      });
+      const error = new UndeclaredVariablesError(['datacenter']);
+      vi.mocked(parseJobFileWithValues).mockRejectedValue(error);
+
+      const result = await converter.convert([at('web.nomad.hcl')], {
+        variableFiles: [at('api.vars')],
+      });
+
+      expect(result.manifests).toEqual([]);
+      expect(result.failures).toEqual([
+        {
+          fileName: 'web.nomad.hcl',
+          error: error.message,
+          undeclaredVariables: ['datacenter'],
+        },
+      ]);
     });
   });
 

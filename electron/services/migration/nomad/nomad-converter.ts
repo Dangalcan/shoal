@@ -8,11 +8,12 @@
  *   -output` prints it. Nothing else is needed.
  * - Any other file is a job file (HCL), which the `nomad` binary turns into
  *   JSON on this computer (nomad-cli.ts). It has to be installed for those.
- *   Its variables take their values from the variable files picked with it,
- *   which apply to every job file of the selection, as `nomad job run
- *   -var-file` would apply them to each. A variable they leave without a
- *   value makes the job a failure that names it: the page asks for the
- *   value and converts again.
+ *   Its variables take their values from the variable files picked for every
+ *   job file of the selection and then from its own, as `nomad job run
+ *   -var-file` would apply them. A variable they leave without a value, or
+ *   one they set and the job does not declare, makes the job a failure that
+ *   names it: the page asks for the value, or for other files, and converts
+ *   again.
  *
  * Read-only: nothing is written and nothing reaches a cluster or a Nomad
  * server. A file that cannot be read or converted is reported and the others
@@ -29,6 +30,7 @@ import {
   fileFunctionsIn,
   MissingVariablesError,
   parseJobFileWithValues,
+  UndeclaredVariablesError,
 } from './nomad-cli';
 import type { VariableFile } from './nomad-cli';
 import type {
@@ -53,9 +55,9 @@ const JSON_EXTENSION = '.json';
 const FAILURES_IN_MESSAGE = 3;
 
 /**
- * The variable files, read and checked once for the whole conversion. One
- * that cannot be read stops it: the jobs would be converted with other
- * values than the ones asked for.
+ * Variable files, read and checked. One that cannot be read stops what they
+ * are for (the whole conversion, or the one job file that has them): it would
+ * be converted with other values than the ones asked for.
  */
 async function readVariableFiles(filePaths: string[]): Promise<VariableFile[]> {
   if (filePaths.length > MAX_VARIABLE_FILES) {
@@ -81,7 +83,8 @@ async function readVariableFiles(filePaths: string[]): Promise<VariableFile[]> {
 
 async function readJobFile(
   filePath: string,
-  variableFiles: VariableFile[],
+  sharedVariableFiles: VariableFile[],
+  ownVariableFiles: string[],
   values: MigrationVariableValue[]
 ): Promise<NomadJobInput> {
   const fileName = path.basename(filePath);
@@ -100,6 +103,10 @@ async function readJobFile(
       throw new Error('The file is not valid JSON');
     }
   }
+  const variableFiles = [
+    ...sharedVariableFiles,
+    ...(await readVariableFiles(ownVariableFiles)),
+  ];
   const fileFunctions = fileFunctionsIn(text);
   const { job, typedVariables } = await parseJobFileWithValues(
     text,
@@ -125,6 +132,9 @@ function failureOf(filePath: unknown, error: unknown): MigrationFileFailure {
     error: getErrorMessage(error),
     ...(error instanceof MissingVariablesError
       ? { missingVariables: error.names }
+      : {}),
+    ...(error instanceof UndeclaredVariablesError
+      ? { undeclaredVariables: error.names }
       : {}),
   };
 }
@@ -164,9 +174,9 @@ export class NomadConverter implements MigrationSourceHandler {
   /**
    * Convert the job files to Kubernetes manifests.
    *
-   * @throws when a variable file cannot be read, or when no file gives a
-   *   job and none of them only lacks values for its variables: those are
-   *   returned as failures that name the variables, for the page to ask.
+   * @throws when a variable file for every job cannot be read, or when no
+   *   file gives a job and none of them was left out for its variables: those
+   *   are returned as failures that name the variables, for the page to ask.
    */
   async convert(
     filePaths: string[],
@@ -178,13 +188,21 @@ export class NomadConverter implements MigrationSourceHandler {
     }
     const variableFiles = await readVariableFiles(input.variableFiles ?? []);
 
+    const own = input.ownVariableFiles;
     const values = input.variableValues ?? [];
 
     const inputs: NomadJobInput[] = [];
     const unread: MigrationFileFailure[] = [];
     for (const filePath of filePaths) {
       try {
-        inputs.push(await readJobFile(filePath, variableFiles, values));
+        inputs.push(
+          await readJobFile(
+            filePath,
+            variableFiles,
+            own?.get(filePath) ?? [],
+            values
+          )
+        );
       } catch (error: unknown) {
         unread.push(failureOf(filePath, error));
       }
@@ -196,7 +214,9 @@ export class NomadConverter implements MigrationSourceHandler {
     log.info(
       `[Migration] Nomad: ${conversion.jobs.length} job(s) converted, ${failures.length} file(s) left out`
     );
-    const askable = failures.some((failure) => failure.missingVariables);
+    const askable = failures.some(
+      (failure) => failure.missingVariables || failure.undeclaredVariables
+    );
     if (conversion.jobs.length === 0 && !askable) {
       throw new Error(describeFailures(failures));
     }
