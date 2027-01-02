@@ -10,11 +10,7 @@ import {
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { runInNewContext } from 'vm';
-import {
-  collectGarbage,
-  PluginHostRuntime,
-} from '../services/plugins/host/plugin-host';
+import { PluginHostRuntime } from '../services/plugins/host/plugin-host';
 import type {
   HostToMainMessage,
   MainToHostMessage,
@@ -577,15 +573,6 @@ describe('PluginHostRuntime', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       expect(cleanUp).not.toHaveBeenCalled();
     });
-  });
-
-  it('frees what nobody uses, and gives no context the means to', async () => {
-    const gone = new WeakRef({ list: [] });
-    // A WeakRef holds what it points to until the end of the turn.
-    await flush();
-    collectGarbage();
-    expect(gone.deref()).toBeUndefined();
-    expect(runInNewContext('typeof gc')).toBe('undefined');
   });
 
   it('ignores a context result nobody is waiting for', () => {

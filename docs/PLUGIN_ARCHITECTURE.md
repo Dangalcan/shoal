@@ -65,7 +65,8 @@ of thousands of objects: it is the text that kubectl wrote, and only the
 plugin's process reads it. The frames of the plugins get their lists in the
 same way, and the SDK reads them. Three seconds after one of more than 5 MB, the
 plugin's process frees what it no longer uses: one that reads 5,000 pods every
-ten seconds kept several of those lists.
+ten seconds kept several of those lists. The main process does the same when its
+cache has forgotten the list (`electron/utils/collect-garbage.ts`).
 
 Callbacks (`watchResources`, `events.onBroadcast`, the app lifecycle events) are
 bridged by id, and every subscription is cleaned up when the plugin is disabled

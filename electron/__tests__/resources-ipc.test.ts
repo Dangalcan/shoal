@@ -29,6 +29,7 @@ vi.mock('../services/kubernetes/kubernetes-service', async (importOriginal) => {
   };
 });
 vi.mock('../services/kubernetes/resource-read-cache', () => ({
+  LIST_TTL_MS: 5_000,
   resourceReadCache: { clear: vi.fn() },
 }));
 

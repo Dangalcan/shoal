@@ -7,7 +7,10 @@ import {
   parseTopPodsOutput,
 } from '../services/kubernetes/kubernetes-service';
 import { OutputTooLargeError } from '../utils/tool-output';
-import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import {
+  LIST_TTL_MS,
+  resourceReadCache,
+} from '../services/kubernetes/resource-read-cache';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { readList } from '../shared/list-text';
 import { safeExec } from '../utils/safe-exec';
@@ -39,6 +42,14 @@ vi.mock('../services/plugins/plugin-events', () => ({
     emitResourceCreated: vi.fn(),
     emitResourceUpdated: vi.fn(),
     emitResourceDeleted: vi.fn(),
+  },
+}));
+
+const cleanUp = vi.hoisted(() => ({ delay: 0, arrived: vi.fn() }));
+vi.mock('../utils/collect-garbage', () => ({
+  cleanUpAfterLargeText: (delay: number) => {
+    cleanUp.delay = delay;
+    return cleanUp.arrived;
   },
 }));
 
@@ -118,6 +129,13 @@ describe('KubernetesService', () => {
 
       const list = await service.getResources('deployments', 'default');
       expect(list.json).toBe(text);
+    });
+
+    it('leaves the memory clean once the cache has forgotten the list', async () => {
+      execResolves('{"items":[]}');
+      await service.getResources('deployments', 'default');
+      expect(cleanUp.arrived).toHaveBeenCalledExactlyOnceWith(12);
+      expect(cleanUp.delay).toBeGreaterThan(LIST_TTL_MS);
     });
 
     it('should throw on error', async () => {

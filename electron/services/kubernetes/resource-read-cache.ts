@@ -25,12 +25,12 @@ interface CacheEntry {
   timer?: NodeJS.Timeout;
 }
 
-const DEFAULT_TTL_MS = 5_000;
+export const LIST_TTL_MS = 5_000;
 
 export class ResourceReadCache {
   private entries = new Map<string, CacheEntry>();
 
-  constructor(private readonly ttlMs: number = DEFAULT_TTL_MS) {}
+  constructor(private readonly ttlMs: number = LIST_TTL_MS) {}
 
   /**
    * Return the cached list for `key` when fresh, otherwise run `fetch` and

@@ -20,12 +20,13 @@ import {
   assertObjectNamespace,
   namespaceArgs,
 } from '../../utils/k8s-validate';
+import { cleanUpAfterLargeText } from '../../utils/collect-garbage';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
 import { ListText } from '../../shared/list-text';
 import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
-import { resourceReadCache } from './resource-read-cache';
+import { LIST_TTL_MS, resourceReadCache } from './resource-read-cache';
 import { parseListWithoutValues, WITHOUT_VALUES } from './list-without-values';
 import log from '../../logger';
 import type { K8sResource, PodMetrics } from '../../types/k8s-resource';
@@ -54,6 +55,9 @@ const CURRENT_AND_ALL_CONTEXTS =
  * Past this one the list is not shown and the error says what to do.
  */
 export const LIST_MAX_BUFFER = 128 * 1024 * 1024;
+
+/** Once the cache has forgotten the list. */
+const cleanUpAfterList = cleanUpAfterLargeText(LIST_TTL_MS + 1_000);
 
 /** What to tell the user when a list is larger than LIST_MAX_BUFFER. */
 function listTooLarge(
@@ -250,6 +254,7 @@ export class KubernetesService {
           ['get', kubectlReadType(type), ...ctx, ...ns, '-o', format],
           { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
         );
+        cleanUpAfterList(stdout.length);
         return stdout;
       };
       // Identical list reads from plugins/widgets within the TTL window
