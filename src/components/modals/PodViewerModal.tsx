@@ -12,7 +12,7 @@ import {
   getStatusVariant,
 } from '../../lib/resources/resource-status';
 import type { Pod } from '../../types/k8s-types';
-import type { Result } from '../../types/result';
+import { listOf } from '../../lib/resources/list-of';
 
 interface PodViewerModalProps {
   isOpen: boolean;
@@ -115,12 +115,14 @@ export function PodViewerModal({
   const api = useApi();
   // Fetched on every opening and whenever the cluster changes while open.
   const { data, loading, error } = useAsyncData<Pod[]>({
-    fetchFn: () =>
-      api.getResources({
-        contextName: clusterName,
-        resourceType: 'pods',
-        namespace: 'all',
-      }) as Promise<Result<Pod[]>>,
+    fetchFn: async () =>
+      listOf<Pod>(
+        await api.getResources({
+          contextName: clusterName,
+          resourceType: 'pods',
+          namespace: 'all',
+        })
+      ),
     skipInitialFetch: !isOpen || !clusterName,
     dependencies: [isOpen, clusterName],
   });

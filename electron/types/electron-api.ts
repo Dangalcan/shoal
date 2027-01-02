@@ -27,7 +27,7 @@ import type {
   LocalImage,
   NodeImage,
 } from './cluster-types';
-import type { K8sResource, PodMetrics } from './k8s-resource';
+import type { ListAnswer, PodMetrics } from './k8s-resource';
 import type {
   FolderDeleteMode,
   Manifest,
@@ -117,7 +117,7 @@ export interface ElectronAPI {
   getPods: (
     contextName: string,
     options?: { fresh?: boolean }
-  ) => Promise<Result<K8sResource[]>>;
+  ) => Promise<Result<ListAnswer>>;
   getNamespaces: (contextName: string) => Promise<Result<string[]>>;
   getResources: (args: {
     contextName: string;
@@ -127,7 +127,7 @@ export interface ElectronAPI {
     fresh?: boolean;
     /** Secrets and ConfigMaps with their keys and no values, for a table. */
     withoutValues?: boolean;
-  }) => Promise<Result<K8sResource[]>>;
+  }) => Promise<Result<ListAnswer>>;
   getLogs: (args: {
     contextName: string;
     podName: string;
@@ -150,6 +150,8 @@ export interface ElectronAPI {
   getPodMetrics: (args: {
     contextName: string;
     namespace: string;
+    /** As in `getPods`. */
+    fresh?: boolean;
   }) => Promise<Result<PodMetrics[]>>;
   describeResource: (args: {
     contextName: string;

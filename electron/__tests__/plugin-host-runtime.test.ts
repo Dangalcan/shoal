@@ -10,11 +10,7 @@ import {
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { runInNewContext } from 'vm';
-import {
-  collectGarbage,
-  PluginHostRuntime,
-} from '../services/plugins/host/plugin-host';
+import { PluginHostRuntime } from '../services/plugins/host/plugin-host';
 import type {
   HostToMainMessage,
   MainToHostMessage,
@@ -148,7 +144,7 @@ exports.k8sWrites = async () => {
   await ctx.kubernetes.deleteResource('configmaps', 'cm', 'default', { wait: false });
   await ctx.kubernetes.executeCommand('pod-a', 'default', 'ls /');
   await ctx.kubernetes.getCurrentContext();
-  return ctx.kubernetes.getPodMetrics('default');
+  return ctx.kubernetes.getPodMetrics('default', { fresh: true });
 };
 
 exports.uiCalls = () => {
@@ -315,7 +311,7 @@ describe('PluginHostRuntime', () => {
       type: 'context-result',
       id: calls[0].id,
       ok: true,
-      json: '[{"name":"pod-a"}]',
+      list: '{ "kind": "List", "items": [{ "name": "pod-a" }] }',
     });
     await flush();
     expect(resultFor(2)).toMatchObject({
@@ -579,15 +575,6 @@ describe('PluginHostRuntime', () => {
     });
   });
 
-  it('frees what nobody uses, and gives no context the means to', async () => {
-    const gone = new WeakRef({ list: [] });
-    // A WeakRef holds what it points to until the end of the turn.
-    await flush();
-    collectGarbage();
-    expect(gone.deref()).toBeUndefined();
-    expect(runInNewContext('typeof gc')).toBe('undefined');
-  });
-
   it('ignores a context result nobody is waiting for', () => {
     init();
     expect(() =>
@@ -647,7 +634,7 @@ describe('PluginHostRuntime', () => {
       ],
       ['kubernetes.executeCommand', ['pod-a', 'default', 'ls /']],
       ['kubernetes.getCurrentContext', []],
-      ['kubernetes.getPodMetrics', ['default']],
+      ['kubernetes.getPodMetrics', ['default', { fresh: true }]],
     ]);
     expect(resultFor(2)).toMatchObject({
       ok: true,

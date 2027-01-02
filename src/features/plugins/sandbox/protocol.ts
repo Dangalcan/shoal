@@ -106,6 +106,8 @@ export interface RpcRequest {
 /** Envelope: host → plugin iframe, the result of a method call. */
 export type RpcResponse =
   | { kind: 'rpc-response'; id: number; ok: true; result: unknown }
+  /** A list in the text of a `ListText`, which the frame reads. */
+  | { kind: 'rpc-response'; id: number; ok: true; list: string }
   | { kind: 'rpc-response'; id: number; ok: false; error: string };
 
 /** Envelope: host → plugin iframe, a fire-and-forget host event. */

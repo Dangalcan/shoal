@@ -58,6 +58,19 @@ describe('createPluginSdk edge cases', () => {
     await expect(p).resolves.toEqual(['c1']);
   });
 
+  it('reads a list that comes as text', async () => {
+    const port = fakePort();
+    const p = createPluginSdk(port).kubernetes.getPods('ctx');
+    const { id } = port.sent[0] as { id: number };
+    port.inbound({
+      kind: 'rpc-response',
+      id,
+      ok: true,
+      list: '{"kind":"List","items":[{"kind":"Pod"}]}',
+    });
+    await expect(p).resolves.toEqual([{ kind: 'Pod' }]);
+  });
+
   it('hands over the options of getPods', () => {
     const port = fakePort();
     void createPluginSdk(port).kubernetes.getPods('ctx', { fresh: true });

@@ -274,7 +274,7 @@ plugins: see **Shared reads** in `getResources`.
 - **Parameters**:
   - `contextName`: `string`
   - `options.fresh`: `boolean` (optional, `false`) — ask the cluster
-- **Returns**: `Promise<Result<any[]>>`
+- **Returns**: `Promise<Result<string>>` — see **Text** in `getResources`
 
 ### `getResources(args)`
 
@@ -286,9 +286,11 @@ Fetches resources of a specific type from a namespace.
   - `namespace`: `string` (use 'all' for all namespaces)
   - `fresh`: `boolean` (optional, `true`) — `false` when an answer of the last 5 seconds will do. The calls of the plugins have it so, unless the plugin asks with `fresh: true`
   - `withoutValues`: `boolean` (optional) — for `secrets` and `configmaps`, only what a table shows: of `metadata` the name, namespace, uid, labels and the times of creation and deletion, then `type`, and the keys of `data` and `binaryData` with `null` as their value. Other kinds come whole. Plugins cannot set it
-- **Returns**: `Promise<Result<any[]>>`
-- **Shared reads**: who asks for the same list, with the same `withoutValues`, while it is being read gets the same answer. So does a plugin in the 5 seconds after, unless it asks for a `fresh` one, because several of them poll the same lists; any change made from Shoal forgets that answer. What the app itself shows is always asked to the cluster.
-- **Limit**: the list is read whole. One of more than 128 MiB of JSON fails with an error that says so and, for 'all', to choose a namespace.
+- **Returns**: `Promise<Result<any[] | string>>`
+- **Text**: a list comes as the JSON text that kubectl wrote, and `listOf` (`src/lib/resources/list-of.ts`) takes the objects out of it. Read, a list of thousands of pods takes several times more memory than its text, and the main process, which only hands it over, would read it for nothing. With `withoutValues`, `secrets` and `configmaps` come as objects, which the main process makes. Plugins always get objects.
+- **Pods**: with kubectl 1.34 or newer they are read with `kubectl get --raw`, in pages (500, 1,000, 2,000…), because `kubectl get -o json` takes more than twenty times the memory for the same list. The server sends the `managedFields` of each pod, which are half of the text and kubectl hides: they are cut out of it. It does not say the `kind` and `apiVersion` of each one: `readList` (`electron/shared/list-text.ts`), which reads the text, adds them. An older kubectl does not keep the path of the server's address, and there, or when the server does not answer with pages of pods, they are read as any other kind.
+- **Shared reads**: who asks for the same list, with the same `withoutValues`, while it is being read gets the same answer. So does a plugin in the 5 seconds after, unless it asks for a `fresh` one, because several of them poll the same lists; any change made from Shoal forgets that answer, and so do the 5 seconds. What the app itself shows is always asked to the cluster.
+- **Limit**: the list is read whole, in 30 seconds at the most. One of more than 128 MiB of JSON, all its pages together, fails with an error that says so and, for 'all', to choose a namespace.
 
 The methods below that name one object (`getLogs`, `describeResource`,
 `getResourceYaml`, `rolloutRestart`, `runCronJob`, `deleteResource` and
@@ -315,11 +317,13 @@ For new lines as the pod writes them, see the [Log Streaming API](#log-streaming
 
 Returns CPU and memory usage for the pods in a namespace via the cluster's
 metrics server (`kubectl top pods`). Returns an empty list when the metrics
-server is not installed.
+server is not installed. It is for the plugins: see **Shared reads** in
+`getResources`.
 
 - **Arguments**:
   - `contextName`: `string`
   - `namespace`: `string` (use 'all' for all namespaces)
+  - `fresh`: `boolean` (optional, `false`) — ask the cluster
 - **Returns**: `Promise<Result<Array<{ namespace: string; name: string; cpuMillicores: number; memoryMi: number }>>>`
 
 ### `describeResource(args)`

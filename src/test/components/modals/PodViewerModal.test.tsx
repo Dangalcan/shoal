@@ -38,7 +38,7 @@ describe('PodViewerModal', () => {
     vi.clearAllMocks();
     mockElectronAPI.getResources.mockResolvedValue({
       success: true,
-      data: mockPods,
+      data: JSON.stringify(mockPods),
     });
   });
 

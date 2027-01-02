@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import {
   KubernetesService,
   LIST_MAX_BUFFER,
@@ -7,15 +7,19 @@ import {
   parseTopPodsOutput,
 } from '../services/kubernetes/kubernetes-service';
 import { OutputTooLargeError } from '../utils/tool-output';
-import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import {
+  LIST_TTL_MS,
+  resourceReadCache,
+} from '../services/kubernetes/resource-read-cache';
 import { pluginEventBus } from '../services/plugins/plugin-events';
+import { readList } from '../shared/list-text';
 import { safeExec } from '../utils/safe-exec';
 import fs from 'fs/promises';
 
 // Mock dependencies
-vi.mock('../utils/safe-exec', () => ({
+vi.mock('../utils/safe-exec', async (original) => ({
+  ...(await original<typeof import('../utils/safe-exec')>()),
   safeExec: vi.fn(),
-  ALLOWED_TOOLS: new Set(['kubectl', 'kind', 'k3d']),
 }));
 
 vi.mock('fs/promises', () => ({
@@ -38,6 +42,14 @@ vi.mock('../services/plugins/plugin-events', () => ({
     emitResourceCreated: vi.fn(),
     emitResourceUpdated: vi.fn(),
     emitResourceDeleted: vi.fn(),
+  },
+}));
+
+const cleanUp = vi.hoisted(() => ({ delay: 0, arrived: vi.fn() }));
+vi.mock('../utils/collect-garbage', () => ({
+  cleanUpAfterLargeText: (delay: number) => {
+    cleanUp.delay = delay;
+    return cleanUp.arrived;
   },
 }));
 
@@ -65,29 +77,31 @@ describe('KubernetesService', () => {
 
   describe('getResources', () => {
     it('should fetch resources using kubectl', async () => {
-      const mockItems = [{ metadata: { name: 'pod-1' } }];
-      execResolves(JSON.stringify({ items: mockItems }));
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const mockItems = [{ metadata: { name: 'web-1' } }];
+      execResolves(JSON.stringify({ kind: 'List', items: mockItems }));
 
-      const items = await service.getResources('pods', 'default');
-      expect(items).toEqual(mockItems);
+      const list = await service.getResources('deployments', 'default');
+      expect(readList(list.json)).toEqual(mockItems);
       expect(mockSafeExec).toHaveBeenCalledWith(
         'kubectl',
-        ['get', 'pods', '-n', 'default', '-o', 'json'],
+        ['get', 'deployments', '-n', 'default', '-o', 'json'],
         // List reads time out so a stuck kubectl cannot pile up.
         expect.objectContaining({ timeout: 30_000 })
       );
+      vi.useRealTimers();
     });
 
     it('lists namespaces for the Pod Security Admission tab', async () => {
       // It has no API resource of its own: namespace labels configure it.
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('podsecurityadmission', 'all');
-      expect(lastArgs()).toEqual(['get', 'namespaces', '-A', '-o', 'json']);
+      expect(lastArgs().slice(0, 3)).toEqual(['get', 'namespaces', '-A']);
     });
 
     it('should handle namespace all', async () => {
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('pods', 'all');
       expect(lastArgs()).toContain('-A');
@@ -95,7 +109,7 @@ describe('KubernetesService', () => {
     });
 
     it('should include context flag when contextName is supplied', async () => {
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('pods', 'default', 'staging-context');
       expect(lastArgs()).toEqual(
@@ -104,10 +118,26 @@ describe('KubernetesService', () => {
     });
 
     it('should return empty array when items is missing from response', async () => {
-      execResolves(JSON.stringify({}));
+      execResolves('{}');
 
-      const result = await service.getResources('pods', 'default');
-      expect(result).toEqual([]);
+      const list = await service.getResources('deployments', 'default');
+      expect(readList(list.json)).toEqual([]);
+    });
+
+    it('hands the text of kubectl over as it is', async () => {
+      // Its own spacing: whoever reads and writes it again loses it.
+      const text = '{"items": [ {"kind": "Deployment",  "spec": {}} ]}';
+      execResolves(text);
+
+      const list = await service.getResources('deployments', 'default');
+      expect(list.json).toBe(text);
+    });
+
+    it('leaves the memory clean once the cache has forgotten the list', async () => {
+      execResolves('{"items":[]}');
+      await service.getResources('deployments', 'default');
+      expect(cleanUp.arrived).toHaveBeenCalledExactlyOnceWith(12);
+      expect(cleanUp.delay).toBeGreaterThan(LIST_TTL_MS);
     });
 
     it('should throw on error', async () => {
@@ -120,7 +150,7 @@ describe('KubernetesService', () => {
 
     it('reads a list with room for more than one object needs', async () => {
       // A dozen Helm charts with their history pass safeExec's 10 MiB.
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('secrets', 'all');
       expect(mockSafeExec.mock.calls.at(-1)?.[2]).toMatchObject({
@@ -149,13 +179,167 @@ describe('KubernetesService', () => {
       );
     });
 
-    describe('for a table, without the values', () => {
-      const light = { withoutValues: true };
+    describe('of pods', () => {
+      const CLIENT = { stdout: 'Client Version: v1.36.1\n', stderr: '' };
+      const page = (name: string, next?: string) => ({
+        stdout: JSON.stringify({
+          kind: 'PodList',
+          metadata: { continue: next },
+          items: [{ metadata: { name } }],
+        }),
+        stderr: '',
+      });
+      const LIST = { stdout: '{"items":[]}', stderr: '' };
+      /** The arguments of every kubectl that read something. */
+      const reads = () =>
+        mockSafeExec.mock.calls
+          .filter(([, args]) => args[0] === 'get')
+          .map(([, args]) => args.slice(1));
 
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        mockSafeExec.mockReset();
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('are read as the server sends them, page by page', async () => {
+        mockSafeExec
+          .mockResolvedValueOnce(CLIENT)
+          .mockResolvedValueOnce(page('a', 'x'))
+          .mockResolvedValueOnce(page('b'));
+
+        const list = await service.getResources('pods', 'all', 'kind-dev');
+        expect(readList(list.json)).toMatchObject([
+          { kind: 'Pod', metadata: { name: 'a' } },
+          { kind: 'Pod', metadata: { name: 'b' } },
+        ]);
+        expect(reads()).toEqual([
+          ['--raw', '/api/v1/pods?limit=500', '--context', 'kind-dev'],
+          [
+            ...['--raw', '/api/v1/pods?limit=1000&continue=x'],
+            ...['--context', 'kind-dev'],
+          ],
+        ]);
+        // Once for them all, when the cache has forgotten the list.
+        expect(cleanUp.arrived).toHaveBeenCalledExactlyOnceWith(
+          page('a', 'x').stdout.length + page('b').stdout.length
+        );
+
+        // Only the pods are: no other list is as long.
+        mockSafeExec.mockResolvedValueOnce(LIST);
+        await service.getResources('deployments', 'all', 'kind-dev');
+        expect(reads().at(-1)).toEqual([
+          ...['deployments', '--context', 'kind-dev', '-A', '-o', 'json'],
+        ]);
+      });
+
+      it('come from the context that was the current one', async () => {
+        const contexts = { stdout: 'kind-dev\nkind-dev\n', stderr: '' };
+        mockSafeExec
+          .mockResolvedValueOnce(CLIENT)
+          .mockResolvedValueOnce(page('a', 'x'))
+          .mockResolvedValueOnce(contexts)
+          .mockResolvedValueOnce(page('b'));
+
+        const list = await service.getResources('pods', 'shop');
+        expect(readList(list.json)).toMatchObject([
+          { metadata: { name: 'b' } },
+        ]);
+        const path = '/api/v1/namespaces/shop/pods?limit=500';
+        expect(reads()).toEqual([
+          ['--raw', path],
+          ['--raw', path, '--context', 'kind-dev'],
+        ]);
+      });
+
+      it('have the time and the room of one read for all the pages', async () => {
+        const late = (answer: typeof LIST) => async () => {
+          vi.setSystemTime(Date.now() + 12_000);
+          return answer;
+        };
+        mockSafeExec
+          .mockResolvedValueOnce(CLIENT)
+          .mockImplementationOnce(late(page('a', 'x')))
+          .mockImplementationOnce(late(page('b', 'y')))
+          .mockImplementationOnce(late({ stdout: '{}', stderr: '' }))
+          .mockResolvedValueOnce(LIST);
+
+        await service.getResources('pods', 'all', 'kind-dev');
+        const options = mockSafeExec.mock.calls.slice(1).map(([, , o]) => o);
+        // The last one has no time left, and none would be no limit.
+        expect(options.map((o) => o?.timeout)).toEqual([
+          ...[30_000, 18_000, 6_000, 1],
+        ]);
+        expect(options.map((o) => o?.maxBuffer)).toEqual([
+          LIST_MAX_BUFFER,
+          LIST_MAX_BUFFER - page('a', 'x').stdout.length,
+          LIST_MAX_BUFFER - 2 * page('a', 'x').stdout.length,
+          LIST_MAX_BUFFER,
+        ]);
+      });
+
+      it('say the whole limit when the last page does not fit in it', async () => {
+        mockSafeExec
+          .mockResolvedValueOnce(CLIENT)
+          .mockResolvedValueOnce(page('a', 'x'))
+          .mockRejectedValueOnce(new OutputTooLargeError('kubectl', 7));
+
+        await expect(
+          service.getResources('pods', 'all', 'kind-dev')
+        ).rejects.toThrow(
+          'Shoal cannot list this many pods at once (over 128 MiB from kubectl).'
+        );
+      });
+
+      it('are read in the usual way when the server does not send them so', async () => {
+        mockSafeExec
+          .mockResolvedValueOnce(CLIENT)
+          .mockResolvedValueOnce({ stdout: '<html>', stderr: '' })
+          .mockResolvedValue(LIST);
+
+        const list = await service.getResources('pods', 'shop');
+        expect(list.json).toBe(LIST.stdout);
+        await service.getResources('pods', 'shop', undefined, { fresh: true });
+        expect(reads()).toEqual([
+          ['--raw', '/api/v1/namespaces/shop/pods?limit=500'],
+          ['pods', '-n', 'shop', '-o', 'json'],
+          ['pods', '-n', 'shop', '-o', 'json'],
+        ]);
+      });
+
+      it('fail once when the cluster does not let the user see them', async () => {
+        mockSafeExec
+          .mockResolvedValueOnce(CLIENT)
+          .mockRejectedValue(new Error('pods is forbidden'));
+
+        await expect(service.getResources('pods', 'all')).rejects.toThrow(
+          'pods is forbidden'
+        );
+        expect(reads()).toHaveLength(1);
+      });
+
+      it('share a read under way', async () => {
+        mockSafeExec
+          .mockResolvedValueOnce(CLIENT)
+          .mockResolvedValueOnce(page('a', 'x'))
+          .mockResolvedValueOnce(page('b'));
+
+        const lists = await Promise.all([
+          service.getResources('pods', 'all', 'kind-dev'),
+          service.getResources('pods', 'all', 'kind-dev', { fresh: true }),
+        ]);
+        expect(lists[1]).toBe(lists[0]);
+        expect(reads()).toHaveLength(2);
+      });
+    });
+
+    describe('for a table, without the values', () => {
       it('asks kubectl for the keys of Secrets and ConfigMaps only', async () => {
         execResolves('');
         for (const type of ['secrets', 'configmap', 'configmaps']) {
-          await service.getResources(type, 'all', 'kind-dev', light);
+          await service.getResourcesWithoutValues(type, 'all', 'kind-dev');
           const output = lastArgs().at(-1);
           expect(lastArgs().slice(0, -1)).toEqual([
             ...['get', type, '--context', 'kind-dev', '-A', '-o'],
@@ -180,7 +364,7 @@ describe('KubernetesService', () => {
         );
 
         expect(
-          await service.getResources('secrets', 'all', undefined, light)
+          await service.getResourcesWithoutValues('secrets', 'all')
         ).toEqual([
           {
             metadata: {
@@ -212,23 +396,18 @@ describe('KubernetesService', () => {
       it('has no rows for an empty list', async () => {
         execResolves('');
         expect(
-          await service.getResources('configmaps', 'all', undefined, light)
+          await service.getResourcesWithoutValues('configmaps', 'all')
         ).toEqual([]);
       });
 
       it('never gives a plugin the list of a table', async () => {
         execResolves('name=a&data=k\n');
-        await service.getResources('secrets', 'all', undefined, light);
+        await service.getResourcesWithoutValues('secrets', 'all');
 
         const whole = [{ metadata: { name: 'a' }, data: { k: 'djE=' } }];
         execResolves(JSON.stringify({ items: whole }));
-        expect(await service.getResources('secrets', 'all')).toEqual(whole);
-      });
-
-      it('reads the other kinds whole', async () => {
-        execResolves(JSON.stringify({ items: [] }));
-        await service.getResources('pods', 'all', undefined, light);
-        expect(lastArgs().slice(-2)).toEqual(['-o', 'json']);
+        const list = await service.getResources('secrets', 'all');
+        expect(readList(list.json)).toEqual(whole);
       });
     });
 

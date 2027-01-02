@@ -10,6 +10,7 @@
  * plugin's own id as the first argument (injected by the bridge).
  */
 
+import { ListText } from '../../../../electron/shared/list-text';
 import type { ElectronAPI } from '../../../types.d';
 import type { K8sPluginSdk } from './plugin-sdk';
 import type { RoutedMethod } from './protocol';
@@ -29,6 +30,12 @@ function unwrap(res: unknown): unknown {
   return res;
 }
 
+/** A list that came as text goes on as text: the plugin's frame reads it. */
+async function unwrapList(answer: Promise<unknown>): Promise<unknown> {
+  const list = unwrap(await answer);
+  return typeof list === 'string' ? new ListText(list) : list;
+}
+
 /**
  * Build the `invoke(method, args)` function the host bridge calls for a plugin.
  * Only allowlisted methods reach here; anything unrouted throws.
@@ -38,6 +45,7 @@ export function createElectronInvoker(
 ): (method: string, args: unknown[]) => Promise<unknown> {
   type Route = (args: unknown[]) => Promise<unknown>;
   type ListArgs = Parameters<K8sPluginSdk['kubernetes']['getResources']>[0];
+  type MetricsArgs = Parameters<K8sPluginSdk['kubernetes']['getPodMetrics']>[0];
   // What several plugins poll is read once for all of them, unless one says so.
   const isFresh = (options: unknown) => ({
     fresh: (options as { fresh?: unknown } | undefined)?.fresh === true,
@@ -45,17 +53,20 @@ export function createElectronInvoker(
   // Every method of the table and nothing else, or this does not compile.
   const routed: Record<RoutedMethod, Route> = {
     'kubernetes.getResources': ([args]) =>
-      electron.getResources({
-        ...(args as ListArgs),
-        ...isFresh(args),
-        // For the tables of the app.
-        withoutValues: undefined,
-      }),
+      unwrapList(
+        electron.getResources({
+          ...(args as ListArgs),
+          ...isFresh(args),
+          // For the tables of the app.
+          withoutValues: undefined,
+        })
+      ),
     'kubernetes.getPods': ([contextName, options]) =>
-      electron.getPods(contextName as string, isFresh(options)),
+      unwrapList(electron.getPods(contextName as string, isFresh(options))),
     'kubernetes.getNamespaces': (a) => electron.getNamespaces(a[0] as string),
     'kubernetes.getLogs': (a) => electron.getLogs(a[0] as never),
-    'kubernetes.getPodMetrics': (a) => electron.getPodMetrics(a[0] as never),
+    'kubernetes.getPodMetrics': ([args]) =>
+      electron.getPodMetrics({ ...(args as MetricsArgs), ...isFresh(args) }),
     'kubernetes.describeResource': (a) =>
       electron.describeResource(a[0] as never),
     'kubernetes.getResourceYaml': (a) =>

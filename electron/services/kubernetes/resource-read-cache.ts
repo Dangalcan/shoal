@@ -10,6 +10,8 @@
  *  - concurrent identical reads share one promise (in-flight dedup)
  *  - a resolved entry is served for at most `ttlMs`, and never to who asks for
  *    a fresh one (what the app itself shows)
+ *  - it is forgotten when that time is over: one of thousands of pods takes
+ *    tens of MB, and may be of a cluster that nobody looks at any more
  *  - rejected fetches are never cached
  *  - every cluster mutation calls `clear()` so the next read is fresh
  */
@@ -17,16 +19,21 @@
 interface CacheEntry {
   /** When the read settled (or started, while still in flight). */
   at: number;
-  promise: Promise<unknown[]>;
+  promise: Promise<unknown>;
   settled: boolean;
+  /** Forgets it when its time is over. */
+  timer?: NodeJS.Timeout;
 }
 
-const DEFAULT_TTL_MS = 5_000;
+export const LIST_TTL_MS = 5_000;
 
 export class ResourceReadCache {
   private entries = new Map<string, CacheEntry>();
 
-  constructor(private readonly ttlMs: number = DEFAULT_TTL_MS) {}
+  /** Grows with every `clear()`: what was asked before it may not hold. */
+  clears = 0;
+
+  constructor(private readonly ttlMs: number = LIST_TTL_MS) {}
 
   /**
    * Return the cached list for `key` when fresh, otherwise run `fetch` and
@@ -39,24 +46,27 @@ export class ResourceReadCache {
    */
   getOrFetch<T>(
     key: string,
-    fetch: () => Promise<T[]>,
+    fetch: () => Promise<T>,
     { fresh = false }: { fresh?: boolean } = {}
-  ): Promise<T[]> {
+  ): Promise<T> {
     const now = Date.now();
     const hit = this.entries.get(key);
     if (hit && (!hit.settled || (!fresh && now - hit.at < this.ttlMs))) {
       // A key names one list, so its promise is of the type asked for.
-      return hit.promise as Promise<T[]>;
+      return hit.promise as Promise<T>;
     }
 
     const promise = fetch();
     const entry: CacheEntry = { at: now, promise, settled: false };
+    this.forget(key);
     this.entries.set(key, entry);
     promise.then(
       () => {
         if (this.entries.get(key) === entry) {
           entry.settled = true;
           entry.at = Date.now(); // the TTL counts from the answer, not the start
+          entry.timer = setTimeout(() => this.forget(key), this.ttlMs);
+          entry.timer.unref(); // no reason to keep the app open
         }
       },
       () => {
@@ -71,7 +81,13 @@ export class ResourceReadCache {
 
   /** Drop everything — called after any cluster mutation. */
   clear(): void {
-    this.entries.clear();
+    this.clears += 1;
+    for (const key of this.entries.keys()) this.forget(key);
+  }
+
+  private forget(key: string): void {
+    clearTimeout(this.entries.get(key)?.timer);
+    this.entries.delete(key);
   }
 
   /** Current number of cached keys (for tests/diagnostics). */

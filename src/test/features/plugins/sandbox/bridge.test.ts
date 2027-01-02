@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ListText } from '../../../../../electron/shared/list-text';
 import { PluginHostBridge } from '../../../../features/plugins/sandbox/host-bridge';
 import type { PortLike } from '../../../../features/plugins/sandbox/host-bridge';
 import { createPluginSdk } from '../../../../features/plugins/sandbox/plugin-sdk';
@@ -175,6 +176,66 @@ describe('plugin sandbox bridge + sdk', () => {
       { kind: 'Secret', metadata: { name: 's', annotations: { team: 'a' } } },
       { kind: 'Pod', spec: {} },
     ]);
+  });
+
+  it('strips Secret data from a list that comes as text', async () => {
+    const args = {
+      contextName: 'ctx',
+      resourceType: 'secrets',
+      namespace: 'default',
+    };
+    const text = new ListText(
+      JSON.stringify({ kind: 'List', items: [secret, { kind: 'Pod' }] })
+    );
+
+    const without = setup(['kubernetes']);
+    without.invoke.mockResolvedValue(text as never);
+    await expect(without.sdk.kubernetes.getResources(args)).resolves.toEqual([
+      { kind: 'Secret', metadata: { name: 's', annotations: { team: 'a' } } },
+      { kind: 'Pod' },
+    ]);
+
+    const withIt = setup(['kubernetes', 'secrets']);
+    withIt.invoke.mockResolvedValue(text as never);
+    await expect(withIt.sdk.kubernetes.getResources(args)).resolves.toEqual([
+      secret,
+      { kind: 'Pod' },
+    ]);
+  });
+
+  it('gives each plugin its own objects of a list that they share', async () => {
+    const shared = new ListText('{"items":[{"metadata":{"name":"web"}}]}');
+    const read = async () => {
+      const { sdk, invoke } = setup(['kubernetes']);
+      invoke.mockResolvedValue(shared as never);
+      return (await sdk.kubernetes.getPods('ctx')) as {
+        metadata: { name: string };
+      }[];
+    };
+
+    const mine = await read();
+    mine[0].metadata.name = 'changed';
+    mine.pop();
+    await expect(read()).resolves.toEqual([{ metadata: { name: 'web' } }]);
+  });
+
+  it('sends a list that comes as text to the frame as that text', async () => {
+    const [hostPort, framePort] = linkedPorts();
+    const sent = vi.spyOn(hostPort, 'postMessage');
+    const list = '[{"kind": "Pod",  "spec": {}}]';
+    new PluginHostBridge(hostPort, {
+      pluginId: 'my-plugin',
+      permissions: new Set<PluginPermission>(['kubernetes']),
+      invoke: async () => new ListText(list),
+      onNotification: vi.fn(),
+    }).start();
+
+    await expect(
+      createPluginSdk(framePort).kubernetes.getPods('ctx')
+    ).resolves.toEqual([{ kind: 'Pod', spec: {} }]);
+    expect(sent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'rpc-response', ok: true, list })
+    );
   });
 
   it('strips Secret data from getResourceYaml without the secrets permission', async () => {

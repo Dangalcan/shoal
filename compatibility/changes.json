@@ -35,6 +35,14 @@
       "why": "It takes options at the end: with `fresh`, the cluster is asked. A plugin that does not give them gets the same as before."
     },
     {
+      "was": "context.kubernetes.getPodMetrics(namespace: string): Promise<{ namespace: string; name: string; cpuMillicores: number; memoryMi: number; }[]>",
+      "why": "It takes options at the end: with `fresh`, the cluster is asked. A plugin that does not give them gets the same as before."
+    },
+    {
+      "was": "k8sPlugin.kubernetes.getPodMetrics(args: { contextName: string; namespace: string; }): Promise<unknown>",
+      "why": "Its arguments take `fresh`: the cluster is asked then. A plugin that does not give it gets the same as before."
+    },
+    {
       "was": "k8sPlugin.kubernetes.deleteResource(args: unknown): Promise<unknown>",
       "why": "Its arguments are written down, with `wait`: with false, it ends when the cluster accepts the deletion. A plugin that does not give it waits as before."
     },

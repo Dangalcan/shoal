@@ -22,10 +22,16 @@ import { pluginNotifications } from './plugin-notifications';
 import { storageService } from './storage-service';
 import { getPluginExtensions, savePluginExtensions } from './plugin-extensions';
 import { getErrorMessage } from '../../utils/error-utils';
+import { isContextName } from '../../utils/k8s-validate';
 import { kubernetesService } from '../kubernetes/kubernetes-service';
+import { resourceReadCache } from '../kubernetes/resource-read-cache';
 import { watchResources } from '../kubernetes/resource-watch';
 import { pluginLog } from './plugin-log';
-import { withoutSecretData } from '../../shared/secret-redaction';
+import type { ListText } from '../../shared/list-text';
+import {
+  withoutSecretData,
+  withoutSecretDataInText,
+} from '../../shared/secret-redaction';
 import {
   KUBERNETES_METHOD_PERMISSION,
   assertPluginPermission,
@@ -67,7 +73,16 @@ function upsertExtension<T extends { id: string }>(
  * and stays in the plugin's process (host/plugin-host.ts): `notifyOnce`, the
  * plugin's own events, and `offBroadcast`, which ends a subscription.
  */
-export type AppPluginContext = Omit<PluginContext, 'ui' | 'events'> & {
+export type AppPluginContext = Omit<
+  PluginContext,
+  'kubernetes' | 'ui' | 'events'
+> & {
+  /** A list goes to the plugin's process as text, which reads it. */
+  kubernetes: Omit<KubernetesAPI, 'getResources'> & {
+    getResources: (
+      ...args: Parameters<KubernetesAPI['getResources']>
+    ) => Promise<ListText>;
+  };
   ui: Omit<UIAPI, 'notifyOnce'>;
   events: Omit<EventsAPI, 'on' | 'once' | 'off' | 'emit' | 'offBroadcast'>;
 };
@@ -88,6 +103,9 @@ export function disposePluginContext(
 ): void {
   if (context) contextDisposers.get(context)?.();
 }
+
+/** A plugin that asks for the context to read a list reads it within this. */
+const CONTEXT_TOLD_FOR_MS = 1_000;
 
 /**
  * The storage key under which a plugin reads its settings. The values the
@@ -138,30 +156,48 @@ export function createPluginContext(
       KUBERNETES_METHOD_PERMISSION[method],
       method
     );
-  const redact = permissions.includes('secrets')
+  const seesSecrets = permissions.includes('secrets');
+  const redact = seesSecrets
     ? (resource: unknown): unknown => resource
     : withoutSecretData;
 
-  const kubernetes: KubernetesAPI = {
+  // A plugin that reads on a timer asks for the context first, and its page
+  // reads the lists of that context by its name. With the same name here, both
+  // share one list: of thousands of pods, kubectl takes hundreds of MB for each.
+  let told: { context: string; at: number; clears: number } | undefined;
+  const contextJustTold = (): string | undefined =>
+    told &&
+    told.clears === resourceReadCache.clears &&
+    Date.now() - told.at < CONTEXT_TOLD_FOR_MS
+      ? told.context
+      : undefined;
+
+  const kubernetes: AppPluginContext['kubernetes'] = {
     getResources: (type, namespace, options) => {
       gate('getResources');
       return wrapK8sCall(async () => {
         const list = await kubernetesService.getResources(
           type,
           namespace,
-          undefined,
+          contextJustTold(),
           { fresh: options?.fresh === true }
         );
-        return list.map(redact);
+        return seesSecrets ? list : withoutSecretDataInText(list);
       }, 'get resources');
     },
 
     getCurrentContext: () => {
       gate('getCurrentContext');
-      return wrapK8sCall(
-        () => kubernetesService.getCurrentContext(),
-        'get current context'
-      );
+      return wrapK8sCall(async () => {
+        // The user can change it while kubectl answers.
+        const { clears } = resourceReadCache;
+        const context = await kubernetesService.getCurrentContext();
+        told =
+          context !== null && isContextName(context)
+            ? { context, at: Date.now(), clears }
+            : undefined;
+        return context;
+      }, 'get current context');
     },
 
     createResource: (manifest: unknown) => {
@@ -199,10 +235,13 @@ export function createPluginContext(
       );
     },
 
-    getPodMetrics: (namespace: string) => {
+    getPodMetrics: (namespace, options) => {
       gate('getPodMetrics');
       return wrapK8sCall(
-        () => kubernetesService.getPodMetrics(namespace),
+        () =>
+          kubernetesService.getPodMetrics(namespace, undefined, {
+            fresh: options?.fresh === true,
+          }),
         'get pod metrics'
       );
     },

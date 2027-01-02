@@ -32,6 +32,12 @@ export interface K8sResource<TSpec = unknown, TStatus = unknown> {
   status?: TStatus;
 }
 
+/**
+ * A list of objects as the main process answers it: the JSON text that kubectl
+ * wrote, or the objects when it had to make them itself. `listOf` reads both.
+ */
+export type ListAnswer = K8sResource[] | string;
+
 /** What `kubectl top pods` says about a pod. */
 export interface PodMetrics {
   namespace: string;

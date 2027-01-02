@@ -97,10 +97,10 @@ describe('what the main process of a plugin does to one object', () => {
 
   it('still lists the objects of every namespace with "all"', async () => {
     vi.mocked(safeExec).mockResolvedValue({
-      stdout: '{"items":[]}',
+      stdout: '[]',
       stderr: '',
     });
-    await kubernetesService.getResources('pods', 'all');
+    await kubernetesService.getResources('deployments', 'all');
     expect(vi.mocked(safeExec).mock.calls[0][1]).toContain('-A');
   });
 });

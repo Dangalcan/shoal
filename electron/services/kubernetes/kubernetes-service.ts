@@ -20,13 +20,15 @@ import {
   assertObjectNamespace,
   namespaceArgs,
 } from '../../utils/k8s-validate';
+import { cleanUpAfterLargeText } from '../../utils/collect-garbage';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
-import { holdsValues } from '../../shared/values-of-resources';
+import { ListText } from '../../shared/list-text';
 import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
-import { resourceReadCache } from './resource-read-cache';
+import { LIST_TTL_MS, resourceReadCache } from './resource-read-cache';
 import { parseListWithoutValues, WITHOUT_VALUES } from './list-without-values';
+import { DirectPods, type KubectlGet } from './direct-pods';
 import log from '../../logger';
 import type { K8sResource, PodMetrics } from '../../types/k8s-resource';
 import { privateTempPath, PRIVATE_FILE_WRITE } from '../../utils/temp-file';
@@ -55,13 +57,12 @@ const CURRENT_AND_ALL_CONTEXTS =
  */
 export const LIST_MAX_BUFFER = 128 * 1024 * 1024;
 
+/** Once the cache has forgotten the list. */
+const cleanUpAfterList = cleanUpAfterLargeText(LIST_TTL_MS + 1_000);
+
 /** What to tell the user when a list is larger than LIST_MAX_BUFFER. */
-function listTooLarge(
-  type: string,
-  namespace: string,
-  error: OutputTooLargeError
-): Error {
-  const limit = Math.round(error.limitBytes / (1024 * 1024));
+function listTooLarge(type: string, namespace: string): Error {
+  const limit = LIST_MAX_BUFFER / (1024 * 1024);
   const advice =
     namespace === 'all'
       ? 'Choose a namespace to list fewer.'
@@ -185,53 +186,116 @@ function manualJobName(cronJob: string): string {
 }
 
 export class KubernetesService {
+  private readonly directPods = new DirectPods(() => this.getCurrentContext());
+
   /**
-   * Get resources of a specific type
+   * Get resources of a specific type, as the text that kubectl writes: this
+   * process only hands it over.
    *
    * @param options.fresh Ask the cluster, and not for the answer that somebody
    *   got in the last seconds
-   * @param options.withoutValues Of Secrets and ConfigMaps, only what a table
-   *   shows: the keys they hold and not the values. Other kinds come whole
    */
   async getResources(
     type: string,
     namespace: string,
     contextName?: string,
-    options: { fresh?: boolean; withoutValues?: boolean } = {}
+    options: { fresh?: boolean } = {}
+  ): Promise<ListText> {
+    return this.readList(
+      type,
+      namespace,
+      contextName,
+      { ...options, variant: '' },
+      async (get, print) => {
+        const pods =
+          type === 'pods'
+            ? await this.directPods.read(
+                get,
+                namespace,
+                LIST_MAX_BUFFER,
+                contextName
+              )
+            : null;
+        return new ListText(pods ?? (await print('json')));
+      }
+    );
+  }
+
+  /**
+   * Secrets or ConfigMaps with only what a table shows: the keys they hold and
+   * not the values.
+   */
+  async getResourcesWithoutValues(
+    type: string,
+    namespace: string,
+    contextName?: string,
+    options: { fresh?: boolean } = {}
   ): Promise<K8sResource[]> {
+    return this.readList(
+      type,
+      namespace,
+      contextName,
+      { ...options, variant: '|light' },
+      async (_get, print) => parseListWithoutValues(await print(WITHOUT_VALUES))
+    );
+  }
+
+  /**
+   * Reads a list, or shares the answer of who asked for the same one.
+   *
+   * @param read Gets `kubectl get`, and a function that asks it for the list in
+   *   an output format. All that it runs has the time of one read.
+   */
+  private async readList<T>(
+    type: string,
+    namespace: string,
+    contextName: string | undefined,
+    { fresh, variant }: { fresh?: boolean; variant: string },
+    read: (
+      get: KubectlGet,
+      print: (format: string) => Promise<string>
+    ) => Promise<T>
+  ): Promise<T> {
     try {
       assertResourceType(type);
       // Validate eagerly so a cache hit can never bypass validation
       const ctx = contextArgs(contextName);
       const ns = namespaceArgs(namespace);
-      const isLight = options.withoutValues === true && holdsValues(type);
+      const ask = async (): Promise<T> => {
+        const end = Date.now() + READ_TIMEOUT_MS;
+        let printed = 0;
+        const get: KubectlGet = async (args, maxBytes) => {
+          const { stdout } = await safeExec(
+            'kubectl',
+            ['get', ...args],
+            // 0 would be no limit.
+            { timeout: Math.max(1, end - Date.now()), maxBuffer: maxBytes }
+          );
+          printed += stdout.length;
+          return stdout;
+        };
+        try {
+          return await read(get, (format) =>
+            get(
+              [kubectlReadType(type), ...ctx, ...ns, '-o', format],
+              LIST_MAX_BUFFER
+            )
+          );
+        } finally {
+          cleanUpAfterList(printed);
+        }
+      };
       // Identical list reads from plugins/widgets within the TTL window
       // collapse into one kubectl invocation.
       return await resourceReadCache.getOrFetch(
-        `${contextName ?? ''}|${type}|${namespace}${isLight ? '|light' : ''}`,
-        async () => {
-          const { stdout } = await safeExec(
-            'kubectl',
-            [
-              'get',
-              kubectlReadType(type),
-              ...ctx,
-              ...ns,
-              '-o',
-              isLight ? WITHOUT_VALUES : 'json',
-            ],
-            { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
-          );
-          if (isLight) return parseListWithoutValues(stdout);
-          const data = JSON.parse(stdout) as Record<string, unknown>;
-          return (data.items as K8sResource[]) || [];
-        },
-        options
+        `${contextName ?? ''}|${type}|${namespace}${variant}`,
+        ask,
+        { fresh }
       );
     } catch (caught: unknown) {
       const error =
         caught instanceof OutputTooLargeError
-          ? listTooLarge(type, namespace, caught)
+          ? listTooLarge(type, namespace)
           : caught;
       const msg = getErrorMessage(error);
       log.error(`[KubernetesService] Failed to get resources: ${msg}`);
@@ -445,10 +509,13 @@ export class KubernetesService {
    * Pod resource usage from the metrics-server (`kubectl top pods`).
    * Returns [] (not an error) when the metrics API is unavailable so callers
    * can degrade gracefully — many local clusters run without metrics-server.
+   *
+   * @param options.fresh As in `getResources`
    */
   async getPodMetrics(
     namespace: string,
-    contextName?: string
+    contextName?: string,
+    { fresh }: { fresh?: boolean } = {}
   ): Promise<PodMetrics[]> {
     const ctx = contextArgs(contextName);
     const ns = namespaceArgs(namespace);
@@ -462,7 +529,8 @@ export class KubernetesService {
             { timeout: READ_TIMEOUT_MS }
           );
           return parseTopPodsOutput(stdout, namespace);
-        }
+        },
+        { fresh }
       );
     } catch (error: unknown) {
       const msg = getErrorMessage(error);

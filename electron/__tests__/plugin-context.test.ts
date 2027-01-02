@@ -24,6 +24,7 @@ import child_process from 'child_process';
 import vm from 'vm';
 import { safeExec } from '../utils/safe-exec';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
+import { readList } from '../shared/list-text';
 import { pluginEventBus } from '../services/plugins/plugin-events';
 import { pluginNotifications } from '../services/plugins/plugin-notifications';
 
@@ -191,7 +192,7 @@ describe('Plugin Context', () => {
         'storage',
       ]);
 
-      mockSafeExec.mockResolvedValue({ stdout: '{}', stderr: '' });
+      mockSafeExec.mockResolvedValue({ stdout: '[]', stderr: '' });
       await expect(
         context.kubernetes.getResources('pods', 'default')
       ).resolves.not.toThrow();
@@ -259,16 +260,18 @@ describe('Plugin Context', () => {
       };
       const configMap = { kind: 'ConfigMap', data: { a: 'b' } };
       mockSafeExec.mockResolvedValue({
-        stdout: JSON.stringify({ items: [secret, configMap] }),
+        stdout: JSON.stringify({ kind: 'List', items: [secret, configMap] }),
         stderr: '',
       });
 
       const readOnly = createPluginContext(pluginId, pluginPath, [
         'kubernetes',
       ]);
-      await expect(
-        readOnly.kubernetes.getResources('secrets', 'default')
-      ).resolves.toEqual([
+      const stripped = await readOnly.kubernetes.getResources(
+        'secrets',
+        'default'
+      );
+      expect(readList(stripped.json)).toEqual([
         { kind: 'Secret', metadata: { name: 's', annotations: { team: 'a' } } },
         configMap,
       ]);
@@ -280,9 +283,16 @@ describe('Plugin Context', () => {
         'kubernetes',
         'secrets',
       ]);
-      await expect(
-        trusted.kubernetes.getResources('secrets', 'default')
-      ).resolves.toEqual([secret, configMap]);
+      const whole = await trusted.kubernetes.getResources('secrets', 'default');
+      expect(readList(whole.json)).toEqual([secret, configMap]);
+    });
+
+    it('getResources hands the text of kubectl over as it is when there is no Secret in it', async () => {
+      const stdout = '{"items": [{"kind": "Pod",  "spec": {}}]}';
+      mockSafeExec.mockResolvedValue({ stdout, stderr: '' });
+
+      const list = await context.kubernetes.getResources('pods', 'default');
+      expect(list.json).toBe(stdout);
     });
 
     it('watchResources strips Secret data from events unless the plugin holds secrets', () => {
@@ -320,8 +330,9 @@ describe('Plugin Context', () => {
     });
 
     it('getResources should call kubectl get', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
       mockSafeExec.mockResolvedValue({
-        stdout: JSON.stringify({ items: [] }),
+        stdout: '[]',
         stderr: '',
       });
 
@@ -331,11 +342,12 @@ describe('Plugin Context', () => {
         expect.arrayContaining(['get', 'pods']),
         expect.objectContaining({ timeout: 30_000 })
       );
+      vi.useRealTimers();
     });
 
     it('getResources and deleteResource take no options as null, as it comes from the process of a plugin', async () => {
       mockSafeExec.mockResolvedValue({
-        stdout: JSON.stringify({ items: [] }),
+        stdout: '[]',
         stderr: '',
       });
 
@@ -584,7 +596,9 @@ describe('Plugin Context', () => {
         await expect(
           context.kubernetes.getPodMetrics('default')
         ).resolves.toEqual(metrics);
-        expect(spy).toHaveBeenCalledWith('default');
+        expect(spy).toHaveBeenCalledWith('default', undefined, {
+          fresh: false,
+        });
         await expect(
           context.kubernetes.getPodMetrics('default')
         ).rejects.toThrow('Failed to get pod metrics: metrics API down');

@@ -91,9 +91,9 @@ All notable changes to Shoal are documented here. The format follows
 - `watchResources` of the plugin API takes a namespace, or `'all'` for every one,
   as its third argument. Without it, a plugin still watches the namespace of the
   context.
-- `getResources` and `getPods` of the plugin API take `fresh: true`, for the
-  Refresh button of a plugin: the cluster is asked, and the list is not one of up to
-  five seconds ago. `deleteResource` takes `wait: false`, to end when the cluster
+- `getResources`, `getPods` and `getPodMetrics` of the plugin API take
+  `fresh: true`, for the Refresh button of a plugin: the cluster is asked, and the
+  answer is not one of up to five seconds ago. `deleteResource` takes `wait: false`, to end when the cluster
   accepts the deletion and not when the object is gone. Shoal 0.10 ignores both.
 - The tables of a cluster have a search box that leaves only the rows whose name
   contains what you type, and says how many they are (`3 of 40`). The text stays
@@ -199,6 +199,10 @@ All notable changes to Shoal are documented here. The format follows
   values, which they never showed. The history of many Helm releases passed
   the 128 MiB that Shoal reads of a list, and the Secrets tab gave an error
   with all the namespaces.
+- In a cluster with thousands of pods Shoal takes about a third less memory, and
+  stops for less time while it reads them. With kubectl 1.34 or newer the pods
+  also arrive much sooner, and the kubectl that brings them no longer takes more
+  than 1 GB for it.
 
 ### Removed
 

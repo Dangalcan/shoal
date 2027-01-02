@@ -8,6 +8,7 @@
  * again) and execute via safeExec argument arrays; no shell is involved.
  */
 
+import { holdsValues } from '../shared/values-of-resources';
 import { safeExec } from '../utils/safe-exec';
 import {
   kubernetesService,
@@ -35,9 +36,13 @@ export function registerResourcesIpcHandlers(): void {
     assertContext(contextName);
     // For the plugins: what several of them poll is read once for all. The
     // app itself reads with get-resources.
-    return await kubernetesService.getResources('pods', 'all', contextName, {
-      fresh: options?.fresh === true,
-    });
+    const list = await kubernetesService.getResources(
+      'pods',
+      'all',
+      contextName,
+      { fresh: options?.fresh === true }
+    );
+    return list.json;
   });
 
   handleIpc('get-namespaces', async (_event, contextName) => {
@@ -64,20 +69,35 @@ export function registerResourcesIpcHandlers(): void {
       assertContext(contextName);
       assertResourceType(resourceType);
       if (namespace !== 'all') assertNamespace(namespace);
-      return await kubernetesService.getResources(
+      if (withoutValues === true && holdsValues(resourceType)) {
+        return await kubernetesService.getResourcesWithoutValues(
+          resourceType,
+          namespace,
+          contextName,
+          { fresh }
+        );
+      }
+      const list = await kubernetesService.getResources(
         resourceType,
         namespace,
         contextName,
-        { fresh, withoutValues }
+        { fresh }
       );
+      return list.json;
     }
   );
 
-  handleIpc('get-pod-metrics', async (_event, { contextName, namespace }) => {
-    assertContext(contextName);
-    if (namespace !== 'all') assertNamespace(namespace);
-    return await kubernetesService.getPodMetrics(namespace, contextName);
-  });
+  // Only the plugins read it, as with get-pods.
+  handleIpc(
+    'get-pod-metrics',
+    async (_event, { contextName, namespace, fresh }) => {
+      assertContext(contextName);
+      if (namespace !== 'all') assertNamespace(namespace);
+      return await kubernetesService.getPodMetrics(namespace, contextName, {
+        fresh: fresh === true,
+      });
+    }
+  );
 
   handleIpc(
     'get-logs',

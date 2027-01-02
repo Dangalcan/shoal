@@ -355,8 +355,14 @@ export interface KubernetesAPI {
     namespace: string,
     command: string
   ) => Promise<string>;
-  /** Pod CPU/memory usage from metrics-server; [] when unavailable. */
-  getPodMetrics: (namespace: string) => Promise<
+  /**
+   * Pod CPU/memory usage from metrics-server; [] when unavailable. `fresh`: as
+   * in `getResources`.
+   */
+  getPodMetrics: (
+    namespace: string,
+    options?: { fresh?: boolean }
+  ) => Promise<
     Array<{
       namespace: string;
       name: string;
