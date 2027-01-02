@@ -37,6 +37,11 @@ const modal = () => window.getByTestId('log-modal');
 const content = () => modal().getByTestId('log-content');
 const line = (text: string) =>
   content().locator('.log-line', { hasText: text });
+const selectedText = () =>
+  content().evaluate((element) => {
+    getSelection()!.selectAllChildren(element);
+    return getSelection()!.toString().trimEnd();
+  });
 
 async function openLogs(pod: string): Promise<void> {
   await window.getByRole('link', { name: 'Clusters' }).click();
@@ -110,11 +115,7 @@ test('each line of a log has the colour of its level, and a letter @log-levels',
 test('the text that is selected in a log is the text of the log @pod-logs', async () => {
   await openLogs('shop');
   await expect(line('was refused')).toBeVisible({ timeout: 30_000 });
-  const selected = await content().evaluate((element) => {
-    getSelection()!.selectAllChildren(element);
-    return getSelection()!.toString();
-  });
-  expect(selected.trimEnd()).toBe(LOG.join('\n'));
+  expect(await selectedText()).toBe(LOG.join('\n'));
 });
 
 test('a log that writes thousands of lines is followed to its end @follow-logs', async () => {
@@ -122,6 +123,10 @@ test('a log that writes thousands of lines is followed to its end @follow-logs',
   await openLogs('busy');
   await modal().getByRole('button', { name: 'Follow' }).click();
   await expect(modal().getByTestId('log-stream-status')).toContainText('Live');
+  // "Live" says that kubectl runs, and this line that it has reached the pod:
+  // what was written before, except the last 200 lines, would not come.
+  cluster.writeLog('busy', ['2026-12-31T10:20:30.123Z INFO ready']);
+  await expect(line('INFO ready')).toBeVisible({ timeout: 30_000 });
 
   // 12,000 lines in some four seconds, and the page answers in between.
   const levels = ['ERROR', 'WARN', 'INFO', 'DEBUG'];
@@ -150,4 +155,14 @@ test('a log that writes thousands of lines is followed to its end @follow-logs',
     'last 5,000 lines kept'
   );
   expect(slowest).toBeLessThan(2_000);
+
+  // What is out of sight is not laid out. It is still text that can be copied,
+  // and it is there when the log is scrolled up.
+  const numbers = (await selectedText())
+    .split('\n')
+    .map((text) => Number(text.split(' ').pop()));
+  expect(numbers).toEqual(Array.from({ length: 5_000 }, (_, i) => 7_000 + i));
+  await line('line 7000').scrollIntoViewIfNeeded();
+  await expect(line('line 7000')).toBeInViewport();
+  await expect(line('line 7005')).toBeInViewport();
 });

@@ -142,6 +142,17 @@
   @include scrollbar();
 }
 
+/* A hundred lines. The ones out of sight are neither laid out nor painted, or a
+   pod that writes fast would hold the window. Their height is a guess until they
+   have been seen once; then the browser remembers it. */
+.log-block {
+  contain-intrinsic-block-size: auto calc(var(--log-block-lines) * 1lh);
+
+  &--far {
+    content-visibility: auto;
+  }
+}
+
 /* The letter beside a line says its level without the colour. It is not part of
    the text: it is neither selected nor copied. */
 .log-line {
@@ -252,7 +263,9 @@
   border-radius: var(--border-radius-round);
   background-color: var(--color-success);
   vertical-align: middle;
-  animation: log-live-pulse 2s ease-in-out infinite;
+  // In steps: each frame of it draws the blur of the whole window again, and a
+  // smooth pulse kept a processor core busy for as long as the log was open.
+  animation: log-live-pulse 2s steps(8) infinite;
 }
 
 .log-footer-ended {
