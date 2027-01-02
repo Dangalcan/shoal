@@ -168,8 +168,8 @@ const electronApi: ElectronAPI = {
   moveManifest: (id, folderId) => invoke('move-manifest', id, folderId),
   moveManifestFolder: (id, parentId) =>
     invoke('move-manifest-folder', id, parentId),
-  setManifestFolderContext: (folderId, context) =>
-    invoke('set-manifest-folder-context', folderId, context),
+  setManifestFolderContext: (folderId, context, includeSubfolders) =>
+    invoke('set-manifest-folder-context', folderId, context, includeSubfolders),
   undoManifestContextMove: (move) => invoke('undo-manifest-context-move', move),
 
   // Migration (to Kubernetes, by source)

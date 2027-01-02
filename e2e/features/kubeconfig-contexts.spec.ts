@@ -298,3 +298,75 @@ test('the manifests of a folder go to another context together, and then to its 
   });
   await apply.getByRole('button', { name: 'Done' }).click();
 });
+
+test('the manifests of the subfolders go along when the dialog is told so, and come back together @change-folder-context', async () => {
+  await window.getByRole('link', { name: 'Manifests' }).click();
+  // A folder with nothing but another one, and that one with one of its own.
+  for (const name of ['region', 'site']) {
+    await window.getByRole('button', { name: 'New Folder' }).click();
+    await window.getByLabel('Folder Name').fill(name);
+    await window.getByRole('button', { name: 'Create' }).click();
+    await window.locator('.folder-card', { hasText: name }).click();
+  }
+  const path = window.getByRole('navigation', { name: 'Folder navigation' });
+  const cards = window.locator('.manifest-card');
+  const editor = window.getByRole('dialog', { name: /Manifest$/ });
+  const dialog = window.getByRole('dialog', { name: 'Change Context' });
+  const only = dialog.getByRole('radio', { name: 'Only this folder' });
+  const all = dialog.getByRole('radio', {
+    name: 'This folder and its subfolders',
+  });
+  const message = (text: string) =>
+    window.locator('[data-sonner-toast]', { hasText: text });
+  const write = async (name: string, context: string) => {
+    await window.getByRole('button', { name: 'New Manifest' }).click();
+    await editor.getByLabel('Name').fill(name);
+    await editor.getByLabel('YAML Configuration').fill('kind: ConfigMap');
+    await editor.getByLabel('Context').selectOption(context);
+    await editor.getByRole('button', { name: 'Save Manifest' }).click();
+    await expect(editor).toHaveCount(0);
+  };
+  const changeContext = () =>
+    window.getByRole('button', { name: 'Change context' }).click();
+
+  await write('inner', SHOP);
+  // Nothing below this one: there is nothing to ask.
+  await changeContext();
+  await expect(dialog.getByRole('listitem')).toHaveText([
+    `1 manifest of ${SHOP}`,
+  ]);
+  await expect(only).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await path.getByRole('button', { name: 'region' }).click();
+  await write('outer', OTHER);
+  await changeContext();
+  await expect(only).toBeChecked();
+  await expect(only).toHaveAccessibleDescription('1 manifest');
+  await expect(all).toHaveAccessibleDescription('2 manifests');
+  await dialog.getByLabel('Context to move to').selectOption({ label: AWAY });
+  await dialog.getByRole('button', { name: 'Move 1 manifest' }).click();
+  await expect(
+    message(`1 manifest of "region" moved to ${AWAY}.`)
+  ).toBeVisible();
+  await window.locator('.folder-card', { hasText: 'site' }).click();
+  await expect(cards).toContainText(`Context: ${SHOP}`);
+
+  await path.getByRole('button', { name: 'region' }).click();
+  await changeContext();
+  await all.check();
+  await dialog.getByLabel('Context to move to').selectOption({ label: OTHER });
+  await dialog.getByRole('button', { name: 'Move 2 manifests' }).click();
+  const moved = message(
+    `2 manifests of "region" and its subfolders moved to ${OTHER}.`
+  );
+  await expect(moved).toBeVisible();
+  await expect(cards).toContainText(`Context: ${OTHER}`);
+  await window.locator('.folder-card', { hasText: 'site' }).click();
+  await expect(cards).toContainText(`Context: ${OTHER}`);
+
+  await moved.getByRole('button', { name: 'Undo' }).click();
+  await expect(cards).toContainText(`Context: ${SHOP}`);
+  await path.getByRole('button', { name: 'region' }).click();
+  await expect(cards).toContainText(`Context: ${AWAY}`);
+});

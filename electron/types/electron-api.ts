@@ -349,11 +349,13 @@ export interface ElectronAPI {
   ) => Promise<Result<boolean>>;
   /**
    * Gives one context ('' for none) to every manifest directly inside a
-   * folder, all at once, and says which ones were of another.
+   * folder, and to the ones of its subfolders at any depth when they are
+   * included, all at once. Says which ones were of another.
    */
   setManifestFolderContext: (
     folderId: number,
-    context: string
+    context: string,
+    includeSubfolders: boolean
   ) => Promise<Result<ManifestContextMove>>;
   /**
    * Gives back to the manifests of a move the context that each one had, all

@@ -312,7 +312,7 @@ describe('ManifestDatabase', () => {
       saveManifest('nested', inner, 'kind-test');
       saveManifest('loose', null, 'kind-test');
 
-      const move = manifestDb.setFolderContext(folder, 'prod');
+      const move = manifestDb.setFolderContext(folder, 'prod', false);
 
       // Not the one that was there.
       expect(move.context).toBe('prod');
@@ -333,34 +333,114 @@ describe('ManifestDatabase', () => {
         loose: 'kind-test',
       });
 
-      expect(manifestDb.setFolderContext(folder, 'prod').previous).toEqual([]);
-      expect(manifestDb.setFolderContext(folder, '').previous).toHaveLength(4);
+      expect(
+        manifestDb.setFolderContext(folder, 'prod', false).previous
+      ).toEqual([]);
+      expect(
+        manifestDb.setFolderContext(folder, '', false).previous
+      ).toHaveLength(4);
       expect(contexts()).toMatchObject({ own: '', there: '' });
     });
 
-    it('moves none of them when one cannot be written', () => {
+    it('takes the subfolders along when they are included, at any depth', () => {
+      const team = manifestDb.saveFolder({ name: 'team' });
+      const sibling = manifestDb.saveFolder({
+        name: 'bakery',
+        parent_id: team,
+      });
+      const { folder, own, gone, none } = mixedFolder();
+      manifestDb.moveFolder(folder, team);
+      const inner = manifestDb.saveFolder({ name: 'inner', parent_id: folder });
+      const empty = manifestDb.saveFolder({ name: 'empty', parent_id: folder });
+      const deep = manifestDb.saveFolder({ name: 'deep', parent_id: empty });
+      const nested = saveManifest('nested', inner, 'staging');
+      saveManifest('nested-there', inner, 'prod');
+      const deepest = saveManifest('deepest', deep, '');
+      const outside = {
+        above: 'kind-test',
+        beside: 'kind-test',
+        loose: 'kind-test',
+      };
+      saveManifest('above', team, 'kind-test');
+      saveManifest('beside', sibling, 'kind-test');
+      saveManifest('loose', null, 'kind-test');
+      const before = contexts();
+
+      const move = manifestDb.setFolderContext(folder, 'prod', true);
+
+      expect(move.previous).toHaveLength(5);
+      expect(move.previous).toEqual(
+        expect.arrayContaining([
+          { id: own, context: 'kind-test' },
+          { id: gone, context: 'deleted-long-ago' },
+          { id: none, context: '' },
+          { id: nested, context: 'staging' },
+          { id: deepest, context: '' },
+        ])
+      );
+      expect(contexts()).toEqual({
+        own: 'prod',
+        gone: 'prod',
+        none: 'prod',
+        there: 'prod',
+        nested: 'prod',
+        'nested-there': 'prod',
+        deepest: 'prod',
+        ...outside,
+      });
+
+      // One undo for the whole tree, wherever they are now.
+      manifestDb.moveManifest(deepest, null);
+      manifestDb.deleteFolder(inner);
+      expect(manifestDb.undoContextMove(move)).toBe(5);
+      expect(contexts()).toEqual(before);
+    });
+
+    it('moves the ones of the subfolders of a folder that has none', () => {
       const shop = manifestDb.saveFolder({ name: 'shop' });
-      saveManifest('a', shop);
-      saveManifest('b', shop);
-      refuseToWrite('b');
+      const inner = manifestDb.saveFolder({ name: 'inner', parent_id: shop });
+      saveManifest('nested', inner);
 
-      expect(() => manifestDb.setFolderContext(shop, 'prod')).toThrow(
-        'disk I/O error'
+      expect(manifestDb.setFolderContext(shop, 'prod', false).previous).toEqual(
+        []
       );
-      expect(contexts()).toEqual({ a: 'kind-test', b: 'kind-test' });
+      expect(contexts()).toEqual({ nested: 'kind-test' });
+      expect(
+        manifestDb.setFolderContext(shop, 'prod', true).previous
+      ).toHaveLength(1);
+      expect(contexts()).toEqual({ nested: 'prod' });
     });
 
-    it('refuses a folder that is not there', () => {
-      expect(() => manifestDb.setFolderContext(999, 'prod')).toThrow(
-        'Folder not found'
-      );
-    });
+    it.each([false, true])(
+      'moves none of them when one cannot be written (subfolders: %s)',
+      (includeSubfolders) => {
+        const shop = manifestDb.saveFolder({ name: 'shop' });
+        const inner = manifestDb.saveFolder({ name: 'inner', parent_id: shop });
+        saveManifest('a', shop);
+        saveManifest('b', includeSubfolders ? inner : shop);
+        refuseToWrite('b');
+
+        expect(() =>
+          manifestDb.setFolderContext(shop, 'prod', includeSubfolders)
+        ).toThrow('disk I/O error');
+        expect(contexts()).toEqual({ a: 'kind-test', b: 'kind-test' });
+      }
+    );
+
+    it.each([false, true])(
+      'refuses a folder that is not there (subfolders: %s)',
+      (includeSubfolders) => {
+        expect(() =>
+          manifestDb.setFolderContext(999, 'prod', includeSubfolders)
+        ).toThrow('Folder not found');
+      }
+    );
 
     it.each(['staging', ''])(
       'undoes a move to "%s": each one has what it had',
       (context) => {
         const { folder } = mixedFolder();
-        const move = manifestDb.setFolderContext(folder, context);
+        const move = manifestDb.setFolderContext(folder, context, false);
 
         expect(manifestDb.undoContextMove(move)).toBe(move.previous.length);
 
@@ -370,7 +450,7 @@ describe('ManifestDatabase', () => {
 
     it('leaves what was moved again or deleted later, and keeps other changes', () => {
       const { folder, own, gone, none } = mixedFolder();
-      const move = manifestDb.setFolderContext(folder, 'staging');
+      const move = manifestDb.setFolderContext(folder, 'staging', false);
       manifestDb.saveManifest({
         id: own,
         name: 'own',
@@ -404,16 +484,16 @@ describe('ManifestDatabase', () => {
       const shop = mixedFolder('shop');
       const other = manifestDb.saveFolder({ name: 'other' });
       saveManifest('elsewhere', other, 'kind-test');
-      const first = manifestDb.setFolderContext(shop.folder, 'staging');
-      const second = manifestDb.setFolderContext(other, 'staging');
+      const first = manifestDb.setFolderContext(shop.folder, 'staging', false);
+      const second = manifestDb.setFolderContext(other, 'staging', false);
 
       expect(manifestDb.undoContextMove(first)).toBe(4);
       expect(contexts()).toEqual({ ...BEFORE, elsewhere: 'staging' });
       expect(manifestDb.undoContextMove(second)).toBe(1);
       expect(contexts()).toEqual({ ...BEFORE, elsewhere: 'kind-test' });
 
-      const once = manifestDb.setFolderContext(shop.folder, 'staging');
-      const twice = manifestDb.setFolderContext(shop.folder, 'prod');
+      const once = manifestDb.setFolderContext(shop.folder, 'staging', false);
+      const twice = manifestDb.setFolderContext(shop.folder, 'prod', false);
       // They are not where the first one left them.
       expect(manifestDb.undoContextMove(once)).toBe(0);
       expect(manifestDb.undoContextMove(twice)).toBe(4);
@@ -423,7 +503,7 @@ describe('ManifestDatabase', () => {
 
     it('undoes nothing when one cannot be written, and can be tried again', () => {
       const { folder } = mixedFolder();
-      const move = manifestDb.setFolderContext(folder, 'staging');
+      const move = manifestDb.setFolderContext(folder, 'staging', false);
       refuseToWrite('none');
 
       expect(() => manifestDb.undoContextMove(move)).toThrow('disk I/O error');

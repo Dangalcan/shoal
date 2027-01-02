@@ -264,27 +264,36 @@ class ManifestDatabase {
 
   /**
    * Gives a context ('' for none) to the manifests directly inside a folder,
-   * the ones that `applyManifestFolder` applies: all of them change, or none.
+   * the ones that `applyManifestFolder` applies, or to those and the ones of
+   * its subfolders at any depth: all of them change, or none.
    *
    * @returns the ones that were of another, read in the same transaction
    */
-  setFolderContext(folderId: number, context: string): ManifestContextMove {
+  setFolderContext(
+    folderId: number,
+    context: string,
+    includeSubfolders: boolean
+  ): ManifestContextMove {
     this.ensureInitialized();
     this.assertFolderExists(folderId);
     const run = this.db!.transaction(() => {
+      const folders = includeSubfolders
+        ? this.collectDescendantIds(folderId)
+        : [folderId];
+      const placeholders = folders.map(() => '?').join(', ');
       const previous = this.db!.prepare(
         `
         SELECT id, cluster_context AS context FROM manifests
-        WHERE folder_id = ? AND cluster_context <> ?
+        WHERE folder_id IN (${placeholders}) AND cluster_context <> ?
       `
-      ).all(folderId, context) as ManifestContextMove['previous'];
+      ).all(...folders, context) as ManifestContextMove['previous'];
       this.db!.prepare(
         `
         UPDATE manifests
         SET cluster_context = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE folder_id = ? AND cluster_context <> ?
+        WHERE folder_id IN (${placeholders}) AND cluster_context <> ?
       `
-      ).run(context, folderId, context);
+      ).run(context, ...folders, context);
       return { context, previous };
     });
     return run.immediate();
