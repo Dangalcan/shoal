@@ -28,7 +28,7 @@ body:
     attributes:
       label: Shoal version
       description: Settings, About & Support, or the bottom of the sidebar.
-      placeholder: v0.9.0
+      placeholder: v0.11.0
     validations:
       required: true
   - type: input
@@ -44,9 +44,12 @@ body:
       label: How did you install Shoal?
       options:
         - Windows installer (Shoal-Setup-*.exe)
+        - winget
+        - Scoop
         - Windows portable (Shoal-*-portable.exe)
         - Linux AppImage
         - Linux .deb
+        - macOS build (experimental, .dmg or .zip)
         - Built from source
   - type: input
     id: electron
@@ -60,14 +63,15 @@ body:
       description: >-
         Optional. The kind of cluster (kind, k3d, other) and the kubectl
         version (`kubectl version --client`).
-      placeholder: kind 0.24, kubectl 1.31
+      placeholder: kind, kubectl 1.37
   - type: textarea
     id: logs
     attributes:
       label: Logs
       description: >-
-        The logs folder is %APPDATA%\shoal\logs on Windows and
-        ~/.config/shoal/logs on Linux ("Open logs folder" in Settings, About &
+        The logs folder is %APPDATA%\shoal\logs on Windows,
+        ~/.config/shoal/logs on Linux and
+        ~/Library/Application Support/shoal/logs on macOS ("Open logs folder" in Settings, About &
         Support takes you there; from 0.10, "View logs" next to it shows and
         copies them). Attach main.log, or paste the relevant lines,
         only if you are comfortable sharing them; they can contain cluster and

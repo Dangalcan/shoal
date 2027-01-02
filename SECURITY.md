@@ -68,7 +68,7 @@ Please include the following information in your report:
 - **Follow the Security Guidelines:** Read the [Plugin Development Guide](docs/PLUGINS_GUIDE.md) for security best practices.
 - **Principle of Least Privilege:** Only request the permissions your plugin actually needs.
 - **Validate Input:** Always validate and sanitize user input before using it in commands or UI.
-- **Secure Communication:** Use HTTPS for any network requests.
+- **No network:** A plugin has no network access of its own. It reaches the cluster through the `context` and `k8sPlugin` APIs.
 - **Dependency Management:** Keep your plugin's dependencies updated to avoid known vulnerabilities.
 
 ## Secure Coding at Shoal

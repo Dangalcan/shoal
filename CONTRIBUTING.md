@@ -73,7 +73,7 @@ The issue form on GitHub asks for exactly these fields, and **Settings → About
 **Environment:**
 
 - OS: Windows 11
-- App Version: 0.9.0 (Setup.exe)
+- App Version: 0.11.0 (Setup.exe)
 
 **Logs:**
 
@@ -250,7 +250,7 @@ allowed). The promise rules are type-aware and errors everywhere
 already keeps), or mark a deliberate fire-and-forget with `void` when the
 callee reports its own failures, with a short comment when that is not
 obvious. The pre-commit hook formats staged files, lints the staged
-`.js`, `.jsx`, `.ts` and `.tsx` files and type-checks both processes; the
+`.js`, `.jsx`, `.ts`, `.tsx` and `.mts` files and type-checks both processes; the
 full test suite and the type check of the test files (`npm run
 typecheck:test`, `tsconfig.test.json`) run in CI. `any` is an error in `src/` and
 `electron/` (use a typed shape, or `isRecord()` from `src/lib/type-guards.ts`
@@ -268,9 +268,9 @@ no editor setting is needed.
 
 ### File Naming
 
-- **Components:** `PascalCase.tsx` (e.g., `ClusterCard.tsx`)
-- **Hooks:** `use[Name].ts` (e.g., `useClusters.ts`)
-- **Types:** `types.ts` or `[feature].types.ts`
+- **Components:** `PascalCase.tsx` (e.g., `ManifestCard.tsx`)
+- **Hooks:** `use[Name].ts` (e.g., `useSettings.ts`)
+- **Types:** `types.ts`
 - **Tests:** `[name].test.tsx` or `[name].test.ts`
 - **Styles:** `[ComponentName].scss` (BEM classes, `@use` imports)
 

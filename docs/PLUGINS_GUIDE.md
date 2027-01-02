@@ -6,8 +6,8 @@ This guide explains how to build, test, and distribute plugins for Shoal.
 
 Shoal uses a **Hybrid Plugin Architecture**.
 
-- **Main Process**: Run plugin logic in a Node.js sandbox, through the `context` API.
-- **Renderer Process**: Extend the UI with React components.
+- **Node side** (`index.js`): runs plugin logic in a process of its own, in a Node.js sandbox, through the `context` API.
+- **Renderer side** (`renderer.js`): extends the UI with React components, in a sandboxed frame.
 
 What this guide describes keeps working in later versions of Shoal.
 [`compatibility/plugin-api.txt`](../compatibility/plugin-api.txt) lists the API and
@@ -31,6 +31,7 @@ Before developing plugins, ensure you have:
 2.  **Create Plugin Directory**:
     - Windows: `%APPDATA%\shoal\plugins\my-plugin\`
     - Linux: `~/.config/shoal/plugins/my-plugin/`
+    - macOS: `~/Library/Application Support/shoal/plugins/my-plugin/`
 3.  **Initialize Project**:
     ```bash
     mkdir my-plugin
@@ -124,7 +125,7 @@ The `plugin.json` file defines the identity and capabilities of your plugin.
 
 ---
 
-## Main Process API (Node.js)
+## Node API (`index.js`)
 
 Your `index.js` can export several lifecycle hooks.
 
@@ -426,6 +427,8 @@ only when a token does not already cover it.
 | `Notice({ title, action, role })`                                                                                                                                                           | A warning about what is under it, which still works: a list that could not be refreshed. `action` is a button; `role: 'status'` or `'alert'` has it announced.                                                                                                         |
 | `Button`, `Badge`, `StatusBadge`, `Chip`, `Spinner`                                                                                                                                         | Actions, statuses, tags. `Badge` variants: `success`, `warning`, `error`, `info`, `active`, `available`, `purple`, `neutral`.                                                                                                                                          |
 | `ModalLayout({ title, icon, footer, onClose })`                                                                                                                                             | The inside of a modal, with the app's dialog header and footer.                                                                                                                                                                                                        |
+| `Animate({ type, delay, as })`                                                                                                                                                              | Brings its children in: `fade` (the default), `slide-up`, `slide-down`, `slide-left`, `slide-right` or `scale`, after `delay` milliseconds.                                                                                                                            |
+| `toneClass(tone)`                                                                                                                                                                           | The class that gives an element of yours the colour of a tone (`neutral`, `primary`, `success`, `warning`, `error`, `info`, `purple`), as in the tile of `PageHeader`.                                                                                                 |
 | `CodeBlock({ wrap, fill, maxHeight })`                                                                                                                                                      | Monospace text: YAML, logs, command output.                                                                                                                                                                                                                            |
 
 A `DataTable` with more than 150 rows draws only the ones in sight. It scrolls in
@@ -663,14 +666,14 @@ instead of resolving to `null`.
 
 #### context.ui
 
-| Method                                    | Description                                                                                                                                     |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registerSidebarItem(item)`               | Add entry to left navigation; calling it again with the same `id` updates the entry on screen (a label with a count, say)                       |
-| `showNotification(msg, type)`             | Show Sonner toast (type: `success`, `error`, `info`, `warning`); one raised while the window is still loading is shown once it has              |
-| `notifyOnce(key, msg, type, cooldownMs?)` | Like `showNotification`, but deduped: the same `key` fires at most once per cooldown window (default 30 min; ledger resets on plugin reload)    |
-| `openModal(modalId, props?)`              | Open a modal the plugin registered in `renderer.js` (`registerModal`); `props` must be plain data                                               |
-| `registerPage(route, componentId)`        | Declare a page; `componentId` is a string naming the component registered in `renderer.js` (the manifest `extensions` do the same without code) |
-| `registerResourceAction(type, action)`    | Declare a resource-row action; its component is registered in `renderer.js` with the same id                                                    |
+| Method                                    | Description                                                                                                                                                                                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registerSidebarItem(item)`               | Add entry to left navigation; calling it again with the same `id` updates the entry on screen (a label with a count, say)                                                                                       |
+| `showNotification(msg, type)`             | Show Sonner toast (type: `success`, `error`, `info`, `warning`); one raised while the window is still loading is shown once it has                                                                              |
+| `notifyOnce(key, msg, type, cooldownMs?)` | Like `showNotification`, but deduped: the same `key` fires at most once per cooldown window (default 30 min; ledger resets on plugin reload)                                                                    |
+| `openModal(modalId, props?)`              | Open a modal the plugin registered in `renderer.js` (`registerModal`); `props` must be plain data                                                                                                               |
+| `registerPage(route, componentId)`        | Kept for compatibility: the app does not need it. The page of a plugin is the component that `renderer.js` registers with `pluginUIRegistry.registerPage`, at `/plugin/<id>`; `registerSidebarItem` links to it |
+| `registerResourceAction(type, action)`    | Kept for compatibility: it adds no button. Declare the action in `plugin.json` (`extensions.resourceActions`) and register its component in `renderer.js` with the same id                                      |
 
 > **Note:** This table is the `context` of `index.js` (passed to
 > `activate(context)`), which runs in a process of its own. All **UI** — pages, widgets, modals, and
@@ -774,6 +777,7 @@ Package your plugin as a `.zip` archive containing `plugin.json`, `index.js`, an
 
 - **Windows**: `%APPDATA%\shoal\plugins\`
 - **Linux**: `~/.config/shoal/plugins/`
+- **macOS**: `~/Library/Application Support/shoal/plugins/`
 
 Packaged builds only load plugins that carry a valid `plugin.json.sig`. The signature covers the whole plugin: the file lists the SHA-256 of every file in the plugin directory (manifest and code) and an RSA-SHA256 signature over that list, made with the Shoal signing key. Any file changed, added or removed after signing makes the plugin fail to load, so sign last: its card shows the reason, Enable stays off, and only Uninstall or fixing the files and restarting Shoal clears it. The plugin folder must be named after the plugin id. Plugin ids of the plugins bundled with Shoal are reserved and cannot be imported. Unsigned or out-of-date plugins load only in development (`npm run dev`, which sets `ALLOW_UNSIGNED_PLUGINS=true`). In installed builds, **"Load Unpacked Plugin"** checks the signature before copying anything and refuses an unsigned plugin with an explanation. During the beta there is no way to get a third-party plugin signed yet; signing through the marketplace arrives with 1.0.
 

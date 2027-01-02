@@ -105,10 +105,11 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 - 🔁 Auto-refresh with a configurable interval
 - 📝 Describe, YAML and recent logs for any resource
 - 📡 Live log streaming (Follow, like `kubectl logs -f`) with a container picker and auto-scroll that pauses while you read
+- 🎨 Lines of a log in the colour of their level
 - 🔄 Rollout restart for Deployments, DaemonSets, StatefulSets
 - ⏯️ Run a CronJob now, without waiting for its schedule
 - ⚖️ Scale Deployments and StatefulSets to any replica count
-- 🗑️ Delete any resource directly from the UI
+- 🗑️ Delete any resource directly from the UI, and force a pod that does not stop
 
 ### Manifest Management
 
@@ -123,7 +124,7 @@ Shoal drives your clusters through tools you install separately: **kubectl** (re
 ### Migration
 
 - 🚚 Convert `docker-compose.yml` files into Kubernetes manifests via [kompose](https://kompose.io)
-- 🧭 Convert [Nomad](https://developer.hashicorp.com/nomad) jobs into Kubernetes manifests (beta): job files or jobs exported as JSON, several at a time, with what could not be converted listed by how much it matters ([what becomes what](docs/NOMAD_MIGRATION.md))
+- 🧭 Convert [Nomad](https://developer.hashicorp.com/nomad) jobs into Kubernetes manifests (beta): job files or jobs exported as JSON, several at a time, each with its own variable files, with what could not be converted listed by how much it matters ([what becomes what](docs/NOMAD_MIGRATION.md))
 - 📥 Import the converted resources into the manifest library for review before applying
 
 ### Terminal
@@ -277,7 +278,7 @@ shoal/
 │   ├── preload.ts         # ContextBridge — secure IPC surface
 │   ├── database.ts        # SQLite setup (manifests)
 │   ├── logger.ts          # electron-log setup (main.log)
-│   ├── ipc/               # IPC handler modules (cluster, resources, logs, helm, marketplace, tools, plugins, manifests, migration, terminal, portforward, update, app)
+│   ├── ipc/               # IPC handler modules (cluster, image-load, resources, logs, helm, marketplace, tools, plugins, manifests, migration, terminal, portforward, update, app)
 │   ├── services/          # Business logic
 │   │   ├── cluster/       # Kind/K3d cluster management
 │   │   ├── kubernetes/    # kubectl API wrapper and read cache
@@ -285,14 +286,15 @@ shoal/
 │   │   ├── helm/          # helm CLI wrapper (used by the plugin SDK)
 │   │   ├── plugins/       # Plugin manager, loader, registry, context, events, sandbox, utility-process host
 │   │   ├── marketplace/   # Marketplace HTTP client (hidden during the beta)
+│   │   ├── manifests/     # Applies a manifest, or a whole folder in the order of its kinds
 │   │   ├── migration/     # Migrations to Kubernetes, one converter per source (Docker Compose via kompose, Nomad jobs)
 │   │   ├── portforward/   # kubectl port-forward tunnel manager
-│   │   ├── settings/      # app-settings.json (kubeconfig path, window, automatic updates)
+│   │   ├── settings/      # app-settings.json (kubeconfig path, window, automatic updates, plugin restarts)
 │   │   ├── terminal/      # Local & pod-exec shell sessions
 │   │   ├── tools/         # kubectl, kind, k3d, Docker, Podman, kompose detection
 │   │   ├── update/        # electron-updater integration
 │   │   └── security/      # License manager, signature verification, encryption
-│   ├── shared/            # Code shared with the renderer (plugin-file URLs)
+│   ├── shared/            # Code shared with the renderer (plugin permissions and URLs, options of a new cluster, CSV)
 │   ├── utils/             # safe-exec, atomic file writes, path helpers, Windows and macOS PATH refresh
 │   ├── data/              # Sample marketplace catalog for development
 │   ├── __tests__/         # Main-process unit tests (Vitest)
@@ -315,9 +317,9 @@ shoal/
 ├── styles/                # 🎨 SCSS stylesheets (variables, animations, components)
 ├── e2e/                   # 🎭 Playwright end-to-end tests and the screenshot capture (npm run screenshots)
 ├── compatibility/         # 🤝 What the app does and what plugins may use, kept from one version to the next
-├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks, e2e summary)
+├── scripts/               # 🔧 Build and utility scripts (plugin signing, third-party notices, package checks, compatibility lists, e2e setup and summary, demo GIF)
 ├── docs/                  # 📚 Guides (user, plugins, API, release, testing)
-├── .github/               # CI, release, macOS, gitleaks and CodeQL workflows, issue forms, Dependabot
+├── .github/               # CI, release, macOS, compatibility, gitleaks and CodeQL workflows, issue forms, Dependabot
 ├── dist-electron/          # 📦 Compiled Main Process (output)
 ├── dist/                   # 📦 Compiled Renderer (output)
 ├── package.json           # Dependencies, npm scripts and the electron-builder config
@@ -509,7 +511,7 @@ Releases are built and published by CI from `v*` tags; see [docs/RELEASE.md](doc
 
 - **Beta** (every version before 1.0): whatever the beta feedback shows first. 0.9.1 split the plugin permissions (reads, writes, Helm and Secret data as separate grants) and moved plugin secrets to the OS keystore; 0.9.2 brings a real pseudo-terminal, keyboard access to the column resize handles and a Status column that says what `kubectl get` says; 0.9.3 stops two requests the app should not have made, a spelling dictionary fetched from a Google server and an install id in the update check; 0.10.0 converts Nomad jobs to Kubernetes manifests, applies a manifest or a whole folder into the namespace you choose, shows its own log inside the app and gives plugins a UI kit. Report what you miss on [GitHub Issues](https://github.com/Dangalcan/shoal/issues).
 - **1.0** (planned for Q1 2027): code-signed installers (no more SmartScreen warning), signed and notarized macOS builds that update themselves (an experimental, unsigned build is already built by CI), the plugin marketplace with third-party and paid plugins.
-- **Marketplace** (planned for 1.0): the marketplace client (catalog, installs, trials, licenses and checkout) is in the code base but hidden during the beta: the Marketplace tab only appears when the app runs with `MARKETPLACE_ENABLED=true`, which `npm run dev` sets. It talks to a separate backend that is not public yet, selected through `MARKETPLACE_BACKEND_URL`; without one, development builds fall back to the sample catalog in `electron/data/marketplace.json`.
+- **Marketplace** (planned for 1.0): the marketplace client (catalog, installs, trials, licenses and checkout) is in the code base but hidden during the beta: the Marketplace tab only appears when the app runs with `MARKETPLACE_ENABLED=true`, which `npm run dev` sets. It talks to a separate backend that is not public yet, selected through `MARKETPLACE_BACKEND_URL`; when nothing answers there, development builds fall back to the sample catalog in `electron/data/marketplace.json`.
 - **Not planned**: telemetry or accounts. Shoal works offline and sends nothing anywhere except the update check against GitHub Releases; what it reads and stores on your computer is in the [privacy policy](PRIVACY.md).
 
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md). How to contribute, how to report a vulnerability, what happens to your data and how we treat each other: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

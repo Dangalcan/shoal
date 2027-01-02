@@ -1,6 +1,6 @@
 # E2E Testing Guide
 
-End-to-end tests for Shoal use [Playwright](https://playwright.dev/) with its native Electron support. Tests run against a real built app, a real `kubectl` CLI, and a real local Kubernetes cluster — no mocks.
+End-to-end tests for Shoal use [Playwright](https://playwright.dev/) with its native Electron support. Tests run against a real built app and a real `kubectl` CLI. The ones that need a cluster create a real one with kind or k3d. A few use a small Kubernetes server of their own (`fake-cluster.ts`) or stand-ins for a tool (`tool-stubs.ts`), for what is hard to have with real ones.
 
 The same specs run in two modes:
 
@@ -30,6 +30,7 @@ e2e/
 │   ├── node-image/               # `kind` and `k3d` that create clusters with the image a run asks for
 │   ├── release-server.ts         # GitHub Releases on this machine, for the updater
 │   └── plugins/
+│       ├── cluster-probe/        # Unsigned plugin that uses the cluster API from its process and its page
 │       ├── escape-probe/         # Unsigned plugin that tries to escape the sandbox
 │       ├── frame-tools-probe/    # Unsigned plugin with `clipboard` and `downloads`
 │       ├── licensed-probe/       # Unsigned paid plugin for the import and uninstall steps
@@ -67,8 +68,10 @@ e2e/
 │   └── sandbox-escape.spec.ts    # A hostile plugin cannot leave its frame
 ├── screenshots/
 │   ├── capture.spec.ts           # README and landing page screenshots (not auto-run)
+│   ├── demo.spec.ts              # The tour of the GIF of the README (not auto-run)
 │   └── demo-workload.yaml        # Demo namespace shown in the screenshots
 ├── screenshots.config.ts         # Playwright config for `npm run screenshots`
+├── demo.config.ts                # Playwright config for `npm run demo-gif`
 ├── explore.config.ts             # Playwright config for `npm run test:e2e:interactive`
 └── explore.spec.ts               # Interactive exploration tool (not auto-run)
 ```
@@ -493,30 +496,32 @@ same dialog deletes the cluster, containers included.
 
 ### `cluster-details.spec.ts`
 
-Creates a cluster once (`beforeAll`), runs 16 UI tests against its details
+Creates a cluster once (`beforeAll`), runs 18 UI tests against its details
 page, then deletes it (`afterAll`). Like every spec that creates a cluster it
 runs on a throwaway `KUBECONFIG` and ends with a `kind delete cluster` safety
 net; serial mode keeps a failure from rerunning `beforeAll` (and creating a
 second cluster) in a new worker.
 
-| Test               | What is verified                                             |
-| ------------------ | ------------------------------------------------------------ |
-| Header             | Cluster name shown (handles `kind-` prefix)                  |
-| Default tab        | Pods tab is active on entry                                  |
-| Tab switching      | Clicks through Deployments, Services, ConfigMaps, Pods       |
-| Namespace selector | Switches to `kube-system`, verifies pods load, switches back |
-| Sort by Name       | Column header click cycles asc → desc, sort icon visible     |
-| Sort by Namespace  | Sort icon appears on different column                        |
-| Row hover actions  | Describe, YAML, Logs buttons appear on row hover             |
-| Log viewer Follow  | Streams a CoreDNS pod live, pauses on scroll, reconnects     |
-| Settings filter    | Typing in search narrows the resource list                   |
-| Settings toggle    | Jobs toggle switch changes CSS class (on → off → on)         |
-| Settings columns   | Column section title matches the active tab name             |
-| Kubernetes version | The Nodes tab shows the version the API server answers       |
-| Plugin action      | Inspect Pod, on a pod's row, opens the plugin's own dialog   |
-| Namespace Watcher  | Its page shows the namespaces and what runs in them          |
-| Resource Monitor   | Its page (Pod Monitor) shows the pods of the cluster         |
-| Every kind         | Each kind of Display Settings opens without an error         |
+| Test               | What is verified                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| Header             | Cluster name shown (handles `kind-` prefix)                                         |
+| Default tab        | Pods tab is active on entry                                                         |
+| Tab switching      | Clicks through Deployments, Services, ConfigMaps, Pods                              |
+| Namespace selector | Switches to `kube-system`, verifies pods load, switches back                        |
+| Search             | By name and by label; the text stays between tabs; **Show all** and Escape clear it |
+| Keys only          | ConfigMaps and Secrets show how many keys they have, without reading the values     |
+| Sort by Name       | Column header click cycles asc → desc, sort icon visible                            |
+| Sort by Namespace  | Sort icon appears on different column                                               |
+| Row hover actions  | Describe, YAML, Logs buttons appear on row hover                                    |
+| Log viewer Follow  | Streams a CoreDNS pod live, pauses on scroll, reconnects                            |
+| Settings filter    | Typing in search narrows the resource list                                          |
+| Settings toggle    | Jobs toggle switch changes CSS class (on → off → on)                                |
+| Settings columns   | Column section title matches the active tab name                                    |
+| Kubernetes version | The Nodes tab shows the version the API server answers                              |
+| Plugin action      | Inspect Pod, on a pod's row, opens the plugin's own dialog                          |
+| Namespace Watcher  | Its page shows the namespaces and what runs in them                                 |
+| Resource Monitor   | Its page (Pod Monitor) shows the pods of the cluster                                |
+| Every kind         | Each kind of Display Settings opens without an error                                |
 
 The **Every kind** test turns on every kind the app lists, so a new one is tried without
 a change to the spec. The kinds a new cluster always has must show rows, and
@@ -545,6 +550,7 @@ exists, and `pause`, which writes nothing.
 | Chosen namespace    | A ConfigMap goes to a namespace typed in the Apply dialog: refused until **Create** is ticked, then remembered                                                                                                           |
 | Another namespace   | The Deployment, which names `default`, is not applied into another namespace                                                                                                                                             |
 | Folder              | A folder with a ConfigMap, a manifest kubectl refuses and the Namespace the ConfigMap lives in is applied whole: the Namespace goes first although its name sorts last, the refused one has its reason and stops nothing |
+| Cluster-scoped      | An object of the whole cluster that names a namespace is applied with the rest of its folder                                                                                                                             |
 | Describe and YAML   | Both modals show the live Deployment; **Save to DB** stores the YAML in the library                                                                                                                                      |
 | Scale               | The scale modal refuses the current count, scales to 2, and a second pod runs                                                                                                                                            |
 | View Pods           | The cluster card's **View Pods** lists both pods (2/2 ready) among the pods of every namespace                                                                                                                           |
@@ -554,6 +560,7 @@ exists, and `pause`, which writes nothing.
 | Rollout Restart     | The Deployment's restart action replaces both pods                                                                                                                                                                       |
 | Pod port-forward    | `pod/<name>` → 8080 answers over HTTP; a local port held on both loopbacks keeps the form open with the error                                                                                                            |
 | Port-forward        | `service/kube-dns` → 9153 on a free local port answers `/metrics` over HTTP; **Stop** closes the tunnel                                                                                                                  |
+| Ingress addresses   | The addresses of an Ingress open in the browser, with the mouse and with the keyboard                                                                                                                                    |
 | Pod Security        | With `default` labelled by kubectl, the PodSecurityAdmission tab shows its levels; rows describe, never delete                                                                                                           |
 | Run a CronJob       | **Run Now** on a suspended CronJob creates a Job that ends, its pod wrote what it had to, and the CronJob is still suspended                                                                                             |
 | Force a pod         | A pod with ten minutes to stop, which ignores the signal, goes at once when the box is ticked, after the warning                                                                                                         |

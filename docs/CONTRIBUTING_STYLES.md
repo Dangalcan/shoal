@@ -14,7 +14,10 @@ The `styles/` directory is organized by functionality:
 - `variables.scss`: Design tokens (CSS variables) and Sass variables.
 - `mixins.scss`: Shared Sass mixins (e.g., `scrollbar`, `smooth-transition`), and the native page patterns (`page-title`, `stat-label`, `stat-value`, `icon-tile`, `tab-pill*`, `control-field`, `table-cell`, `empty-dashed`, `page-column`) that the app's pages and the K8sUI kit share. Change a value there and both follow, so plugin pages keep matching the app.
 - `components/`: Component-specific styles (e.g., `ui/Button.scss`). `components/common/` has the ones of the components of `src/components/common/`, and `PageError.scss`.
+- `layouts/`: The frame around the pages.
 - `pages/`: Page-specific layout and styling.
+- `animations.scss`: The keyframes that several places use.
+- `tailwind.css`: Tailwind and the utility classes for plugins (see below). It is not imported by `index.scss`.
 
 ### 2. Tailwind CSS, for plugins
 

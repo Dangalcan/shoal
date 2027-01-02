@@ -139,7 +139,7 @@ Only what this creation made is deleted: the name must be missing from the tool'
 
 - **Returns**: `Promise<Result<boolean>>`, `false` when nothing was being created
 
-Closing Shoal and `installUpdate()` cancel the creation in the same way first, and the image that is being loaded, and wait 20 seconds for them at most. A cluster that is being stopped, started or deleted gets the same time to end, and is not cancelled.
+Closing Shoal and `installAppUpdate()` cancel the creation in the same way first, and the image that is being loaded, and wait 20 seconds for them at most. A cluster that is being stopped, started or deleted gets the same time to end, and is not cancelled.
 
 ### `getClusterStates()`
 
@@ -1256,11 +1256,9 @@ type UpdateStatus =
 ### `Result<T>`
 
 ```typescript
-interface Result<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
-}
+type Result<T = void> =
+  | { success: true; data: T; error?: undefined }
+  | { success: false; error: string; data?: undefined };
 ```
 
 ### `Plugin`
@@ -1270,8 +1268,15 @@ interface Plugin {
   manifest: PluginManifest;
   state: 'disabled' | 'enabled' | 'loading' | 'error' | 'trial' | 'expired';
   error?: string;
+  licenseInfo?: PluginLicenseInfo;
   installedAt: string;
+  updatedAt?: string;
   hasUpdate?: boolean;
+  latestVersion?: string;
+  bundled?: boolean; // comes with the app: it can be disabled, not uninstalled
+  loadFailed?: boolean; // refused when it was found: it is listed and never runs
+  rendererEntry?: string; // absolute path of the renderer entry
+  rendererStyles?: string[]; // absolute paths of its stylesheets
 }
 ```
 
@@ -1301,28 +1306,21 @@ interface MarketplaceEntry {
   description: string;
   longDescription?: string;
   author: string;
-  category:
-    | 'Monitoring'
-    | 'Security'
-    | 'DevTools'
-    | 'Networking'
-    | 'Themes'
-    | 'Logging'
-    | 'Storage'
-    | 'CI/CD';
+  category: string; // Monitoring, Security, DevTools... the catalogue may have others
   price: number; // 0 for free plugins
-  icon: string;
-  screenshots: string[];
-  rating: number;
-  reviews: number;
-  downloadUrl: string;
-  tags: string[];
+  icon?: string;
+  screenshots?: string[];
+  rating?: number;
+  reviews?: number;
+  downloadUrl?: string;
+  checksum?: string; // SHA-256 of the archive in hex, with or without "sha256:"
+  tags?: string[];
   featured?: boolean;
   changelog?: string;
-  manifest?: PluginManifest;
+  manifest?: { permissions?: string[] };
   engines?: { shoal?: string }; // the version's engines.shoal range
   // Set by the app in packaged builds when the running Shoal is outside
-  // engines.shoal: the reason shown in the marketplace. installPlugin
+  // engines.shoal: the reason shown in the marketplace. preparePluginInstall
   // refuses such an entry.
   incompatible?: string;
 }
