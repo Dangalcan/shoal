@@ -13,6 +13,8 @@
  * resource events as it was written.
  */
 
+import { ListText } from './list-text';
+
 const LAST_APPLIED = 'kubectl.kubernetes.io/last-applied-configuration';
 
 type Dict = Record<string, unknown>;
@@ -56,6 +58,16 @@ export function withoutSecretDataInList(value: unknown): unknown {
   return Array.isArray(value)
     ? value.map(withoutSecretData)
     : withoutSecretData(value);
+}
+
+/**
+ * `withoutSecretDataInList` for a list that nobody has read. A Secret names its
+ * kind, or the list that holds it does, so a text without it goes as it is.
+ */
+export function withoutSecretDataInText(list: ListText): ListText {
+  if (!list.json.includes('"Secret')) return list;
+  const redacted = withoutSecretDataInList(JSON.parse(list.json));
+  return new ListText(JSON.stringify(redacted));
 }
 
 /** Top-level keys of a Secret document that carry its payload. */

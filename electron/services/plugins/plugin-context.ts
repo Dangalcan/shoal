@@ -25,7 +25,11 @@ import { getErrorMessage } from '../../utils/error-utils';
 import { kubernetesService } from '../kubernetes/kubernetes-service';
 import { watchResources } from '../kubernetes/resource-watch';
 import { pluginLog } from './plugin-log';
-import { withoutSecretData } from '../../shared/secret-redaction';
+import type { ListText } from '../../shared/list-text';
+import {
+  withoutSecretData,
+  withoutSecretDataInText,
+} from '../../shared/secret-redaction';
 import {
   KUBERNETES_METHOD_PERMISSION,
   assertPluginPermission,
@@ -67,7 +71,16 @@ function upsertExtension<T extends { id: string }>(
  * and stays in the plugin's process (host/plugin-host.ts): `notifyOnce`, the
  * plugin's own events, and `offBroadcast`, which ends a subscription.
  */
-export type AppPluginContext = Omit<PluginContext, 'ui' | 'events'> & {
+export type AppPluginContext = Omit<
+  PluginContext,
+  'kubernetes' | 'ui' | 'events'
+> & {
+  /** A list goes to the plugin's process as text, which reads it. */
+  kubernetes: Omit<KubernetesAPI, 'getResources'> & {
+    getResources: (
+      ...args: Parameters<KubernetesAPI['getResources']>
+    ) => Promise<ListText>;
+  };
   ui: Omit<UIAPI, 'notifyOnce'>;
   events: Omit<EventsAPI, 'on' | 'once' | 'off' | 'emit' | 'offBroadcast'>;
 };
@@ -138,11 +151,12 @@ export function createPluginContext(
       KUBERNETES_METHOD_PERMISSION[method],
       method
     );
-  const redact = permissions.includes('secrets')
+  const seesSecrets = permissions.includes('secrets');
+  const redact = seesSecrets
     ? (resource: unknown): unknown => resource
     : withoutSecretData;
 
-  const kubernetes: KubernetesAPI = {
+  const kubernetes: AppPluginContext['kubernetes'] = {
     getResources: (type, namespace, options) => {
       gate('getResources');
       return wrapK8sCall(async () => {
@@ -152,7 +166,7 @@ export function createPluginContext(
           undefined,
           { fresh: options?.fresh === true }
         );
-        return list.map(redact);
+        return seesSecrets ? list : withoutSecretDataInText(list);
       }, 'get resources');
     },
 

@@ -22,7 +22,7 @@ import {
 } from '../../utils/k8s-validate';
 import { cleanupTempFile } from '../../utils/fs-utils';
 import { getErrorMessage } from '../../utils/error-utils';
-import { holdsValues } from '../../shared/values-of-resources';
+import { ListText } from '../../shared/list-text';
 import { OutputTooLargeError } from '../../utils/tool-output';
 import { pluginEventBus } from '../plugins/plugin-events';
 import { resourceReadCache } from './resource-read-cache';
@@ -186,47 +186,78 @@ function manualJobName(cronJob: string): string {
 
 export class KubernetesService {
   /**
-   * Get resources of a specific type
+   * Get resources of a specific type, as the text that kubectl writes: this
+   * process only hands it over.
    *
    * @param options.fresh Ask the cluster, and not for the answer that somebody
    *   got in the last seconds
-   * @param options.withoutValues Of Secrets and ConfigMaps, only what a table
-   *   shows: the keys they hold and not the values. Other kinds come whole
    */
   async getResources(
     type: string,
     namespace: string,
     contextName?: string,
-    options: { fresh?: boolean; withoutValues?: boolean } = {}
+    options: { fresh?: boolean } = {}
+  ): Promise<ListText> {
+    return this.readList(
+      type,
+      namespace,
+      contextName,
+      { ...options, variant: '' },
+      async (print) => new ListText(await print('json'))
+    );
+  }
+
+  /**
+   * Secrets or ConfigMaps with only what a table shows: the keys they hold and
+   * not the values.
+   */
+  async getResourcesWithoutValues(
+    type: string,
+    namespace: string,
+    contextName?: string,
+    options: { fresh?: boolean } = {}
   ): Promise<K8sResource[]> {
+    return this.readList(
+      type,
+      namespace,
+      contextName,
+      { ...options, variant: '|light' },
+      async (print) => parseListWithoutValues(await print(WITHOUT_VALUES))
+    );
+  }
+
+  /**
+   * Reads a list, or shares the answer of who asked for the same one.
+   *
+   * @param read Gets a function that asks kubectl for the list in an output
+   *   format and gives what it prints
+   */
+  private async readList<T>(
+    type: string,
+    namespace: string,
+    contextName: string | undefined,
+    { fresh, variant }: { fresh?: boolean; variant: string },
+    read: (print: (format: string) => Promise<string>) => Promise<T>
+  ): Promise<T> {
     try {
       assertResourceType(type);
       // Validate eagerly so a cache hit can never bypass validation
       const ctx = contextArgs(contextName);
       const ns = namespaceArgs(namespace);
-      const isLight = options.withoutValues === true && holdsValues(type);
+      const print = async (format: string) => {
+        const { stdout } = await safeExec(
+          'kubectl',
+          ['get', kubectlReadType(type), ...ctx, ...ns, '-o', format],
+          { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
+        );
+        return stdout;
+      };
       // Identical list reads from plugins/widgets within the TTL window
       // collapse into one kubectl invocation.
       return await resourceReadCache.getOrFetch(
-        `${contextName ?? ''}|${type}|${namespace}${isLight ? '|light' : ''}`,
-        async () => {
-          const { stdout } = await safeExec(
-            'kubectl',
-            [
-              'get',
-              kubectlReadType(type),
-              ...ctx,
-              ...ns,
-              '-o',
-              isLight ? WITHOUT_VALUES : 'json',
-            ],
-            { timeout: READ_TIMEOUT_MS, maxBuffer: LIST_MAX_BUFFER }
-          );
-          if (isLight) return parseListWithoutValues(stdout);
-          const data = JSON.parse(stdout) as Record<string, unknown>;
-          return (data.items as K8sResource[]) || [];
-        },
-        options
+        `${contextName ?? ''}|${type}|${namespace}${variant}`,
+        () => read(print),
+        { fresh }
       );
     } catch (caught: unknown) {
       const error =

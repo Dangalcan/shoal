@@ -21,6 +21,7 @@ vi.mock('../services/kubernetes/kubernetes-service', async (importOriginal) => {
       restartRollout: actual.kubernetesService.restartRollout,
       runCronJob: actual.kubernetesService.runCronJob,
       getResources: vi.fn(),
+      getResourcesWithoutValues: vi.fn(),
       getPodMetrics: vi.fn(),
       scaleResource: vi.fn(),
       deleteResource: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('../services/kubernetes/resource-read-cache', () => ({
   resourceReadCache: { clear: vi.fn() },
 }));
 
+import { ListText } from '../shared/list-text';
 import { safeExec } from '../utils/safe-exec';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
@@ -50,14 +52,13 @@ describe('resource IPC handlers', () => {
   });
 
   it('get-pods and get-resources go through the cached service', async () => {
-    vi.mocked(kubernetesService.getResources).mockResolvedValue([
-      { kind: 'Pod' },
-    ] as never);
+    vi.mocked(kubernetesService.getResources).mockResolvedValue(
+      new ListText('[{"kind":"Pod"}]')
+    );
+    // The text itself: the window reads it.
+    const answer = { success: true, data: '[{"kind":"Pod"}]' };
 
-    expect(await getHandler('get-pods')(mockEvent, 'kind-dev')).toEqual({
-      success: true,
-      data: [{ kind: 'Pod' }],
-    });
+    expect(await getHandler('get-pods')(mockEvent, 'kind-dev')).toEqual(answer);
     expect(kubernetesService.getResources).toHaveBeenCalledWith(
       'pods',
       'all',
@@ -65,16 +66,49 @@ describe('resource IPC handlers', () => {
       { fresh: false }
     );
 
-    await getHandler('get-resources')(mockEvent, {
-      contextName: 'kind-dev',
-      resourceType: 'deployments',
-      namespace: 'default',
-    });
+    expect(
+      await getHandler('get-resources')(mockEvent, {
+        contextName: 'kind-dev',
+        resourceType: 'deployments',
+        namespace: 'default',
+      })
+    ).toEqual(answer);
     expect(kubernetesService.getResources).toHaveBeenLastCalledWith(
       'deployments',
       'default',
       'kind-dev',
       { fresh: true }
+    );
+  });
+
+  it('get-resources leaves the values out of the kinds that hold them, when asked', async () => {
+    const light = [{ metadata: { name: 'tls' }, data: { 'tls.key': null } }];
+    vi.mocked(kubernetesService.getResourcesWithoutValues).mockResolvedValue(
+      light as never
+    );
+    vi.mocked(kubernetesService.getResources).mockResolvedValue(
+      new ListText('[]')
+    );
+    const ask = (resourceType: string, withoutValues?: boolean) =>
+      getHandler('get-resources')(mockEvent, {
+        contextName: 'kind-dev',
+        resourceType,
+        namespace: 'shop',
+        withoutValues,
+      });
+
+    for (const type of ['secrets', 'configmap', 'configmaps']) {
+      expect(await ask(type, true)).toEqual({ success: true, data: light });
+      expect(
+        kubernetesService.getResourcesWithoutValues
+      ).toHaveBeenLastCalledWith(type, 'shop', 'kind-dev', { fresh: true });
+    }
+    expect(kubernetesService.getResources).not.toHaveBeenCalled();
+
+    expect(await ask('pods', true)).toEqual({ success: true, data: '[]' });
+    expect(await ask('secrets')).toEqual({ success: true, data: '[]' });
+    expect(kubernetesService.getResourcesWithoutValues).toHaveBeenCalledTimes(
+      3
     );
   });
 
@@ -341,14 +375,16 @@ describe('resource IPC handlers', () => {
   });
 
   it('get-resources accepts the "all" namespace and rejects a bad one', async () => {
-    vi.mocked(kubernetesService.getResources).mockResolvedValue([] as never);
+    vi.mocked(kubernetesService.getResources).mockResolvedValue(
+      new ListText('[]')
+    );
 
     const all = await getHandler('get-resources')(mockEvent, {
       contextName: 'kind-dev',
       resourceType: 'services',
       namespace: 'all',
     });
-    expect(all).toEqual({ success: true, data: [] });
+    expect(all).toEqual({ success: true, data: '[]' });
     expect(kubernetesService.getResources).toHaveBeenCalledWith(
       'services',
       'all',

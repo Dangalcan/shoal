@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { K8sResource } from '../types/k8s-types';
+import { listOf } from '../lib/resources/list-of';
 import type { ResourceType } from '../lib/resources/resource-definitions';
 import { useAsyncData } from './useAsyncData';
 import { useApi } from '../services/api-context';
@@ -36,12 +37,14 @@ export function useClusterData(
   const fetchFn = useCallback(async () => {
     if (!contextName) return [];
 
-    return api.getResources({
-      contextName,
-      resourceType,
-      namespace,
-      ...(withoutValues && { withoutValues }),
-    });
+    return listOf(
+      await api.getResources({
+        contextName,
+        resourceType,
+        namespace,
+        ...(withoutValues && { withoutValues }),
+      })
+    );
   }, [api, contextName, resourceType, namespace, withoutValues]);
 
   const {

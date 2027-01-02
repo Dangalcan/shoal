@@ -40,16 +40,17 @@ export type MainToHostMessage =
     }
   | {
       /**
-       * Response to a `context-call`. The result travels as JSON text: a
-       * list of thousands of pods is turned into text in a fraction of the
-       * time that copying it object by object takes, and that time is the
-       * app's. The plugin's process does the rest of the work.
+       * Response to a `context-call`. The result travels as JSON text, which
+       * takes a fraction of the time that copying it object by object does.
+       * The plugin's process does the rest of the work.
        */
       type: 'context-result';
       id: number;
       ok: true;
       json: string;
     }
+  /** The same for a list, in the text of a `ListText`. */
+  | { type: 'context-result'; id: number; ok: true; list: string }
   | { type: 'context-result'; id: number; ok: false; error?: string }
   | { type: 'shutdown' };
 

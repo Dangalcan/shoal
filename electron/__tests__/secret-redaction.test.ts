@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { ListText } from '../shared/list-text';
 import {
   withoutSecretData,
   withoutSecretDataInList,
+  withoutSecretDataInText,
   withoutSecretDataInYaml,
 } from '../shared/secret-redaction';
 
@@ -126,6 +128,43 @@ describe('withoutSecretDataInList', () => {
   it('handles a single resource and non-list values', () => {
     expect(withoutSecretDataInList(secret)).not.toHaveProperty('data');
     expect(withoutSecretDataInList(undefined)).toBeUndefined();
+  });
+});
+
+describe('withoutSecretDataInText', () => {
+  const redacted = (value: unknown): unknown =>
+    JSON.parse(
+      withoutSecretDataInText(new ListText(JSON.stringify(value))).json
+    );
+
+  it('redacts the Secrets of a list as withoutSecretDataInList does', () => {
+    const list = [{ kind: 'Pod' }, secret];
+    expect(redacted(list)).toEqual(withoutSecretDataInList(list));
+    expect(JSON.stringify(redacted(list))).not.toContain('eA==');
+  });
+
+  it('redacts the Secrets of the list that kubectl writes', () => {
+    const list = { kind: 'List', items: [{ kind: 'Pod' }, secret] };
+    expect(redacted(list)).toEqual(withoutSecretDataInList(list));
+    expect(JSON.stringify(redacted(list))).not.toContain('eA==');
+  });
+
+  it('redacts a text with its own spacing', () => {
+    const text = new ListText(JSON.stringify([secret], null, 4));
+    expect(withoutSecretDataInText(text).json).not.toContain('eA==');
+  });
+
+  it('redacts the items of a SecretList that leave out their kind', () => {
+    const list = { kind: 'SecretList', items: [{ data: { token: 'eA==' } }] };
+    expect(redacted(list)).toEqual({ kind: 'SecretList', items: [{}] });
+  });
+
+  it('gives the same text, unread, when it names no Secret', () => {
+    const text = new ListText('[{"kind": "Pod",  "spec": {}}]');
+    const read = vi.spyOn(JSON, 'parse');
+    expect(withoutSecretDataInText(text)).toBe(text);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
   });
 });
 

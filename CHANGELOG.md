@@ -199,6 +199,8 @@ All notable changes to Shoal are documented here. The format follows
   values, which they never showed. The history of many Helm releases passed
   the 128 MiB that Shoal reads of a list, and the Secrets tab gave an error
   with all the namespaces.
+- In a cluster with thousands of pods Shoal takes about a third less memory, and
+  stops for less time while it reads them.
 
 ### Removed
 

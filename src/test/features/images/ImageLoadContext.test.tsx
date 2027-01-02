@@ -59,7 +59,7 @@ const clusterHas = (
 ) =>
   vi.mocked(api.getResources).mockImplementation(async ({ resourceType }) => ({
     success: true,
-    data: workloads[resourceType] ?? [],
+    data: JSON.stringify(workloads[resourceType] ?? []),
   }));
 
 const dialog = () => within(screen.getByRole('dialog'));

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createElectronInvoker } from '../../../../features/plugins/sandbox/electron-invoker';
+import { ListText } from '../../../../../electron/shared/list-text';
 import type { ElectronAPI } from '../../../../types.d';
 
 /**
@@ -47,8 +48,8 @@ describe('createElectronInvoker', () => {
     const { electron, fns } = mockElectron();
     const invoke = createElectronInvoker(electron);
     const arg = { contextName: 'ctx', resourceType: 'pods', namespace: 'ns' };
-    await expect(invoke('kubernetes.getResources', [arg])).resolves.toBe(
-      'getResources-data'
+    await expect(invoke('kubernetes.getResources', [arg])).resolves.toEqual(
+      new ListText('getResources-data')
     );
     expect(fns.getResources).toHaveBeenCalledWith({ ...arg, fresh: false });
   });
@@ -84,11 +85,21 @@ describe('createElectronInvoker', () => {
     });
   });
 
+  it('leaves a list that the app made itself as it is', async () => {
+    const data = [{ kind: 'Pod' }];
+    const { electron } = mockElectron({
+      getPods: vi.fn().mockResolvedValue({ success: true, data }),
+    });
+    await expect(
+      createElectronInvoker(electron)('kubernetes.getPods', ['ctx'])
+    ).resolves.toBe(data);
+  });
+
   it('routes kubernetes.getPods with the context string', async () => {
     const { electron, fns } = mockElectron();
     const invoke = createElectronInvoker(electron);
-    await expect(invoke('kubernetes.getPods', ['ctx'])).resolves.toBe(
-      'getPods-data'
+    await expect(invoke('kubernetes.getPods', ['ctx'])).resolves.toEqual(
+      new ListText('getPods-data')
     );
     expect(fns.getPods).toHaveBeenCalledWith('ctx', { fresh: false });
   });

@@ -61,9 +61,11 @@ user enables, disables or reloads it: they hear of it then.
 
 What crosses between the two processes is in `host/host-protocol.ts`. Results
 travel as JSON text, which is the cheapest way for the app to hand over a list
-of thousands of objects. Three seconds after one of more than 5 MB, the plugin's
-process frees what it no longer uses: one that reads 5,000 pods every ten
-seconds kept several of those lists.
+of thousands of objects: it is the text that kubectl wrote, and only the
+plugin's process reads it. The frames of the plugins get their lists in the
+same way, and the SDK reads them. Three seconds after one of more than 5 MB, the
+plugin's process frees what it no longer uses: one that reads 5,000 pods every
+ten seconds kept several of those lists.
 
 Callbacks (`watchResources`, `events.onBroadcast`, the app lifecycle events) are
 bridged by id, and every subscription is cleaned up when the plugin is disabled
@@ -159,7 +161,8 @@ capability, add it there deliberately. Notable rules:
   `getResources` and `getResourceYaml` hand back Secrets without their
   payload unless the plugin also holds `secrets`: the bridge strips `data`,
   `stringData` and the last-applied annotation
-  (`electron/shared/secret-redaction.ts`), from the YAML text too.
+  (`electron/shared/secret-redaction.ts`), from the YAML text too. A list with
+  no Secret in its text goes on as it is, unread.
 - `kubernetes.deleteResource` and `manifests.*` require `kubernetes:write`.
 - `helm.*` requires `helm`.
 - `ui.openExternal`, `ui.showNotification` and opening a modal require the `ui` permission. `setHeight`, `setTitle` and `closeModal` only affect the plugin's own frame and need none.

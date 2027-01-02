@@ -19,8 +19,10 @@ import {
   type PluginboundMessage,
 } from './protocol';
 import { permissionDeniedMessage } from '../../../../electron/shared/plugin-permissions';
+import { ListText } from '../../../../electron/shared/list-text';
 import {
   withoutSecretDataInList,
+  withoutSecretDataInText,
   withoutSecretDataInYaml,
 } from '../../../../electron/shared/secret-redaction';
 
@@ -125,7 +127,12 @@ export class PluginHostBridge {
   ): Promise<void> {
     try {
       const result = await this.authorizeAndInvoke(method, args);
-      this.respond({ kind: 'rpc-response', id, ok: true, result });
+      this.respond({
+        kind: 'rpc-response',
+        id,
+        ok: true,
+        ...(result instanceof ListText ? { list: result.json } : { result }),
+      });
     } catch (err: unknown) {
       const error = err instanceof Error ? err.message : String(err);
       this.respond({ kind: 'rpc-response', id, ok: false, error });
@@ -177,8 +184,9 @@ export class PluginHostBridge {
     if (!spec.secretData || this.config.permissions.has('secrets')) {
       return result;
     }
-    return spec.secretData === 'yaml'
-      ? withoutSecretDataInYaml(result)
+    if (spec.secretData === 'yaml') return withoutSecretDataInYaml(result);
+    return result instanceof ListText
+      ? withoutSecretDataInText(result)
       : withoutSecretDataInList(result);
   }
 

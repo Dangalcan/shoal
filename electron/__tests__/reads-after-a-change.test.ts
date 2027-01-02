@@ -36,6 +36,7 @@ import { registerResourcesIpcHandlers } from '../ipc/resources-ipc';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { createPluginContext } from '../services/plugins/plugin-context';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
+import { readList, type ListText } from '../shared/list-text';
 import { safeExec } from '../utils/safe-exec';
 
 const send = async (channel: string, ...args: unknown[]): Promise<void> => {
@@ -52,6 +53,9 @@ const web = {
   namespace: 'shop',
 };
 
+const namesIn = (list: ListText): string[] =>
+  readList<{ name: string }>(list.json).map(({ name }) => name);
+
 describe('a list read again within seconds', () => {
   let rows: string[];
 
@@ -66,13 +70,17 @@ describe('a list read again within seconds', () => {
     vi.mocked(safeExec).mockClear();
     rows = ['before'];
     vi.mocked(safeExec).mockImplementation(async (_tool, args) => ({
-      stdout: args[0] === 'get' ? JSON.stringify({ items: rows }) : 'deleted\n',
+      stdout:
+        args[0] === 'get'
+          ? JSON.stringify(rows.map((name) => ({ name })))
+          : 'deleted\n',
       stderr: '',
     }));
   });
 
   // Plugins read like this, without naming a context.
-  const read = () => kubernetesService.getResources('deployments', 'all');
+  const read = async () =>
+    namesIn(await kubernetesService.getResources('deployments', 'all'));
 
   it('is not asked twice when nothing changed', async () => {
     await read();
@@ -103,12 +111,12 @@ describe('a list read again within seconds', () => {
     it('is asked again, and then it is for everybody', async () => {
       await read();
       rows = ['after'];
-      await expect(plugin().getResources(...names)).resolves.toEqual([
+      expect(namesIn(await plugin().getResources(...names))).toEqual([
         'before',
       ]);
-      await expect(
-        plugin().getResources(...names, { fresh: true })
-      ).resolves.toEqual(['after']);
+      expect(
+        namesIn(await plugin().getResources(...names, { fresh: true }))
+      ).toEqual(['after']);
       await expect(read()).resolves.toEqual(['after']);
       expect(safeExec).toHaveBeenCalledTimes(2);
     });

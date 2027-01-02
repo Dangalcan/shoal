@@ -14,6 +14,7 @@ import {
   type HostboundMessage,
   type PluginboundMessage,
 } from './protocol';
+import { readList } from '../../../../electron/shared/list-text';
 
 export interface SdkPortLike {
   postMessage(message: unknown): void;
@@ -153,8 +154,8 @@ export function createPluginSdk(port: SdkPortLike): K8sPluginSdk {
       const entry = pending.get(msg.id);
       if (!entry) return;
       pending.delete(msg.id);
-      if (msg.ok) entry.resolve(msg.result);
-      else entry.reject(new Error(msg.error));
+      if (!msg.ok) entry.reject(new Error(msg.error));
+      else entry.resolve('list' in msg ? readList(msg.list) : msg.result);
       return;
     }
 

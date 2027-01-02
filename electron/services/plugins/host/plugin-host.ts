@@ -22,6 +22,7 @@ import {
   assertPluginPermission,
 } from '../plugin-permissions';
 import { toCloneable } from './host-protocol';
+import { readList } from '../../../shared/list-text';
 import type {
   CallbackRef,
   HostMessagePort,
@@ -142,8 +143,10 @@ export class PluginHostRuntime {
         if (!pending) break;
         this.pendingCalls.delete(message.id);
         if (message.ok) {
-          pending.resolve(JSON.parse(message.json));
-          if (message.json.length > LARGE_RESULT_CHARS) this.cleanUpLater();
+          const isList = 'list' in message;
+          const text = isList ? message.list : message.json;
+          pending.resolve(isList ? readList(text) : JSON.parse(text));
+          if (text.length > LARGE_RESULT_CHARS) this.cleanUpLater();
         } else pending.reject(new Error(message.error ?? 'Unknown error'));
         break;
       }

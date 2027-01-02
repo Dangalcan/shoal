@@ -11,6 +11,7 @@ import type {
   MainToHostMessage,
 } from '../services/plugins/host/host-protocol';
 import type { AppPluginContext } from '../services/plugins/plugin-context';
+import { ListText } from '../shared/list-text';
 
 vi.mock('../logger', () => ({
   default: {
@@ -91,7 +92,7 @@ describe('PluginHostManager', () => {
       pluginId: 'p1',
       pluginPath: '/plugins/p1',
       kubernetes: {
-        getResources: vi.fn().mockResolvedValue([{ name: 'pod-a' }]),
+        getResources: vi.fn(),
         getCurrentContext: vi.fn().mockResolvedValue(null),
         watchResources: vi.fn().mockReturnValue(watchCleanup),
       },
@@ -219,6 +220,24 @@ describe('PluginHostManager', () => {
       ok: true,
       json: '"stored-value"',
     });
+  });
+
+  it('answers a list with the text it came in', async () => {
+    const list = '[{"kind": "Pod",  "spec": {}}]';
+    vi.mocked(context.kubernetes.getResources).mockResolvedValue(
+      new ListText(list)
+    );
+    await spawn();
+    child.emitHostMessage({
+      type: 'context-call',
+      id: 6,
+      path: 'kubernetes.getResources',
+      args: ['pods', 'all'],
+    });
+    await flush();
+    expect(child.ofType('context-result')).toEqual([
+      { type: 'context-result', id: 6, ok: true, list },
+    ]);
   });
 
   it('lets a host ask for the current context, and answers null when there is none', async () => {

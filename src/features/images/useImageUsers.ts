@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { handleAsyncOperation } from '../../lib/async-operation-handler';
 import { handleError } from '../../lib/error-handler';
+import { listOf } from '../../lib/resources/list-of';
 import { useApi } from '../../services/api-context';
 import type { Result } from '../../types/result';
 import { RESTARTABLE, workloadsUsing } from './workloadsUsing';
@@ -38,13 +39,15 @@ export function useImageUsers(): UseImageUsersResult {
     try {
       const found = await Promise.all(
         TYPES.map(async (type) => {
-          const result = await api.getResources({
-            contextName: context,
-            resourceType: type,
-            namespace: 'all',
-          });
+          const result = listOf<Workload>(
+            await api.getResources({
+              contextName: context,
+              resourceType: type,
+              namespace: 'all',
+            })
+          );
           if (!result.success) throw new Error(result.error);
-          return workloadsUsing(type, result.data as Workload[], image);
+          return workloadsUsing(type, result.data, image);
         })
       );
       const users = found.flat();

@@ -19,7 +19,7 @@
 interface CacheEntry {
   /** When the read settled (or started, while still in flight). */
   at: number;
-  promise: Promise<unknown[]>;
+  promise: Promise<unknown>;
   settled: boolean;
   /** Forgets it when its time is over. */
   timer?: NodeJS.Timeout;
@@ -43,14 +43,14 @@ export class ResourceReadCache {
    */
   getOrFetch<T>(
     key: string,
-    fetch: () => Promise<T[]>,
+    fetch: () => Promise<T>,
     { fresh = false }: { fresh?: boolean } = {}
-  ): Promise<T[]> {
+  ): Promise<T> {
     const now = Date.now();
     const hit = this.entries.get(key);
     if (hit && (!hit.settled || (!fresh && now - hit.at < this.ttlMs))) {
       // A key names one list, so its promise is of the type asked for.
-      return hit.promise as Promise<T[]>;
+      return hit.promise as Promise<T>;
     }
 
     const promise = fetch();

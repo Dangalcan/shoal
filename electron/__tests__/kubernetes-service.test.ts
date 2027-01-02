@@ -9,6 +9,7 @@ import {
 import { OutputTooLargeError } from '../utils/tool-output';
 import { resourceReadCache } from '../services/kubernetes/resource-read-cache';
 import { pluginEventBus } from '../services/plugins/plugin-events';
+import { readList } from '../shared/list-text';
 import { safeExec } from '../utils/safe-exec';
 import fs from 'fs/promises';
 
@@ -65,14 +66,14 @@ describe('KubernetesService', () => {
 
   describe('getResources', () => {
     it('should fetch resources using kubectl', async () => {
-      const mockItems = [{ metadata: { name: 'pod-1' } }];
-      execResolves(JSON.stringify({ items: mockItems }));
+      const mockItems = [{ metadata: { name: 'web-1' } }];
+      execResolves(JSON.stringify({ kind: 'List', items: mockItems }));
 
-      const items = await service.getResources('pods', 'default');
-      expect(items).toEqual(mockItems);
+      const list = await service.getResources('deployments', 'default');
+      expect(readList(list.json)).toEqual(mockItems);
       expect(mockSafeExec).toHaveBeenCalledWith(
         'kubectl',
-        ['get', 'pods', '-n', 'default', '-o', 'json'],
+        ['get', 'deployments', '-n', 'default', '-o', 'json'],
         // List reads time out so a stuck kubectl cannot pile up.
         expect.objectContaining({ timeout: 30_000 })
       );
@@ -80,14 +81,14 @@ describe('KubernetesService', () => {
 
     it('lists namespaces for the Pod Security Admission tab', async () => {
       // It has no API resource of its own: namespace labels configure it.
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('podsecurityadmission', 'all');
-      expect(lastArgs()).toEqual(['get', 'namespaces', '-A', '-o', 'json']);
+      expect(lastArgs().slice(0, 3)).toEqual(['get', 'namespaces', '-A']);
     });
 
     it('should handle namespace all', async () => {
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('pods', 'all');
       expect(lastArgs()).toContain('-A');
@@ -95,7 +96,7 @@ describe('KubernetesService', () => {
     });
 
     it('should include context flag when contextName is supplied', async () => {
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('pods', 'default', 'staging-context');
       expect(lastArgs()).toEqual(
@@ -104,10 +105,19 @@ describe('KubernetesService', () => {
     });
 
     it('should return empty array when items is missing from response', async () => {
-      execResolves(JSON.stringify({}));
+      execResolves('{}');
 
-      const result = await service.getResources('pods', 'default');
-      expect(result).toEqual([]);
+      const list = await service.getResources('deployments', 'default');
+      expect(readList(list.json)).toEqual([]);
+    });
+
+    it('hands the text of kubectl over as it is', async () => {
+      // Its own spacing: whoever reads and writes it again loses it.
+      const text = '{"items": [ {"kind": "Deployment",  "spec": {}} ]}';
+      execResolves(text);
+
+      const list = await service.getResources('deployments', 'default');
+      expect(list.json).toBe(text);
     });
 
     it('should throw on error', async () => {
@@ -120,7 +130,7 @@ describe('KubernetesService', () => {
 
     it('reads a list with room for more than one object needs', async () => {
       // A dozen Helm charts with their history pass safeExec's 10 MiB.
-      execResolves(JSON.stringify({ items: [] }));
+      execResolves('[]');
 
       await service.getResources('secrets', 'all');
       expect(mockSafeExec.mock.calls.at(-1)?.[2]).toMatchObject({
@@ -150,12 +160,10 @@ describe('KubernetesService', () => {
     });
 
     describe('for a table, without the values', () => {
-      const light = { withoutValues: true };
-
       it('asks kubectl for the keys of Secrets and ConfigMaps only', async () => {
         execResolves('');
         for (const type of ['secrets', 'configmap', 'configmaps']) {
-          await service.getResources(type, 'all', 'kind-dev', light);
+          await service.getResourcesWithoutValues(type, 'all', 'kind-dev');
           const output = lastArgs().at(-1);
           expect(lastArgs().slice(0, -1)).toEqual([
             ...['get', type, '--context', 'kind-dev', '-A', '-o'],
@@ -180,7 +188,7 @@ describe('KubernetesService', () => {
         );
 
         expect(
-          await service.getResources('secrets', 'all', undefined, light)
+          await service.getResourcesWithoutValues('secrets', 'all')
         ).toEqual([
           {
             metadata: {
@@ -212,23 +220,18 @@ describe('KubernetesService', () => {
       it('has no rows for an empty list', async () => {
         execResolves('');
         expect(
-          await service.getResources('configmaps', 'all', undefined, light)
+          await service.getResourcesWithoutValues('configmaps', 'all')
         ).toEqual([]);
       });
 
       it('never gives a plugin the list of a table', async () => {
         execResolves('name=a&data=k\n');
-        await service.getResources('secrets', 'all', undefined, light);
+        await service.getResourcesWithoutValues('secrets', 'all');
 
         const whole = [{ metadata: { name: 'a' }, data: { k: 'djE=' } }];
         execResolves(JSON.stringify({ items: whole }));
-        expect(await service.getResources('secrets', 'all')).toEqual(whole);
-      });
-
-      it('reads the other kinds whole', async () => {
-        execResolves(JSON.stringify({ items: [] }));
-        await service.getResources('pods', 'all', undefined, light);
-        expect(lastArgs().slice(-2)).toEqual(['-o', 'json']);
+        const list = await service.getResources('secrets', 'all');
+        expect(readList(list.json)).toEqual(whole);
       });
     });
 

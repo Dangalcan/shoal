@@ -9,6 +9,7 @@
 
 import path from 'path';
 import { toCloneable, toJson } from './host-protocol';
+import { ListText } from '../../../shared/list-text';
 import type {
   CallbackRef,
   HostToMainMessage,
@@ -340,7 +341,9 @@ class PluginHostHandle {
         type: 'context-result',
         id,
         ok: true,
-        json: toJson(result),
+        ...(result instanceof ListText
+          ? { list: result.json }
+          : { json: toJson(result) }),
       });
     } catch (error: unknown) {
       this.send({

@@ -78,6 +78,7 @@ import {
 import { forkHere } from './plugin-process-kit';
 import type { TestProcess } from './plugin-process-kit';
 import { pathService } from '../services/plugins/path-service';
+import { ListText } from '../shared/list-text';
 import { kubernetesService } from '../services/kubernetes/kubernetes-service';
 import { appSettings } from '../services/settings/app-settings';
 import type { PluginStateChange } from '../types/plugin-types';
@@ -155,6 +156,7 @@ function deferred<T>() {
 }
 
 const getResources = vi.mocked(kubernetesService.getResources);
+const NOTHING = new ListText('[]');
 const tmpRoot = path.dirname(app.getPath('userData'));
 const pluginDir = path.join(pathService.getBundledPluginsDir(), PLUGIN_ID);
 const configFile = path.join(app.getPath('userData'), 'plugin-config.json');
@@ -172,7 +174,7 @@ function writeConfig(config: Record<string, unknown>): void {
 async function startWithActivationInFlight(manager: PluginManager) {
   writeConfig({ [PLUGIN_ID]: { enabled: true, settings: {} } });
   const reached = deferred<void>();
-  const cluster = deferred<never[]>();
+  const cluster = deferred<ListText>();
   getResources.mockImplementationOnce(() => {
     reached.resolve();
     return cluster.promise;
@@ -200,7 +202,7 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
     // `npm run dev` loads a plugin under development.
     vi.stubEnv('ALLOW_UNSIGNED_PLUGINS', 'true');
     getResources.mockReset();
-    getResources.mockResolvedValue([]);
+    getResources.mockResolvedValue(NOTHING);
 
     fs.mkdirSync(pluginDir, { recursive: true });
     fs.writeFileSync(
@@ -294,7 +296,7 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
     const { startup, cluster } = await startWithActivationInFlight(manager);
 
     await manager.enablePlugin(PLUGIN_ID);
-    cluster.resolve([]);
+    cluster.resolve(NOTHING);
     await startup;
 
     expect(manager.getPlugin(PLUGIN_ID)?.state).toBe('enabled');
@@ -435,7 +437,7 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
     const started = deferred<void>();
     getResources.mockImplementationOnce(async () => {
       started.resolve();
-      return [];
+      return NOTHING;
     });
     const ticksBefore = probe('ticks');
     const outcome = manager
@@ -671,7 +673,7 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
       await vi.advanceTimersByTimeAsync(1000);
       await manager['activations'].get(PLUGIN_ID);
       expect(card()).toEqual(['enabled', undefined]);
-      cluster.resolve([]);
+      cluster.resolve(NOTHING);
     });
 
     it('is not when it only fails to start: the next time would fail too', async () => {
@@ -726,7 +728,7 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
     it('is not when it is disabled during a restart that then fails', async () => {
       await startEnabled();
       const reached = deferred<void>();
-      const cluster = deferred<never[]>();
+      const cluster = deferred<ListText>();
       getResources.mockImplementationOnce(() => {
         reached.resolve();
         return cluster.promise;
@@ -791,7 +793,7 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
     const { startup, cluster } = await startWithActivationInFlight(manager);
 
     await manager.disablePlugin(PLUGIN_ID);
-    cluster.resolve([]);
+    cluster.resolve(NOTHING);
     await startup;
 
     expect(pluginRegistry.isPluginEnabled(PLUGIN_ID)).toBe(false);
@@ -806,7 +808,7 @@ describe('PluginManager with the real PluginLoader and plugin host', () => {
     const { startup, cluster } = await startWithActivationInFlight(manager);
 
     const uninstalled = manager.uninstallPlugin(PLUGIN_ID);
-    cluster.resolve([]);
+    cluster.resolve(NOTHING);
     await startup;
     await uninstalled;
 

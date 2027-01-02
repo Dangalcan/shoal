@@ -63,6 +63,19 @@ describe('useClusterData', () => {
     expect(result.current.items).toEqual([{ metadata: { name: 'pod1' } }]);
   });
 
+  it('reads a list that comes as text', async () => {
+    mockApi.getResources.mockResolvedValue({
+      success: true,
+      data: '[{"metadata":{"name":"pod1"}}]',
+    });
+    const { result } = renderHook(() =>
+      useClusterData('my-context', 'pods', 'default')
+    );
+    await waitFor(() => {
+      expect(result.current.items).toEqual([{ metadata: { name: 'pod1' } }]);
+    });
+  });
+
   it('asks once when the refresh is off', async () => {
     vi.useFakeTimers();
     onTestFinished(() => void vi.useRealTimers());

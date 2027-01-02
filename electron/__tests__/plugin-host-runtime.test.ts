@@ -315,7 +315,7 @@ describe('PluginHostRuntime', () => {
       type: 'context-result',
       id: calls[0].id,
       ok: true,
-      json: '[{"name":"pod-a"}]',
+      list: '{ "kind": "List", "items": [{ "name": "pod-a" }] }',
     });
     await flush();
     expect(resultFor(2)).toMatchObject({
