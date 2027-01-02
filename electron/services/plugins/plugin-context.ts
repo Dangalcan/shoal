@@ -22,7 +22,9 @@ import { pluginNotifications } from './plugin-notifications';
 import { storageService } from './storage-service';
 import { getPluginExtensions, savePluginExtensions } from './plugin-extensions';
 import { getErrorMessage } from '../../utils/error-utils';
+import { isContextName } from '../../utils/k8s-validate';
 import { kubernetesService } from '../kubernetes/kubernetes-service';
+import { resourceReadCache } from '../kubernetes/resource-read-cache';
 import { watchResources } from '../kubernetes/resource-watch';
 import { pluginLog } from './plugin-log';
 import type { ListText } from '../../shared/list-text';
@@ -102,6 +104,9 @@ export function disposePluginContext(
   if (context) contextDisposers.get(context)?.();
 }
 
+/** A plugin that asks for the context to read a list reads it within this. */
+const CONTEXT_TOLD_FOR_MS = 1_000;
+
 /**
  * The storage key under which a plugin reads its settings. The values the
  * user saves in the Settings dialog live in the plugin registry
@@ -156,6 +161,17 @@ export function createPluginContext(
     ? (resource: unknown): unknown => resource
     : withoutSecretData;
 
+  // A plugin that reads on a timer asks for the context first, and its page
+  // reads the lists of that context by its name. With the same name here, both
+  // share one list: of thousands of pods, kubectl takes hundreds of MB for each.
+  let told: { context: string; at: number; clears: number } | undefined;
+  const contextJustTold = (): string | undefined =>
+    told &&
+    told.clears === resourceReadCache.clears &&
+    Date.now() - told.at < CONTEXT_TOLD_FOR_MS
+      ? told.context
+      : undefined;
+
   const kubernetes: AppPluginContext['kubernetes'] = {
     getResources: (type, namespace, options) => {
       gate('getResources');
@@ -163,7 +179,7 @@ export function createPluginContext(
         const list = await kubernetesService.getResources(
           type,
           namespace,
-          undefined,
+          contextJustTold(),
           { fresh: options?.fresh === true }
         );
         return seesSecrets ? list : withoutSecretDataInText(list);
@@ -172,10 +188,16 @@ export function createPluginContext(
 
     getCurrentContext: () => {
       gate('getCurrentContext');
-      return wrapK8sCall(
-        () => kubernetesService.getCurrentContext(),
-        'get current context'
-      );
+      return wrapK8sCall(async () => {
+        // The user can change it while kubectl answers.
+        const { clears } = resourceReadCache;
+        const context = await kubernetesService.getCurrentContext();
+        told =
+          context !== null && isContextName(context)
+            ? { context, at: Date.now(), clears }
+            : undefined;
+        return context;
+      }, 'get current context');
     },
 
     createResource: (manifest: unknown) => {

@@ -2,7 +2,15 @@
  * What is read right after a change is asked to the cluster again. With the
  * real cache of the lists: only kubectl is a stand-in.
  */
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeAll,
+  beforeEach,
+  afterEach,
+} from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
 
 type Handler = (
@@ -137,6 +145,86 @@ describe('a list read again within seconds', () => {
       expect(safeExec).toHaveBeenCalledOnce();
       await send('get-pods', context, { fresh: true });
       expect(safeExec).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('by a plugin that has just asked for the context', () => {
+    let current: string;
+    let answerContext: Promise<void>;
+    /** The context of every list that was read, null when none was named. */
+    const listsOf = () =>
+      vi
+        .mocked(safeExec)
+        .mock.calls.map(([, args]) => args)
+        .filter(([verb]) => verb === 'get')
+        .map((args) =>
+          args.includes('--context')
+            ? args[args.indexOf('--context') + 1]
+            : null
+        );
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      current = 'kind-dev';
+      answerContext = Promise.resolve();
+      vi.mocked(safeExec).mockImplementation(async (_tool, args) => {
+        if (args[0] === 'get') return { stdout: '[]', stderr: '' };
+        const stdout = `${current}\n${current}\n`;
+        if (args[1] === 'view') await answerContext;
+        return { stdout, stderr: '' };
+      });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const plugin = () =>
+      createPluginContext('p', '/p', ['kubernetes']).kubernetes;
+
+    it('is the one of its page', async () => {
+      const { getCurrentContext, getResources } = plugin();
+      await getCurrentContext();
+      await getResources('pods', 'all');
+      await send('get-pods', 'kind-dev');
+      expect(listsOf()).toEqual(['kind-dev']);
+    });
+
+    it('is of the current context, whichever it is, a second later', async () => {
+      const { getCurrentContext, getResources } = plugin();
+      await getCurrentContext();
+      vi.setSystemTime(Date.now() + 1_000);
+      await getResources('pods', 'all');
+      expect(listsOf()).toEqual([null]);
+    });
+
+    it('is not of the context that the user has left', async () => {
+      const { getCurrentContext, getResources } = plugin();
+      await getCurrentContext();
+      await send('switch-context', 'kind-prod');
+      await getResources('pods', 'all');
+      expect(listsOf()).toEqual([null]);
+    });
+
+    it('is not of the context that the user left while kubectl answered', async () => {
+      let answer = () => {};
+      answerContext = new Promise((resolve) => {
+        answer = resolve;
+      });
+      const { getCurrentContext, getResources } = plugin();
+      const asked = getCurrentContext();
+      await send('switch-context', 'kind-prod');
+      answer();
+      await asked;
+      await getResources('pods', 'all');
+      expect(listsOf()).toEqual([null]);
+    });
+
+    it('is read as before when its name is not one that Shoal passes on', async () => {
+      current = 'a "quoted" name';
+      const { getCurrentContext, getResources } = plugin();
+      await expect(getCurrentContext()).resolves.toBe(current);
+      await getResources('pods', 'all');
+      expect(listsOf()).toEqual([null]);
     });
   });
 

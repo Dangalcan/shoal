@@ -36,10 +36,12 @@ function assertNoFlag(v: string, label: string): void {
   if (v.startsWith('-')) throw new Error(`Invalid ${label}: "${v}"`);
 }
 
+export function isContextName(v: string): boolean {
+  return CONTEXT_NAME_RE.test(v) && !v.startsWith('-');
+}
+
 export function assertContext(v: string): void {
-  if (!v || !CONTEXT_NAME_RE.test(v))
-    throw new Error(`Invalid context name: "${v}"`);
-  assertNoFlag(v, 'context name');
+  if (!v || !isContextName(v)) throw new Error(`Invalid context name: "${v}"`);
 }
 
 export function assertResourceType(v: string): void {

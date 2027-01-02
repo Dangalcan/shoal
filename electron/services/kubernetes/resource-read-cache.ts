@@ -30,6 +30,9 @@ export const LIST_TTL_MS = 5_000;
 export class ResourceReadCache {
   private entries = new Map<string, CacheEntry>();
 
+  /** Grows with every `clear()`: what was asked before it may not hold. */
+  clears = 0;
+
   constructor(private readonly ttlMs: number = LIST_TTL_MS) {}
 
   /**
@@ -78,6 +81,7 @@ export class ResourceReadCache {
 
   /** Drop everything — called after any cluster mutation. */
   clear(): void {
+    this.clears += 1;
     for (const key of this.entries.keys()) this.forget(key);
   }
 
