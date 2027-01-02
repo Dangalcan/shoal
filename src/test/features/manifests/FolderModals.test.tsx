@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { FolderNameModal } from '../../../features/manifests/FolderNameModal';
 import { DeleteFolderModal } from '../../../features/manifests/DeleteFolderModal';
 import type { ManifestFolder } from '../../../types.d';
@@ -17,6 +19,33 @@ describe('FolderNameModal', () => {
 
     expect(onSubmit).toHaveBeenCalledWith('Staging');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('stays closed after Enter, which gives the focus back to its button', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    function Page() {
+      const [isOpen, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Add</button>
+          {isOpen && (
+            <FolderNameModal
+              onClose={() => setOpen(false)}
+              onSubmit={onSubmit}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Page />);
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.type(screen.getByLabelText('Folder Name'), 'Staging{Enter}');
+
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith('Staging');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toHaveFocus();
   });
 
   it('ignores a blank name and other keys', () => {

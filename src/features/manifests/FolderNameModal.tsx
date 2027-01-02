@@ -61,7 +61,11 @@ export function FolderNameModal({
             maxLength={100}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSubmit();
+              if (e.key !== 'Enter') return;
+              // The button that opened the dialog has the focus again once it
+              // closes, and this same key would press it.
+              e.preventDefault();
+              handleSubmit();
             }}
             placeholder="e.g., Production Deployments"
           />
