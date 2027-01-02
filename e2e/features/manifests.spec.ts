@@ -188,13 +188,14 @@ test('creates a folder, opens it, and navigates back via breadcrumbs @manifest-f
   await expect(
     window.locator('.base-modal-title', { hasText: 'New Folder' })
   ).toBeVisible();
-  await window
-    .locator('input[placeholder="e.g., Production Deployments"]')
-    .fill(FOLDER_NAME);
-  await window.getByRole('button', { name: 'Create', exact: true }).click();
+  const name = window.getByLabel('Folder Name');
+  await name.fill(FOLDER_NAME);
+  await name.press('Enter');
 
   const folderCard = window.locator('.folder-card', { hasText: FOLDER_NAME });
   await expect(folderCard).toBeVisible();
+  // That Enter does not press the button that gets the focus back.
+  await expect(window.locator('.base-modal-title')).toHaveCount(0);
 
   // Enter the folder: it is empty, our root manifest is not visible inside.
   await folderCard.click();
