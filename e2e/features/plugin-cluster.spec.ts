@@ -195,11 +195,16 @@ test('the page of a plugin gets the pods of now when it asks for them @plugin-pa
         [CONTEXT, options] as const
       )
     );
-  // Shoal keeps a list for five seconds. With its clock stopped they do not go
-  // by, however slow the computer is.
+  // Shoal keeps a list for five seconds. With its clock and that timer stopped
+  // they do not go by, however slow the computer is.
   await app.evaluate(() => {
     const now = Date.now();
     Date.now = () => now;
+    const start = globalThis.setTimeout;
+    const clock = globalThis as unknown as { start: unknown };
+    clock.start = start;
+    globalThis.setTimeout = ((callback: () => void, ms?: number) =>
+      start(callback, ms === 5_000 ? 600_000 : ms)) as typeof setTimeout;
   });
   cluster.objects.pods = [fakePod('web', 'shop')];
   expect(await pods({ fresh: true })).toEqual(['web']);
@@ -209,5 +214,7 @@ test('the page of a plugin gets the pods of now when it asks for them @plugin-pa
   expect(await pods({ fresh: true })).toEqual(['web', 'late']);
   await app.evaluate(() => {
     Date.now = () => new Date().getTime();
+    const clock = globalThis as unknown as { start: typeof setTimeout };
+    globalThis.setTimeout = clock.start;
   });
 });

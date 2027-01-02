@@ -90,6 +90,47 @@ describe('ResourceReadCache', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('forgets a list when its time is over', async () => {
+    const cache = new ResourceReadCache(5000);
+    await cache.getOrFetch('k', async () => [1]);
+
+    vi.advanceTimersByTime(4999);
+    expect(cache.size()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(cache.size()).toBe(0);
+  });
+
+  it('gives a fresh list its own five seconds', async () => {
+    const cache = new ResourceReadCache(5000);
+    await cache.getOrFetch('k', async () => [1]);
+    vi.advanceTimersByTime(3000);
+    await cache.getOrFetch('k', async () => [2], { fresh: true });
+
+    vi.advanceTimersByTime(4999);
+    expect(cache.size()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(cache.size()).toBe(0);
+  });
+
+  it('keeps a read under way, however long it takes', async () => {
+    const cache = new ResourceReadCache(5000);
+    await cache.getOrFetch('k', async () => [1]);
+    vi.advanceTimersByTime(1000);
+    void cache.getOrFetch('k', () => new Promise<number[]>(() => {}), {
+      fresh: true,
+    });
+
+    vi.advanceTimersByTime(60_000);
+    expect(cache.size()).toBe(1);
+  });
+
+  it('leaves no timer behind in clear()', async () => {
+    const cache = new ResourceReadCache(5000);
+    await cache.getOrFetch('k', async () => [1]);
+    cache.clear();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('keys are independent', async () => {
     const cache = new ResourceReadCache(5000);
     const fetch = vi.fn().mockResolvedValue([]);
